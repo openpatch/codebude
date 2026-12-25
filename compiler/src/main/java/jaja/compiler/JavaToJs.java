@@ -87,6 +87,97 @@ public final class JavaToJs {
     return result;
   }
 
+  /** Answers a question about one file. Only this file's methods are looked into, so a large library costs little. */
+  String look(String name, int position, boolean complete) {
+    var original = this.sources.get(name);
+    if (original == null) {
+      return null;
+    }
+    if (!complete) {
+      return this.look(name, position, null);
+    }
+    String text = new String(original.data, StandardCharsets.UTF_8), found = this.look(name, position, withMark(text, position));
+    // no statement is possible here: between the methods of a class
+    String method = found == null ? withMethod(text, position) : null;
+    return method == null ? found : this.look(name, position, method);
+  }
+
+  /** All places where the thing at this position is named, see {@link Look#usages}. */
+  String usages(String name, int position) {
+    var context = new Context();
+    boolean[] failed = {false};
+    context.put(DiagnosticListener.class, (DiagnosticListener<JavaFileObject>) d -> failed[0] |= d.getKind() == javax.tools.Diagnostic.Kind.ERROR);
+    context.put(JavaFileManager.class, new FileManagerImpl(this.sources, this.classes, this.sdk, new LinkedHashMap<>()));
+    Options.instance(context).put("should-stop.ifError", "FLOW");
+    var javac = new Javac(context);
+    javac.prepare();
+    var units = javac.look(this.sources.values(), null);
+    // names that javac does not understand would be missed
+    return failed[0] ? "{\"problem\":\"errors\"}" : Look.usages(Types.instance(context), units, name, position);
+  }
+
+  /** @param marked the text with {@link Look#HERE}, or null for a question about the text as it is */
+  private String look(String name, int position, String marked) {
+    boolean complete = marked != null;
+    var original = this.sources.get(name);
+    try {
+      if (complete) {
+        put(this.sources, name, marked.getBytes(StandardCharsets.UTF_8), false);
+      }
+      var context = new Context();
+      context.put(DiagnosticListener.class, (DiagnosticListener<JavaFileObject>) d -> { });
+      context.put(JavaFileManager.class, new FileManagerImpl(this.sources, this.classes, this.sdk, new LinkedHashMap<>()));
+      Options.instance(context).put("should-stop.ifError", "FLOW");
+      var javac = new Javac(context);
+      javac.prepare();
+      var units = javac.look(this.sources.values(), name);
+      var types = Types.instance(context);
+      for (var unit : units) {
+        if (unit.sourcefile.getName().equals(name)) {
+          return complete ? Look.complete(types, unit) : Look.describe(types, unit, position, c -> {
+            for (var u : units) {
+              if (c.sourcefile != null && u.sourcefile.getName().equals(c.sourcefile.getName())) {
+                return u;
+              }
+            }
+            return null;
+          });
+        }
+      }
+      return null;
+    } finally {
+      this.sources.put(name, original);
+    }
+  }
+
+  /** Puts a name where the learner is typing, and closes what the rest of the line leaves open, so that javac sees a statement. */
+  private static String withMark(String text, int position) {
+    int from = position, to = position;
+    while (from > 0 && Character.isJavaIdentifierPart(text.charAt(from - 1))) {
+      from--;
+    }
+    while (to < text.length() && Character.isJavaIdentifierPart(text.charAt(to))) {
+      to++;
+    }
+    int end = text.indexOf('\n', to);
+    String rest = end < 0 ? text.substring(to) : text.substring(to, end);
+    String mark = Look.HERE;
+    if (rest.isBlank()) {
+      int start = Math.max(Math.max(text.lastIndexOf(';', from - 1), text.lastIndexOf('{', from - 1)), text.lastIndexOf('}', from - 1)) + 1, open = 0;
+      for (int i = start; i < from; i++) {
+        open += text.charAt(i) == '(' ? 1 : text.charAt(i) == ')' ? -1 : 0;
+      }
+      mark += open > 0 ? ")".repeat(open) + ";" : "();";
+    }
+    return text.substring(0, from) + mark + text.substring(to);
+  }
+
+  /** Puts a method where the learner has begun one: "whenCl" or "public void whenCl". Null if the line holds something else. */
+  private static String withMethod(String text, int position) {
+    int from = text.lastIndexOf('\n', position - 1) + 1;
+    return !text.substring(from, position).matches("\\s*([\\w<>\\[\\]]+\\s+)*\\w*") ? null : text.substring(0, from) + "void " + Look.HERE + "() {}" + text.substring(position);
+  }
+
   private long lap(String name, long since) {
     long now = System.nanoTime();
     this.times.put(name, (now - since) / 1e6);
@@ -111,6 +202,23 @@ public final class JavaToJs {
       for (var export : this.syms.java_base.exports) {
         this.syms.unnamedModule.visiblePackages.put(export.packge.fullname, export.packge);
       }
+    }
+
+    /** Reads all files, and finds the types in the one with this name. */
+    /** @param name the file whose types are needed, or null for all */
+    Iterable<JCCompilationUnit> look(Iterable<FileData> sources, String name) {
+      var files = com.sun.tools.javac.util.List.<JavaFileObject>nil();
+      for (var f : sources) {
+        files = files.append(f);
+      }
+      var units = this.parseFiles(files);
+      this.enterTrees(this.initModules(units));
+      for (var env : new ArrayList<>(this.todo)) {
+        if (name == null || env.toplevel.sourcefile.getName().equals(name)) {
+          this.attribute(env);
+        }
+      }
+      return units;
     }
 
     java.util.Queue<com.sun.tools.javac.util.Pair<com.sun.tools.javac.comp.Env<com.sun.tools.javac.comp.AttrContext>, com.sun.tools.javac.tree.JCTree.JCClassDecl>>

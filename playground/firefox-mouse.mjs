@@ -46,6 +46,35 @@ try {
   await mouse([move(from), down, move([from[0] + 20, from[1] + 5]), move(to), { type: "pause", duration: 200 }, up]);
   await until(() => window.dragged === "this.turnLeft(10);");
   console.log("ok      Firefox: blocks can be dragged");
+  await run(() => { document.querySelector("jaja-ide").run(); });
+  await until(() => /[1-9]/.test(document.querySelector("jaja-ide").state.frames));
+  await mouse([move(await place(["#stage-full", ""])), down, up]);
+  await until(() => { const r = document.querySelector("jaja-ide").shadowRoot, w = r.querySelector("#stage canvas").getBoundingClientRect().width; return (r.fullscreenElement?.id === "stage" || r.host.dataset.fullStage !== undefined) && Math.abs(w - Math.min(innerWidth, innerHeight * 4 / 3)) < 2; });
+  await mouse([move(await place(["#stage .leave", ""])), down, up]);
+  await until(() => !document.fullscreenElement && document.querySelector("jaja-ide").dataset.fullStage === undefined);
+  console.log("ok      Firefox: the stage in full screen and back");
+  await run(() => { document.querySelector("jaja-ide").stop(); document.querySelector("jaja-ide").command("new-picture"); });
+  await until(() => document.querySelector("jaja-ide").shadowRoot.querySelector("dialog[open] #ok"));
+  await run(() => { document.querySelector("jaja-ide").shadowRoot.querySelector("dialog[open] #ok").click(); });
+  await until(() => document.querySelector("jaja-ide").shadowRoot.querySelector(".picture-editor"));
+  await new Promise(r => setTimeout(r, 300));
+  const [a, b] = await run(() => [[5.5, 5.5], [20.5, 5.5]].map(p => document.querySelector("jaja-ide").tool.view.toWindow(...p).map(Math.round)));
+  await mouse([move(a), down, move(b), up]);
+  await until(async () => {
+    const ide = document.querySelector("jaja-ide");
+    await ide.tool.flush();
+    const name = Object.keys(ide.assets).find(f => f.endsWith("picture.png")), c = new OffscreenCanvas(48, 48).getContext("2d");
+    c.drawImage(await createImageBitmap(new Blob([ide.assets[name]])), 0, 0);
+    return c.getImageData(12, 5, 1, 1).data[3] === 255 && c.getImageData(12, 8, 1, 1).data[3] === 0;
+  });
+  console.log("ok      Firefox: painting a picture");
+  if (process.env.GAME) {
+    await send("browsingContext.navigate", { context, url: "file://" + process.env.GAME, wait: "complete" });
+    await until(() => document.documentElement.dataset.ready !== undefined);
+    await run(() => { document.querySelector("#start").click(); });
+    await until(() => document.querySelector("canvas") && jajaPlayer.state === "running");
+    console.log("ok      Firefox: an exported game from the disk");
+  }
   code = 0;
 } catch (e) { console.log("FAILED", e); }
 firefox.kill();

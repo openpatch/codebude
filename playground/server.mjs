@@ -10,7 +10,7 @@ const workshop = path.resolve(jaja, "../hyperbook-informatik/quellen/spielwerkst
 const workshopFiles = path.resolve(jaja, "../hyperbook-informatik/archives/spielwerkstatt");
 const ide = path.join(jaja, "packages/ide/dist/standalone");
 
-const types = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript", wasm: "application/wasm", png: "image/png", json: "application/json", txt: "text/plain; charset=utf-8" };
+const types = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript", wasm: "application/wasm", png: "image/png", svg: "image/svg+xml", json: "application/json", webmanifest: "application/manifest+json", txt: "text/plain; charset=utf-8" };
 
 const list = folder => !fs.existsSync(folder) ? [] : fs.readdirSync(folder, { recursive: true, withFileTypes: true })
   .filter(f => f.isFile()).map(f => path.relative(folder, path.join(f.parentPath, f.name)).replaceAll("\\", "/")).sort();

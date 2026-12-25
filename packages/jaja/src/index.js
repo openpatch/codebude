@@ -1,5 +1,5 @@
 import { each, loadAsset } from "./assets.js";
-import { missingImports } from "./imports.js";
+import { importable, missingImports } from "./imports.js";
 import { findMains, findTests, mentions } from "./programs.js";
 import { Session } from "./session.js";
 
@@ -78,7 +78,7 @@ export class Jaja {
       await Promise.all([
         this.#ask("library", { sources: new URL(library.sources).href, packages: manifest.packages }),
         library.resources && (async () => {
-          const all = new Uint8Array(await (await read(library.resources)).arrayBuffer());
+          const all = new Uint8Array(await (l.pack ??= read(library.resources).then(a => a.arrayBuffer())));
           await each(Object.entries(manifest.resources), async ([path, [from, to]]) => {
             l.assets.set(path, await loadAsset(path, all.slice(from, to)));
           });
@@ -115,6 +115,27 @@ export class Jaja {
     };
   }
 
+  /** What can stand at this position of a file: { on, static, items }, or null. See `Completion` in index.d.ts. */
+  complete(files, file, position) { return this.#look(files, file, position, "complete"); }
+
+  /** What the name at this position is, and where it is declared; or null. */
+  describe(files, file, position) { return this.#look(files, file, position, "describe"); }
+
+  /** All places of the name at this position: { name, kind, places: { file: [positions] } }, or { problem: "library" | "errors" }, or null. */
+  usages(files, file, position) { return this.#look(files, file, position, "usages"); }
+
+  async #look(files, file, position, question) {
+    await this.ready;
+    await Promise.all(this.#libraries.filter(l => mentions(files, l.manifest.packages)).map(l => this.#use(l)));
+    return this.#ask("look", { files, file, position, question });
+  }
+
+  /** Classes that a program can import: [{ name, path }]. */
+  get classes() { return importable(this.#libraries.map(l => l.manifest).filter(Boolean)); }
+
+  /** What the libraries offer, with descriptions: see `ReferenceEntry` in index.d.ts. */
+  async reference() { return (await Promise.all(this.#libraries.filter(l => l.library.reference).map(async l => (await read(l.library.reference)).json()))).flat(); }
+
   /** Scratch-like blocks of the libraries: see `Block` in index.d.ts. */
   async blocks() { return (await Promise.all(this.#libraries.filter(l => l.library.blocks).map(async l => (await read(l.library.blocks)).json()))).flat(); }
 
@@ -122,6 +143,18 @@ export class Jaja {
   resourcesFor(files) {
     return this.#libraries.filter(l => l.manifest?.resources && mentions(files, l.manifest.packages))
       .flatMap(l => Object.keys(l.manifest.resources).map(path => ({ path, library: l.manifest.packages[0] })));
+  }
+
+  /** The bytes of a file that comes with a library, or null. */
+  async resource(path) {
+    await this.ready;
+    const l = this.#libraries.find(l => l.library.resources && l.manifest.resources?.[path]);
+    if (!l) return null;
+    l.pack ??= read(l.library.resources).then(a => a.arrayBuffer()).catch(e => {
+      l.pack = null;
+      throw e;
+    });
+    return new Uint8Array((await l.pack).slice(...l.manifest.resources[path]));
   }
 
   /** Starts a compiled program. See `RunOptions` in index.d.ts. */
@@ -132,6 +165,23 @@ export class Jaja {
     const session = new Session(program, options, [own, ...program.used.map(l => l.assets)], program.used.map(l => ({ ...l.library, packages: l.manifest.packages, containers: l.manifest.containers })), Object.assign({}, ...program.used.map(l => l.manifest.services ?? {})));
     await session.start();
     return session;
+  }
+
+  /**
+   * Everything a compiled program needs to run without the compiler, for an export: its JavaScript, the browser's part of
+   * its libraries as text, and the files as bytes, first the program's own ones, then those of each library.
+   */
+  async pack(program, { assets = {}, folder = "", main = program.mains[0] } = {}) {
+    if (!program.ok) throw new Error("This program has errors");
+    const own = new Map();
+    await each(Object.entries(assets), async ([path, from]) => own.set(path, await this.#asset(path, from)));
+    const used = program.used, parts = await Promise.all(used.map(async l => l.library.part ? (await read(l.library.part)).text() : null));
+    return {
+      js: program.js, jdk: program.jdk, sources: program.files, main, folder,
+      services: Object.assign({}, ...used.map(l => l.manifest.services ?? {})),
+      libraries: used.map((l, i) => ({ name: l.library.name, packages: l.manifest.packages, containers: l.manifest.containers, part: parts[i] })),
+      files: [own, ...used.map(l => l.assets)].map(map => [...map].map(([path, { bytes }]) => [path, bytes])),
+    };
   }
 
   #asset(path, from) {

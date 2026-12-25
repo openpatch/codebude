@@ -3,20 +3,55 @@
 <p class="buttons"><a class="button main" href="app/">Open it</a></p>
 <img class="picture" src="app.png" alt="The full-page IDE" width="1400" height="820">
 <h2>Projects</h2>
-<p>The start page lists your projects and some examples. Everything you change is saved in this browser at once; there is no save button. Clearing the browser's data deletes the projects, so export what matters.</p>
+<p>The start page lists your projects and some examples. Everything you change is saved in this browser at once; there is no save button. Clearing the browser's data deletes the projects, so keep a copy of what matters:</p>
 <ul>
-  <li><b>File → Export as ZIP</b> packs all files. <b>File → Open project (ZIP)</b> opens such an archive, and also projects from BlueJ, VS Code or Maven that were packed as ZIP.</li>
+  <li><b>File → Save in a folder</b> (Edge and Chrome) also keeps the project in a folder of your computer, for example one in your school's cloud. Changes you make there with another program come into Jaja, and the other way round. After a restart, the browser may ask again whether Jaja may use the folder. <b>File → Open folder</b> opens a project that is already there.</li>
+  <li><b>File → Back up all projects</b> packs all projects into one ZIP. <b>File → Open project</b> brings them back, in any browser. The start page tells you when projects exist only in this browser.</li>
+  <li><b>File → Export project as ZIP</b> packs one project. <b>Open project</b> also opens projects from BlueJ, VS Code or Maven that were packed as ZIP, and projects from <a href="#scratch">Scratch</a>.</li>
+  <li><b>File → Versions</b> lists how the project was before. Jaja keeps a version every ten minutes while you work, and <b>Save version</b> keeps one with a name. Going back is safe: the current state becomes a version, too.</li>
   <li><b>File → Copy link to this project</b> puts the program into a link. It holds the text files only, no pictures or sounds, and works for small projects.</li>
-  <li><b>File → Duplicate project</b> keeps a version before a big change.</li>
 </ul>
+<h2 id="scratch">From Scratch to Java</h2>
+<p><b>File → Open project</b> also takes a project of Scratch 3 (<code>.sb3</code>). Every sprite becomes a class with its costumes, sounds and scripts, the stage becomes <code>MyStage</code>, and custom blocks become methods. The game can be started at once.</p>
+<p>Two things work differently: in Java a script cannot wait in the middle, and a <code>repeat</code> loop runs to its end at once. Such places, and blocks that Scratch for Java does not have, are marked in the code with <code>TODO Scratch</code>. The project's README says how many there are.</p>
+<h2 id="offline">Without internet</h2>
+<p>After the first visit, the IDE starts without a connection, with examples, tests and exports. The browser can install it like a program: in Edge and Chrome with the button in the address bar, on an iPad with <b>Share → Add to Home Screen</b>.</p>
+<h2 id="export">Give a game to others</h2>
+<ul>
+  <li><b>File → Export game as HTML file</b> makes one file. A double click starts the game in the browser on Windows, macOS and Linux, without internet and without Java. You can send it or put it on a USB stick.</li>
+  <li><b>File → Export game for a website</b> makes a ZIP for <a href="https://itch.io">itch.io</a>: choose the kind of project "HTML", upload the ZIP and tick "This file will be played in the browser". For another website, unpack it there.</li>
+</ul>
+<p>The file holds the translated program, pictures, sounds and hidden files that it needs to run, not your Java source. On tablets, buttons for the keys your program asks for are shown.</p>
 <h2>Files</h2>
 <ul>
   <li>Use the buttons above the tree for new files, uploads, renaming and deleting, or drop files onto the project. A name like <code>zoo/Lion</code> creates the class in a folder, with its package.</li>
+  <li>Pictures, sounds and maps can be made and changed here, see <a href="#editors">below</a>.</li>
   <li>Pictures, sounds, fonts, Markdown and <a href="https://www.mapeditor.org">Tiled</a> maps (<code>.tmx</code>, <code>.tsx</code>) have a preview. Markdown and maps can be edited as text, too.</li>
   <li>Inside quotation marks, the editor completes paths of files: type <code>"</code> in <code>addCostume("bee", "")</code>, or press Ctrl+Space.</li>
 </ul>
+<h2 id="editors">Pictures, sounds and maps</h2>
+<p><b>Edit → New picture, New sound, New map</b> makes an empty one; a click on a file opens it. Every change is stored at once and can be undone. <b>Copy code</b> gives you the Java line that uses the file.</p>
+<ul>
+  <li><b>Pictures</b> (<code>.png</code>): pencil, eraser, fill, line, rectangle, ellipse, text; select, move, copy, crop, flip, turn, resize. Mark a hitbox or the rotation centre and copy the code for it. Other kinds of pictures can be edited as a PNG copy.</li>
+  <li><b>Sounds</b> (<code>.wav</code>): record with the microphone, cut, paste, trim, fade, change volume and speed, echo and more, for the whole sound or the selected part. MP3 and OGG can be edited as a WAV copy.</li>
+  <li><b>Maps</b> (<code>.tmx</code>): add tiles from a picture of the project, then paint, fill and stamp several tiles at once; layers; rectangles, ellipses, points and polygons with a name, a type and properties. The files also open in <a href="https://www.mapeditor.org">Tiled</a>. Isometric and infinite maps have a preview only.</li>
+</ul>
+<p>Ctrl and the wheel zoom, the wheel or the space bar with the mouse move the view; on a tablet use two fingers.</p>
+<h2 id="designer">Design the stage</h2>
+<p><b>Design</b>, beside the stage, shows the stage as your code sets it up. Drag sprites to their place, pull the round handles for size and direction, or type exact values. <b>New sprite</b> takes one of your classes or a picture, <b>Backdrop</b> changes the background. Everything is written into your code as ordinary Java, for example <code>this.bee.setPosition(-100, 40);</code>, and what you type appears in the picture.</p>
+<p>What your program computes, for example in a loop or with a random number, is left alone: change it in the code.</p>
+<p><b>Edit → Insert picture</b> and <b>Insert sound</b> show the 900 pictures and 260 sounds that come with Scratch for Java, and those of your project. The one you choose is written where the cursor is.</p>
 <h2>Blocks</h2>
 <p>In projects with Scratch for Java, the blocks are beside the code. Click one to insert its Java at the cursor, or drag it to a line. The value that you will probably change is selected.</p>
+<h2 id="help">Help while writing</h2>
+<ul>
+  <li><b>Errors</b> are explained in plain words, in English or German, with what to do about them. Point at the red line for a correction with one click; Java's own message is shown below. A crash is explained in the console.</li>
+  <li><b>Completion</b> knows your classes, variables, Java and the libraries. After a dot it shows what the object can do, with a description. Between two methods it offers those you can replace: type <code>when</code> or <code>run</code>. Missing imports are added.</li>
+  <li><b>Point at a name</b> to see what it is. <b>Ctrl+click</b> (⌘ on a Mac) goes to its declaration, or for a library to its description. <b>F2</b> gives a class, method or variable another name everywhere.</li>
+  <li><b>Reference</b>, beside the stage, lists all methods of Scratch for Java. Search for a word such as "mouse" or for the text of a Scratch block, and insert the call.</li>
+</ul>
+<h2>Full screen</h2>
+<p>The button at the right above the stage, or Alt+Enter, shows only the stage, as large as the screen. Escape brings the IDE back; so do a breakpoint, an error and the end of the program. A game can switch it itself with <code>Window.getInstance().setFullScreen(true)</code>, best when a key is pressed or something is clicked, because browsers allow it only then. <code>Window.useFullScreen()</code> has no effect here.</p>
 <h2>Diagrams</h2>
 <ul>
   <li><b>Classes</b> shows the class diagram while you type. Drag the boxes where you want them; the picture can be saved.</li>
@@ -27,7 +62,8 @@
 <p>Click beside a line number, or press F9, to set a breakpoint. When the program stops there, the panel below shows the calls and the variables. You can change numbers, and go on step by step. The pause button works at any time.</p>
 <h2>Keys</h2>
 <table>
-  <tr><td>F5, Ctrl+Enter</td><td>run</td></tr><tr><td>Ctrl+Space</td><td>complete</td></tr><tr><td>F9</td><td>breakpoint</td></tr>
+  <tr><td>F5, Ctrl+Enter</td><td>run</td></tr><tr><td>Ctrl+Space</td><td>complete</td></tr><tr><td>Alt+Enter</td><td>stage in full screen</td></tr>
+  <tr><td>F9</td><td>breakpoint</td></tr><tr><td>F2</td><td>rename everywhere</td></tr>
   <tr><td>Ctrl+Z, Ctrl+Y</td><td>undo, redo</td></tr><tr><td>Ctrl+F</td><td>find</td></tr><tr><td>Escape, then Tab</td><td>leave the editor</td></tr>
 </table>
 <h2>Links for a class</h2>

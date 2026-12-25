@@ -58,6 +58,12 @@ export class Session {
   /** A library's loop tells how many pictures it draws in a second. */
   framesPerSecond(n) { this.#emit("onFrames", n); }
 
+  /** The program wants to fill the screen, or not any more. The page decides, and answers with `fullScreen`. */
+  askFullScreen(on) { this.#emit("onFullScreen", on); }
+
+  /** Tells the program whether its window fills the screen. */
+  set fullScreen(on) { for (const part of this.#parts) part.fullScreen?.(on); }
+
   // ---- running
 
   async start() {

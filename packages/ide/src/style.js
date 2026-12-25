@@ -12,18 +12,18 @@ const dark = {
   "editor-background": "#0d1117", "gutter-background": "#161b22", "active-line": "#388bfd1a",
   keyword: "#ff7b72", string: "#a5d6ff", number: "#79c0ff", type: "#ffa657", comment: "#9198a1",
 };
-// the full page looks like Scratch for Java Studio
+// the full page: arranged like Scratch for Java Studio, in OpenPatch's colours
 const pageLight = {
-  background: "#ffffff", panel: "#f6f8fb", text: "#24292f", soft: "#57606a", line: "#e3e8f0", hover: "#e9eef5",
-  accent: "#855cd6", "on-accent": "#ffffff", error: "#d63939", good: "#2b8a3e", selection: "#c8daf8",
-  "gutter-background": "#f6f8fa", "active-line": "#855cd60f", keyword: "#8250df", string: "#2b8a3e", number: "#d9480f", type: "#0b7285", comment: "#6b7480",
-  canvas: "#e6ecf5", header: "#4c97ff", "on-header": "#ffffff", run: "#4cbf56", stop: "#ec5959",
+  background: "#ffffff", panel: "#f5f8f7", text: "#242428", soft: "#57606a", line: "#dbe5e2", hover: "#e6f0ed",
+  accent: "#007864", "on-accent": "#ffffff", error: "#d63939", good: "#2b8a3e", selection: "#c9e6df",
+  "gutter-background": "#f6f8fa", "active-line": "#0078640d", keyword: "#8250df", string: "#2b8a3e", number: "#d9480f", type: "#0b7285", comment: "#6b7480",
+  canvas: "#e4eeeb", header: "#007864", "on-header": "#ffffff", run: "#b5e3d8", "on-run": "#004c45", stop: "#d63939",
 };
 const pageDark = {
   background: "#0d1117", panel: "#131920", text: "#e6edf3", soft: "#9da7b3", line: "#30363d", hover: "#2d333b",
-  accent: "#b69cff", "on-accent": "#161022", error: "#f87171", good: "#4ade80", selection: "#264f78",
-  "gutter-background": "#0d1117", "active-line": "#b69cff1a", keyword: "#d2a8ff", string: "#a5d6a7", number: "#ffab70", type: "#7ee0d0", comment: "#7d8590",
-  canvas: "#05070a", header: "#1f2a44", "on-header": "#e6edf3", run: "#3fa94a", stop: "#d94848",
+  accent: "#b5e3d8", "on-accent": "#10201c", error: "#f87171", good: "#4ade80", selection: "#2f4f48",
+  "gutter-background": "#0d1117", "active-line": "#b5e3d814", keyword: "#d2a8ff", string: "#a5d6a7", number: "#ffab70", type: "#7ee0d0", comment: "#7d8590",
+  canvas: "#05070a", header: "#004c45", "on-header": "#f5f5f5", run: "#b5e3d8", "on-run": "#004c45", stop: "#d94848",
 };
 const always = {
   font: "system-ui, sans-serif", "code-font": 'ui-monospace, "Cascadia Code", Consolas, monospace', "code-size": "14px",
@@ -144,6 +144,8 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 #preview p { margin: 0 0 10px; }
 #preview pre { margin: 0; font: var(--code-size)/1.5 var(--code-font); white-space: pre-wrap; overflow-wrap: anywhere; }
 #preview audio { width: 100%; }
+#preview .convert { padding: 5px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); }
+#preview .convert:hover { background: var(--hover); }
 #preview fieldset { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 0 0 10px; padding: 4px 10px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
 #preview .map { max-width: 100%; image-rendering: pixelated; }
 #preview details { margin-top: 10px; }
@@ -195,6 +197,24 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .keypad { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 10px auto 4px; -webkit-user-select: none; user-select: none; }
 .keypad button { min-width: 52px; height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 20px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .keypad button:active { background: var(--accent); color: var(--on-accent); }
+#stage .leave { display: none; }
+/* the stage alone on the screen */
+:host([data-full-stage]) { position: fixed; inset: 0; z-index: 2147483000; width: auto !important; height: auto !important; }
+:host([data-full-stage]) #stage { position: fixed; inset: 0; z-index: 9; }
+#stage:fullscreen, :host([data-full-stage]) #stage { display: grid !important; place-items: center; container-type: size; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0 !important; border: 0; overflow: hidden; background: #000 !important; }
+#stage:fullscreen canvas,
+:host([data-full-stage]) #stage canvas { grid-area: 1 / 1; width: min(100cqw, 100cqh * var(--ratio)) !important; max-width: none; margin: 0 !important; outline: 0 !important; }
+#stage:fullscreen .soft,
+:host([data-full-stage]) #stage .soft { display: none; }
+#stage:fullscreen .leave,
+:host([data-full-stage]) #stage .leave { display: grid; place-items: center; position: absolute; top: 10px; inset-inline-end: 10px; z-index: 1; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .55); color: #fff; opacity: .35; }
+#stage .leave:is(:hover, :focus-visible) { opacity: 1 !important; }
+#stage:fullscreen .keypad,
+:host([data-full-stage]) #stage .keypad { position: absolute; inset: auto 0 0; margin: 0; padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); justify-content: start; pointer-events: none; }
+#stage:fullscreen .keypad button,
+:host([data-full-stage]) #stage .keypad button { min-width: 68px; height: 64px; border-color: rgb(255 255 255 / .5); background: rgb(0 0 0 / .45); color: #fff; font-size: 24px; pointer-events: auto; }
+#stage:fullscreen .keypad .first,
+:host([data-full-stage]) #stage .keypad .first { margin-inline-start: auto; }
 #results { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 #debugger { padding: 10px 12px 12px; border-bottom: 1px solid var(--line); }
 #debugger .steps { display: flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
@@ -281,7 +301,8 @@ dialog button.main { background: var(--accent); border-color: var(--accent); col
 #header #actions { gap: 6px; border: 0; background: none; min-height: 0; }
 #header #actions button { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--on-header) 16%, transparent); font-weight: 600; font-size: 14px; }
 #header #actions button:hover:not(:disabled) { background: color-mix(in srgb, var(--on-header) 28%, transparent); }
-#header #actions #run { background: var(--run); color: #fff; }
+#header #actions #run { background: var(--run); color: var(--on-run); }
+#header #actions #run:hover:not(:disabled) { background: color-mix(in srgb, var(--run) 80%, #fff); }
 #header #actions #stop:not(:disabled) { background: var(--stop); color: #fff; }
 #header #actions :is(#stop, #pause) span { display: none; }
 #header #actions :is(#stop, #pause) { padding: 0 9px; }
@@ -307,6 +328,28 @@ dialog button.main { background: var(--accent); border-color: var(--accent); col
 #problems button { all: unset; display: block; box-sizing: border-box; width: 100%; padding: 4px 14px; cursor: pointer; color: var(--error); }
 #problems button:hover { background: var(--hover); }
 #problems button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#problems small { display: block; color: var(--soft); font-size: 13px; }
+#problems .echo { opacity: .6; }
+.explained, .about { max-width: 460px; font-family: var(--font); white-space: normal; }
+.explained p, .about p { margin: 3px 0; }
+.explained small, .about small { display: block; color: var(--soft); white-space: pre-wrap; }
+.about { padding: 6px 10px; }
+.about code { font: 13px var(--code-font); }
+#editor .cm-completionInfo .about { padding: 0; }
+#visual #designer { flex: 1; min-height: 0; }
+#reference { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#reference[hidden] { display: none; }
+#reference input { margin: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); }
+#reference .entries { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 12px; }
+#reference summary { display: flex; gap: 8px; align-items: baseline; padding: 7px 4px; cursor: pointer; border-top: 1px solid var(--line); }
+#reference summary small, #reference .entry small, #reference .none { color: var(--soft); }
+#reference .entry { padding: 7px 8px 9px; border-top: 1px dashed var(--line); }
+#reference .entry code { font: 13px var(--code-font); overflow-wrap: anywhere; }
+#reference .entry p { margin: 3px 0; }
+#reference .entry small { display: block; }
+#reference .choices { display: flex; gap: 12px; align-items: center; margin-top: 4px; font-size: 13px; }
+#reference .choices button { padding: 2px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+#reference a { color: var(--accent); }
 #problems .none { padding: 14px; text-align: center; color: var(--soft); }
 #bottom #debugger { flex: 1; min-height: 0; overflow: auto; border: 0; }
 #bottom .tables { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
@@ -320,6 +363,13 @@ dialog button.main { background: var(--accent); border-color: var(--accent); col
 #visual { flex: 0 0 var(--split, 46%); min-width: 0; display: flex; flex-direction: column; }
 [data-show="visual"] #visual { flex: 1; }
 #visual #frames { align-self: center; padding: 0 12px; }
+/* the button for full screen always stays in reach */
+#visual > .bar { container: views / inline-size; }
+#views { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#views button { flex: none; }
+#stage-full { flex: none; }
+@container views (max-width: 610px) { #visual #frames { display: none; } }
+@container views (max-width: 440px) { #views button { padding-inline: 8px; font-size: 13px; } }
 #visual #stage { flex: 1; min-height: 0; overflow: auto; border: 0; padding: 12px; background: var(--canvas); display: flex; flex-direction: column; }
 #visual #stage canvas { margin: auto auto 0; }
 #visual #stage .soft { margin-bottom: auto; }

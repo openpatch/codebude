@@ -1,4 +1,8 @@
+<img src="packages/ide/app/logo.svg" alt="" width="96">
+
 # Jaja
+
+**Ja**va in **Ja**vaScript, with Scratch for Java as its main library.
 
 **https://openpatch.github.io/jaja/** · [full-page IDE](https://openpatch.github.io/jaja/app/) · [embedded IDE](https://openpatch.github.io/jaja/#embedded)
 
@@ -15,6 +19,7 @@ Scratch for Java is not ported: its own Java source is compiled along with the p
 | `packages/scratch` | `@openpatch/jaja-scratch`: Scratch for Java |
 | `packages/nrw` | `@openpatch/jaja-nrw`: `import nrw.*;` List, Stack, Queue, BinaryTree, BinarySearchTree, Graph; no DatabaseConnector |
 | `packages/junit` | `@openpatch/jaja-junit`: a subset of JUnit 5 |
+| [`packages/server`](packages/server) | a server for schools: accounts, classes, tasks, submissions; needs only Node |
 
 A library is loaded only when a program uses it. None of the packages is on npm yet.
 
@@ -37,6 +42,7 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 - `scripts/build.mjs`: puts the packages together.
 - `site/` and `scripts/site.mjs`: the website. `.github/workflows/pages.yml` publishes it with every push to `main`;
   a tag `v…` makes a release with `dist-embedded.zip`, the IDE's folder.
+- [docs/roadmap.md](docs/roadmap.md): what comes next.
 - `playground/`: the test page and scripts that use it.
 
 ## Checks
@@ -47,6 +53,11 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `compiler/school.sh`, `language.sh` | output of typical programs with the JVM's |
 | `compiler/nrw.sh` | random calls on the NRW classes with the JVM and with the official classes |
 | `playground/ide-test.mjs` | the IDE element: files, errors, imports, saving, embedding |
+| `playground/designer-test.mjs [folder]`, `playground/stage-code-test.mjs` | the stage designer: with the mouse; how it reads and changes Java |
+| `playground/rename-test.mjs` | renaming classes, methods and variables everywhere |
+| `playground/school-api-test.mjs`, `playground/school-test.mjs` | the server for schools: its rules, and the app with a teacher and a student |
+| `playground/sb3-test.mjs [file.sb3 …]` | the import from Scratch, or these projects |
+| `playground/edit-test.mjs [picture, sound or map]` | the editors, used with mouse and keys |
 | `playground/webkit.mjs` | both layouts in WebKit, Safari's engine (`xvfb-run -a`) |
 | `playground/firefox-mouse.mjs` | a real mouse in Firefox: double clicks in the diagrams, dragging blocks |
 | `playground/test.mjs`, `firefox.mjs` | the page, used like a person does |
@@ -60,7 +71,7 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 - Learner code called from Java's own library, e.g. a lambda in `list.forEach`, cannot be paused.
 - `Thread` works by taking turns; only the common classes of `java.util`, `java.io`, `java.nio.file` and `java.time` are there.
   The IDE names missing ones before the program starts.
-- Not working: the recorder extension, writing PNG files, own mouse cursors, full screen, `DatabaseConnector`.
+- Not working: the recorder extension, writing PNG files, own mouse cursors, `Window.useFullScreen()` (the button, Alt+Enter and `setFullScreen` do work), `DatabaseConnector`.
 
 ## License
 

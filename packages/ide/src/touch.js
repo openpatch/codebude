@@ -41,6 +41,7 @@ export function keyPad(codes, canvas) {
     button.onpointerup = button.onpointercancel = button.onlostpointercapture = up;
     button.oncontextmenu = e => e.preventDefault();
     pad.append(button);
+    if (!ORDER.includes(code) && !pad.querySelector(".first")) button.className = "first"; // in full screen, on the right
   }
   return pad;
 }

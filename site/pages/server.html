@@ -1,0 +1,54 @@
+<!-- title: For schools -->
+<h1>Jaja for schools</h1>
+<p>A server of your own with accounts, classes, tasks and submissions. The IDE is the same <a href="app-guide.html">full-page IDE</a>; without a server it stays free and needs no account.</p>
+
+<h2>What it does</h2>
+<ul>
+<li><b>Students</b> log in with a pseudonym, open a task, work on it on any device, hand it in and read the answer.</li>
+<li><b>Teachers</b> make classes and tasks, see who is how far, open what was handed in with its tests, comment on lines and give it back.</li>
+<li><b>Admins</b> add teachers, decide how long unused accounts stay, and download backups.</li>
+</ul>
+
+<h2>Start it</h2>
+<p>You need <a href="https://nodejs.org">Node</a> 24 or newer. Download <code>jaja-server.tar.gz</code> from the <a href="https://github.com/openpatch/jaja/releases">releases</a>, unpack it and run this in its folder:</p>
+<pre><code>node src/main.js --data ./data</code></pre>
+<p>Open <code>http://127.0.0.1:8080/</code>. The server has printed a code; with it you make the first account, which manages the server.</p>
+<p>For a whole school the server needs an address with HTTPS. The folder has a <code>compose.yaml</code> for Docker: write your address into <code>Caddyfile</code>, then run</p>
+<pre><code>docker compose up -d
+docker compose logs jaja    # the code for the first account</code></pre>
+
+<h2>A class</h2>
+<ol>
+<li>Choose <b>New class</b>.</li>
+<li>Choose <b>Add students</b> and enter one name per line, or only a number. Everybody gets a pseudonym such as "Otter 482" and a first password; print the cards and cut them apart. Or give the students the code of the class: they get their pseudonym when they join, and you enter who it is.</li>
+<li>Close the class for joining when everyone is in.</li>
+</ol>
+<p>A student has forgotten the password? Click the name, then <b>New first password</b>.</p>
+<p><b>The real names stay in your browser.</b> The server never gets them, so it cannot give them back either: choose <b>Name list</b> to save them as a file, and to load it on another device.</p>
+
+<h2>A task</h2>
+<p>Choose <b>New task</b> and what it starts with: an example, a project of yours, or another task. Beside the IDE you write what to do, set a date, and choose for each file:</p>
+<table>
+<tr><th>can be changed</th><td>the usual</td></tr>
+<tr><th>can be read</th><td>is shown, but cannot be changed</td></tr>
+<tr><th>hidden, but its tests run</th><td>for JUnit tests. The file is on the student's computer, so somebody who knows how can find it.</td></tr>
+<tr><th>only for me</th><td>never leaves the server for a student: a solution, notes</td></tr>
+</table>
+<p>Students see the task when you tick the box and save. You can correct a task later: the correction reaches everybody who has not changed that file.</p>
+
+<h2>What was handed in</h2>
+<p>The table of the class shows it all. Open a cell, and the tests run again in your browser; this result counts, not the one from the student's computer. Put the cursor on a line to comment on it. Students read your answer when you choose <b>Done</b> or <b>Give back to work on</b>; until then it is only for you.</p>
+
+<h2>Without a connection, on two devices</h2>
+<p>Work is always kept in the browser first and sent a moment later. If the connection is gone, students go on, and the rest is sent when it is back. If the same project was changed on two devices, the later one wins, and the other one is among the versions. Logging out removes everything from the computer.</p>
+
+<h2>Privacy</h2>
+<ul>
+<li>The server knows students only by pseudonym: no names, no e-mail addresses. It keeps no internet addresses, does not track anybody, and loads nothing from other servers.</li>
+<li>This is pseudonymous, not anonymous: you know who is who, so data protection law still applies. Programs, project names and comments are free text; ask your students to leave their names out.</li>
+<li>Teachers have an account with the name they are given, which students see.</li>
+<li>Everything is in one file on your server. Backups, one a day for seven days, lie beside it: copy them to another place, too.</li>
+<li>Deleting a class can delete the accounts of its students with everything in them. In the backups they are gone after seven days.</li>
+<li>Whoever runs the server for a school is responsible for the students' data. Ask your data protection officer before you start.</li>
+</ul>
+<p>Not there yet: logging in with the school's own accounts (OpenID Connect).</p>

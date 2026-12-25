@@ -40,13 +40,26 @@ const tasks = {
       const js = compiler.compile(runtime, "!" + (excluded.join(",") || "-"), false, entries);
       return {
         js, classes: JSON.parse(compiler.classModel() ?? "null"), jdk: js ? compiler.jdkMembers() : [], ms: performance.now() - start,
-        messages: compiler.messages().map(m => ({ error: m.error, code: m.code, file: m.file, line: m.line, column: m.column, text: m.text.trimEnd() })),
+        messages: compiler.messages().map(m => ({ error: m.error, code: m.code, file: m.file, line: m.line, column: files[m.file]?.includes("\t") ? realColumn(files[m.file].split("\n")[m.line - 1] ?? "", m.column) : m.column, text: m.text.trimEnd() })),
       };
     } finally {
       for (const path in files) compiler.removeSource(path);
     }
   },
+
+  /** `question`: "complete" or "describe". */
+  look({ files, file, position, question }) {
+    for (const path in files) compiler.addSource(path, files[path]);
+    try { return JSON.parse(compiler[question](file, position) ?? "null"); } finally { for (const path in files) compiler.removeSource(path); }
+  },
 };
+
+/** javac counts a tab as the way to the next multiple of 8. */
+function realColumn(line, column) {
+  let at = 0;
+  for (let shown = 1; at < line.length && shown < column; at++) shown += line[at] === "\t" ? 8 - (shown - 1) % 8 : 1;
+  return at + 1;
+}
 
 let queue = Promise.resolve();
 onmessage = ({ data }) => {

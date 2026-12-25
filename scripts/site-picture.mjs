@@ -1,4 +1,5 @@
-// node scripts/site-picture.mjs: takes site/app.png, the picture of the full-page IDE on the website.
+// node scripts/site-picture.mjs: takes site/app.png, the picture of the full-page IDE on the website, and draws app/logo.png from logo.svg.
+import fs from "node:fs";
 import { chromium } from "playwright-core";
 import { serve } from "../playground/server.mjs";
 const server = await serve(0), browser = await chromium.launch({ args: "--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist --enable-gpu".split(" ") });
@@ -10,4 +11,13 @@ await p.click("#palette .fold");
 await p.click("#run");
 await p.waitForTimeout(3500);
 await p.screenshot({ path: "site/app.png" });
+const icon = await browser.newPage({ viewport: { width: 180, height: 180 } });
+await icon.setContent(`<style>body { margin: 0; padding: 14px; background: #fff } svg { display: block }</style>${fs.readFileSync("packages/ide/app/logo.svg", "utf8").replace("<svg", '<svg width="152" height="152"')}`);
+await icon.screenshot({ path: "packages/ide/app/logo.png" });
+// for the installed app: the block alone on the brand's green, small enough for round masks
+for (const size of [192, 512]) {
+  await icon.setViewportSize({ width: size, height: size });
+  await icon.setContent(`<style>body { margin: 0; height: 100vh; display: grid; place-items: center; background: #007864 }</style>${fs.readFileSync("docs/logo/jaja-plain-light.svg", "utf8").replace("<svg", `<svg width="${size * 0.66}"`)}`);
+  await icon.screenshot({ path: `packages/ide/app/icon-${size}.png` });
+}
 process.exit();

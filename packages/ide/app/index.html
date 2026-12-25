@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jaja</title>
   <meta name="description" content="Write and run Java in the browser: with blocks, stage, class diagram and debugger. Nothing to install.">
-  <link rel="icon" href="cat.png">
+  <link rel="icon" href="logo-small.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="logo.png">
+  <link rel="manifest" href="app.webmanifest">
+  <meta name="theme-color" content="#007864">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -15,9 +18,10 @@
     <h1></h1><p></p>
     <label id="name-row"><span></span><input id="name" autocomplete="off" maxlength="60"></label>
     <fieldset id="kinds"></fieldset>
+    <div id="content"></div>
     <div class="choices"><button type="button" id="cancel"></button><button value="ok" id="ok"></button></div>
   </form></dialog>
-  <input id="zip" type="file" accept=".zip,application/zip" hidden>
+  <input id="zip" type="file" accept=".zip,.sb3,application/zip" hidden>
   <div id="toast" role="status"></div>
   <script type="module" src="app.js"></script>
 </body>

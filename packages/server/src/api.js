@@ -1,0 +1,471 @@
+// What people may ask the server for. A request that is not for them gets the same answer as one for something that does not exist.
+import fs from "node:fs";
+import path from "node:path";
+import { newPseudonym } from "./pseudonyms.js";
+import { hashOf, hashPassword, isPassword, newCode, newId } from "./data.js";
+
+export class Refused extends Error {
+  /** `code`: the app has words for it. */
+  constructor(status, code) {
+    super(code);
+    this.status = status;
+  }
+}
+const no = (status, code) => { throw new Refused(status, code); };
+
+const HOUR = 36e5, AUTOMATIC = 30, SPACE = 300 * 2 ** 20;
+/** The name of a version that another device had written. The app has words for it. */
+const OTHER = "@other";
+
+// ---- what comes in is checked here
+const text = (value, longest, code = "invalid") => typeof value === "string" && value.trim() && value.length <= longest ? value.trim() : no(400, code);
+const name = value => text(typeof value === "string" ? value.replace(/\s+/g, " ").replace(/\p{C}/gu, "") : value, 60, "name");
+const folded = value => value.normalize("NFKC").toLowerCase();
+const password = value => typeof value !== "string" || value.length > 200 ? no(400, "invalid") : value.length < 8 ? no(400, "short") : value;
+const id = value => typeof value === "string" && /^[\w-]{1,80}$/.test(value) ? value : no(400, "invalid");
+const time = value => Number.isFinite(value) ? Math.min(Math.max(0, Math.round(value)), Date.now()) : Date.now();
+const isPath = p => p.length <= 300 && !p.startsWith("/") && p.split("/").every(x => x && x !== "..");
+const isMap = (o, fits) => o !== null && typeof o === "object" && !Array.isArray(o) && Object.keys(o).length <= 3000 && Object.entries(o).every(([p, v]) => isPath(p) && fits(v));
+/** A picture of the examples is an address next to the app, everything else is in the project. */
+const isAsset = a => typeof a === "string" ? !/^([a-z][\w+.-]*:|\/|\\)/i.test(a) : typeof a?.data === "string";
+const base = value => isMap(value?.files, v => typeof v === "string") && isMap(value.assets ?? {}, isAsset) ? { files: value.files, assets: value.assets ?? {} } : no(400, "invalid");
+function changes(value) {
+  if (value === null || value === undefined) return null;
+  const fits = typeof value === "object" && isMap(value.files ?? {}, v => typeof v === "string") && isMap(value.written ?? {}, v => typeof v === "string") && Array.isArray(value.removed ?? [])
+    && isMap(value.assets ?? {}, a => typeof a?.data === "string" || typeof a?.from === "string" || typeof a?.url === "string" && !/^\s*(javascript|https?:|\/\/)/i.test(a.url));
+  return fits ? value : no(400, "invalid");
+}
+function results(value) {
+  if (value === null || value === undefined) return null;
+  if (!Array.isArray(value) || value.length > 500) no(400, "invalid");
+  return JSON.stringify(value.map(r => Object.fromEntries(["suite", "test", "name", "state", "message"].map(k => [k, String(r?.[k] ?? "").slice(0, 1000)]))));
+}
+/** Who sees which file of a task: only what differs from "can be changed" is kept. */
+const roles = (value, files) => JSON.stringify(Object.fromEntries(Object.entries(value ?? {}).filter(([p, r]) => p in files && ["readonly", "hidden", "teacher"].includes(r))));
+const parse = value => JSON.parse(value ?? "null");
+const counts = value => {
+  const list = parse(value);
+  return list && { passed: list.filter(r => r.state === "passed").length, all: list.length };
+};
+
+/** The project a student gets: without the files that are only for teachers. */
+const forStudent = ({ files, assets }, r) => {
+  const mine = o => Object.fromEntries(Object.entries(o).filter(([p]) => r[p] !== "teacher"));
+  return { files: mine(files), assets: mine(assets), roles: Object.fromEntries(Object.entries(r).filter(([, x]) => x !== "teacher")) };
+};
+
+/** Slows down whoever tries passwords. A whole school may have one address, so names count, too. */
+class Attempts {
+  #failed = new Map();
+  #since = Date.now();
+  check(keys) {
+    if (Date.now() - this.#since > HOUR / 6) {
+      this.#failed.clear();
+      this.#since = Date.now();
+    }
+    for (const [key, most] of keys) if ((this.#failed.get(key) ?? 0) >= most) no(429, "wait");
+  }
+  failed(keys) { for (const [key] of keys) this.#failed.set(key, (this.#failed.get(key) ?? 0) + 1); }
+}
+
+export function createApi(data, { setupCode = null } = {}) {
+  const attempts = new Attempts(), db = data;
+  const userOf = row => ({ id: row.id, name: row.name, role: row.role, fresh: !!row.fresh });
+  const info = () => ({ name: db.setting("name", "") });
+
+  const startSession = (user, stay) => {
+    const token = newId() + newId(), ends = Date.now() + (stay ? 90 * 24 : 12) * HOUR;
+    db.run("INSERT INTO sessions VALUES (?, ?, ?)", hashOf(token), user.id, ends);
+    db.run("UPDATE users SET seen = ? WHERE id = ?", Date.now(), user.id);
+    return { answer: { user: userOf(user), server: info() }, cookie: { token, stay } };
+  };
+  const isFree = n => !db.get("SELECT 1 FROM users WHERE folded = ?", folded(n));
+  /** Hashing takes a while: check the name again afterwards. */
+  const addUser = (n, role, hash, fresh) => {
+    const user = { id: newId(), name: n, role, fresh: +fresh }, now = Date.now();
+    db.run("INSERT INTO users VALUES (?, ?, ?, ?, ?, ?, ?, ?)", user.id, n, folded(n), role, hash, +fresh, now, now);
+    return user;
+  };
+  const checkSpace = (user, packed) => { if (db.spaceOf(user.id) + (packed?.data.length ?? 0) > SPACE) no(413, "space"); };
+
+  // ---- whose is it?
+  const classOf = (user, wanted) => db.get("SELECT * FROM classes WHERE id = ? AND teacher = ?", id(wanted), user.id) ?? no(404, "missing");
+  const taskFor = (user, wanted) => {
+    const task = db.get("SELECT tasks.*, classes.teacher, classes.name AS className FROM tasks JOIN classes ON classes.id = tasks.class WHERE tasks.id = ?", id(wanted));
+    if (task && (task.teacher === user.id || task.published && db.get("SELECT 1 FROM members WHERE class = ? AND user = ?", task.class, user.id))) return task;
+    return no(404, "missing");
+  };
+  const ownTask = (user, wanted) => {
+    const task = taskFor(user, wanted);
+    return task.teacher === user.id ? task : no(404, "missing");
+  };
+  const projectOf = (user, wanted) => db.get("SELECT * FROM projects WHERE user = ? AND id = ?", user.id, id(wanted)) ?? no(404, "missing");
+  const memberOf = (row, wanted) => db.get("SELECT users.* FROM users JOIN members ON members.user = users.id WHERE members.class = ? AND users.id = ? AND users.role = 'student'", row.id, id(wanted)) ?? no(404, "missing");
+  const codeOf = value => db.get("SELECT * FROM classes WHERE code = ? AND open = 1", String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "")) ?? no(404, "code");
+
+  const fullProject = async row => {
+    const task = row.task && db.get("SELECT * FROM tasks WHERE id = ?", row.task), kept = await db.content(task ? task.base : row.base);
+    return { id: row.id, name: task ? task.title : row.name, task: row.task, time: row.time, rev: row.rev, base: task ? hashOf(task.base + task.roles) : row.base, changes: await db.content(row.changes), ...task ? forStudent(kept, parse(task.roles)) : { ...kept, roles: {} } };
+  };
+  const addVersion = (user, project, hash, versionName, at = Date.now()) => {
+    const list = db.all("SELECT * FROM versions WHERE user = ? AND project = ? ORDER BY time DESC, rowid DESC", user.id, project);
+    if (list.length && list[0].changes === hash) {
+      if (versionName) db.run("UPDATE versions SET name = ? WHERE id = ?", versionName, list[0].id);
+      return;
+    }
+    db.run("INSERT INTO versions VALUES (?, ?, ?, ?, ?, ?)", newId(), user.id, project, versionName, at, hash);
+    for (const v of list.filter(v => !v.name || v.name === OTHER).slice(AUTOMATIC - 1)) db.run("DELETE FROM versions WHERE id = ?", v.id);
+  };
+  /** Works on this task become projects of their own, without what students were not to see. */
+  const freeWorks = async tasks => {
+    const jobs = [];
+    for (const task of tasks) {
+      const { files, assets } = await db.content(task.base), r = parse(task.roles), mine = o => Object.fromEntries(Object.entries(o).filter(([p]) => r[p] !== "teacher" && r[p] !== "hidden"));
+      const packed = await db.pack({ files: mine(files), assets: mine(assets) });
+      jobs.push(() => {
+        db.keep(packed);
+        db.run("UPDATE projects SET task = NULL, base = ?, name = ?, rev = rev + 1 WHERE task = ?", packed.hash, task.title, task.id);
+      });
+    }
+    return () => { for (const job of jobs) job(); };
+  };
+  const feedback = value => {
+    if (value === null || value === undefined) return null;
+    if (!Array.isArray(value.comments ?? []) || (value.comments ?? []).length > 500) no(400, "invalid");
+    return JSON.stringify({
+      text: String(value.text ?? "").slice(0, 20000),
+      comments: (value.comments ?? []).map(c => ({ file: String(c?.file ?? "").slice(0, 300), line: Math.max(1, Math.round(Number(c?.line)) || 1), code: String(c?.code ?? "").slice(0, 300), text: String(c?.text ?? "").slice(0, 5000) })),
+    });
+  };
+
+  const anyone = {
+    "GET me": ({ user }) => ({ user: user && userOf(user), server: info(), setup: !db.get("SELECT 1 FROM users") }),
+    "POST setup": async ({ body }) => {
+      if (!setupCode || db.get("SELECT 1 FROM users")) no(404, "missing");
+      attempts.check([["setup", 20]]);
+      if (String(body.code ?? "").trim() !== setupCode) {
+        attempts.failed([["setup"]]);
+        no(403, "setup");
+      }
+      const n = name(body.name), hash = await hashPassword(password(body.password));
+      return startSession(db.all_or_nothing(() => {
+        if (db.get("SELECT 1 FROM users")) no(404, "missing");
+        db.set("name", String(body.school ?? "").trim().slice(0, 80));
+        return addUser(n, "admin", hash, false);
+      }), false);
+    },
+    "POST login": async ({ body, address }) => {
+      const n = folded(String(body.name ?? "").replace(/\s+/g, " ").trim()).slice(0, 80), keys = [[`${address} ${n}`, 10], [`name ${n}`, 60], [`address ${address}`, 200]];
+      attempts.check(keys);
+      const user = db.get("SELECT * FROM users WHERE folded = ?", n);
+      if (!await isPassword(String(body.password ?? "").slice(0, 200), user?.password)) {
+        attempts.failed(keys);
+        no(403, "login");
+      }
+      return startSession(user, !!body.stay);
+    },
+    "POST logout": ({ token }) => {
+      if (token) db.run("DELETE FROM sessions WHERE hash = ?", hashOf(token));
+      return { answer: {}, cookie: { token: "" } };
+    },
+    /** With the code of a class: a new account, or one more class for the own one. */
+    "POST join": async ({ body, user, address }) => {
+      const keys = [[`join ${address}`, 60]];
+      attempts.check(keys);
+      let row;
+      try { row = codeOf(body.code); } catch (e) {
+        attempts.failed(keys);
+        throw e;
+      }
+      const enter = person => {
+        if (db.get("SELECT count(*) AS n FROM members WHERE class = ?", row.id).n >= 300) no(400, "full");
+        db.run("INSERT OR IGNORE INTO members VALUES (?, ?)", row.id, person.id);
+      };
+      if (user) {
+        if (user.role !== "student") no(400, "teacher");
+        enter(user);
+        return { class: row.name };
+      }
+      // no name is asked for, and one that is sent is not looked at
+      const hash = await hashPassword(password(body.password));
+      return startSession(db.all_or_nothing(() => {
+        const person = addUser(newPseudonym(isFree, body.language), "student", hash, false);
+        enter(person);
+        return person;
+      }), !!body.stay);
+    },
+  };
+
+  const users = {
+    "POST password": async ({ user, body, address, token }) => {
+      const keys = [[`${address} ${folded(user.name)}`, 10]];
+      attempts.check(keys);
+      if (!await isPassword(String(body.old ?? "").slice(0, 200), user.password)) {
+        attempts.failed(keys);
+        no(403, "login");
+      }
+      const hash = await hashPassword(password(body.password));
+      if (body.password === body.old) no(400, "same");
+      db.all_or_nothing(() => {
+        db.run("UPDATE users SET password = ?, fresh = 0 WHERE id = ?", hash, user.id);
+        db.run("DELETE FROM sessions WHERE user = ? AND hash <> ?", user.id, hashOf(token));
+      });
+      return {};
+    },
+
+    // ---- own projects
+    "GET projects": ({ user }) => db.all("SELECT projects.id, coalesce(tasks.title, projects.name) AS name, projects.task, projects.time, projects.rev, projects.base, tasks.base AS taskBase, tasks.roles FROM projects LEFT JOIN tasks ON tasks.id = projects.task WHERE projects.user = ?", user.id)
+      .map(({ taskBase, roles: r, ...p }) => ({ ...p, base: p.task ? hashOf(taskBase + r) : p.base })),
+    "GET projects/:id": ({ user, id }) => fullProject(projectOf(user, id)),
+    "PUT projects/:id": async ({ user, id: wanted, body }) => {
+      id(wanted);
+      const task = body.task && !db.get("SELECT 1 FROM projects WHERE user = ? AND id = ?", user.id, wanted) ? taskFor(user, body.task) : null, n = name(body.name), at = time(body.time), packed = await db.pack(changes(body.changes)), first = body.base ? await db.pack(base(body.base)) : null;
+      const { row, isTheirs } = db.all_or_nothing(() => {
+        checkSpace(user, packed);
+        const old = db.get("SELECT * FROM projects WHERE user = ? AND id = ?", user.id, wanted), hash = db.keep(packed);
+        if (!old) {
+          if (!task && !first) no(404, "missing");
+          if (db.get("SELECT count(*) AS n FROM projects WHERE user = ?", user.id).n >= 1000) no(413, "space");
+          db.run("INSERT INTO projects VALUES (?, ?, ?, ?, ?, ?, ?, 1)", wanted, user.id, task?.id ?? null, n, task ? null : db.keep(first), hash, at);
+          return { row: { rev: 1 } };
+        }
+        // two devices: the later one wins, and what the other had written becomes a version
+        const isConflict = old.rev !== body.rev && old.changes !== hash, isTheirs = isConflict && old.time > at;
+        if (isConflict) addVersion(user, wanted, isTheirs ? hash : old.changes, OTHER, isTheirs ? at : old.time);
+        if (!isTheirs) db.run("UPDATE projects SET name = ?, changes = ?, time = ?, rev = rev + 1 WHERE user = ? AND id = ?", n, hash, at, user.id, wanted);
+        return { row: db.get("SELECT * FROM projects WHERE user = ? AND id = ?", user.id, wanted), isTheirs };
+      });
+      return { rev: row.rev, ...isTheirs ? { project: await fullProject(row) } : {} };
+    },
+    "DELETE projects/:id": ({ user, id }) => {
+      projectOf(user, id);
+      db.run("DELETE FROM projects WHERE user = ? AND id = ?", user.id, id);
+      return {};
+    },
+    "GET projects/:id/versions": ({ user, id }) => {
+      projectOf(user, id);
+      return Promise.all(db.all("SELECT id, name, time, changes FROM versions WHERE user = ? AND project = ? ORDER BY time DESC, rowid DESC", user.id, id).map(async v => ({ ...v, changes: await db.content(v.changes) })));
+    },
+    "POST projects/:id/versions": async ({ user, id, body }) => {
+      projectOf(user, id);
+      const packed = await db.pack(changes(body.changes)), n = body.name ? name(body.name) : null;
+      db.all_or_nothing(() => {
+        checkSpace(user, packed);
+        projectOf(user, id);
+        addVersion(user, id, db.keep(packed), n, time(body.time));
+      });
+      return {};
+    },
+    "DELETE versions/:id": ({ user, id }) => {
+      db.run("DELETE FROM versions WHERE user = ? AND id = ?", user.id, id);
+      return {};
+    },
+
+    // ---- for students
+    "GET classes": ({ user }) => user.role === "student"
+      ? db.all("SELECT classes.id, classes.name, users.name AS teacher FROM classes JOIN members ON members.class = classes.id JOIN users ON users.id = classes.teacher WHERE members.user = ? ORDER BY classes.created DESC", user.id).map(c => ({
+        ...c, tasks: db.all(`SELECT id, title, due, (SELECT time FROM projects WHERE task = tasks.id AND user = ?1) AS begun, (SELECT state FROM submissions WHERE task = tasks.id AND user = ?1 ORDER BY time DESC, rowid DESC LIMIT 1) AS state
+          FROM tasks WHERE class = ?2 AND published = 1 ORDER BY due IS NULL, due, created`, user.id, c.id),
+      }))
+      : db.all(`SELECT id, name, code, open, (SELECT count(*) FROM members WHERE class = classes.id) AS students, (SELECT count(*) FROM tasks WHERE class = classes.id) AS tasks,
+          (SELECT count(*) FROM submissions AS s JOIN tasks ON tasks.id = s.task WHERE tasks.class = classes.id AND s.state = 'new' AND NOT EXISTS (SELECT 1 FROM submissions AS n WHERE n.task = s.task AND n.user = s.user AND n.rowid > s.rowid)) AS waiting
+          FROM classes WHERE teacher = ? ORDER BY created DESC`, user.id),
+    "GET tasks/:id": async ({ user, id }) => {
+      const task = taskFor(user, id), isMine = task.teacher === user.id, kept = await db.content(task.base), r = parse(task.roles);
+      return { id: task.id, class: task.class, className: task.className, title: task.title, text: task.text, due: task.due, published: !!task.published, base: hashOf(task.base + task.roles), ...isMine ? { ...kept, roles: r } : forStudent(kept, r) };
+    },
+    "GET tasks/:id/submissions": ({ user, id }) => {
+      const task = taskFor(user, id);
+      return db.all("SELECT * FROM submissions WHERE task = ? AND user = ? ORDER BY time DESC, rowid DESC", task.id, user.id)
+        .map(s => ({ id: s.id, time: s.time, state: s.state, results: counts(s.checked ?? s.results), late: !!task.due && s.time > task.due, feedback: s.state === "new" ? null : parse(s.feedback) }));
+    },
+    "POST tasks/:id/submissions": async ({ user, id, body }) => {
+      const packed = await db.pack(changes(body.changes)), found = results(body.results);
+      return db.all_or_nothing(() => {
+        const task = taskFor(user, id), last = db.get("SELECT * FROM submissions WHERE task = ? AND user = ? ORDER BY time DESC, rowid DESC", task.id, user.id);
+        if (user.role !== "student") no(400, "teacher");
+        checkSpace(user, packed);
+        const hash = db.keep(packed);
+        if (last && last.changes === hash && last.base === task.base) no(409, "submitted");
+        const submission = newId();
+        db.run("INSERT INTO submissions VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 'new', NULL, NULL)", submission, task.id, user.id, Date.now(), task.base, task.roles, hash, found);
+        return { id: submission };
+      });
+    },
+  };
+
+  const teachers = {
+    "POST classes": ({ user, body }) => {
+      const row = { id: newId(), name: name(body.name) };
+      let code;
+      do code = newCode(6); while (db.get("SELECT 1 FROM classes WHERE code = ?", code));
+      db.run("INSERT INTO classes VALUES (?, ?, ?, ?, 1, ?)", row.id, row.name, user.id, code, Date.now());
+      return row;
+    },
+    "PATCH classes/:id": ({ user, id, body }) => {
+      const row = classOf(user, id);
+      db.run("UPDATE classes SET name = ?, open = ?, code = ? WHERE id = ?", body.name === undefined ? row.name : name(body.name), +(body.open ?? row.open), body.code ? newCode(6) : row.code, id);
+      return {};
+    },
+    "GET classes/:id": ({ user, id }) => {
+      const row = classOf(user, id);
+      return {
+        id, name: row.name, code: row.code, open: !!row.open,
+        students: db.all("SELECT users.id, users.name, users.seen, users.fresh FROM users JOIN members ON members.user = users.id WHERE members.class = ? ORDER BY users.folded", id).map(s => ({ ...s, fresh: !!s.fresh })),
+        tasks: db.all("SELECT id, title, due, published FROM tasks WHERE class = ? ORDER BY created", id).map(t => ({ ...t, published: !!t.published })),
+        works: db.all("SELECT projects.task, projects.user, projects.time FROM projects JOIN tasks ON tasks.id = projects.task WHERE tasks.class = ?", id),
+        submissions: db.all(`SELECT s.id, s.task, s.user, s.time, s.state, s.results, s.checked, tasks.due FROM submissions AS s JOIN tasks ON tasks.id = s.task
+          WHERE tasks.class = ? AND NOT EXISTS (SELECT 1 FROM submissions AS n WHERE n.task = s.task AND n.user = s.user AND n.rowid > s.rowid)`, id)
+          .map(({ due, results: r, checked, ...s }) => ({ ...s, late: !!due && s.time > due, results: counts(checked ?? r), isChecked: !!checked })),
+      };
+    },
+    /** `accounts`: also the students who are in no other class. */
+    "DELETE classes/:id": async ({ user, id, query }) => {
+      classOf(user, id);
+      const free = await freeWorks(db.all("SELECT * FROM tasks WHERE class = ?", id));
+      db.all_or_nothing(() => {
+        if (query.get("accounts")) db.run("DELETE FROM users WHERE role = 'student' AND id IN (SELECT user FROM members WHERE class = ?1) AND id NOT IN (SELECT user FROM members WHERE class <> ?1)", id);
+        free();
+        db.run("DELETE FROM classes WHERE id = ?", id);
+      });
+      return {};
+    },
+    /** Everything the students of a class have handed in, for the teacher's own files. */
+    "GET classes/:id/submissions": async ({ user, id }) => {
+      classOf(user, id);
+      const list = db.all("SELECT s.*, users.id AS studentId, users.name AS student, tasks.title FROM submissions AS s JOIN tasks ON tasks.id = s.task JOIN users ON users.id = s.user WHERE tasks.class = ? ORDER BY s.time", id), out = [];
+      for (const s of list) out.push({ user: s.studentId, student: s.student, task: s.title, time: s.time, state: s.state, results: counts(s.checked ?? s.results), feedback: parse(s.feedback), ...forStudent(await db.content(s.base), parse(s.roles)), changes: await db.content(s.changes) });
+      return out;
+    },
+    "POST classes/:id/students": async ({ user, id, body }) => {
+      classOf(user, id);
+      if (!Number.isInteger(body.count) || body.count < 1 || body.count > 100) no(400, "invalid");
+      const list = await Promise.all(Array.from({ length: body.count }, async () => {
+        const first = newCode(8);
+        return { password: first, hash: await hashPassword(first) };
+      }));
+      return db.all_or_nothing(() => list.map(s => {
+        const person = addUser(newPseudonym(isFree, body.language), "student", s.hash, true);
+        db.run("INSERT INTO members VALUES (?, ?)", id, person.id);
+        return { id: person.id, name: person.name, password: s.password };
+      }));
+    },
+    "POST classes/:id/students/:other/password": async ({ user, id, other }) => {
+      const person = memberOf(classOf(user, id), other), first = newCode(8);
+      const hash = await hashPassword(first);
+      db.all_or_nothing(() => {
+        db.run("UPDATE users SET password = ?, fresh = 1 WHERE id = ?", hash, person.id);
+        db.run("DELETE FROM sessions WHERE user = ?", person.id);
+      });
+      return { id: person.id, name: person.name, password: first };
+    },
+    /** Out of the class; an account without any class goes with everything in it. */
+    "DELETE classes/:id/students/:other": ({ user, id, other }) => {
+      const person = memberOf(classOf(user, id), other);
+      db.all_or_nothing(() => {
+        db.run("DELETE FROM members WHERE class = ? AND user = ?", id, person.id);
+        if (!db.get("SELECT 1 FROM members WHERE user = ?", person.id)) db.run("DELETE FROM users WHERE id = ?", person.id);
+      });
+      return {};
+    },
+    "POST classes/:id/tasks": ctx => saveTask(ctx, null),
+    "PUT tasks/:id": ctx => saveTask(ctx, ownTask(ctx.user, ctx.id)),
+    "DELETE tasks/:id": async ({ user, id }) => {
+      const free = await freeWorks([ownTask(user, id)]);
+      db.all_or_nothing(() => {
+        free();
+        db.run("DELETE FROM tasks WHERE id = ?", id);
+      });
+      return {};
+    },
+    "GET submissions/:id": async ({ user, id: wanted }) => {
+      const s = db.get("SELECT s.*, users.name AS student, tasks.title, tasks.due, tasks.class FROM submissions AS s JOIN users ON users.id = s.user JOIN tasks ON tasks.id = s.task JOIN classes ON classes.id = tasks.class WHERE s.id = ? AND classes.teacher = ?", id(wanted), user.id) ?? no(404, "missing");
+      return { id: s.id, task: s.task, class: s.class, title: s.title, user: s.user, student: s.student, time: s.time, late: !!s.due && s.time > s.due, state: s.state, results: parse(s.results), checked: parse(s.checked), feedback: parse(s.feedback), ...await db.content(s.base), roles: parse(s.roles), changes: await db.content(s.changes) };
+    },
+    "PATCH submissions/:id": ({ user, id: wanted, body }) => {
+      const s = db.get("SELECT s.* FROM submissions AS s JOIN tasks ON tasks.id = s.task JOIN classes ON classes.id = tasks.class WHERE s.id = ? AND classes.teacher = ?", id(wanted), user.id) ?? no(404, "missing");
+      if (body.state !== undefined && !["new", "returned", "accepted"].includes(body.state)) no(400, "invalid");
+      db.run("UPDATE submissions SET state = ?, feedback = ?, checked = ?, answered = ? WHERE id = ?", body.state ?? s.state, body.feedback === undefined ? s.feedback : feedback(body.feedback), body.checked === undefined ? s.checked : results(body.checked), body.state ? Date.now() : s.answered, s.id);
+      return {};
+    },
+  };
+  async function saveTask({ user, id, body }, old) {
+    const row = old ? null : classOf(user, id), project = base(body), packed = await db.pack(project);
+    const values = [text(body.title, 100, "name"), String(body.text ?? "").slice(0, 100000), Number.isFinite(body.due) ? Math.round(body.due) : null, +!!body.published, packed.hash, roles(body.roles, { ...project.files, ...project.assets })];
+    return db.all_or_nothing(() => {
+      checkSpace(user, packed);
+      db.keep(packed);
+      if (old) {
+        db.run("UPDATE tasks SET title = ?, text = ?, due = ?, published = ?, base = ?, roles = ? WHERE id = ?", ...values, old.id);
+        return { id: old.id };
+      }
+      const task = newId();
+      db.run("INSERT INTO tasks (title, text, due, published, base, roles, id, class, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", ...values, task, row.id, Date.now());
+      return { id: task };
+    });
+  }
+
+  const teacherOf = wanted => db.get("SELECT * FROM users WHERE id = ? AND role <> 'student'", id(wanted)) ?? no(404, "missing");
+  const admins = {
+    "GET admin": () => ({
+      name: db.setting("name", ""), months: db.setting("months", 0),
+      teachers: db.all("SELECT id, name, role, seen, fresh, (SELECT count(*) FROM classes WHERE teacher = users.id) AS classes FROM users WHERE role <> 'student' ORDER BY folded").map(t => ({ ...t, fresh: !!t.fresh })),
+      students: db.get("SELECT count(*) AS n FROM users WHERE role = 'student'").n, size: fs.statSync(path.join(db.folder, "jaja.sqlite")).size,
+    }),
+    "PATCH admin": ({ body }) => {
+      if (body.name !== undefined) db.set("name", String(body.name).trim().slice(0, 80));
+      if (body.months !== undefined) db.set("months", [0, 6, 12, 24, 36].includes(body.months) ? body.months : no(400, "invalid"));
+      return {};
+    },
+    "POST admin/teachers": async ({ body }) => {
+      const n = name(body.name), first = newCode(10), hash = await hashPassword(first);
+      if (!isFree(n)) no(409, "taken");
+      addUser(n, "teacher", hash, true);
+      return { name: n, password: first };
+    },
+    "POST admin/teachers/:id/password": async ({ id }) => {
+      const person = teacherOf(id), first = newCode(10), hash = await hashPassword(first);
+      db.all_or_nothing(() => {
+        db.run("UPDATE users SET password = ?, fresh = 1 WHERE id = ?", hash, person.id);
+        db.run("DELETE FROM sessions WHERE user = ?", person.id);
+      });
+      return { name: person.name, password: first };
+    },
+    "DELETE admin/teachers/:id": ({ user, id }) => {
+      const person = teacherOf(id);
+      if (person.id === user.id) no(400, "yourself");
+      if (db.get("SELECT 1 FROM classes WHERE teacher = ?", person.id)) no(409, "classes");
+      db.run("DELETE FROM users WHERE id = ?", person.id);
+      return {};
+    },
+    "GET admin/backup": () => {
+      const file = path.join(db.folder, `download-${newId()}.sqlite`);
+      db.backup(file);
+      return { file, name: `jaja-${new Date().toISOString().slice(0, 10)}.sqlite` };
+    },
+  };
+
+  const routes = [[anyone, []], [users, ["student", "teacher", "admin"]], [teachers, ["teacher", "admin"]], [admins, ["admin"]]].flatMap(([list, allowed]) => Object.entries(list).map(([key, job]) => {
+    const [method, address] = key.split(" "), names = [...address.matchAll(/:(\w+)/g)].map(m => m[1]);
+    return { method, pattern: new RegExp(`^${address.replace(/:\w+/g, "([^/]+)")}$`), names, job, allowed };
+  }));
+
+  /** Answers `{ answer, cookie }` or `{ file, name }`. */
+  return async function api({ method, address, query, body, token, from }) {
+    const user = token ? db.get("SELECT users.* FROM sessions JOIN users ON users.id = sessions.user WHERE sessions.hash = ? AND sessions.ends > ?", hashOf(token), Date.now()) ?? null : null;
+    for (const { method: m, pattern, names, job, allowed } of routes) {
+      const found = m === method && pattern.exec(address);
+      if (!found) continue;
+      if (allowed.length) {
+        if (!user) no(401, "session");
+        if (!allowed.includes(user.role)) no(404, "missing");
+        // the first password was on paper: nothing works before there is a new one
+        if (user.fresh && address !== "password") no(403, "fresh");
+        if (Date.now() - user.seen > HOUR) db.run("UPDATE users SET seen = ? WHERE id = ?", Date.now(), user.id);
+      }
+      const answer = await job({ user, token, query, body: body ?? {}, address: from, ...Object.fromEntries(names.map((n, i) => [n, found[i + 1]])) });
+      return answer?.cookie || answer?.file ? answer : { answer };
+    }
+    return no(404, "missing");
+  };
+}

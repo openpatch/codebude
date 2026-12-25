@@ -109,7 +109,7 @@ final class ClassModel {
     return tree == null ? "var" : tree.toString().replaceAll("\\b(?:[a-z_]\\w*\\.)+(?=[A-Z])", "").replaceAll("@\\w+(?:\\([^)]*\\))? ?", "");
   }
 
-  private static String text(String s) {
+  static String text(String s) {
     var r = new StringBuilder("\"");
     for (int i = 0; i < s.length(); i++) {
       char c = s.charAt(i);
