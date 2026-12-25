@@ -20,5 +20,9 @@
   {"id": "sql-weather", "libraries": ["sql"], "name": {"en": "Weather data", "de": "Wetterdaten"}, "about": {"en": "A CSV file becomes a table", "de": "Eine CSV-Datei wird zur Tabelle"}},
   {"id": "typst-empty", "isEmpty": true, "libraries": ["typst"], "name": {"en": "Empty document", "de": "Leeres Dokument"}, "about": {"en": "A page to begin with", "de": "Eine Seite zum Anfangen"}},
   {"id": "typst-report", "libraries": ["typst"], "name": {"en": "Report", "de": "Protokoll"}, "about": {"en": "Contents, picture, table, formula", "de": "Inhaltsverzeichnis, Bild, Tabelle, Formel"}},
-  {"id": "typst-worksheet", "libraries": ["typst"], "name": {"en": "Worksheet", "de": "Arbeitsblatt"}, "about": {"en": "Tasks with a template of its own", "de": "Aufgaben mit einer eigenen Vorlage"}}
+  {"id": "typst-worksheet", "libraries": ["typst"], "name": {"en": "Worksheet", "de": "Arbeitsblatt"}, "about": {"en": "Tasks with a template of its own", "de": "Aufgaben mit einer eigenen Vorlage"}},
+  {"id": "ev3-empty", "isEmpty": true, "libraries": ["ev3"], "name": {"en": "Empty robot", "de": "Leerer Roboter"}, "about": {"en": "A start block and five connections", "de": "Ein Startblock und die Anschlüsse"}},
+  {"id": "ev3-table", "libraries": ["ev3"], "name": {"en": "To the edge of the table", "de": "Bis zur Tischkante"}, "about": {"en": "Stop at a box, then stand straight at the edge", "de": "Vor einer Kiste halten, dann gerade an die Kante"}},
+  {"id": "ev3-line", "libraries": ["ev3"], "name": {"en": "Follow the line", "de": "Linie folgen"}, "about": {"en": "One colour sensor and a little arithmetic", "de": "Ein Farbsensor und etwas Rechnen"}},
+  {"id": "ev3-maze", "libraries": ["ev3"], "name": {"en": "Out of the maze", "de": "Aus dem Labyrinth"}, "about": {"en": "Distance, angle and blocks of your own", "de": "Abstand, Winkel und eigene Blöcke"}}
 ]

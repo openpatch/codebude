@@ -11,8 +11,19 @@
   <tr><td><b>Website</b></td><td>HTML, CSS and JavaScript with several pages, pictures and modules. After <b>Run</b> the page follows what you type. It is shown in a small browser with back, forward, reload, an address to type and a list of all pages; the tab has the page's <code>&lt;title&gt;</code>. The console works like that of a browser: every message leads to its line, objects can be opened, <code>console.table</code> draws a table, and errors are explained. You can type JavaScript there, with completion; the arrow keys bring back earlier lines.</td></tr>
   <tr><td><b>SQL</b></td><td>SQLite. <code>setup.sql</code> makes the tables and runs first, each time; the other files hold queries, and <b>Run</b> shows the result of the open one. A comment above a statement becomes its heading, mistakes are explained where they happen, and <b>Copy</b> takes a table into a spreadsheet. In the console you can try more SQL with the same database, with completion. A CSV file becomes a table with its name, and a <code>.db</code> file can be uploaded. <b>Tables</b> draws the tables and their foreign keys. <b>File → Export the database</b> saves it.</td></tr>
   <tr><td><b>Typst</b></td><td><a href="https://typst.app/docs/">Typst</a> documents with formulas, tables, pictures and sources. After <b>Run</b> the pages follow what you type. <b>File → Export as PDF</b> saves the document. Packages (<code>@preview/…</code>) are fetched from typst.app, so they need a connection.</td></tr>
+  <tr><td><b>EV3 robot</b></td><td>blocks for LEGO MINDSTORMS EV3, with a simulated robot. See <a href="#ev3">Robots</a>.</td></tr>
 </table>
+<h2 id="ev3">Robots</h2>
+<p>Above the blocks are the eight connections of the EV3 with what they measure at this moment. Click on one to say what is connected there. <b>Run</b> lets the simulated robot drive. You can drag it and the box, turn it at the small circle, and choose another place, for example a line or a maze, at <b>Simulation</b>. <b>Robot …</b> in the same menu asks for the wheels, so that centimetres and degrees fit your robot. The blocks that run have a yellow border; a right click on a block adds a note.</p>
+<p>A real EV3 keeps LEGO's own firmware. There are three ways for a program to get there, in the menu <b>EV3</b>:</p>
+<ul>
+  <li><b>Connect by USB</b> (Edge and Chrome on a computer): the connections then show what the real sensors measure, and <b>On the robot</b> sends and starts the program.</li>
+  <li><b>Connect by Bluetooth</b> (Edge and Chrome on a computer): the same without a cable. Pair the EV3 with the computer first.</li>
+  <li><b>Save for the EV3's drive</b>, in every browser: with firmware 1.10E or newer the EV3 appears as a USB drive. Copy the file there.</li>
+</ul>
+<p>This part is new: the programs were compared with LEGO's own interpreter, but the connection has not been tried with a real EV3 yet. Please <a href="https://github.com/openpatch/codebude/issues">tell us</a> how it goes. LEGO, MINDSTORMS and EV3 are trademarks of the LEGO Group, which does not sponsor or endorse Codebude.</p>
 <h2>Projects</h2>
+<p>The button with the folder, left of the tabs, hides the files and shows them again; so does <b>View → Files</b>.</p>
 <p>The start page lists your projects and some examples. Everything you change is saved in this browser at once; there is no save button. Clearing the browser's data deletes the projects, so keep a copy of what matters:</p>
 <ul>
   <li><b>File → Save in a folder</b> (Edge and Chrome) also keeps the project in a folder of your computer, for example one in your school's cloud. Changes you make there with another program come into Codebude, and the other way round. After a restart, the browser may ask again whether it may use the folder. <b>File → Open folder</b> opens a project that is already there.</li>

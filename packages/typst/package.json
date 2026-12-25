@@ -1,5 +1,5 @@
 {
-  "name": "@openpatch/codebude-typst",
+  "name": "@code-bude/typst",
   "version": "0.1.0",
   "private": true,
   "description": "Typst for the IDE of Codebude: documents that follow what is typed, and their PDF",

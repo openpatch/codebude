@@ -64,8 +64,8 @@ ide.addEventListener("codebude-tests", e =&gt; {
 });</code></pre>
 <p>There are also <code>test()</code>, <code>stop()</code>, <code>pause()</code>, <code>resume(step)</code>, <code>files</code>, <code>setFile(path, text)</code>, <code>showFile(path, line)</code>, <code>setBreakpoints(lines)</code>, <code>state</code>, <code>command(name)</code>, and the events <code>codebude-ready</code>, <code>codebude-change</code>, <code>codebude-run</code>, <code>codebude-end</code>. On a full page, <code>view</code>, <code>arrangement</code> and <code>panel</code> choose what is visible. All of it is described in <a href="https://github.com/openpatch/codebude/blob/main/packages/ide/src/index.d.ts">index.d.ts</a>.</p>
 
-<h3 id="types">Python, websites, SQL and Typst</h3>
-<p>The attribute <code>libraries</code> also says what kind of project it is: <code>python</code>, <code>web</code>, <code>sql</code> or <code>typst</code>. Anything else is Java. What such a project needs is loaded only then.</p>
+<h3 id="types">Python, websites, SQL, Typst and robots</h3>
+<p>The attribute <code>libraries</code> also says what kind of project it is: <code>python</code>, <code>web</code>, <code>sql</code>, <code>typst</code> or <code>ev3</code>. Anything else is Java. What such a project needs is loaded only then.</p>
 <codebude-ide lang="en" theme="auto" libraries="python" name="spiral" style="height: 460px">
   <script type="text/plain" data-file="main.py">
     import turtle

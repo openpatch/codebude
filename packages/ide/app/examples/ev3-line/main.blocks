@@ -1,0 +1,209 @@
+{
+ "version": 1,
+ "ports": {
+  "3": {
+   "type": "color"
+  },
+  "B": {
+   "type": "large"
+  },
+  "C": {
+   "type": "large"
+  }
+ },
+ "drive": [
+  "B",
+  "C"
+ ],
+ "wheel": 5.6,
+ "track": 12,
+ "world": "line",
+ "blocks": {
+  "blocks": {
+   "languageVersion": 0,
+   "blocks": [
+    {
+     "type": "ev3_start",
+     "id": "start26",
+     "next": {
+      "block": {
+       "type": "ev3_drive_speed",
+       "id": "drive_speed27",
+       "inputs": {
+        "SPEED": {
+         "shadow": {
+          "type": "ev3_number",
+          "id": "n27SPEED",
+          "fields": {
+           "NUM": 25
+          }
+         }
+        }
+       },
+       "next": {
+        "block": {
+         "type": "ev3_forever",
+         "id": "forever36",
+         "inputs": {
+          "DO": {
+           "block": {
+            "type": "ev3_set",
+            "id": "set30",
+            "fields": {
+             "VAR": {
+              "id": "error"
+             }
+            },
+            "inputs": {
+             "VALUE": {
+              "shadow": {
+               "type": "ev3_number",
+               "id": "n30VALUE",
+               "fields": {
+                "NUM": 0
+               }
+              },
+              "block": {
+               "type": "ev3_add",
+               "id": "add29",
+               "fields": {
+                "OP": "SUB"
+               },
+               "inputs": {
+                "A": {
+                 "shadow": {
+                  "type": "ev3_number",
+                  "id": "n29A",
+                  "fields": {
+                   "NUM": 0
+                  }
+                 },
+                 "block": {
+                  "type": "ev3_reflect",
+                  "id": "reflect28",
+                  "fields": {
+                   "PORT": "3"
+                  }
+                 }
+                },
+                "B": {
+                 "shadow": {
+                  "type": "ev3_number",
+                  "id": "n29B",
+                  "fields": {
+                   "NUM": 45
+                  }
+                 }
+                }
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "ev3_steer",
+              "id": "steer33",
+              "inputs": {
+               "STEER": {
+                "shadow": {
+                 "type": "ev3_number",
+                 "id": "n33STEER",
+                 "fields": {
+                  "NUM": 0
+                 }
+                },
+                "block": {
+                 "type": "ev3_add",
+                 "id": "add32",
+                 "fields": {
+                  "OP": "MUL"
+                 },
+                 "inputs": {
+                  "A": {
+                   "shadow": {
+                    "type": "ev3_number",
+                    "id": "n32A",
+                    "fields": {
+                     "NUM": 0
+                    }
+                   },
+                   "block": {
+                    "type": "ev3_get",
+                    "id": "get31",
+                    "fields": {
+                     "VAR": {
+                      "id": "error"
+                     }
+                    }
+                   }
+                  },
+                  "B": {
+                   "shadow": {
+                    "type": "ev3_number",
+                    "id": "n32B",
+                    "fields": {
+                     "NUM": 0.9
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "next": {
+               "block": {
+                "type": "ev3_show",
+                "id": "show35",
+                "fields": {
+                 "LINE": "1"
+                },
+                "inputs": {
+                 "VALUE": {
+                  "shadow": {
+                   "type": "ev3_number",
+                   "id": "n35VALUE",
+                   "fields": {
+                    "NUM": 0
+                   }
+                  },
+                  "block": {
+                   "type": "ev3_reflect",
+                   "id": "reflect34",
+                   "fields": {
+                    "PORT": "3"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "icons": {
+          "comment": {
+           "text": "The sensor follows the edge of the line: half white, half black is 45 %.",
+           "pinned": true,
+           "height": 90,
+           "width": 210
+          }
+         }
+        }
+       }
+      }
+     },
+     "x": 40,
+     "y": 40
+    }
+   ]
+  },
+  "variables": [
+   {
+    "name": "error",
+    "id": "error"
+   }
+  ]
+ }
+}

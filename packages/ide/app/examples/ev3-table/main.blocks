@@ -1,0 +1,407 @@
+{
+ "version": 1,
+ "ports": {
+  "2": {
+   "type": "color",
+   "place": "left"
+  },
+  "3": {
+   "type": "color",
+   "place": "right"
+  },
+  "4": {
+   "type": "ultrasonic"
+  },
+  "B": {
+   "type": "large"
+  },
+  "C": {
+   "type": "large"
+  }
+ },
+ "drive": [
+  "B",
+  "C"
+ ],
+ "wheel": 5.6,
+ "track": 12,
+ "world": "table",
+ "blocks": {
+  "blocks": {
+   "languageVersion": 0,
+   "blocks": [
+    {
+     "type": "ev3_start",
+     "id": "start2",
+     "next": {
+      "block": {
+       "type": "ev3_drive_motors",
+       "id": "drive_motors3",
+       "fields": {
+        "LEFT": "B",
+        "RIGHT": "C"
+       },
+       "next": {
+        "block": {
+         "type": "ev3_steer_speed",
+         "id": "steer_speed4",
+         "inputs": {
+          "STEER": {
+           "shadow": {
+            "type": "ev3_number",
+            "id": "n4STEER",
+            "fields": {
+             "NUM": 0
+            }
+           }
+          },
+          "SPEED": {
+           "shadow": {
+            "type": "ev3_number",
+            "id": "n4SPEED",
+            "fields": {
+             "NUM": 30
+            }
+           }
+          }
+         },
+         "icons": {
+          "comment": {
+           "text": "Drive until something is in the way.",
+           "pinned": true,
+           "height": 90,
+           "width": 210
+          }
+         },
+         "next": {
+          "block": {
+           "type": "ev3_wait_until",
+           "id": "wait_until6",
+           "inputs": {
+            "IF": {
+             "block": {
+              "type": "ev3_is_distance",
+              "id": "is_distance5",
+              "fields": {
+               "PORT": "4",
+               "OP": "LT",
+               "UNIT": "cm"
+              },
+              "inputs": {
+               "VALUE": {
+                "shadow": {
+                 "type": "ev3_number",
+                 "id": "n5VALUE",
+                 "fields": {
+                  "NUM": 5
+                 }
+                }
+               }
+              }
+             }
+            }
+           },
+           "next": {
+            "block": {
+             "type": "ev3_drive_stop",
+             "id": "drive_stop7",
+             "next": {
+              "block": {
+               "type": "ev3_wait",
+               "id": "wait8",
+               "inputs": {
+                "TIME": {
+                 "shadow": {
+                  "type": "ev3_number",
+                  "id": "n8TIME",
+                  "fields": {
+                   "NUM": 3
+                  }
+                 }
+                }
+               },
+               "icons": {
+                "comment": {
+                 "text": "Take the box away now: drag it to the side.",
+                 "pinned": true,
+                 "height": 90,
+                 "width": 210
+                }
+               },
+               "next": {
+                "block": {
+                 "type": "ev3_steer_speed",
+                 "id": "steer_speed9",
+                 "inputs": {
+                  "STEER": {
+                   "shadow": {
+                    "type": "ev3_number",
+                    "id": "n9STEER",
+                    "fields": {
+                     "NUM": 0
+                    }
+                   }
+                  },
+                  "SPEED": {
+                   "shadow": {
+                    "type": "ev3_number",
+                    "id": "n9SPEED",
+                    "fields": {
+                     "NUM": 20
+                    }
+                   }
+                  }
+                 },
+                 "next": {
+                  "block": {
+                   "type": "ev3_wait_until",
+                   "id": "wait_until13",
+                   "inputs": {
+                    "IF": {
+                     "block": {
+                      "type": "ev3_or",
+                      "id": "or12",
+                      "inputs": {
+                       "A": {
+                        "block": {
+                         "type": "ev3_is_reflect",
+                         "id": "is_reflect10",
+                         "fields": {
+                          "PORT": "2",
+                          "OP": "LT"
+                         },
+                         "inputs": {
+                          "VALUE": {
+                           "shadow": {
+                            "type": "ev3_number",
+                            "id": "n10VALUE",
+                            "fields": {
+                             "NUM": 20
+                            }
+                           }
+                          }
+                         }
+                        }
+                       },
+                       "B": {
+                        "block": {
+                         "type": "ev3_is_reflect",
+                         "id": "is_reflect11",
+                         "fields": {
+                          "PORT": "3",
+                          "OP": "LT"
+                         },
+                         "inputs": {
+                          "VALUE": {
+                           "shadow": {
+                            "type": "ev3_number",
+                            "id": "n11VALUE",
+                            "fields": {
+                             "NUM": 20
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   },
+                   "icons": {
+                    "comment": {
+                     "text": "One of the two sensors sees the edge of the table.",
+                     "pinned": true,
+                     "height": 90,
+                     "width": 210
+                    }
+                   },
+                   "next": {
+                    "block": {
+                     "type": "ev3_drive_stop",
+                     "id": "drive_stop14",
+                     "next": {
+                      "block": {
+                       "type": "ev3_if_else",
+                       "id": "if_else24",
+                       "inputs": {
+                        "IF": {
+                         "block": {
+                          "type": "ev3_is_reflect",
+                          "id": "is_reflect15",
+                          "fields": {
+                           "PORT": "2",
+                           "OP": "LT"
+                          },
+                          "inputs": {
+                           "VALUE": {
+                            "shadow": {
+                             "type": "ev3_number",
+                             "id": "n15VALUE",
+                             "fields": {
+                              "NUM": 20
+                             }
+                            }
+                           }
+                          }
+                         }
+                        },
+                        "DO": {
+                         "block": {
+                          "type": "ev3_motor_start_speed",
+                          "id": "motor_start_speed16",
+                          "fields": {
+                           "PORT": "C"
+                          },
+                          "inputs": {
+                           "SPEED": {
+                            "shadow": {
+                             "type": "ev3_number",
+                             "id": "n16SPEED",
+                             "fields": {
+                              "NUM": 10
+                             }
+                            }
+                           }
+                          },
+                          "next": {
+                           "block": {
+                            "type": "ev3_wait_until",
+                            "id": "wait_until18",
+                            "inputs": {
+                             "IF": {
+                              "block": {
+                               "type": "ev3_is_reflect",
+                               "id": "is_reflect17",
+                               "fields": {
+                                "PORT": "3",
+                                "OP": "LT"
+                               },
+                               "inputs": {
+                                "VALUE": {
+                                 "shadow": {
+                                  "type": "ev3_number",
+                                  "id": "n17VALUE",
+                                  "fields": {
+                                   "NUM": 20
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            },
+                            "next": {
+                             "block": {
+                              "type": "ev3_motor_stop",
+                              "id": "motor_stop19",
+                              "fields": {
+                               "PORT": "C"
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        },
+                        "ELSE": {
+                         "block": {
+                          "type": "ev3_motor_start_speed",
+                          "id": "motor_start_speed20",
+                          "fields": {
+                           "PORT": "B"
+                          },
+                          "inputs": {
+                           "SPEED": {
+                            "shadow": {
+                             "type": "ev3_number",
+                             "id": "n20SPEED",
+                             "fields": {
+                              "NUM": 10
+                             }
+                            }
+                           }
+                          },
+                          "next": {
+                           "block": {
+                            "type": "ev3_wait_until",
+                            "id": "wait_until22",
+                            "inputs": {
+                             "IF": {
+                              "block": {
+                               "type": "ev3_is_reflect",
+                               "id": "is_reflect21",
+                               "fields": {
+                                "PORT": "2",
+                                "OP": "LT"
+                               },
+                               "inputs": {
+                                "VALUE": {
+                                 "shadow": {
+                                  "type": "ev3_number",
+                                  "id": "n21VALUE",
+                                  "fields": {
+                                   "NUM": 20
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            },
+                            "next": {
+                             "block": {
+                              "type": "ev3_motor_stop",
+                              "id": "motor_stop23",
+                              "fields": {
+                               "PORT": "B"
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       },
+                       "icons": {
+                        "comment": {
+                         "text": "Now the robot stands straight at the edge.",
+                         "pinned": true,
+                         "height": 90,
+                         "width": 210
+                        }
+                       },
+                       "next": {
+                        "block": {
+                         "type": "ev3_stop",
+                         "id": "stop25",
+                         "fields": {
+                          "WHAT": "all"
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "x": 40,
+     "y": 40
+    }
+   ]
+  }
+ }
+}

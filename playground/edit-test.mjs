@@ -32,6 +32,7 @@ const create = async (command, name) => {
   await p.fill("codebude-ide dialog[open] input:visible", name);
   await p.click("codebude-ide #ok");
   await p.waitForSelector("#preview .tool");
+  await p.waitForFunction(n => Object.keys({ ...document.querySelector("codebude-ide").files, ...document.querySelector("codebude-ide").assets }).some(f => f.endsWith(n)), name, { timeout: 3000 }).catch(() => { });
 };
 const flush = () => ide("i => i.tool.flush()");
 /** The window's position of a point of the content. */

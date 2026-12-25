@@ -1,0 +1,18 @@
+{
+  "name": "@code-bude/ev3",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Robots for the IDE of Codebude: blocks become programs for LEGO's original EV3 firmware, with a simulated robot and transfer from the browser",
+  "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js",
+    "./blocks": "./dist/blocks.js",
+    "./project": "./dist/project.js",
+    "./compiler": "./dist/compiler.js",
+    "./worlds": "./dist/worlds.js"
+  },
+  "files": [
+    "dist"
+  ]
+}

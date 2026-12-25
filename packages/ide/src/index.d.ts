@@ -1,5 +1,5 @@
-import type { Message } from "@openpatch/jaja";
-import type { Files, Library, Session, Step } from "@openpatch/jaja";
+import type { Message } from "@code-bude/jaja";
+import type { Files, Library, Session, Step } from "@code-bude/jaja";
 
 export type Assets = Record<string, string | URL | Uint8Array>;
 
@@ -62,9 +62,9 @@ export interface Project {
 }
 
 /**
- * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit"; or the type of a project that is not Java: "python", "web", "sql", "typst"), `storage-key`, `lang` ("de", "en"),
+ * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit"; or the type of a project that is not Java: "python", "web", "sql", "typst", "ev3"), `storage-key`, `lang` ("de", "en"),
  * `theme` ("light", "dark", "auto"), `readonly`, `layout` ("page": for an app that fills the window; "player": only Run and what the program shows, with something for `slot="poster"` before the first start), `name` (of an exported project, and the title of the full page).
- * Events: `codebude-ready`, `codebude-change`, `codebude-run`, `codebude-tests` ({ passed, failed, tests: TestResult[] }), `codebude-end` ({ state }).
+ * Events: `codebude-ready`, `codebude-change`, `codebude-run`, `codebude-tests` ({ passed, failed, tests: TestResult[] }), `codebude-end` ({ state }), `codebude-files` ({ shown }: the user hid or showed the files).
  */
 export class CodebudeIde extends HTMLElement {
   /** Opens a project, with the changes that were kept. */
@@ -90,6 +90,8 @@ export class CodebudeIde extends HTMLElement {
   showReference(search?: string): void;
   /** Full page only: the code, the pictures beside it, or both. */
   arrangement: "code" | "both" | "visual";
+  /** Full page only: whether the files are shown beside the editor. */
+  showFiles: boolean;
   /** Full page only: the panel below, or null if it is folded. */
   panel: "problems" | "console" | "debugger" | null;
   /** Does what the button or menu entry of this name does; may ask the user. */
@@ -116,7 +118,7 @@ export class CodebudeIde extends HTMLElement {
 }
 
 /** The type of a project that is not Java is kept in `libraries`. */
-export type ProjectType = "java" | "python" | "web" | "sql" | "typst";
+export type ProjectType = "java" | "python" | "web" | "sql" | "typst" | "ev3";
 export function typeOfProject(libraries?: string[] | null): ProjectType;
 /** Whether there are unit tests: JUnit, or Python's `test_….py`. */
 export function hasTests(files: Files, libraries?: string[] | null): boolean;

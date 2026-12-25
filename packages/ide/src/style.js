@@ -255,7 +255,7 @@ td input { width: 100%; background: var(--background); border: 1px solid var(--l
 #stage canvas:focus { outline: 2px solid var(--accent); }
 #stage .soft { text-align: center; }
 /* a web project: the page fills its place */
-#stage:has(.web, .sql, .typst) { padding: 0; }
+#stage:has(.web, .sql, .typst, .robot) { padding: 0; }
 .web { display: flex; flex-direction: column; width: 100%; height: 420px; overflow: hidden; }
 .web .view { position: relative; flex: 1; min-height: 0; background: #fff; }
 .browser { flex: none; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -480,7 +480,7 @@ dialog button.main { background: var(--accent); border-color: var(--accent); col
 @container views (max-width: 610px) { #visual #frames { display: none; } }
 @container views (max-width: 440px) { #views button { padding-inline: 8px; font-size: 13px; } }
 #visual #stage { flex: 1; min-height: 0; overflow: auto; border: 0; padding: 12px; background: var(--canvas); display: flex; flex-direction: column; }
-#visual #stage:has(.web, .sql, .typst) { padding: 0; }
+#visual #stage:has(.web, .sql, .typst, .robot) { padding: 0; }
 #visual #stage canvas { margin: auto auto 0; }
 #visual #stage .soft { margin-bottom: auto; }
 #stage .empty { margin: auto; max-width: 26em; text-align: center; color: var(--soft); }

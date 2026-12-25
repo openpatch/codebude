@@ -1,4 +1,4 @@
-import { Jaja, findMains } from "@openpatch/jaja";
+import { Jaja, findMains } from "@code-bude/jaja";
 import { Diagram } from "./diagram.js";
 import { classDiagram, objectDiagram } from "./diagram-content.js";
 import { card, describe, plainCard, javaCompletion } from "./complete.js";
@@ -24,9 +24,9 @@ import { closeMenu, onContext, openMenu } from "./menu.js";
 
 /** Libraries by the names the attribute `libraries` uses; loaded when an IDE asks for them. */
 const libraries = new Map([
-  ["scratch", () => import("@openpatch/jaja-scratch")],
-  ["nrw", () => import("@openpatch/jaja-nrw")],
-  ["junit", () => import("@openpatch/jaja-junit")],
+  ["scratch", () => import("@code-bude/jaja-scratch")],
+  ["nrw", () => import("@code-bude/jaja-nrw")],
+  ["junit", () => import("@code-bude/jaja-junit")],
 ]);
 
 /** Makes another library available. `load` returns the library, or a module that exports it as default. */
@@ -76,6 +76,15 @@ const loadTools = () => tools ??= import("./editors.js").catch(e => {
   tools = null; // the next file tries again
   throw e;
 });
+
+let blocks = null;
+/** Loads the editor for blocks. */
+const loadBlocks = () => blocks ??= import("./edit-blocks.js").catch(e => {
+  blocks = null;
+  throw e;
+});
+/** Files that are blocks have no other look, in no layout. */
+const isBlocks = path => kindOf(path) === "robot";
 
 /** Files with a preview and a text to edit. */
 const hasBoth = path => ["markdown", "map", "palette", "shader"].includes(kindOf(path));
@@ -214,6 +223,7 @@ export class CodebudeIde extends HTMLElement {
       if (this.#loading !== key) return;
       this.#jaja = jaja;
       this.#status(this.#text.ready);
+      if (jaja.idle && !this.#session && !this.#busy) this.#emptyStage();
       this.#check();
       if (this.#isPage) {
         this.#blocks = await jaja.blocks().catch(() => []);
@@ -361,13 +371,16 @@ export class CodebudeIde extends HTMLElement {
     if (path in this.files && !this.#isPreviewed(path)) {
       this.#editor.show(path);
       if (line) this.#editor.reveal(line, column, true);
-    } else this.#preview(path);
+    } else {
+      const shown = this.#preview(path);
+      if (line && isBlocks(path)) shown.then(() => { if (path === this.#current) this.tool?.reveal?.(line); });
+    }
     this.#sides();
     this.#files();
   }
 
   /** Whether a file is shown as it looks, not as text. */
-  #isPreviewed(path) { return !(path in this.files) || hasBoth(path) && !this.#sourceOf.has(path); }
+  #isPreviewed(path) { return !(path in this.files) || isBlocks(path) || hasBoth(path) && !this.#sourceOf.has(path); }
 
   // ---- reading files
 
@@ -416,7 +429,7 @@ export class CodebudeIde extends HTMLElement {
       return;
     }
     let problem = null;
-    if (this.#isEditable(path) && hasTool(path)) {
+    if (isBlocks(path) || this.#isEditable(path) && hasTool(path)) {
       try {
         const tool = await this.#tool(path);
         if (mine !== this.#previewing) return;
@@ -488,6 +501,7 @@ export class CodebudeIde extends HTMLElement {
 
   /** The editor for a file. It stays, with what can be undone, as long as the file is open and nobody else changes it. */
   async #tool(path) {
+    if (isBlocks(path)) return this.#blocksTool(path);
     const { openEditor, editorStyle } = await loadTools(), content = this.#content(path), isGerman = this.#text.isGerman, old = this.#tools.get(path), hasScratch = this.#libraries.includes("scratch");
     if (old && old.content === content && old.isGerman === isGerman && old.hasScratch === hasScratch) {
       old.tool.refresh?.();
@@ -550,6 +564,34 @@ export class CodebudeIde extends HTMLElement {
     this.#tools.get(path)?.tool.destroy();
     this.#tools.set(path, Object.assign(entry, { tool }));
     return tool;
+  }
+
+  async #blocksTool(path) {
+    const [{ BlocksEditor, blocksStyle }, { editorStyle }] = await Promise.all([loadBlocks(), loadTools()]), content = this.#content(path), isGerman = this.#text.isGerman, readOnly = this.hasAttribute("readonly") || this.#locked.has(path), old = this.#tools.get(path);
+    if (old && old.content === content && old.isGerman === isGerman && old.readOnly === readOnly) {
+      old.tool.refresh();
+      return old.tool;
+    }
+    for (const [id, text] of [["editor-style", editorStyle], ["blocks-style", blocksStyle]]) {
+      if (this.#root.getElementById(id)) continue;
+      const style = document.createElement("style");
+      style.id = id;
+      style.textContent = text;
+      this.#root.firstElementChild.after(style);
+    }
+    old?.tool.destroy();
+    const entry = { content, isGerman, readOnly };
+    entry.tool = new BlocksEditor(content, {
+      host: this, isGerman, readOnly, runner: () => this.#jaja?.brick ? this.#jaja : null, name: () => this.getAttribute("name") || shortName(path).replace(/\.\w+$/, ""),
+      onChange: next => {
+        if (this.#tools.get(path) !== entry) return;
+        entry.content = next;
+        this.#editor.setText(path, next);
+        this.#changed();
+      },
+    });
+    this.#tools.set(path, entry);
+    return entry.tool;
   }
 
   /** Editors of files that were closed, renamed or changed elsewhere are not needed any more. */
@@ -860,7 +902,7 @@ export class CodebudeIde extends HTMLElement {
         if (!program.tests.length) return this.#tested();
         report.next();
       }
-      this.panel = "console";
+      this.panel = this.#type.isQuiet ? null : "console";
       if (tests ? !program.tests.length : !program.mains.length) {
         this.#status(T.nothingToRun);
         if (!tests) this.#print(T.noMain + "\n", "err");
@@ -1030,7 +1072,8 @@ export class CodebudeIde extends HTMLElement {
     const hint = document.createElement("p");
     hint.className = "empty";
     hint.textContent = this.#text.noStage;
-    this.#$("stage").replaceChildren(...this.#isPage ? [hint] : []);
+    const idle = this.#isPage && this.#jaja?.idle?.();
+    this.#$("stage").replaceChildren(...idle ? [idle] : this.#isPage ? [hint] : []);
     this.#$("stage-full").hidden = true;
     this.#stageFull(false);
   }
@@ -1060,7 +1103,7 @@ export class CodebudeIde extends HTMLElement {
 
   /** The stage alone fills the screen, or the window where the browser does not allow more (iPhone, frames). */
   async #stageFull(on = !this.#isStageFull()) {
-    const stage = this.#$("stage"), canvas = stage.querySelector("canvas, .web, .sql, .typst");
+    const stage = this.#$("stage"), canvas = stage.querySelector("canvas, .web, .sql, .typst, .robot");
     if (on === this.#isStageFull() || on && (!canvas || !this.#session || this.#session.paused)) return;
     if (!on) {
       delete this.dataset.fullStage;
@@ -1087,7 +1130,7 @@ export class CodebudeIde extends HTMLElement {
   #stageChanged() {
     const full = this.#isStageFull();
     if (this.#session) this.#session.fullScreen = full;
-    if (this.#session && !this.#session.paused) this.#$("stage").querySelector("canvas, .web, .sql, .typst")?.focus();
+    if (this.#session && !this.#session.paused) this.#$("stage").querySelector("canvas, .web, .sql, .typst, .robot")?.focus();
   }
 
   // ---- debugger
@@ -1180,6 +1223,16 @@ export class CodebudeIde extends HTMLElement {
     if (this.#editor) this.#showView();
   }
 
+  #showFiles = true;
+  /** On a full page: whether the files are shown beside the editor. */
+  get showFiles() { return this.#showFiles; }
+  set showFiles(value) {
+    this.#showFiles = !!value;
+    if (!this.#editor || !this.#isPage) return;
+    this.#sides();
+    this.#files();
+  }
+
   /** On a full page, the panel below: "problems", "console", "debugger" (while paused), or null when it is folded. */
   get panel() { return this.#panel; }
   set panel(panel) {
@@ -1197,9 +1250,9 @@ export class CodebudeIde extends HTMLElement {
     const isPreview = this.#current !== null && this.#isPreviewed(this.#current), isAlone = this.#isPage && !this.views.length, arrangement = isAlone ? "code" : this.#arrangement, beside = arrangement !== "code";
     this.#$("editor").hidden = isPreview;
     this.#$("preview").hidden = !isPreview;
+    this.#$("side").hidden = !this.#treeIsOpen();
     if (!this.#isPage) {
       this.#$("show-tree").hidden = !this.#visible().some(p => p.includes("/"));
-      this.#$("side").hidden = !this.#treeIsOpen();
       return;
     }
     const views = this.views, view = views.includes(this.#wanted) ? this.#wanted : views[0];
@@ -1228,7 +1281,7 @@ export class CodebudeIde extends HTMLElement {
   }
 
   /** In the compact layout the tree is only needed for folders. */
-  #treeIsOpen() { return this.#isPage || !!this.#showTree && this.#visible().some(p => p.includes("/")); }
+  #treeIsOpen() { return this.#isPage ? this.#showFiles : !!this.#showTree && this.#visible().some(p => p.includes("/")); }
 
   #showView() {
     this.#sides();
@@ -1654,7 +1707,7 @@ export class CodebudeIde extends HTMLElement {
     const line = text.slice(0, this.#editor.position).split("\n").length;
     return { file: this.#current, line, text: text.split("\n")[line - 1] };
   }
-  /** The running program, or null. See `Session` in @openpatch/jaja. */
+  /** The running program, or null. See `Session` in @code-bude/jaja. */
   get session() { return this.#session; }
 
   #buttons() {
@@ -1791,7 +1844,7 @@ export class CodebudeIde extends HTMLElement {
     write("variables-title", T.variables);
     write("no-variables", T.noVariables);
     for (const b of this.#root.querySelectorAll("[data-step]")) b.textContent = T[b.dataset.step || "resume"];
-    for (const [id, text] of Object.entries({ new: T.newFile, upload: T.upload, rename: T.rename, remove: T.remove, whole: T.whole, reset: T.reset, download: T.download, open: T.open, full: T.fullScreen, "stage-full": T.stageFull, fold: T.fold, "show-tree": T.files, bigger: T.bigger, smaller: T.smaller, picture: T.picture })) this.#$(id).title = this.#$(id).ariaLabel = text;
+    for (const [id, text] of Object.entries({ new: T.newFile, upload: T.upload, rename: T.rename, remove: T.remove, whole: T.whole, reset: T.reset, download: T.download, open: T.open, full: T.fullScreen, "stage-full": T.stageFull, fold: T.fold, "show-tree": this.#isPage ? T.showFiles : T.files, bigger: T.bigger, smaller: T.smaller, picture: T.picture })) this.#$(id).title = this.#$(id).ariaLabel = text;
     for (const [id, text] of Object.entries({ tree: T.files, console: T.console, debugger: T.debugger, splitter: T.splitter, lower: T.splitter, arrangement: T.view })) this.#$(id).ariaLabel = text;
   }
 
@@ -1835,6 +1888,11 @@ export class CodebudeIde extends HTMLElement {
       saveAs(await this.#diagram.toPng(), this.#view + ".png");
     });
     click("show-tree", () => {
+      if (this.#isPage) {
+        this.showFiles = !this.#showFiles;
+        this.dispatchEvent(new CustomEvent("codebude-files", { bubbles: true, composed: true, detail: { shown: this.#showFiles } }));
+        return;
+      }
       this.#showTree = !this.#treeIsOpen();
       this.#files();
     });

@@ -1,0 +1,46 @@
+{
+ "version": 1,
+ "ports": {
+  "1": {
+   "type": "touch"
+  },
+  "2": {
+   "type": "gyro"
+  },
+  "3": {
+   "type": "color"
+  },
+  "4": {
+   "type": "ultrasonic"
+  },
+  "A": {
+   "type": "medium"
+  },
+  "B": {
+   "type": "large"
+  },
+  "C": {
+   "type": "large"
+  }
+ },
+ "drive": [
+  "B",
+  "C"
+ ],
+ "wheel": 5.6,
+ "track": 12,
+ "world": "table",
+ "blocks": {
+  "blocks": {
+   "languageVersion": 0,
+   "blocks": [
+    {
+     "type": "ev3_start",
+     "id": "start1",
+     "x": 40,
+     "y": 40
+    }
+   ]
+  }
+ }
+}

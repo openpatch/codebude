@@ -13,7 +13,11 @@
 | The turtle module of CPython, with the canvas of [Hyperbook](https://github.com/openpatch/hyperbook) | `python/modules.json`, `python/turtle-canvas.js` | PSF License, MIT |
 | [sql.js](https://github.com/sql-js/sql.js) 1.17.0 with SQLite | `sql/` | MIT, public domain |
 | [typst.ts](https://github.com/Myriad-Dreamin/typst.ts) 0.7.0 with [Typst](https://github.com/typst/typst) | `typst/` | Apache License 2.0 |
+| [Blockly](https://github.com/google/blockly) 13.5.1 | `codebude-edit-blocks.js`, `blockly/` | Apache License 2.0 |
 | Libertinus Serif, New Computer Modern, DejaVu Sans Mono | `typst/`, unchanged | SIL Open Font License 1.1, GUST Font License, DejaVu's license |
+
+The robot projects (`ev3/`) hold no code by LEGO. Their instructions follow the sources of the EV3 firmware that LEGO published, and tests compare with them.
+LEGO, MINDSTORMS and EV3 are trademarks of the LEGO Group, which does not sponsor, authorize or endorse Codebude.
 
 The file `Patches.java` and others in `compiler/` replace parts of javac or TeaVM. The complete source of `compiler.wasm` is this
 repository together with the JDK's `jdk.compiler` module of the revision named in `compiler/gradle.properties`.

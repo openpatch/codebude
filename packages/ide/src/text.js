@@ -32,7 +32,7 @@ const en = {
   noPreview: "There is no preview for this file.", missingFiles: paths => `Not found: ${paths.join(", ")}`,
   noMap: why => `This Tiled file cannot be shown (${why}).`, mapSize: (w, h, tw, th) => `${w} × ${h} tiles of ${tw} × ${th} pixels`, tilesetSize: (n, tw, th) => `${n} tiles of ${tw} × ${th} pixels`,
   layers: "Layers", layer: "Layer", layerKinds: { tiles: "tiles", objects: "objects", image: "picture" }, mapObjects: n => `${n} objects`, objectName: "Name", objectType: "Class", size: "Size",
-  isGerman: false, arrangements: { code: "Code", both: "Both", visual: "Visual" }, view: "View", fold: "Hide or show this panel", keys: "Ctrl+Enter run · Ctrl+Space complete · F9 breakpoint · Ctrl+F find",
+  isGerman: false, arrangements: { code: "Code", both: "Both", visual: "Visual" }, view: "View", showFiles: "Hide or show the files", fold: "Hide or show this panel", keys: "Ctrl+Enter run · Ctrl+Space complete · F9 breakpoint · Ctrl+F find",
   /** What is called differently in projects of these types. */
   types: {
     java: {},
@@ -53,6 +53,10 @@ const en = {
     typst: {
       loading: "Loading Typst …", compiling: "Typesetting …", running: "Follows what you type", stage: "Document", noMain: "There is no document: a project needs a file main.typ.", noStage: "Press \"Run\" to see your document here. It then follows what you type.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "Typst",
       fileName: "Name of the file, like chapter.typ or sources.bib. Folders end with /", noArchive: "There is no Typst file in this ZIP archive.", nothingToExport: "The document has errors, so there is no PDF yet.",
+    },
+    ev3: {
+      loading: "Loading the robot …", compiling: "One moment …", arrangements: { code: "Blocks", both: "Both", visual: "Simulation" }, problemAt: file => `${file}:`, onlyPreview: "This file is damaged and cannot be shown as blocks.", stage: "Simulation", noMain: "There is no robot program: a project needs a file main.blocks.", noStage: "Press \"Run\" to see the robot drive here.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Z undo · Delete removes a block", code: "Blocks",
+      fileName: "Name of the program, like follow-line. Folders end with /", noArchive: "There is no robot program in this ZIP archive.",
     },
   },
   noStage: "Run the program: a program with graphics shows its window here.", noProblems: "No problems. Press \"Run\" to start your program.", problemAt: (file, line) => `${file}, line ${line}:`,
@@ -113,7 +117,7 @@ const de = {
   noPreview: "Für diese Datei gibt es keine Vorschau.", missingFiles: paths => `Nicht gefunden: ${paths.join(", ")}`,
   noMap: why => `Diese Tiled-Datei kann nicht angezeigt werden (${why}).`, mapSize: (w, h, tw, th) => `${w} × ${h} Kacheln zu ${tw} × ${th} Pixeln`, tilesetSize: (n, tw, th) => `${n} Kacheln zu ${tw} × ${th} Pixeln`,
   layers: "Ebenen", layer: "Ebene", layerKinds: { tiles: "Kacheln", objects: "Objekte", image: "Bild" }, mapObjects: n => `${n} Objekte`, objectName: "Name", objectType: "Klasse", size: "Größe",
-  isGerman: true, arrangements: { code: "Code", both: "Beides", visual: "Bild" }, view: "Ansicht", fold: "Diesen Bereich ein- oder ausblenden", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · F9 Haltepunkt · Strg+F suchen",
+  isGerman: true, arrangements: { code: "Code", both: "Beides", visual: "Bild" }, view: "Ansicht", showFiles: "Dateien ein- oder ausblenden", fold: "Diesen Bereich ein- oder ausblenden", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · F9 Haltepunkt · Strg+F suchen",
   types: {
     java: {},
     web: {
@@ -133,6 +137,10 @@ const de = {
     typst: {
       loading: "Typst wird geladen …", compiling: "Wird gesetzt …", running: "Folgt dem, was du schreibst", stage: "Dokument", noMain: "Es gibt kein Dokument: Ein Projekt braucht eine Datei main.typ.", noStage: "Drücke auf „Starten“, um dein Dokument hier zu sehen. Danach folgt es dem, was du schreibst.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "Typst",
       fileName: "Name der Datei, zum Beispiel kapitel.typ oder quellen.bib. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist keine Typst-Datei.", nothingToExport: "Das Dokument hat Fehler, deshalb gibt es noch kein PDF.",
+    },
+    ev3: {
+      loading: "Der Roboter wird geladen …", compiling: "Einen Moment …", arrangements: { code: "Blöcke", both: "Beides", visual: "Simulation" }, problemAt: file => `${file}:`, onlyPreview: "Diese Datei ist beschädigt und lässt sich nicht als Blöcke zeigen.", stage: "Simulation", noMain: "Es gibt kein Roboterprogramm: Ein Projekt braucht eine Datei main.blocks.", noStage: "Drücke auf „Starten“, um den Roboter hier fahren zu sehen.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Z rückgängig · Entf löscht einen Block", code: "Blöcke",
+      fileName: "Name des Programms, zum Beispiel linie-folgen. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist kein Roboterprogramm.",
     },
   },
   noStage: "Starte das Programm: Hier erscheint das Fenster eines Programms mit Grafik.", noProblems: "Keine Probleme. „Starten“ startet dein Programm.", problemAt: (file, line) => `${file}, Zeile ${line}:`,
