@@ -1,0 +1,4 @@
+// node test/missing.mjs <names.txt> <module with $get>: JDK members the runtime lacks
+import fs from "node:fs"; globalThis.$N = { resources: new Map(), images: new Map(), out() { }, err() { } }; const { $get } = await import(new URL("../" + process.argv[3], import.meta.url)); const by = {};
+for (const n of fs.readFileSync(process.argv[2], "utf8").trim().split("\n")) { const [, c, k, m] = /^([^.#]+)([.#])(.*)$/.exec(n); let C; try { C = $get(c); } catch { (by[c + " (no class)"] ??= []).push(k + m); continue; } const p = { java_lang_String: String, java_lang_Integer: Number, java_lang_Number: Number, java_lang_Boolean: Boolean, java_lang_Long: BigInt }[c]?.prototype ?? {}; if (k === "." ? !(m in C) : !(m in C.prototype) && !(m in p)) (by[c + (C.$isIface ? " (interface)" : "")] ??= []).push(k + m); }
+for (const c in by) console.log(c + ": " + by[c].join(" "));
