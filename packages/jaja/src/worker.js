@@ -15,7 +15,13 @@ const tasks = {
       read(urls.sdk).then(a => new Response(a.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()),
       read(urls.runtime).then(a => a.text()),
     ]);
-    compiler = (await loader.load(urls.wasm)).exports.create();
+    const loaded = await loader.load(urls.wasm).catch(async e => {
+      if (!(e instanceof TypeError)) throw e;
+      // browsers insist on the type application/wasm, which some web servers do not know
+      const address = URL.createObjectURL(new Blob([await (await read(urls.wasm)).arrayBuffer()], { type: "application/wasm" }));
+      return loader.load(address).finally(() => URL.revokeObjectURL(address));
+    });
+    compiler = loaded.exports.create();
     compiler.addZip(new Int8Array(sdk), true);
     runtime = text;
   },
