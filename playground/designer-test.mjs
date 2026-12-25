@@ -1,4 +1,4 @@
-// node playground/designer-test.mjs [figures | stage | program] [folder for pictures]: figures are placed with the mouse, and the code follows. The parts do not depend on each other.
+// node playground/designer-test.mjs [figures | stage | program | facing] [folder for pictures]: figures are placed with the mouse, and the code follows. The parts do not depend on each other.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright-core";
@@ -332,6 +332,21 @@ await check("a picture and a sound for the code", async () => {
   await p.waitForFunction(() => document.querySelector("codebude-ide").files["Bunny.java"].includes('addCostume("bunny2_stand");'));
   await insert("insert-sound", "carpet_000", "dialog.choose .name");
   await p.waitForFunction(() => document.querySelector("codebude-ide").files["Bunny.java"].includes('addCostume("sounds/impact/footstep_carpet_000.ogg");'));
+});
+await begin("facing", {
+  "MyStage.java": "import org.openpatch.scratch.*;\n\npublic class MyStage extends Stage {\n  public MyStage() {\n    this.add(new Slime());\n  }\n}\n",
+  "Slime.java": 'import org.openpatch.scratch.*;\n\npublic class Slime extends Sprite {\n  public Slime() {\n    this.addCostume("slimeGreen");\n  }\n}\n',
+});
+await check("a bundled picture drawn facing left is mirrored, not upside down, as in the library", async () => {
+  // the slime fills the lower half of its picture
+  const isGreen = y => p.evaluate(y => {
+    const d = document.querySelector("codebude-ide").designer, canvas = d.element.querySelector("canvas"), box = canvas.getBoundingClientRect(), [wx, wy] = d.toWindow(-10, y), k = canvas.width / box.width;
+    const [r, g, b] = canvas.getContext("2d").getImageData((wx - box.x) * k, (wy - box.y) * k, 1, 1).data;
+    return g > r + 30 && g > b + 60;
+  }, y);
+  for (let i = 0; i < 40 && !await isGreen(-40) && !await isGreen(40); i++) await p.waitForTimeout(100);
+  await shot("facing");
+  assert.deepEqual([await isGreen(-40), await isGreen(40)], [true, false]);
 });
 await check("no stage, no tab", async () => {
   await p.evaluate(() => document.querySelector("codebude-ide").open({ files: { "Main.java": "class Main { public static void main(String[] a) { } }" }, assets: {} }));
