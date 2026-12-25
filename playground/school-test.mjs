@@ -58,7 +58,7 @@ await check("set up, a class, a student with a first password", async () => {
   await fill(teacher, { "New password again": "password-t" });
   await click(teacher, "Create account");
   await teacher.waitForSelector("h1:has-text('Hello, Ms Lake')");
-  await click(teacher, "New class", "#start .cards");
+  await click(teacher, "New class", "#start .actions");
   await fill(teacher, { "Name of the class": "10a" }, "dialog");
   await answer(teacher);
   code = await teacher.locator(".code b").textContent();
@@ -74,9 +74,11 @@ await check("set up, a class, a student with a first password", async () => {
   // nothing of it has reached the server
   for (const f of fs.readdirSync(folder).filter(f => f.startsWith("jaja.sqlite"))) assert.ok(!fs.readFileSync(path.join(folder, f)).includes("Realname"), f);
 });
+if (failed) process.exit(1); // nothing else can work without it
 await check("a task with a hidden test and a solution", async () => {
   await click(teacher, "New task");
   await fill(teacher, { Title: "Add two numbers" }, "dialog");
+  await teacher.locator("dialog select").selectOption("example empty");
   await answer(teacher);
   await ready(teacher);
   await teacher.evaluate(() => {
@@ -88,6 +90,8 @@ await check("a task with a hidden test and a solution", async () => {
   await teacher.locator("#panel textarea").fill("Write **add**.\n\n- Test it <img src=x onerror=alert(1)>");
   await teacher.locator("#panel .roles label:has-text('AddTest.java') select").selectOption("hidden");
   await teacher.locator("#panel .roles label:has-text('Solution.md') select").selectOption("teacher");
+  await click(teacher, "Save", "#panel");
+  await toast(teacher, "do not see it yet");
   await teacher.locator("#panel label:has-text('Students can see') input").check();
   await picture(teacher, "task");
   await menu(teacher, "file", "All projects");
@@ -98,16 +102,14 @@ await check("a task with a hidden test and a solution", async () => {
   await teacher.locator("#panel").getByRole("button", { name: "Back", exact: true }).click();
   await teacher.waitForSelector(".overview thead button:has-text('Add two numbers')");
 });
-await check("the student logs in, chooses a password, opens the task", async () => {
+await check("the student logs in with nothing but the code, opens the task", async () => {
   student = await enter("student");
-  await fill(student, { Name: mia.toLowerCase(), Password: "wrong" });
+  await fill(student, { "Your code": "aaaa-aaaa" });
   await click(student, "Log in");
   await student.waitForSelector(".problem:has-text('wrong')");
-  await fill(student, { Password: password });
+  await fill(student, { "Your code": password.toUpperCase() });
+  await picture(student, "login");
   await click(student, "Log in");
-  await student.waitForSelector("h1:has-text('Choose your own')");
-  await fill(student, { "New password (": "password-m", "New password again": "password-m" });
-  await click(student, "Save");
   await student.waitForSelector(`h1:has-text('Hello, ${mia}')`);
   await picture(student, "home");
   await student.click(".task:has-text('Add two numbers')");
@@ -189,7 +191,7 @@ await check("the page itself opens without a connection", async () => {
 });
 await check("a second device has it all, and changes reach the first one", async () => {
   const phone = await enter("second", { viewport: { width: 820, height: 1100 } });
-  await fill(phone, { Name: mia, Password: "password-m" });
+  await fill(phone, { "Your code": password });
   await click(phone, "Log in");
   await phone.waitForSelector(".task:has-text('Given back')");
   await phone.click(".task:has-text('Add two numbers')");
@@ -219,24 +221,26 @@ await check("an own project of the student, an example with pictures", async () 
 await check("the session ends while working: log in again, go on", async () => {
   data.run("DELETE FROM sessions WHERE user = (SELECT id FROM users WHERE name = ?)", mia);
   await student.evaluate(() => { const i = document.querySelector("jaja-ide"); i.setFile("New.java", "class New { }"); });
-  await student.waitForSelector("dialog[open] input[type=password]");
-  await fill(student, { Password: "password-m" }, "dialog");
+  await student.waitForSelector("dialog[open] label:has-text('Your code') input");
+  await fill(student, { "Your code": password }, "dialog");
   await answer(student);
   await saved(student);
 });
 await check("logging out leaves nothing on the computer", async () => {
   await menu(student, "file", "All projects");
+  await student.click(".person");
   await click(student, "Log out", ".top");
   await student.waitForSelector(".login h1:has-text('Lake School')");
   assert.deepEqual((await student.evaluate(() => indexedDB.databases())).filter(d => d.name.startsWith("jaja")), []);
 });
 await check("joining with the code gives a pseudonym; the teacher enters who it is", async () => {
   const tom = await enter("joined");
-  await click(tom, "I have a code");
+  await click(tom, "I only have the code");
   assert.equal(await tom.locator(".login input[autocomplete=username]").count(), 0);
-  await fill(tom, { "Code of the class": data.get("SELECT code FROM classes").code, "New password (": "password-z", "New password again": "password-z" });
-  await click(tom, "Create account");
-  const name = await tom.locator(".pseudonym").textContent();
+  await fill(tom, { "Code of the class": data.get("SELECT code FROM classes").code });
+  await tom.locator(".login button.main").click();
+  assert.match(await tom.locator(".pseudonym").textContent(), /^\w{4}-\w{4}$/);
+  const name = /called (\w+ \d+)/.exec(await tom.locator("dialog p").first().textContent())[1];
   await answer(tom);
   await tom.waitForSelector(`h1:has-text('Hello, ${name}')`);
   await teacher.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
@@ -260,13 +264,52 @@ await check("the name list: as a file, lost, and back", async () => {
   await teacher.waitForSelector(".overview th:has-text('Mia Realname')");
   fs.rmSync(list);
 });
+await check("a task that is ready with tests; its libraries reach the student", async () => {
+  await click(teacher, "New task");
+  await fill(teacher, { Title: "Ready made" }, "dialog");
+  await teacher.locator("dialog select").selectOption("test java");
+  await answer(teacher);
+  await ready(teacher);
+  assert.equal(await teacher.locator("#panel .roles label:has-text('AccountTest.java') select").inputValue(), "hidden");
+  assert.equal(await teacher.evaluate(() => document.querySelector("jaja-ide").getAttribute("libraries")), "junit");
+  await teacher.locator("#panel .libraries input[value=nrw]").check();
+  await set(teacher, "Dice.java", "public class Dice { public int roll() { return 4; } }");
+  await click(teacher, "Add unit test", "#panel");
+  await teacher.locator("dialog select").selectOption("Dice");
+  await answer(teacher);
+  await teacher.waitForFunction(() => [...document.querySelectorAll("#panel .roles label")].some(l => l.textContent.includes("DiceTest.java") && l.querySelector("select").value === "hidden"));
+  // with a start, the task is meant to be seen
+  await teacher.locator("#panel label:has-text('Starts') input").fill("2020-01-01T10:00");
+  assert.ok(await teacher.locator("#panel label:has-text('Students can see') input").isChecked());
+  await teacher.waitForFunction(() => document.querySelector("jaja-ide").shadowRoot.querySelector("#diagram").textContent.includes("Account"));
+  await teacher.locator("#panel label:has-text('Ends') input").fill("2020-01-02T10:00");
+  await teacher.locator("#panel label:has-text('Ends')").scrollIntoViewIfNeeded();
+  await picture(teacher, "task-tests");
+  await click(teacher, "Save", "#panel");
+  await toast(teacher, "The task is saved");
+  await teacher.locator("#panel").getByRole("button", { name: "Back", exact: true }).click();
+  await teacher.waitForSelector(".overview thead button:has-text('Ready made')");
+  const pupil = pages.joined;
+  await pupil.reload();
+  assert.match(await pupil.locator(".task.over:has-text('Ready made')").textContent(), /until Jan 2, 2020/);
+  await pupil.click(".task:has-text('Ready made')");
+  await ready(pupil);
+  assert.equal(await pupil.evaluate(() => document.querySelector("jaja-ide").getAttribute("libraries")), "nrw junit");
+  assert.equal(await pupil.locator("jaja-ide #tree :text('DiceTest')").count(), 0);
+});
 await check("the download of a class, the page for the server", async () => {
   const [file] = await Promise.all([teacher.waitForEvent("download"), click(teacher, "Download everything")]);
   assert.equal(file.suggestedFilename(), "10a.zip");
   assert.ok(fs.readFileSync(await file.path()).includes("return a * b"));
   assert.ok(fs.readFileSync(await file.path()).includes(`Mia Realname (${mia})`));
+  assert.equal(await teacher.locator(".side [aria-current]").textContent(), "10a");
   await picture(teacher, "class");
-  await click(teacher, "Back");
+  await teacher.click(".person");
+  await teacher.locator(".list button:has-text('Dark theme')").click();
+  await teacher.waitForSelector(".overview");
+  await picture(teacher, "class-dark");
+  await teacher.click(".person");
+  await teacher.locator(".list button:has-text('Light theme')").click();
   await click(teacher, "Manage the server");
   await click(teacher, "Add teacher");
   await fill(teacher, { Name: "Mr Hill" }, "dialog");

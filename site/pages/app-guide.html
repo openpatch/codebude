@@ -37,6 +37,10 @@
   <li><b>Maps</b> (<code>.tmx</code>): add tiles from a picture of the project, then paint, fill and stamp several tiles at once; layers; rectangles, ellipses, points and polygons with a name, a type and properties. The files also open in <a href="https://www.mapeditor.org">Tiled</a>. Isometric and infinite maps have a preview only.</li>
 </ul>
 <p>Ctrl and the wheel zoom, the wheel or the space bar with the mouse move the view; on a tablet use two fingers.</p>
+<h2 id="libraries">Libraries and unit tests</h2>
+<p><b>File → Libraries</b> chooses what a project can use: Scratch for Java, the classes for the Abitur in North Rhine-Westphalia, and JUnit. What is off is not offered and cannot be imported. Stage, blocks and reference only appear when the program uses Scratch for Java.</p>
+<p><b>Edit → New unit test</b> writes the beginning of a JUnit test for one of your classes: one test for each method. You add what should come out. For sprites and stages, the test plays a game without a window: it presses the arrow keys your code asks for and checks that the sprite moves.</p>
+
 <h2 id="designer">Design the stage</h2>
 <p><b>Design</b>, beside the stage, shows the stage as your code sets it up. Drag sprites to their place, pull the round handles for size and direction, or type exact values. <b>New sprite</b> takes one of your classes or a picture, <b>Backdrop</b> changes the background. Everything is written into your code as ordinary Java, for example <code>this.bee.setPosition(-100, 40);</code>, and what you type appears in the picture.</p>
 <p>What your program computes, for example in a loop or with a random number, is left alone: change it in the code.</p>
@@ -48,6 +52,7 @@
   <li><b>Errors</b> are explained in plain words, in English or German, with what to do about them. Point at the red line for a correction with one click; Java's own message is shown below. A crash is explained in the console.</li>
   <li><b>Completion</b> knows your classes, variables, Java and the libraries. After a dot it shows what the object can do, with a description. Between two methods it offers those you can replace: type <code>when</code> or <code>run</code>. Missing imports are added.</li>
   <li><b>Point at a name</b> to see what it is. <b>Ctrl+click</b> (⌘ on a Mac) goes to its declaration, or for a library to its description. <b>F2</b> gives a class, method or variable another name everywhere.</li>
+  <li><b>Right-click</b> a name in the code to rename it everywhere, to see where it is used or to go to its declaration. Files, folders and tabs have such a menu, too; on a tablet, press a file for a moment.</li>
   <li><b>Reference</b>, beside the stage, lists all methods of Scratch for Java. Search for a word such as "mouse" or for the text of a Scratch block, and insert the call.</li>
 </ul>
 <h2>Full screen</h2>

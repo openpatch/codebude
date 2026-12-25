@@ -131,6 +131,26 @@ await check("no stage, no tab", async () => {
   await p.evaluate(() => document.querySelector("jaja-ide").open({ files: { "Main.java": "class Main { public static void main(String[] a) { } }" }, assets: {} }));
   await p.waitForFunction(() => document.querySelector("jaja-ide").shadowRoot.querySelector('[data-view="designer"]').hidden);
 });
+await check("stage and reference are only there for Scratch, and come back with it", async () => {
+  const tabs = () => p.evaluate(() => [...document.querySelector("jaja-ide").shadowRoot.querySelectorAll("[data-view]")].filter(b => !b.hidden).map(b => b.dataset.view).join()), view = () => p.evaluate(() => document.querySelector("jaja-ide").view);
+  const open = files => p.evaluate(files => { const i = document.querySelector("jaja-ide"); i.storage = null; i.open({ files, assets: {} }); }, files), set = (f, t) => p.evaluate(([f, t]) => document.querySelector("jaja-ide").setFile(f, t), [f, t]);
+  await open({ "Main.java": "public class Main { public static void main(String[] a) { System.out.println(1); } }", "Notes.md": "org.openpatch.scratch" });
+  assert.deepEqual([await tabs(), await view()], ["classes,objects", "classes"]);
+  await p.evaluate(() => { document.querySelector("jaja-ide").view = "reference"; });
+  assert.equal(await view(), "classes");
+  await p.click('.menus [data-menu="view"]');
+  assert.equal(await p.locator(".menu > div button:has-text('Stage'), .menu > div button:has-text('Reference')").count(), 0);
+  await p.keyboard.press("Escape");
+  // the import alone brings them, without taking the user away from the class diagram
+  await set("Main.java", "import org.openpatch.scratch.*;\npublic class Main { public static void main(String[] a) { new Window(200, 100).setStage(new Stage()); } }");
+  await p.waitForFunction(() => document.querySelector("jaja-ide").views.includes("stage"));
+  assert.deepEqual([await tabs(), await view()], ["stage,classes,objects,reference", "classes"]);
+  await p.locator("#run").first().click();
+  await p.waitForFunction(() => document.querySelector("jaja-ide").view === "stage");
+  await p.evaluate(() => { const i = document.querySelector("jaja-ide"); i.stop(); i.view = "reference"; });
+  await open({ "Main.java": "public class Main { }" });
+  assert.deepEqual([await tabs(), await view()], ["classes,objects", "classes"]);
+});
 assert.deepEqual(problems, []);
 await browser.close();
 server.close();

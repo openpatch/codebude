@@ -16,6 +16,7 @@ import { texts } from "./text.js";
 import { isTouch, keyPad, keysOf } from "./touch.js";
 import { icon } from "./icons.js";
 import { FileTree } from "./tree.js";
+import { closeMenu, onContext, openMenu } from "./menu.js";
 
 /** Libraries by the names the attribute `libraries` uses; loaded when an IDE asks for them. */
 const libraries = new Map([
@@ -84,7 +85,7 @@ export class JajaIde extends HTMLElement {
   #original = { files: {}, assets: {} }; #assets = {}; #folder = ""; #hidden = new Set(); #locked = new Set();
   #tree = null; #showTree = null; #sourceOf = new Set(); #opened = []; #urls = new Map(); #previewing = null; #tools = new Map(); #store = undefined; #waiting = false; #opening = 0;
   #current = null; #jaja = null; #session = null; #screen = null;
-  #isPage = false; #view = "code"; #arrangement = "both"; #panel = "problems"; #palette = null; #blocks = []; #report = null; #diagram = null; #classes = null; #outdated = false; #pinned = { classes: new Map(), objects: new Map() }; #reading = 0; #objects = null;
+  #isPage = false; #view = "code"; #wanted = "stage"; #arrangement = "both"; #panel = "problems"; #palette = null; #blocks = []; #report = null; #diagram = null; #classes = null; #outdated = false; #pinned = { classes: new Map(), objects: new Map() }; #reading = 0; #objects = null;
   /** Counts what was started; an answer to an older start is ignored. */
   #turn = 0; #busy = false; #errors = [];
   #printed = 0; #timer = 0; #saving = 0; #data = new WrittenFiles([]); #call = 0;
@@ -124,6 +125,11 @@ export class JajaIde extends HTMLElement {
     this.#palette = new Palette(this.#$("palette"), code => this.#insertBlock(code));
     if (this.#isPage) this.#manual = new Reference(this.#$("reference"), entry => this.#insertBlock(this.#codeFor(entry)));
     this.#tree = new FileTree(this.#$("tree"), { onOpen: path => this.showFile(path), onSelect: () => this.#files() });
+    onContext(this.#$("tree"), (target, x, y) => this.#treeMenu(target.closest("[data-path]")?.dataset.path ?? "", x, y));
+    this.#$("editor").addEventListener("contextmenu", e => {
+      // a finger selects text with the browser's own menu
+      if (e.pointerType !== "touch" && e.target.closest(".cm-scroller") && this.#codeMenu(e.clientX, e.clientY)) e.preventDefault();
+    });
     this.#editor.readOnly = this.hasAttribute("readonly");
     this.#diagram = new Diagram(this.#$("diagram"), {
       onOpen: id => this.#openClass(id),
@@ -155,6 +161,7 @@ export class JajaIde extends HTMLElement {
     // an element that only moves is connected again at once
     queueMicrotask(() => {
       if (this.isConnected) return;
+      closeMenu();
       clearTimeout(this.#timer);
       this.#save();
       this.#flush().then(() => {
@@ -179,8 +186,9 @@ export class JajaIde extends HTMLElement {
     else this.#load();
   }
 
+  get #libraries() { return (this.getAttribute("libraries") ?? "scratch nrw junit").split(/[\s,]+/).filter(Boolean); }
   async #load() {
-    const names = (this.getAttribute("libraries") ?? "scratch nrw junit").split(/[\s,]+/).filter(Boolean), key = names.join(" ");
+    const names = this.#libraries, key = names.join(" ");
     this.#jaja = null;
     this.#loading = key;
     this.#status(this.#text.loading);
@@ -298,7 +306,7 @@ export class JajaIde extends HTMLElement {
   /** Java files. Hidden tests are left out unless they are to run: a class they need may not be written yet. */
   #sources(withTests = false) { return Object.fromEntries(Object.entries(this.files).filter(([path, text]) => isJava(path) && (withTests || !this.#isHiddenTest(path, text)))); }
   #isHiddenTest(path, text) { return this.#hidden.has(path) && findTests({ [path]: text }).length > 0; }
-  #usesStage() { return Object.values(this.files).some(text => /\borg\.openpatch\.scratch\b/.test(text)); }
+  #usesStage() { return this.#libraries.includes("scratch") && Object.values(this.#sources()).some(text => /\borg\.openpatch\.scratch\b/.test(text)); }
   /** Paths the tree shows. */
   #visible() { return [...new Set([...Object.keys(this.files), ...Object.keys(this.#assets), ...this.#data.keys()])].filter(p => !this.#hidden.has(p)); }
 
@@ -512,7 +520,7 @@ export class JajaIde extends HTMLElement {
 
   #freeName(path) {
     let free = path;
-    for (let i = 2; this.#exists(free); i++) free = path.replace(/(\.[^.]+)$/, `-${i}$1`);
+    for (let i = 2; this.#exists(free); i++) free = path.replace(/(\.[^.]+)$/, `${isJava(path) ? "" : "-"}${i}$1`);
     return free;
   }
 
@@ -966,10 +974,18 @@ export class JajaIde extends HTMLElement {
   get view() { return this.#view; }
   set view(view) {
     if (!["stage", "designer", "classes", "objects", "reference"].includes(view) || !(this.#editor ? this.#isPage : this.getAttribute("layout") === "page")) return;
-    this.#view = view;
+    if (this.#editor && !this.views.includes(view)) return;
+    this.#wanted = this.#view = view;
     if (!this.#editor) return;
     if (this.#arrangement === "code") this.#arrangement = "both";
     this.#showView();
+  }
+
+  /** What `view` can be for this program: stage and reference are for Scratch, the designer needs a class for a stage. */
+  get views() {
+    if (!this.#isPage) return [];
+    const uses = this.#usesStage(), has = { stage: uses || !!this.#$("stage").querySelector("canvas"), designer: this.#hasStage(), classes: true, objects: true, reference: uses };
+    return Object.keys(has).filter(v => has[v]);
   }
 
   /** On a full page: "code", "visual" (stage and diagrams) or "both". */
@@ -1002,6 +1018,13 @@ export class JajaIde extends HTMLElement {
       this.#$("side").hidden = !this.#treeIsOpen();
       return;
     }
+    const views = this.views, view = views.includes(this.#wanted) ? this.#wanted : views[0];
+    for (const b of this.#root.querySelectorAll("[data-view]")) b.hidden = !views.includes(b.dataset.view);
+    if (view !== this.#view) {
+      // the program uses Scratch now, or no longer; what the user had chosen comes back with it
+      this.#view = view;
+      return this.#showView();
+    }
     this.#$("project").hidden = this.#arrangement === "visual";
     this.#$("visual").hidden = !beside;
     this.#$("splitter").hidden = this.#arrangement !== "both";
@@ -1009,10 +1032,7 @@ export class JajaIde extends HTMLElement {
     this.#$("stage").hidden = this.#view !== "stage";
     this.#$("diagrams").hidden = !this.#isDiagram;
     this.#$("reference").hidden = this.#view !== "reference";
-    const hasStage = this.#hasStage();
-    if (this.#view === "designer" && !hasStage) this.#$("designer").hidden = !(this.#$("stage").hidden = false);
-    else this.#$("designer").hidden = this.#view !== "designer";
-    this.#root.querySelector('[data-view="designer"]').hidden = !hasStage;
+    this.#$("designer").hidden = this.#view !== "designer";
     const code = this.#current !== null && isJava(this.#current) ? this.files[this.#current] ?? "" : "", hasBlocks = this.#blocks.length > 0 && !!code && this.#arrangement !== "visual" && this.#usesStage() && !this.#locked.has(this.#current) && !this.hasAttribute("readonly");
     this.#$("palette").hidden = !hasBlocks;
     if (hasBlocks) this.#palette.show(this.#blocks, this.#text, /\bextends\s+\w*Stage\b/.test(code) ? "Stage" : /\bextends\s+\w*Sprite\b/.test(code) ? "Sprite" : null);
@@ -1037,7 +1057,7 @@ export class JajaIde extends HTMLElement {
   // ---- the stage designer
 
   #designer = null; #pictures = null;
-  #hasStage() { return Object.values(this.#sources()).some(text => /\bextends\s+Stage\b/.test(text)); }
+  #hasStage() { return this.#libraries.includes("scratch") && Object.values(this.#sources()).some(text => /\bextends\s+Stage\b/.test(text)); }
   async #designerParts() {
     const parts = await import("./designer.js");
     if (!this.#root.getElementById("designer-style")) {
@@ -1152,8 +1172,8 @@ export class JajaIde extends HTMLElement {
   }
 
   /** Gives the class, method or variable at this position another name, wherever it is used. */
-  async #renameSymbol(position = this.#editor.position) {
-    const T = this.#text, jaja = this.#jaja, file = this.#current, files = this.#sources(true), no = question => this.#ask({ question, ok: "OK", only: true });
+  async #renameSymbol(position = this.#editor.position, file = this.#current) {
+    const T = this.#text, jaja = this.#jaja, files = this.#sources(true), no = question => this.#ask({ question, ok: "OK", only: true });
     if (!jaja || !isJava(file ?? "") || this.hasAttribute("readonly")) return;
     const found = await jaja.usages(files, file, position).catch(() => null);
     if (!found || found.problem) return no(found?.problem === "library" ? T.renameLibrary : found ? T.renameErrors : T.renameNothing);
@@ -1175,6 +1195,106 @@ export class JajaIde extends HTMLElement {
     for (const [p, list] of changes) this.#editor.edit(p, list);
     if (to) this.#renameFiles(new Map([[from, to]]));
     else this.#changed();
+  }
+
+  // ---- the menus at a right click
+  #hints() { return this.#text.isGerman ? { ctrl: "Strg", del: "Entf" } : { ctrl: "Ctrl", del: "Del" }; }
+  /** Where the class that a file is named after is declared in it, or -1. */
+  #ownClass(path) {
+    const found = isJava(path) && new RegExp(`\\b(?:class|interface|enum|record)\\s+(?=${shortName(path).slice(0, -5).replaceAll("$", "\\$")}\\b)`).exec(this.files[path] ?? "");
+    return found ? found.index + found[0].length : -1;
+  }
+  /** `path`: a file, a folder with "/" at the end, or "" below the files. */
+  #treeMenu(path, x, y) {
+    const T = this.#text, isReadonly = this.hasAttribute("readonly"), isFolder = path.endsWith("/") || !path, folder = isFolder ? path : folderOf(path), inside = isFolder ? this.#visible().filter(p => p.startsWith(path)) : [path];
+    const isFixed = isReadonly || inside.some(p => this.#locked.has(p)), isWritten = inside.some(p => this.#data.has(p)), at = this.#ownClass(path);
+    const add = [{ text: T.menu.newFile, action: () => this.#newFile("", folder), disabled: isReadonly }, { text: T.menu.upload, action: () => this.#upload(folder), disabled: isReadonly }];
+    const lastJava = !isFolder && isJava(path) && this.#visible().filter(isJava).length < 2;
+    openMenu(this.#root, x, y, !path ? add : [
+      ...isFolder ? [] : [{ text: T.menu.open, action: () => this.showFile(path) }, null],
+      ...at >= 0 ? [{ text: T.menu.renameClass, action: () => this.#renameSymbol(at, path), disabled: isFixed }] : [],
+      { text: isFolder ? T.menu.renameFolder : T.menu.renameFile, action: () => this.#rename(path), disabled: isFixed || isWritten },
+      ...isFolder ? [] : [{ text: T.menu.duplicate, action: () => this.#duplicate(path), disabled: isReadonly }],
+      { text: T.menu.remove, action: () => this.#remove(path), disabled: isFixed || lastJava }, null,
+      ...isFolder ? [] : [{ text: T.menu.save, action: () => this.#saveFile(path) }],
+      { text: T.menu.copyPath, action: () => this.#copy(isFolder ? path.slice(0, -1) : path) }, null, ...add,
+    ]);
+  }
+  #tabMenu(path, x, y) {
+    const T = this.#text, at = this.#ownClass(path), isFixed = this.hasAttribute("readonly") || this.#locked.has(path);
+    const close = keep => {
+      this.#opened = this.#opened.filter(keep);
+      if (this.#opened.includes(this.#current)) this.#files();
+      else this.showFile(this.#opened.at(-1));
+    };
+    openMenu(this.#root, x, y, [
+      ...this.#isPage ? [{ text: T.close, action: () => close(p => p !== path), disabled: this.#opened.length < 2 }, { text: T.menu.closeOthers, action: () => close(p => p === path), disabled: this.#opened.length < 2 }, null] : [],
+      ...at >= 0 ? [{ text: T.menu.renameClass, action: () => this.#renameSymbol(at, path), disabled: isFixed }] : [],
+      { text: T.menu.renameFile, action: () => this.#rename(path), disabled: isFixed || this.#data.has(path) }, { text: T.menu.copyPath, action: () => this.#copy(path) },
+    ]);
+  }
+  #codeMenu(x, y) {
+    const T = this.#text, { ctrl } = this.#hints(), file = this.#current, position = this.#editor.at(x, y);
+    if (file === null || position === null) return false;
+    const { name, from, selected, line } = this.#editor.choose(position), isFixed = this.hasAttribute("readonly") || this.#locked.has(file), copy = () => this.#copy(selected);
+    const isName = isJava(file) && /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(name) && !KEYWORDS.has(name);
+    openMenu(this.#root, x, y, [
+      ...isName ? [
+        { text: T.menu.definition(name), hint: `${ctrl}+${T.menu.click}`, action: () => this.#follow(from) },
+        { text: T.menu.usages(name), action: () => this.#showUsages(from, x, y) },
+        { text: T.menu.renameName(name), hint: "F2", action: () => this.#renameSymbol(from), disabled: isFixed }, null,
+      ] : [],
+      { text: T.menu.cut, hint: ctrl + "+X", disabled: isFixed || !selected, action: async () => { if (await copy()) this.#editor.type(""); } },
+      { text: T.menu.copy, hint: ctrl + "+C", disabled: !selected, action: copy },
+      { text: T.menu.paste, hint: ctrl + "+V", disabled: isFixed, action: () => this.#paste() },
+      { text: T.menu.selectAll, hint: ctrl + "+A", action: () => this.#editor.selectAll() },
+      ...isJava(file) ? [null, { text: T.menu.breakpoint, hint: "F9", action: () => this.#editor.toggleBreakpoint(line) }] : [],
+    ]);
+    return true;
+  }
+  /** Where a name is used, as a menu that leads there. */
+  async #showUsages(position, x, y) {
+    const T = this.#text, file = this.#current, files = this.#sources(true), found = await this.#jaja?.usages(files, file, position).catch(() => null);
+    const all = Object.entries(found?.places ?? {}).filter(([p]) => !this.#hidden.has(p)).flatMap(([p, list]) => list.map(at => [p, at]));
+    if (!all.length) return void this.#ask({ question: found && found.problem !== "library" ? T.renameErrors : T.menu.noUsages, ok: "OK", only: true });
+    openMenu(this.#root, x, y, all.map(([p, at]) => {
+      const start = files[p].lastIndexOf("\n", at - 1) + 1, line = files[p].slice(0, at).split("\n").length, code = files[p].slice(start).split("\n", 1)[0].trim();
+      return { text: code.length > 60 ? code.slice(0, 59) + "…" : code, hint: `${shortName(p)}:${line}`, action: () => this.showFile(p, line, at - start + 1) };
+    }));
+  }
+  async #copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      this.#ask({ question: this.#text.menu.noClipboard, ok: "OK", only: true });
+      return false;
+    }
+  }
+  async #paste() {
+    let text;
+    // the browser may ask first, or not allow it at all
+    try { text = await navigator.clipboard.readText(); } catch { return void this.#ask({ question: this.#text.menu.noClipboard, ok: "OK", only: true }); }
+    this.#editor.type(text.replaceAll("\r\n", "\n"));
+  }
+  /** A copy beside the file; a class in it gets the new name, too. */
+  async #duplicate(path) {
+    const to = this.#freeName(path);
+    if (path in this.files) {
+      const [old, name] = [path, to].map(p => shortName(p).slice(0, -5)), text = this.files[path];
+      this.#editor.add(to, this.#ownClass(path) < 0 ? text : text.replace(new RegExp(`(?<![\\p{L}\\p{N}_$])${old.replaceAll("$", "\\$")}(?![\\p{L}\\p{N}_$])`, "gu"), () => name));
+    } else this.#assets[to] = (await this.readFiles()).find(([p]) => p === path)?.[1] ?? new Uint8Array(0);
+    this.#changed();
+    this.showFile(to);
+  }
+  async #saveFile(path) {
+    const found = (await this.readFiles()).find(([p]) => p === path);
+    if (found) saveAs(new Blob([found[1]]), shortName(path));
+  }
+  #uploadTo = null;
+  #upload(folder) {
+    this.#uploadTo = folder;
+    this.#$("chooser").click();
   }
 
   /** Full page only: opens the reference of the libraries, with this search. */
@@ -1381,6 +1501,10 @@ export class JajaIde extends HTMLElement {
         this.showFile(path);
       };
       tab.append(open);
+      tab.oncontextmenu = e => {
+        e.preventDefault();
+        this.#tabMenu(path, e.clientX, e.clientY);
+      };
       if (isPage && paths.length > 1) {
         tab.append(small("×", T.closeFile(names[i]), () => {
           this.#opened.splice(i, 1);
@@ -1538,7 +1662,7 @@ export class JajaIde extends HTMLElement {
       else await this.#add(dropped, on === undefined ? "" : folderOf(on));
     }, true);
     click("new", () => this.#newFile());
-    click("upload", () => this.#$("chooser").click());
+    click("upload", () => this.#upload(null));
     click("rename", () => this.#rename(this.#tree.folder ?? this.#current));
     click("remove", () => this.#remove(this.#tree.folder ?? this.#current));
     click("reset", () => this.#reset());
@@ -1546,7 +1670,7 @@ export class JajaIde extends HTMLElement {
       const chosen = [...e.target.files].map(f => [f.name, f]);
       e.target.value = "";
       if (chosen.length === 1 && /\.zip$/i.test(chosen[0][0])) await this.#openArchive(chosen[0][1]);
-      else await this.#add(chosen, this.#chosenFolder());
+      else await this.#add(chosen, this.#uploadTo ?? this.#chosenFolder());
     };
     addEventListener("pagehide", () => { if (this.#saving) this.#save(); });
   }
@@ -1599,9 +1723,9 @@ export class JajaIde extends HTMLElement {
   }
 
   /** `suggested`: a name to begin with. */
-  async #newFile(suggested = "") {
+  async #newFile(suggested = "", folder = this.#chosenFolder()) {
     const T = this.#text, full = n => /\.\w+$/.test(shortName(n)) ? n : n + ".java";
-    const name = await this.#ask({ label: T.fileName, value: suggested ? this.#freeName(this.#chosenFolder() + suggested) : this.#chosenFolder(), ok: T.create, check: n => this.#checkPath(full(n)) });
+    const name = await this.#ask({ label: T.fileName, value: suggested ? this.#freeName(folder + suggested) : folder, ok: T.create, check: n => this.#checkPath(full(n)) });
     if (name === null) return;
     const path = full(name), from = isJava(path) ? this.#packageOf(folderOf(path)) : "";
     if (isText(path)) this.#editor.add(path, isJava(path) ? `${from ? `package ${from};\n\n` : ""}public class ${shortName(path).slice(0, -5)} {\n  \n}\n` : "");
@@ -1722,7 +1846,7 @@ export class JajaIde extends HTMLElement {
   /** For menus: "new", "new-picture", "new-sound", "new-map", "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "reset", "full", "undo", "redo", "find". */
   async command(name) {
     const run = {
-      new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#$("chooser").click(), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
+      new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#upload(null), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
       open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
       undo: () => (this.tool ?? { undo: () => this.#editor.command("undo") }).undo(), redo: () => (this.tool ?? { redo: () => this.#editor.command("redo") }).redo(), find: () => this.#editor.command("find"),
     }[name];

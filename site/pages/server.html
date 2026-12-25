@@ -4,7 +4,7 @@
 
 <h2>What it does</h2>
 <ul>
-<li><b>Students</b> log in with a pseudonym, open a task, work on it on any device, hand it in and read the answer.</li>
+<li><b>Students</b> log in with nothing but a code, open a task, work on it on any device, hand it in and read the answer.</li>
 <li><b>Teachers</b> make classes and tasks, see who is how far, open what was handed in with its tests, comment on lines and give it back.</li>
 <li><b>Admins</b> add teachers, decide how long unused accounts stay, and download backups.</li>
 </ul>
@@ -20,14 +20,14 @@ docker compose logs jaja    # the code for the first account</code></pre>
 <h2>A class</h2>
 <ol>
 <li>Choose <b>New class</b>.</li>
-<li>Choose <b>Add students</b> and enter one name per line, or only a number. Everybody gets a pseudonym such as "Otter 482" and a first password; print the cards and cut them apart. Or give the students the code of the class: they get their pseudonym when they join, and you enter who it is.</li>
+<li>Choose <b>Add students</b> and enter one name per line, or only a number. Everybody gets a pseudonym such as "Otter 482" and a code for logging in, nothing else is needed; print the cards and cut them apart. Or give the students the code of the class: with it everybody gets a pseudonym and a code of their own, and you enter who it is.</li>
 <li>Close the class for joining when everyone is in.</li>
 </ol>
-<p>A student has forgotten the password? Click the name, then <b>New first password</b>.</p>
+<p>A code is lost, or somebody else knows it? Click the name, then <b>New code</b>: the old one no longer works, the projects stay.</p>
 <p><b>The real names stay in your browser.</b> The server never gets them, so it cannot give them back either: choose <b>Name list</b> to save them as a file, and to load it on another device.</p>
 
 <h2>A task</h2>
-<p>Choose <b>New task</b> and what it starts with: an example, a project of yours, or another task. Beside the IDE you write what to do, set a date, and choose for each file:</p>
+<p>Choose <b>New task</b> and what it starts with: a class or a Scratch game that is <b>ready with unit tests</b>, an example, a project of yours, or another task. <b>Add unit test</b> writes the beginning of a hidden JUnit test for any class, and <b>Libraries</b> chooses what the students can use. Beside the IDE you write what to do, set when the task starts and ends, and choose for each file:</p>
 <table>
 <tr><th>can be changed</th><td>the usual</td></tr>
 <tr><th>can be read</th><td>is shown, but cannot be changed</td></tr>

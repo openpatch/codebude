@@ -304,7 +304,7 @@ await check("the example's maps open and keep everything they had", async () => 
   await click(16, 16);
   await flush();
   const after = await ide(`i => i.files["Level1.tmx"]`), count = (t, r) => (t.match(r) ?? []).length;
-  assert.notEqual(after, before);
+  assert.ok(after !== before, "the click changed nothing: " + await ide(`i => { const r = i.shadowRoot; return JSON.stringify([i.tool.view.zoom, r.activeElement?.className, [...r.querySelectorAll(".tool [aria-pressed=true], .tool [aria-checked=true]")].map(b => b.title), r.querySelector(".tool").innerText.slice(0, 200)]); }`));
   for (const r of [/<object /g, /<property /g, /<tileset /g, /<layer /g, /<editorsettings/g]) assert.equal(count(after, r), count(before, r), String(r));
   const flat = t => t.replace(/\s+/g, "").split(",");
   const a = flat(before), b = flat(after);

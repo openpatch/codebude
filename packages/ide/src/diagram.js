@@ -120,6 +120,15 @@ export class Diagram {
     this.#svg.setAttribute("height", h * this.#zoom);
   }
 
+  /** Makes room for a box while it is dragged. The drawing gets smaller again when it is dropped, so that nothing jumps. */
+  #grow(b) {
+    const { x, y, width, height } = this.#svg.viewBox.baseVal, w = Math.max(width, b.x + b.w + 20 - x), h = Math.max(height, b.y + b.h + 20 - y);
+    if (w === width && h === height) return;
+    this.#svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+    this.#svg.setAttribute("width", w * this.#zoom);
+    this.#svg.setAttribute("height", h * this.#zoom);
+  }
+
   #draw() {
     const focused = this.#svg.getRootNode().activeElement?.dataset?.id;
     this.#world.replaceChildren(...this.#links.map((l, i) => this.#line(l, this.#routes[i])), ...this.#boxes.map(b => this.#box(b)));
@@ -190,6 +199,7 @@ export class Diagram {
       b.x = Math.max(0, m.clientX / this.#zoom - grip[0]);
       b.y = Math.max(0, m.clientY / this.#zoom - grip[1]);
       g.setAttribute("transform", `translate(${b.x} ${b.y})`);
+      this.#grow(b);
     };
     // Two clicks on a box open it. The browser's own dblclick event gets lost when the box is drawn again in between.
     const drop = up => {

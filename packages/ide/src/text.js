@@ -42,6 +42,11 @@ const en = {
   renameWhere: { class: (n, c) => `The class ${n}: ${c} places`, method: (n, c) => `The method ${n}: ${c} places`, field: (n, c) => `The attribute ${n}: ${c} places`, variable: (n, c) => `The variable ${n}: ${c} places` }, noJavaName: "Java does not allow this name.", renameTaken: n => `${n} already means something else in your program. Choose another name.`,
   reference: "Reference", searchReference: "Search methods: move, touching …", insert: "Insert", more: "More", nothingFound: "Nothing found.", noReference: "The libraries of this project have no reference.",
   files: "Files", console: "Console", stage: "Stage", code: "Java code", debugger: "Debugger",
+  menu: {
+    open: "Open", newFile: "New file here …", upload: "Upload files here …", renameClass: "Rename class everywhere …", renameFile: "Rename or move file …", renameFolder: "Rename or move folder …", duplicate: "Duplicate", remove: "Delete …", save: "Save to this computer", copyPath: "Copy path", closeOthers: "Close other tabs",
+    definition: n => `Go to where ${n} is declared`, usages: n => `Where ${n} is used`, renameName: n => `Rename ${n} …`, click: "click", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", breakpoint: "Breakpoint on or off",
+    noUsages: "Put the cursor on the name of a class, method or variable of your own program.", noClipboard: "The browser does not allow this from a menu. Use Ctrl+C and Ctrl+V.",
+  },
   breakpoint: "Click to set a breakpoint",
   newFile: "New file", upload: "Upload files", rename: "Rename", remove: "Delete", reset: "Start over",
   fileName: "Name of the class, or of a file like notes.md. Folders end with /", newName: "New name", create: "Create", cancel: "Cancel",
@@ -95,6 +100,11 @@ const de = {
   renameWhere: { class: (n, c) => `Die Klasse ${n}: ${c} Stellen`, method: (n, c) => `Die Methode ${n}: ${c} Stellen`, field: (n, c) => `Das Attribut ${n}: ${c} Stellen`, variable: (n, c) => `Die Variable ${n}: ${c} Stellen` }, noJavaName: "Java erlaubt diesen Namen nicht.", renameTaken: n => `${n} bedeutet in deinem Programm schon etwas anderes. Wähle einen anderen Namen.`,
   reference: "Referenz", searchReference: "Methoden suchen: move, berühren …", insert: "Einfügen", more: "Mehr", nothingFound: "Nichts gefunden.", noReference: "Die Bibliotheken dieses Projekts haben keine Referenz.",
   files: "Dateien", console: "Konsole", stage: "Bühne", code: "Java-Code", debugger: "Debugger",
+  menu: {
+    open: "Öffnen", newFile: "Neue Datei hier …", upload: "Dateien hierhin hochladen …", renameClass: "Klasse überall umbenennen …", renameFile: "Datei umbenennen oder verschieben …", renameFolder: "Ordner umbenennen oder verschieben …", duplicate: "Duplizieren", remove: "Löschen …", save: "Auf diesem Computer speichern", copyPath: "Pfad kopieren", closeOthers: "Andere Tabs schließen",
+    definition: n => `Zur Deklaration von ${n}`, usages: n => `Wo ${n} benutzt wird`, renameName: n => `${n} umbenennen …`, click: "Klick", cut: "Ausschneiden", copy: "Kopieren", paste: "Einfügen", selectAll: "Alles auswählen", breakpoint: "Haltepunkt an oder aus",
+    noUsages: "Setze den Cursor auf den Namen einer Klasse, Methode oder Variable deines eigenen Programms.", noClipboard: "Der Browser erlaubt das nicht aus einem Menü. Nimm Strg+C und Strg+V.",
+  },
   breakpoint: "Klicken, um einen Haltepunkt zu setzen",
   newFile: "Neue Datei", upload: "Dateien hochladen", rename: "Umbenennen", remove: "Löschen", reset: "Zurücksetzen",
   fileName: "Name der Klasse oder einer Datei wie notizen.md. Ordner enden mit /", newName: "Neuer Name", create: "Anlegen", cancel: "Abbrechen",

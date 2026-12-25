@@ -3,6 +3,7 @@
 import { markdown, saveAs, withChanges, zip } from "./standalone/jaja-ide.js";
 import { Problem, decodeProject, encodeProject, serverStore, talkTo } from "./server-store.js";
 import { schoolWords } from "./school-words.js";
+import { testTasks } from "./unit-test.js";
 
 const PATIENCE = 30000;
 const hasTests = files => Object.entries(files).some(([p, t]) => p.endsWith(".java") && /@Test\b|@ParameterizedTest\b/.test(t));
@@ -10,7 +11,7 @@ const wait = time => new Promise(done => setTimeout(done, time));
 
 export class School {
   #app; #api; #user = null; #server = { name: "" }; #store = null; #page = { name: "home" }; #entered = null; #login = "login"; #edit = null; #review = null; #class = null; #classes = null; #drawing = 0;
-  /** `app`: what app.js lends: make, dialog, toast, settings, language, ide, current, projects, openProject, showStart, projectParts, topButtons, templates */
+  /** `app`: what app.js lends, see there. */
   constructor(address, app) {
     this.#app = app;
     this.#api = talkTo(new URL(address, document.baseURI));
@@ -18,7 +19,7 @@ export class School {
     link.rel = "stylesheet";
     link.href = new URL("./school.css", import.meta.url).href;
     document.head.append(link);
-    setInterval(() => { if (this.#page.name === "class" && !this.#app.current && !document.hidden && !document.querySelector("dialog").open) this.draw(true); }, 30000);
+    setInterval(() => { if ((this.#page.name === "class" || this.isStudent && this.#user && !this.#user.fresh) && !this.#app.current && !document.hidden && !document.querySelector("dialog").open) this.draw(true); }, 30000);
     document.addEventListener("visibilitychange", async () => {
       if (!this.#store) return;
       if (document.hidden) {
@@ -84,10 +85,12 @@ export class School {
     this.#isAsking = true;
     const T = this.#T;
     for (let text = T.sessionText; ;) {
-      const answer = await this.#ask({ title: T.login, text, ok: T.login, fields: [{ id: "password", label: `${T.password} (${this.#user.name})`, type: "password", autocomplete: "current-password" }] });
+      const answer = await this.#ask({ title: T.login, text, ok: T.login, fields: [this.isStudent ? { id: "code", label: T.loginCode, autocomplete: "off" } : { id: "password", label: `${T.password} (${this.#user.name})`, type: "password", autocomplete: "current-password" }] });
       if (!answer) break;
       try {
-        await this.#api("POST", "login", { name: this.#user.name, password: answer.password });
+        const { user } = await this.#api("POST", "login", this.isStudent ? answer : { name: this.#user.name, ...answer });
+        // somebody else's code: that person gets a page of their own, the work here stays with its owner
+        if (user.id !== this.#user.id) return location.reload();
         await this.#store.flush();
         if (!this.#app.current) this.draw();
         break;
@@ -156,23 +159,31 @@ export class School {
   /** `isQuiet`: only new data, so that nothing flickers. */
   async draw(isQuiet = false) {
     const box = document.getElementById("start"), mine = ++this.#drawing, { make } = this.#app, T = this.#T;
-    if (!this.#user || this.#user.fresh) return box.replaceChildren(make("div", { className: "top" }, ...this.#app.topButtons()), this.#drawLogin());
-    const top = make("div", { className: "top" }, make("span", { className: "who", textContent: [this.#server.name, this.#user.name].filter(Boolean).join(" · ") }), make("span", { id: "server-state", role: "status" }), ...this.#app.topButtons(), this.#button(T.account, () => this.#changePassword()), this.#button(T.logout, () => this.#logout()));
-    const show = (...parts) => {
+    if (!this.#user || this.#user.fresh) return this.#app.showShell(make, box, { name: this.#server.name || "Jaja", home: () => this.#showLogin(this.#login), menuLabel: T.settings, entries: this.#app.lookEntries }, this.#drawLogin());
+    const { name, id } = this.#page, isHere = page => page.name === name && page.id === id, link = (text, page) => ({ text, isActive: isHere(page), action: () => this.#go(page) });
+    const show = (isQuiet, ...parts) => {
       if (mine !== this.#drawing) return;
-      box.replaceChildren(top, ...parts.filter(Boolean));
+      this.#app.showShell(make, box, {
+        name: this.#server.name || "Jaja", home: () => this.#go({ name: "home" }), user: this.#user.name, menuLabel: T.menu, isQuiet, foot: "Jaja · Java in JavaScript",
+        state: make("span", { id: "server-state", role: "status" }),
+        // students have one page only
+        nav: this.isStudent ? null : [link(T.overview, { name: "home" }), ...(this.#classes ?? []).map(c => link(c.name, { name: "class", id: c.id })), ...this.#user.role === "admin" ? [link(T.admin, { name: "admin" })] : []],
+        entries: () => [{ label: this.#user.name }, ...this.isStudent ? [] : [{ text: T.account, action: () => this.#changePassword() }], ...this.#app.lookEntries(), null, { text: T.logout, action: () => this.#logout() }],
+      }, ...parts.filter(Boolean));
       this.drawState();
     };
-    if (!isQuiet) show(make("p", { className: "soft", textContent: T.loading }));
+    if (!isQuiet) show(false, make("p", { className: "soft", textContent: T.loading }));
     try {
-      show(...await { home: () => this.#drawHome(), class: () => this.#drawClass(), admin: () => this.#drawAdmin() }[this.#page.name]());
+      // the navigation lists the classes; the start page asks for them itself
+      if (!this.isStudent && this.#page.name !== "home") this.#classes = await this.#call("GET", "classes");
+      show(true, ...await { home: () => this.#drawHome(), class: () => this.#drawClass(), admin: () => this.#drawAdmin() }[this.#page.name]());
     } catch (e) {
       if (mine !== this.#drawing) return;
       if (e.code === "missing" && this.#page.name !== "home") return this.#go({ name: "home" });
       if (e.code === "session") this.#again();
       else if (!(e instanceof Problem)) throw e;
       if (isQuiet) return;
-      show(make("p", { className: "notice", textContent: e.code === "offline" ? T.offline : this.#words(e.code) }), ...this.#page.name === "home" ? this.#app.projectParts(() => true) : [this.#button(T.back, () => this.#go({ name: "home" }))]);
+      show(true, make("p", { className: "notice", textContent: e.code === "offline" ? T.offline : this.#words(e.code) }), ...this.#page.name === "home" ? this.#app.projectParts(() => true) : [this.#button(T.back, () => this.#go({ name: "home" }))]);
     }
   }
   drawState() {
@@ -189,8 +200,9 @@ export class School {
     const name = { id: "name", label: T.name, autocomplete: "username", maxLength: 60, required: true }, password = { id: "password", label: T.password, type: "password", autocomplete: "current-password", required: true };
     const chosen = [{ id: "password", label: T.newPassword, type: "password", autocomplete: "new-password", minLength: 8, required: true }, { id: "repeat", label: T.repeat, type: "password", autocomplete: "new-password", required: true }], stay = { id: "stay", label: T.stay, type: "checkbox" };
     const { title, text, fields, ok } = {
-      login: { title: T.login, text: T.loginText, fields: [name, password, stay], ok: T.login },
-      join: { title: T.joinTitle, text: T.joinText, fields: [{ id: "code", label: T.code, autocomplete: "off", required: true }, ...chosen, stay], ok: T.createAccount },
+      login: { title: T.login, text: T.codeText, fields: [{ id: "code", label: T.loginCode, autocomplete: "off", autocapitalize: "none", spellcheck: false, className: "login-code", required: true }, stay], ok: T.login },
+      teacher: { title: T.teacherLogin, text: "", fields: [name, password, stay], ok: T.login },
+      join: { title: T.joinTitle, text: T.joinText, fields: [{ id: "code", label: T.code, autocomplete: "off", required: true }, stay], ok: T.joinTitle },
       setup: { title: T.setupTitle, text: T.setupText, fields: [{ id: "code", label: T.setupCode, autocomplete: "off", required: true }, { id: "school", label: T.school, maxLength: 80 }, name, ...chosen], ok: T.createAccount },
       fresh: { title: T.freshTitle, text: T.freshText, fields: chosen, ok: T.save },
     }[kind];
@@ -203,17 +215,19 @@ export class School {
         if ("repeat" in v && v.repeat !== v.password) return void (problem.textContent = T.differ);
         send.disabled = true;
         try {
+          let own = null;
           if (kind === "fresh") {
             await this.#api("POST", "password", { old: this.#first, password: v.password });
             this.#user = { ...this.#user, fresh: false };
           } else {
-            const { user, server } = await this.#api("POST", kind, { ...v, language: this.#app.language });
+            const { user, server, code } = await this.#api("POST", kind === "teacher" ? "login" : kind, { ...v, language: this.#app.language });
             this.#user = user;
             this.#server = server;
+            own = code;
             this.#first = v.password;
           }
           if (!this.#user.fresh) this.#first = null;
-          if (kind === "join") await this.#app.dialog({ title: T.pseudonymTitle, text: T.pseudonymText, only: true, content: make("p", { className: "pseudonym", textContent: this.#user.name }) });
+          if (own) await this.#app.dialog({ title: T.pseudonymTitle, text: T.pseudonymText(this.#user.name), only: true, content: make("p", { className: "pseudonym", textContent: own }) });
           this.#entered();
         } catch (e) {
           if (!(e instanceof Problem)) console.error(e);
@@ -221,11 +235,11 @@ export class School {
           send.disabled = false;
         }
       },
-    }, make("img", { src: new URL("logo.svg", import.meta.url).href, alt: "Jaja" }), make("h1", { textContent: this.#server.name && kind === "login" ? this.#server.name : title }), make("p", { textContent: text }),
+    }, make("img", { src: new URL("logo.svg", import.meta.url).href, alt: "Jaja" }), make("h1", { textContent: this.#server.name && (kind === "login" || kind === "teacher") ? this.#server.name : title }), make("p", { textContent: text }),
       // after reloading the page the first password is needed once more
       ...kind === "fresh" && !this.#first ? [this.#labelled({ label: T.oldPassword }, this.#input({ type: "password", required: true, autocomplete: "current-password", oninput: e => { this.#first = e.target.value; } }))] : [],
       ...inputs.map(([f, i]) => this.#labelled(f, i)), problem, send,
-      kind === "login" ? this.#button(T.joinNew, () => this.#showLogin("join"), "link") : kind === "join" ? this.#button(T.back, () => this.#showLogin("login"), "link") : kind === "fresh" ? this.#button(T.logout, () => this.#logout(), "link") : "");
+      ...kind === "login" ? [this.#button(T.joinNew, () => this.#showLogin("join"), "link"), this.#button(T.teacherLogin, () => this.#showLogin("teacher"), "link")] : [], kind === "login" ? "" : kind === "join" || kind === "teacher" ? this.#button(T.back, () => this.#showLogin("login"), "link") : kind === "fresh" ? this.#button(T.logout, () => this.#logout(), "link") : "");
   }
   #first = null;
   #showLogin(kind) {
@@ -271,13 +285,12 @@ export class School {
   async #drawHome() {
     const { make } = this.#app, T = this.#T, classes = this.#classes = await this.#call("GET", "classes"), title = make("h1", { textContent: T.welcome(this.#user.name) });
     if (!this.isStudent) {
-      return [title, make("h2", { textContent: T.classes }), make("div", { className: "cards" },
-        ...classes.map(c => this.#card(c.name, T.classAbout(c) + (c.waiting ? ` · ${T.waiting(c.waiting)}` : ""), () => this.#go({ name: "class", id: c.id }), c.waiting ? "waiting" : "")),
-        this.#card(T.newClass.replace(" …", ""), T.newClassText, () => this.#newClass(), classes.length ? "" : "main"),
-        ...this.#user.role === "admin" ? [this.#card(T.admin, T.adminText, () => this.#go({ name: "admin" }))] : []), ...this.#app.projectParts(() => true)];
+      return [title, make("div", { className: "title" }, make("h2", { textContent: T.classes }), make("div", { className: "actions" }, this.#button(T.newClass, () => this.#newClass(), classes.length ? "" : "main"))),
+        classes.length ? make("div", { className: "cards" }, ...classes.map(c => this.#card(c.name, T.classAbout(c) + (c.waiting ? ` · ${T.waiting(c.waiting)}` : ""), () => this.#go({ name: "class", id: c.id }), c.waiting ? "waiting" : ""))) : make("p", { className: "soft", textContent: T.newClassText }),
+        ...this.#app.projectParts(() => true)];
     }
     const shown = new Set(classes.flatMap(c => c.tasks.map(t => t.id)));
-    return [title, ...classes.length ? [] : [make("p", { textContent: T.noClasses })], ...classes.flatMap(c => [
+    return [make("div", { className: "title" }, title, make("div", { className: "actions" }, this.#button(T.joinTitle + " …", () => this.#join()))), ...classes.length ? [] : [make("p", { textContent: T.noClasses })], ...classes.flatMap(c => [
       make("h2", {}, c.name, make("small", { textContent: " " + T.teacher(c.teacher) })),
       c.tasks.length ? make("div", { className: "cards tasks" }, ...c.tasks.map(t => {
         const state = t.state ?? (t.begun ? "begun" : "open"), isOver = t.due && t.due < Date.now() && state !== "new" && state !== "accepted";
@@ -285,7 +298,7 @@ export class School {
         card.dataset.task = t.id;
         return card;
       })) : make("p", { className: "soft", textContent: T.noTasks }),
-    ]), make("p", {}, this.#button(T.joinTitle + " …", () => this.#join())), ...this.#app.projectParts(p => !shown.has(p.task))];
+    ]), ...this.#app.projectParts(p => !shown.has(p.task))];
   }
   async #join() {
     const T = this.#T, v = await this.#ask({ title: T.joinTitle, text: T.joinText, fields: [{ id: "code", label: T.code, autocomplete: "off" }], ok: T.joinTitle });
@@ -316,14 +329,14 @@ export class School {
       return make("td", {}, make("button", { type: "button", className: found.state, title: this.#time(found.time), onclick: () => this.#openReview(found.id) }, T.states[found.state], make("small", { textContent: [found.results && T.tests(found.results), found.late && T.late].filter(Boolean).join(" · ") })));
     };
     return [
-      make("p", {}, this.#button("← " + T.back, () => this.#go({ name: "home" }), "link")), make("h1", { textContent: c.name }),
+      make("div", { className: "title" }, make("h1", { textContent: c.name }), make("div", { className: "actions" }, this.#button(T.newTask, () => this.#newTask(), "main"), this.#button(T.addStudents, () => this.#addStudents()))),
       make("div", { className: "code" }, make("span", { textContent: c.open ? T.joinOpen : T.joinClosed }), ...c.open ? [make("b", { textContent: c.code }), this.#button(T.newCode, patch({ code: true }))] : [], this.#button(c.open ? T.close : T.open, patch({ open: !c.open }))),
-      make("div", { className: "actions" }, this.#button(T.newTask, () => this.#newTask(), "main"), this.#button(T.addStudents, () => this.#addStudents()), this.#button(T.nameList, () => this.#nameList()), this.#button(T.download, () => this.#download()), this.#button(T.rename, again(async () => {
+      make("div", { className: "actions" }, this.#button(T.nameList, () => this.#nameList()), this.#button(T.download, () => this.#download()), this.#button(T.rename, again(async () => {
         const v = await this.#ask({ title: T.rename.replace(" …", ""), fields: [{ id: "name", label: T.className, value: c.name, maxLength: 60 }], ok: T.save });
         return v ? this.#call("PATCH", `classes/${c.id}`, v) : false;
       })), this.#button(T.deleteClass, () => this.#deleteClass())),
       make("div", { className: "scroll" }, make("table", { className: "overview" },
-        make("thead", {}, make("tr", {}, make("th", { textContent: T.students }), ...c.tasks.map(t => make("th", {}, make("button", { type: "button", title: T.editTask, onclick: () => this.#editTask(t.id) }, t.title, make("small", { textContent: [!t.published && T.draft, t.due && T.until(this.#time(t.due))].filter(Boolean).join(" · ") })))))),
+        make("thead", {}, make("tr", {}, make("th", { textContent: T.students }), ...c.tasks.map(t => make("th", {}, make("button", { type: "button", title: T.editTask, onclick: () => this.#editTask(t.id) }, t.title, make("small", { textContent: [t.published ? t.start > Date.now() && T.starts(this.#time(t.start)) : T.draft, t.due && T.until(this.#time(t.due))].filter(Boolean).join(" · ") })))))),
         make("tbody", {}, ...this.#sorted().map(s => make("tr", {}, make("th", {}, make("button", { type: "button", onclick: () => this.#student(s) }, this.#nameOf(s.id, s.name), names[s.id] ? make("small", { textContent: s.name }) : "")), ...c.tasks.map(t => cell(s, t))))))),
       !c.students.length && make("p", { className: "soft", textContent: T.noStudents }),
     ];
@@ -342,18 +355,18 @@ export class School {
   /** First passwords, once. */
   async #cards(list) {
     const { make } = this.#app, T = this.#T, address = location.href.split(/[?#]/)[0], names = this.#names;
-    const table = make("div", { className: "passwords" }, ...list.map(s => make("div", {}, names[s.id] ? make("span", { textContent: names[s.id] }) : "", make("b", { textContent: s.name }), make("code", { textContent: s.password }), make("small", { textContent: address }))));
-    await this.#app.dialog({ title: T.cardsTitle, text: T.cardsText, only: true, content: make("div", { className: "printed" }, table, make("p", { className: "actions" }, this.#button(T.print, () => print()), this.#button(T.copy, async () => {
-      await navigator.clipboard?.writeText(list.map(s => `${names[s.id] ?? ""}\t${s.name}\t${s.password}`).join("\n"));
+    const table = make("div", { className: "passwords" }, ...list.map(s => make("div", {}, names[s.id] ? make("span", { textContent: names[s.id] }) : "", make("b", { textContent: s.name }), make("code", { textContent: s.code ?? s.password }), make("small", { textContent: address }))));
+    await this.#app.dialog({ title: list[0].code ? T.codesTitle : T.cardsTitle, text: list[0].code ? T.codesText : T.cardsText, only: true, content: make("div", { className: "printed" }, table, make("p", { className: "actions" }, this.#button(T.print, () => print()), this.#button(T.copy, async () => {
+      await navigator.clipboard?.writeText(list.map(s => `${names[s.id] ?? ""}\t${s.name}\t${s.code ?? s.password}`).join("\n"));
       this.#app.toast(T.copied);
     }))) });
   }
   async #student(s) {
     const { make } = this.#app, T = this.#T, base = `classes/${this.#class.id}/students/${s.id}`, close = () => document.querySelector("dialog").close("");
     const real = this.#input({ value: this.#names[s.id] ?? "", maxLength: 80, autocomplete: "off" });
-    const isDone = await this.#app.dialog({ title: s.name, text: s.fresh ? T.neverSeen : T.lastSeen(this.#time(s.seen)), only: true, content: make("div", { className: "fields" }, this.#labelled({ label: T.realName }, real), make("p", { className: "actions" }, this.#button(T.resetPassword, () => {
+    const isDone = await this.#app.dialog({ title: s.name, text: s.fresh ? T.neverSeen : T.lastSeen(this.#time(s.seen)), only: true, content: make("div", { className: "fields" }, this.#labelled({ label: T.realName }, real), make("p", { className: "actions" }, this.#button(T.newLoginCode, () => {
       close();
-      this.#try(async () => this.#cards([await this.#call("POST", `${base}/password`)]));
+      this.#try(async () => this.#cards([await this.#call("POST", `${base}/code`)]));
     }), this.#button(T.removeStudent, async () => {
       close();
       if (await this.#ask({ title: T.removeStudent, text: T.removeStudentText(this.#nameOf(s.id, s.name)), ok: T.remove })) await this.#try(async () => {
@@ -399,7 +412,7 @@ export class School {
       await this.#call("PATCH", "admin", { name: name.value });
     }) }), months = this.#input({ value: a.months, options: [0, 6, 12, 24, 36].map(n => ({ value: n, text: T.monthsOf(n) })), onchange: again(() => this.#call("PATCH", "admin", { months: Number(months.value) })) });
     return [
-      make("p", {}, this.#button("← " + T.back, () => this.#go({ name: "home" }), "link")), make("h1", { textContent: T.admin }), make("p", { className: "soft", textContent: T.numbers(a.students, (a.size / 2 ** 20).toFixed(1)) }),
+      make("h1", { textContent: T.admin }), make("p", { className: "soft", textContent: T.numbers(a.students, (a.size / 2 ** 20).toFixed(1)) }),
       make("div", { className: "fields narrow" }, this.#labelled({ label: T.school }, name), this.#labelled({ label: T.months }, months)),
       make("h2", { textContent: T.teachers }), make("table", { className: "people" }, make("tbody", {}, ...a.teachers.map(t => make("tr", {}, make("th", { textContent: t.name }), make("td", { textContent: [t.role === "admin" && T.admins, t.fresh ? T.neverSeen : T.lastSeen(this.#time(t.seen))].filter(Boolean).join(" · ") }), make("td", { className: "actions" }, ...t.id === this.#user.id ? [] : [
         this.#button(T.resetPassword, () => this.#try(async () => this.#cards([await this.#call("POST", `admin/teachers/${t.id}/password`)]))),
@@ -517,47 +530,56 @@ export class School {
     for (const c of this.#classes ?? await this.#call("GET", "classes")) if (c.tasks) await this.#try(async () => { for (const t of (await this.#call("GET", `classes/${c.id}`)).tasks) others.push({ value: "task " + t.id, text: `${t.title} (${c.name})` }); });
     const v = await this.#ask({
       title: T.newTask.replace(" …", ""), text: T.newTaskText, ok: T.editTask, fields: [{ id: "title", label: T.taskTitle, maxLength: 100 }, {
-        id: "from", label: T.from, value: "", options: [{ group: T.examples, options: templates.map(t => ({ value: "example " + t.id, text: t.name[language] })) }, ...projects.length ? [{ group: T.own, options: projects.map(p => ({ value: "project " + p.id, text: p.name })) }] : [], ...others.length ? [{ group: T.otherTasks, options: others }] : []],
+        id: "from", label: T.from, value: "test java", options: [{ group: T.withTests, options: testTasks.map(t => ({ value: "test " + t.id, text: t.name[language] })) }, { group: T.examples, options: templates.map(t => ({ value: "example " + t.id, text: t.name[language] })) }, ...projects.length ? [{ group: T.own, options: projects.map(p => ({ value: "project " + p.id, text: p.name })) }] : [], ...others.length ? [{ group: T.otherTasks, options: others }] : []],
       }],
     });
     if (!v) return;
     await this.#try(async () => {
       const [kind, id] = v.from.split(" ");
       let found, more = {};
-      if (kind === "example") found = templates.find(t => t.id === id);
+      if (kind === "test") {
+        const start = testTasks.find(t => t.id === id), { text, roles, ...project } = start.make(language);
+        found = { ...project, name: start.name };
+        more = { text, roles };
+      } else if (kind === "example") found = templates.find(t => t.id === id);
       else if (kind === "project") {
         const project = projects.find(p => p.id === id);
         await this.#store.load(project);
-        found = withChanges(project, project.changes);
+        found = { ...withChanges(project, project.changes), libraries: project.libraries };
         for (const [p, bytes] of found.written) found.assets[p] = new Uint8Array(bytes.buffer);
       } else {
         const { text, roles, ...task } = await this.#call("GET", `tasks/${id}`);
         found = decodeProject(task);
         more = { text, roles };
       }
-      this.#startEdit({ id: null, title: v.title.trim() || found.name?.[language] || T.newTask.replace(" …", ""), text: "", due: null, published: false, roles: {}, ...more }, found, true);
+      this.#startEdit({ id: null, title: v.title.trim() || found.name?.[language] || T.newTask.replace(" …", ""), text: "", start: null, due: null, published: false, roles: {}, ...more }, found, true);
     });
   }
   async #editTask(id) {
     await this.#try(async () => {
-      const { files, assets, ...task } = await this.#call("GET", `tasks/${id}`);
-      this.#startEdit(task, decodeProject({ files, assets }), false);
+      const { files, assets, libraries, ...task } = await this.#call("GET", `tasks/${id}`);
+      this.#startEdit(task, decodeProject({ files, assets, libraries }), false);
     });
   }
-  #startEdit(task, { files, assets }, isChanged) {
-    const project = { id: "", name: task.title, files, assets, changes: null, isLoose: true };
+  #startEdit(task, { files, assets, libraries = null }, isChanged) {
+    const project = { id: "", name: task.title, files, assets, libraries, changes: null, isLoose: true };
     this.#edit = { task, project, isChanged };
     this.#app.openProject(project);
   }
   #drawEdit(box) {
     const { make } = this.#app, T = this.#T, ide = this.#app.ide, edit = this.#edit, { task } = edit, touch = () => { edit.isChanged = true; };
-    const local = task.due && new Date(task.due - new Date(task.due).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    const local = t => t ? new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : "", at = text => text ? new Date(text).getTime() : null;
     const field = (f, input = this.#input(f)) => {
       input.addEventListener("input", touch);
       return [this.#labelled(f, input), input];
     };
     const [titleBox, title] = field({ label: T.taskTitle, value: task.title, maxLength: 100, oninput: () => { task.title = title.value; } }), [textBox] = field({ label: T.taskText, type: "area", rows: 10, value: task.text, oninput: e => { task.text = e.target.value; } });
-    const [dueBox] = field({ label: T.due, type: "datetime-local", value: local ?? "", oninput: e => { task.due = e.target.value ? new Date(e.target.value).getTime() : null; } }), [publishBox] = field({ label: T.publish, type: "checkbox", value: task.published, oninput: e => { task.published = e.target.checked; } });
+    const [dueBox] = field({ label: T.due, type: "datetime-local", value: local(task.due), oninput: e => { task.due = at(e.target.value); } }), [publishBox, publish] = field({ label: T.publish, type: "checkbox", value: task.published, oninput: e => { task.published = e.target.checked; } });
+    const [startBox] = field({ label: T.start, type: "datetime-local", value: local(task.start), oninput: e => {
+      task.start = at(e.target.value);
+      // a start says that the task is meant to be seen
+      if (task.start) task.published = publish.checked = true;
+    } }), withText = (box, text) => make("div", {}, box, make("small", { className: "soft", textContent: text }));
     const files = make("div", { className: "roles" }), drawFiles = () => files.replaceChildren(...[...Object.keys(ide.files), ...Object.keys(ide.assets)].sort().map(p => this.#labelled({ label: p }, this.#input({ value: task.roles[p] ?? "edit", options: Object.entries(T.roles).map(([value, text]) => ({ value, text })), onchange: e => {
       if (e.target.value === "edit") delete task.roles[p];
       else task.roles[p] = e.target.value;
@@ -574,15 +596,29 @@ export class School {
       watch();
     });
     watch();
+    const libraries = make("div"), drawLibraries = () => libraries.replaceChildren(this.#app.libraryChoice(edit.project.libraries, chosen => {
+      edit.project.libraries = chosen;
+      ide.setAttribute("libraries", chosen.join(" "));
+      touch();
+    }));
+    drawLibraries();
+    const addTest = this.#button(T.addTest, async () => {
+      const path = await this.#app.newTest();
+      if (!path) return;
+      task.roles[path] = "hidden";
+      touch();
+      drawFiles();
+      drawLibraries();
+    });
     const save = this.#button(T.save, () => this.#try(async () => {
       save.disabled = true;
       try {
-        const { files, assets } = ide, body = { ...task, ...encodeProject({ files, assets }) };
+        const { files, assets } = ide, body = { ...task, ...encodeProject({ files, assets, libraries: edit.project.libraries }) };
         const { id } = task.id ? await this.#call("PUT", `tasks/${task.id}`, body) : await this.#call("POST", `classes/${this.#class.id}/tasks`, body);
         task.id = id;
         edit.isChanged = false;
         remove.hidden = false;
-        this.#app.toast(T.saved);
+        this.#app.toast(!task.published ? T.savedDraft : task.start > Date.now() ? T.savedLater(this.#time(task.start)) : T.saved);
       } finally { save.disabled = false; }
     }), "main"), remove = this.#button(T.deleteTask, async () => {
       if (await this.#ask({ title: T.deleteTask.replace(" …", ""), text: T.deleteTaskText(task.title), ok: T.deleteTask.replace(" …", "") })) await this.#try(async () => {
@@ -592,7 +628,7 @@ export class School {
       });
     });
     remove.hidden = !task.id;
-    box.replaceChildren(make("h2", { textContent: T.editTask }), make("div", { className: "fields" }, titleBox, textBox, dueBox, publishBox), make("h3", { textContent: T.files }), files, make("p", { className: "soft", textContent: T.rolesText }), make("p", { className: "actions" }, save, remove, this.#back()));
+    box.replaceChildren(make("h2", { textContent: T.editTask }), make("div", { className: "fields" }, titleBox, textBox, publishBox, withText(startBox, T.startText), withText(dueBox, T.dueText)), make("h3", { textContent: T.libraries }), libraries, make("h3", { textContent: T.files }), files, make("p", { className: "actions" }, addTest), make("p", { className: "soft", textContent: T.rolesText }), make("p", { className: "actions" }, save, remove, this.#back()));
   }
   #back() {
     return this.#button(this.#T.back, async () => { if (await this.mayLeave()) this.#app.showStart(); });

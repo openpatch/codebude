@@ -215,6 +215,23 @@ export class Editor {
     ({ undo, redo, find: openSearchPanel })[name](this.#view);
   }
 
+  // ---- for the menu at a right click
+  /** What is at a position: { name, from, selected, line }. A click beside the selection moves the cursor there first. */
+  choose(position) {
+    const { state } = this.#view, { main } = state.selection;
+    if (main.empty || position < main.from || position > main.to) this.#view.dispatch({ selection: { anchor: position } });
+    const word = state.wordAt(position), now = this.#view.state.selection.main;
+    return { name: word ? state.sliceDoc(word.from, word.to) : "", from: word?.from ?? position, selected: state.sliceDoc(now.from, now.to), line: state.doc.lineAt(position).number };
+  }
+  type(text) {
+    this.#view.dispatch(this.#view.state.replaceSelection(text), { scrollIntoView: true, userEvent: "input.paste" });
+    this.focus();
+  }
+  selectAll() {
+    this.#view.dispatch({ selection: { anchor: 0, head: this.#view.state.doc.length } });
+    this.focus();
+  }
+
   /** Where the cursor is. */
   get position() { return this.#view.state.selection.main.head; }
   /** The position in the text below a point of the window. */
