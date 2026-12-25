@@ -121,7 +121,7 @@ If step 1 fails (ToJs does not get through TeaVM, or it is too large or slow), i
 ## Open
 
 - **teavm-javac** has Apache 2.0 file headers but no licence file: ask its author.
-- **npm name.** `jaja` is taken (one release, by someone else). `@openpatch/jaja` was not found on npm.
+- **npm name.** `jaja` is taken (one release, by someone else). `@code-bude/jaja` was not found on npm.
 
 ## Decided
 

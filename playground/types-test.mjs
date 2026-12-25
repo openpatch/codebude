@@ -20,13 +20,33 @@ const fine = async (p, id) => {
   return s;
 };
 const run = p => p.evaluate(() => void document.querySelector("codebude-ide").run());
-const TYPES = [["java", "Main.java"], ["python", "main.py"], ["web", "index.html"], ["sql", "setup.sql"], ["typst", "main.typ"]];
+const TYPES = [["java", "Main.java"], ["python", "main.py"], ["web", "index.html"], ["sql", "setup.sql"], ["typst", "main.typ"], ["ev3", "main.blocks"]];
 
 const parts = [
+  ["the files can be hidden, and stay hidden", async p => {
+    await example(p, "python-guess");
+    const isShown = () => p.locator("#side").isVisible(), width = async () => (await p.locator("#main").boundingBox()).width, before = await width();
+    assert.ok(await isShown());
+    await p.click("#show-tree");
+    assert.ok(!await isShown());
+    assert.ok(await width() > before + 150);
+    await shot(p, "files-hidden");
+    await p.reload();
+    await ide(p);
+    assert.ok(!await isShown());
+    await p.click('.menus [data-menu="view"]');
+    await p.locator(".menu > div:not([hidden]) > button", { hasText: "Files" }).click();
+    assert.ok(await isShown());
+    await p.setViewportSize({ width: 600, height: 800 });
+    await p.click("#show-tree");
+    assert.ok(!await isShown());
+    await p.click("#show-tree");
+    assert.ok(await isShown());
+  }],
   ["start page: tiles, chips, one column when narrow", async p => {
     await home(p);
     assert.equal(await p.title(), "Codebude");
-    assert.deepEqual(await p.locator(".tiles b").allTextContents(), ["Java", "Python", "Website", "SQL", "Typst"]);
+    assert.deepEqual(await p.locator(".tiles b").allTextContents(), ["Java", "Python", "Website", "SQL", "Typst", "EV3 robot"]);
     await shot(p, "app-start");
     const before = await p.locator(".examples > *").count();
     await p.click(".chips button:has-text('SQL')");

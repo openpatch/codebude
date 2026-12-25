@@ -1,5 +1,5 @@
 {
-  "name": "@openpatch/codebude-python",
+  "name": "@code-bude/python",
   "version": "0.1.0",
   "private": true,
   "description": "Python for the IDE of Codebude: runs programs with Pyodide in a worker, with turtle, pygame, matplotlib, debugger and tests",

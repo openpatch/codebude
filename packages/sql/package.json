@@ -1,5 +1,5 @@
 {
-  "name": "@openpatch/codebude-sql",
+  "name": "@code-bude/sql",
   "version": "0.1.0",
   "private": true,
   "description": "SQL for the IDE of Codebude: databases of a project with SQLite, results as tables",

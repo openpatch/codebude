@@ -1,5 +1,5 @@
 {
-  "name": "@openpatch/codebude-server",
+  "name": "@code-bude/server",
   "version": "0.1.0",
   "private": true,
   "description": "Codebude for schools: accounts, classes, tasks and submissions, on a computer of your own",

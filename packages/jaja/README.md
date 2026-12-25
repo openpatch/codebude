@@ -1,11 +1,11 @@
-# @openpatch/jaja
+# @code-bude/jaja
 
 Compiles and runs Java in the browser: javac itself, as WebAssembly, and a translation to JavaScript. No server, no user interface.
-For an IDE see `@openpatch/codebude-ide`.
+For an IDE see `@code-bude/ide`.
 
 ```js
-import { Jaja } from "@openpatch/jaja";
-import nrw from "@openpatch/jaja-nrw";
+import { Jaja } from "@code-bude/jaja";
+import nrw from "@code-bude/jaja-nrw";
 
 const jaja = new Jaja({ libraries: [nrw] });
 const program = await jaja.compile({ "Main.java": "public class Main { … }" });

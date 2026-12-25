@@ -61,7 +61,7 @@ export const page = `
     <div id="main">
       <section id="work" class="card" part="card work">
         <div id="tabs" class="bar" part="bar tabs">
-          <span id="open-files" role="tablist"></span><button id="toggle" part="tab" hidden></button>
+          ${tool("show-tree")}<span id="open-files" role="tablist"></span><button id="toggle" part="tab" hidden></button>
           <span id="arrangement" class="switch" role="group"><button data-show="code"></button><button data-show="both"></button><button data-show="visual"></button></span>
         </div>
         <div id="panes">

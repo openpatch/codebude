@@ -1,0 +1,53 @@
+# Working on Codebude
+
+    npm install
+    npm start                                  # builds packages/*/dist, then http://127.0.0.1:4180/
+
+The page is `<codebude-ide>` with examples: Scratch for Java's demos and reference, and the Spielwerkstatt.
+The first build downloads Python's libraries and Typst's fonts (about 60 MB, `scripts/downloads.mjs`, checked by their SHA-256).
+Building needs `../scratch-for-java`; the Spielwerkstatt needs `../hyperbook-informatik`.
+Build the compiler first if `compiler/build` is missing: `compiler/setup.sh` (JDK 25).
+The server also has the app at `/app/` and, after `node scripts/site.mjs`, the website at `/site/`.
+
+## Parts
+
+- `compiler/`: javac and our generator (`ToJs.java`) as WebAssembly. It started from
+  [teavm-javac](https://github.com/konsoletyper/teavm-javac) (Apache 2.0 file headers). Design: [compiler-plan.md](compiler-plan.md).
+- `packages/jaja/src/runtime.js`: the part of Java's library that programs may use, and the debugger hooks.
+- `packages/*/java`: the Java sources of the libraries; NRW and JUnit are written for Jaja.
+- `scripts/build.mjs`: puts the packages together.
+- `site/` and `scripts/site.mjs`: the website. `.github/workflows/pages.yml` publishes it with every push to `main`;
+  a tag `v…` makes a release: `dist-embedded.zip` (the IDE's folder), `codebude-server.tar.gz` and the server as a container.
+- [roadmap.md](roadmap.md): what comes next.
+- `playground/`: the test page and scripts that use it.
+
+## Checks
+
+| Command | What it compares |
+|---|---|
+| `compiler/check.sh` | the compiler in Chromium and Firefox with the one on the JVM |
+| `compiler/school.sh`, `language.sh` | output of typical programs with the JVM's |
+| `compiler/nrw.sh` | random calls on the NRW classes with the JVM and with the official classes |
+| `playground/ide-test.mjs` | the IDE element: files, errors, imports, saving, embedding |
+| `playground/types-test.mjs [folder] [part]` | the app with all types of projects: start page, menus, every example, links, archives |
+| `playground/python-test.mjs`, `sql-test.mjs`, `typst-test.mjs`, `web-test.mjs` `[folder or -] [part]` | each type by itself: running, errors, completion, debugger, what programs must not reach |
+| `playground/ev3-test.mjs [folder or -] [part]` | robots: the compiler against what LEGO's own interpreter did (`ev3/lego.json`), the simulation, a pretended EV3 at USB and Bluetooth, the blocks |
+| `playground/ev3/lego.sh <ev3sources> <program>`, `playground/ev3/compare.mjs <program> [how many]` | builds LEGO's interpreter for a PC and compares random programs with it (needs `gcc -m32`) |
+| `playground/types-browsers.mjs firefox \| webkit` | all types in Firefox and in WebKit (`xvfb-run -a`) |
+| `playground/school-types-test.mjs [folder]` | all types on the server for schools: security rules, gallery, a task in Python |
+| `playground/projects-test.mjs`, `site-test.mjs`, `export-test.mjs`, `unit-test-test.mjs`, `context-test.mjs`, `help-test.mjs` | versions, folders, working offline; the website; exported games; written tests; menus of files; completion and explanations |
+| `playground/designer-test.mjs [figures \| stage \| program] [folder]`, `playground/stage-code-test.mjs` | the stage designer: with the mouse; how it reads and changes Java |
+| `playground/rename-test.mjs` | renaming classes, methods and variables everywhere |
+| `playground/school-api-test.mjs`, `playground/school-test.mjs` | the server for schools: its rules, and the app with a teacher and a student |
+| `playground/gallery-test.mjs [folder]` | the gallery: asking, accepting, studios, playing |
+| `playground/input-test.mjs [webkit]` | programs that wait for typed input |
+| `playground/sb3-test.mjs [file.sb3 …]` | the import from Scratch, or these projects |
+| `playground/edit-test.mjs [picture \| layers \| sound \| map \| more] [folder]` | the editors, used with mouse and keys |
+| `playground/webkit.mjs` | both layouts in WebKit, Safari's engine (`xvfb-run -a`) |
+| `playground/firefox-mouse.mjs` | a real mouse in Firefox: double clicks in the diagrams, dragging blocks |
+| `playground/test.mjs`, `firefox.mjs` | the page, used like a person does |
+| `playground/sweep.mjs [part] [parts]` | runs all examples briefly and lists those that stop (`ONLY=`, `FROM=`) |
+| `playground/try.mjs <example or file> [ms] [picture.png]` | one program |
+| `spike/host/features.mjs`, `interact.mjs`, `live.mjs` | drawing, simulated and real input (after `spike/build-features.sh`) |
+
+Jaja began as [an experiment](experiment.md); its programs are in `spike/`.

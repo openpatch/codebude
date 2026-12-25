@@ -1,4 +1,4 @@
-/** @type {import("@openpatch/jaja").Library} */
+/** @type {import("@code-bude/jaja").Library} */
 export default {
   name: "junit",
   manifest: new URL("./manifest.json", import.meta.url),

@@ -7,6 +7,7 @@ const paths = {
   web: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01M10 12.5 8 14.5l2 2M14 12.5l2 2-2 2"/>',
   sql: '<ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v13c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8v-13M4 12c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8"/>',
   typst: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 12.5h6M9 16.5h4"/>',
+  ev3: '<path d="M9 2h6v3H9zM6 5h12v11H6zM9 8.500h.01M15 8.500h.01M9.500 12h5"/><circle cx="7" cy="19.500" r="2.500"/><circle cx="17" cy="19.500" r="2.500"/>',
 };
 
 /** In this order everywhere. `has`: menu entries, or groups of them, that not every type has. */
@@ -16,6 +17,7 @@ export const TYPES = {
   web: { has: ["newPicture", "newSound"] },
   sql: { has: ["database"] },
   typst: { has: ["newPicture", "pdf"] },
+  ev3: { has: [] },
 };
 const SOME = new Set(Object.values(TYPES).flatMap(t => t.has));
 /** Whether projects of this type have a menu entry. */

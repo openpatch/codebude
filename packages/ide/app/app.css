@@ -84,11 +84,13 @@ button:disabled { opacity: .5; cursor: default; }
 .type-icon[data-type="web"] { --tint: #a3288c; }
 .type-icon[data-type="sql"] { --tint: #5b45c9; }
 .type-icon[data-type="typst"] { --tint: #007864; }
+.type-icon[data-type="ev3"] { --tint: #b8860b; }
 :root[data-theme="dark"] .type-icon[data-type="java"] { --tint: #ffa26b; }
 :root[data-theme="dark"] .type-icon[data-type="python"] { --tint: #82bdf5; }
 :root[data-theme="dark"] .type-icon[data-type="web"] { --tint: #f29ade; }
 :root[data-theme="dark"] .type-icon[data-type="sql"] { --tint: #b7a8ff; }
 :root[data-theme="dark"] .type-icon[data-type="typst"] { --tint: #8fd8c6; }
+:root[data-theme="dark"] .type-icon[data-type="ev3"] { --tint: #f2cf45; }
 .making h1 { margin-bottom: 4px; }
 .making > p { margin: 0; font-size: 16px; }
 .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-block: 20px 36px; }

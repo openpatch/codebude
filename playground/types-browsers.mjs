@@ -21,6 +21,7 @@ if (isWebkit) {
   run = (f, arg) => call("POST", session + "/execute/async", { script: `const done = arguments[arguments.length - 1]; (${f})(${JSON.stringify(arg ?? null)}).then(done, e => done("ERROR " + e.message));`, args: [] });
 } else {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-firefox-"));
+  process.on("exit", () => fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 }));
   child = spawn(process.env.FIREFOX ?? "firefox", ["--headless", "--no-remote", "--profile", profile, "--remote-debugging-port", "0"], { stdio: ["ignore", "pipe", "pipe"] });
   const address = await new Promise(resolve => { for (const out of [child.stdout, child.stderr]) out.on("data", d => { const m = /WebDriver BiDi listening on (ws:\S+)/.exec(d); if (m) resolve(m[1]); }); });
   const socket = new WebSocket(address + "/session"), waiting = new Map();
@@ -38,7 +39,7 @@ if (isWebkit) {
 }
 
 /** Runs in the page: a project, what is typed when it asks, and what its state must match in the end. */
-const attempt = async ({ type, files, lines = [], wanted, tests, canvas, frame, picture }) => {
+const attempt = async ({ type, files, lines = [], wanted, tests, canvas, frame, picture, blocks }) => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   document.body.innerHTML = "";
   const ide = document.createElement("codebude-ide");
@@ -67,6 +68,7 @@ const attempt = async ({ type, files, lines = [], wanted, tests, canvas, frame, 
   if (tests) await until("tests", () => ide.state.tests?.length && ide.state.tests.every(t => /passed|failed/.test(t.state)));
   if (canvas) await until("canvas", () => root().querySelector("#stage canvas"));
   if (picture) await until("picture", () => root().querySelector("#stage img")?.naturalWidth > 100);
+  if (blocks) await until("blocks", () => ide.querySelector(".codebude-blocks .runs"));
   if (frame) await until("frame", () => root().querySelector("#stage iframe"));
   await wait(200);
   if (ide.state.errors) throw new Error(root().querySelector("#problems").textContent);
@@ -82,6 +84,7 @@ const PARTS = [
   ["python: tests", { type: "python", files: { "main.py": "def f(x):\n    return x + 1\n", "test_main.py": "from main import f\ndef test_a():\n    assert f(1) == 2\ndef test_b():\n    assert f(1) == 3\n" }, tests: true }],
   ["sql", { type: "sql", files: { "setup.sql": "CREATE TABLE a (n INT); INSERT INTO a VALUES (41);", "main.sql": "SELECT n + 1 AS answer FROM a;" }, wanted: "answer\\s*42" }],
   ["typst", { type: "typst", files: { "main.typ": "= Hello\n$ x^2 $\n#outline()" }, picture: true }],
+  ["ev3", { type: "ev3", files: { "main.blocks": fs.readFileSync(new URL("../packages/ide/app/examples/ev3-line/main.blocks", import.meta.url), "utf8") }, canvas: true, blocks: true }],
   ["web", { type: "web", files: { "index.html": "<!doctype html><h1>Hi</h1><script src='a.js'></script>", "a.js": "console.log('from the page', document.querySelector('h1').textContent);" }, wanted: "from the page Hi", frame: true }],
 ];
 let failed = 0;

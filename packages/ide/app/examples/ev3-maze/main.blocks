@@ -1,0 +1,429 @@
+{
+ "version": 1,
+ "ports": {
+  "2": {
+   "type": "gyro"
+  },
+  "3": {
+   "type": "color"
+  },
+  "4": {
+   "type": "ultrasonic"
+  },
+  "B": {
+   "type": "large"
+  },
+  "C": {
+   "type": "large"
+  }
+ },
+ "drive": [
+  "B",
+  "C"
+ ],
+ "wheel": 5.6,
+ "track": 12,
+ "world": "maze",
+ "blocks": {
+  "blocks": {
+   "languageVersion": 0,
+   "blocks": [
+    {
+     "type": "ev3_start",
+     "id": "start37",
+     "next": {
+      "block": {
+       "type": "ev3_drive_speed",
+       "id": "drive_speed38",
+       "inputs": {
+        "SPEED": {
+         "shadow": {
+          "type": "ev3_number",
+          "id": "n38SPEED",
+          "fields": {
+           "NUM": 40
+          }
+         }
+        }
+       },
+       "next": {
+        "block": {
+         "type": "ev3_until",
+         "id": "until50",
+         "inputs": {
+          "IF": {
+           "block": {
+            "type": "ev3_is_color",
+            "id": "is_color39",
+            "fields": {
+             "PORT": "3",
+             "COLOR": "green"
+            }
+           }
+          },
+          "DO": {
+           "block": {
+            "type": "ev3_steer",
+            "id": "steer40",
+            "inputs": {
+             "STEER": {
+              "shadow": {
+               "type": "ev3_number",
+               "id": "n40STEER",
+               "fields": {
+                "NUM": 0
+               }
+              }
+             }
+            },
+            "next": {
+             "block": {
+              "type": "ev3_wait_until",
+              "id": "wait_until44",
+              "inputs": {
+               "IF": {
+                "block": {
+                 "type": "ev3_or",
+                 "id": "or43",
+                 "inputs": {
+                  "A": {
+                   "block": {
+                    "type": "ev3_is_distance",
+                    "id": "is_distance41",
+                    "fields": {
+                     "PORT": "4",
+                     "OP": "LT",
+                     "UNIT": "cm"
+                    },
+                    "inputs": {
+                     "VALUE": {
+                      "shadow": {
+                       "type": "ev3_number",
+                       "id": "n41VALUE",
+                       "fields": {
+                        "NUM": 10
+                       }
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "B": {
+                   "block": {
+                    "type": "ev3_is_color",
+                    "id": "is_color42",
+                    "fields": {
+                     "PORT": "3",
+                     "COLOR": "green"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "next": {
+               "block": {
+                "type": "ev3_drive_stop",
+                "id": "drive_stop45",
+                "next": {
+                 "block": {
+                  "type": "ev3_if",
+                  "id": "if49",
+                  "inputs": {
+                   "IF": {
+                    "block": {
+                     "type": "ev3_not",
+                     "id": "not47",
+                     "inputs": {
+                      "A": {
+                       "block": {
+                        "type": "ev3_is_color",
+                        "id": "is_color46",
+                        "fields": {
+                         "PORT": "3",
+                         "COLOR": "green"
+                        }
+                       }
+                      }
+                     }
+                    }
+                   },
+                   "DO": {
+                    "block": {
+                     "type": "ev3_call",
+                     "id": "call48",
+                     "fields": {
+                      "NAME": "look for a way"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "next": {
+          "block": {
+           "type": "ev3_light",
+           "id": "light51",
+           "fields": {
+            "LIGHT": "green_flash"
+           },
+           "next": {
+            "block": {
+             "type": "ev3_text",
+             "id": "text52",
+             "fields": {
+              "TEXT": "Found it!",
+              "LINE": "3"
+             },
+             "next": {
+              "block": {
+               "type": "ev3_beep",
+               "id": "beep53",
+               "inputs": {
+                "FREQUENCY": {
+                 "shadow": {
+                  "type": "ev3_number",
+                  "id": "n53FREQUENCY",
+                  "fields": {
+                   "NUM": 660
+                  }
+                 }
+                },
+                "TIME": {
+                 "shadow": {
+                  "type": "ev3_number",
+                  "id": "n53TIME",
+                  "fields": {
+                   "NUM": 0.3
+                  }
+                 }
+                }
+               },
+               "next": {
+                "block": {
+                 "type": "ev3_beep",
+                 "id": "beep54",
+                 "inputs": {
+                  "FREQUENCY": {
+                   "shadow": {
+                    "type": "ev3_number",
+                    "id": "n54FREQUENCY",
+                    "fields": {
+                     "NUM": 880
+                    }
+                   }
+                  },
+                  "TIME": {
+                   "shadow": {
+                    "type": "ev3_number",
+                    "id": "n54TIME",
+                    "fields": {
+                     "NUM": 0.6
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "x": 40,
+     "y": 40
+    },
+    {
+     "type": "ev3_define",
+     "id": "define55",
+     "fields": {
+      "NAME": "look for a way"
+     },
+     "next": {
+      "block": {
+       "type": "ev3_call",
+       "id": "call56",
+       "fields": {
+        "NAME": "turn right"
+       },
+       "next": {
+        "block": {
+         "type": "ev3_if",
+         "id": "if60",
+         "inputs": {
+          "IF": {
+           "block": {
+            "type": "ev3_is_distance",
+            "id": "is_distance57",
+            "fields": {
+             "PORT": "4",
+             "OP": "LT",
+             "UNIT": "cm"
+            },
+            "inputs": {
+             "VALUE": {
+              "shadow": {
+               "type": "ev3_number",
+               "id": "n57VALUE",
+               "fields": {
+                "NUM": 25
+               }
+              }
+             }
+            }
+           }
+          },
+          "DO": {
+           "block": {
+            "type": "ev3_call",
+            "id": "call58",
+            "fields": {
+             "NAME": "turn right"
+            },
+            "next": {
+             "block": {
+              "type": "ev3_call",
+              "id": "call59",
+              "fields": {
+               "NAME": "turn right"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "x": 600,
+     "y": 40
+    },
+    {
+     "type": "ev3_define",
+     "id": "define61",
+     "fields": {
+      "NAME": "turn right"
+     },
+     "next": {
+      "block": {
+       "type": "ev3_gyro_reset",
+       "id": "gyro_reset62",
+       "fields": {
+        "PORT": "2"
+       },
+       "next": {
+        "block": {
+         "type": "ev3_steer_speed",
+         "id": "steer_speed63",
+         "inputs": {
+          "STEER": {
+           "shadow": {
+            "type": "ev3_number",
+            "id": "n63STEER",
+            "fields": {
+             "NUM": 100
+            }
+           }
+          },
+          "SPEED": {
+           "shadow": {
+            "type": "ev3_number",
+            "id": "n63SPEED",
+            "fields": {
+             "NUM": 15
+            }
+           }
+          }
+         },
+         "next": {
+          "block": {
+           "type": "ev3_wait_until",
+           "id": "wait_until66",
+           "inputs": {
+            "IF": {
+             "block": {
+              "type": "ev3_compare",
+              "id": "compare65",
+              "fields": {
+               "OP": "GT"
+              },
+              "inputs": {
+               "A": {
+                "shadow": {
+                 "type": "ev3_number",
+                 "id": "n65A",
+                 "fields": {
+                  "NUM": 0
+                 }
+                },
+                "block": {
+                 "type": "ev3_angle",
+                 "id": "angle64",
+                 "fields": {
+                  "PORT": "2"
+                 }
+                }
+               },
+               "B": {
+                "shadow": {
+                 "type": "ev3_number",
+                 "id": "n65B",
+                 "fields": {
+                  "NUM": 89
+                 }
+                }
+               }
+              }
+             }
+            }
+           },
+           "next": {
+            "block": {
+             "type": "ev3_drive_stop",
+             "id": "drive_stop67",
+             "next": {
+              "block": {
+               "type": "ev3_wait",
+               "id": "wait68",
+               "inputs": {
+                "TIME": {
+                 "shadow": {
+                  "type": "ev3_number",
+                  "id": "n68TIME",
+                  "fields": {
+                   "NUM": 0.2
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "x": 1160,
+     "y": 40
+    }
+   ]
+  }
+ }
+}

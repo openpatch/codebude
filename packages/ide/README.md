@@ -1,4 +1,4 @@
-# @openpatch/codebude-ide
+# @code-bude/ide
 
 An IDE as one HTML element, for Java and for Python, websites, SQL and Typst: files, editor, console, stage, JUnit tests and debugger. Everything runs in the browser.
 Documentation with live examples: https://codebude.openpatch.org/embed.html
@@ -20,10 +20,10 @@ Documentation with live examples: https://codebude.openpatch.org/embed.html
 ```
 
 For a plain web page, copy the folder `dist/standalone` (it holds everything). It must come from a web server, not from `file:`.
-With a bundler: `import "@openpatch/codebude-ide";`
+With a bundler: `import "@code-bude/ide";`
 
-`libraries` says what a project uses. For Java: `scratch`, `nrw`, `junit`, or all of them without the attribute. `python`, `web`, `sql` and `typst`
-are the other types of projects; their runners (`packages/python`, `sql`, `typst`) are loaded when a project needs them.
+`libraries` says what a project uses. For Java: `scratch`, `nrw`, `junit`, or all of them without the attribute. `python`, `web`, `sql`, `typst` and `ev3`
+are the other types of projects; their runners (`packages/python`, `sql`, `typst`, `ev3`) are loaded when a project needs them.
 
 There are three layouts:
 
@@ -47,6 +47,7 @@ On devices with a touch screen, keys that a game asks for with `KeyCode` appear 
 | `diagram.js` | class and object diagram |
 | `files.js`, `tree.js`, `preview.js`, `tiled.js` | kinds of files, ZIP, stored changes, file tree, previews |
 | `editors.js`, `edit-picture.js`, `edit-animation.js`, `edit-frames.js`, `edit-sound.js`, `edit-map.js`, `edit-palette.js`, `edit-shader.js` | the editors of the full page, loaded when they are needed (`edit-parts.js`: what they share; `pixels.js`, `layers.js`, `palettes.js`, `pixel-font.js`, `sound.js`, `tmx.js`: the work without a page) |
+| `edit-blocks.js` | blocks and connections of a robot, with Blockly; loaded when needed |
 | `designer.js`, `stage-code.js` | the stage designer and the chooser for bundled pictures and sounds, loaded when needed; how the designer reads and changes Java |
 | `palette.js` | Scratch's blocks, from the library's `blocks` |
 | `ask-line.js` | input in the console; `player.js`, `game-page.js`: exported programs |
