@@ -46,6 +46,34 @@ export interface ClassInfo {
   methods: { name: string; type: string | null; visibility: "+" | "-" | "#" | "~"; static: boolean; abstract: boolean; line: number; parameters: { name: string; type: string }[] }[];
 }
 
+/** What can stand at a position of a program. */
+export interface Completion {
+  /** The type before the dot; null if there is none. */
+  on: string | null;
+  /** Before the dot is the name of a class. */
+  static: boolean;
+  /** "override": a method that the class around the position can replace. */
+  items: { name: string; kind: "method" | "field" | "constant" | "variable" | "class" | "override"; type: string | null; owner: string; static: boolean; params: { name: string; type: string }[] | null }[];
+}
+
+/** What a name in a program is; `file`, `line` and `column` if it is declared in a source file. */
+export interface Description {
+  name: string;
+  kind: "method" | "constructor" | "field" | "variable" | "class";
+  type: string | null;
+  owner: string;
+  static: boolean;
+  params: { name: string; type: string }[] | null;
+  /** where the name starts */
+  from: number;
+  file?: string;
+  line?: number;
+  column?: number;
+}
+
+/** A method of a library. A constructor has the type null. */
+export interface ReferenceEntry { class: string; name: string; static?: boolean; type: string | null; params: { name: string; type: string }[]; about?: string; de?: string; block?: string; url?: string }
+
 /** An object of one of the program's classes. */
 export interface ObjectInfo {
   /** Stays the same for the same object. */
@@ -84,6 +112,10 @@ export interface Library {
   resources?: URL | string;
   /** JSON: `Block[]`, for a palette. */
   blocks?: URL | string;
+  /** JSON with `ReferenceEntry[]` */
+  reference?: URL | string;
+  /** JavaScript that exports `create` and imports nothing, for programs that are exported. */
+  part?: URL | string;
   /** The library's part in the browser, made for each program that uses it. */
   create?(session: Session): LibraryPart;
 }
@@ -102,6 +134,8 @@ export interface LibraryPart {
   describe?(object: any): [name: string, text: string][];
   /** The program continues after a breakpoint. */
   resumed?(): void;
+  /** The program's window fills the screen now, or not any more. */
+  fullScreen?(on: boolean): void;
   /** The program has ended. */
   end?(): void;
   /** The page does not show the program any more. */
@@ -147,6 +181,8 @@ export interface RunOptions {
   onMissing?(names: string[]): void;
   /** The program has opened a window: show this element. */
   onScreen?(element: HTMLElement, size: { width: number; height: number }): void;
+  /** The program asks for full screen, or to leave it. Browsers allow it only shortly after a click or key. Answer with `session.fullScreen`. */
+  onFullScreen?(on: boolean): void;
   /** About once a second for programs with a stage. */
   onFrames?(perSecond: number): void;
   onPause?(stack: StackEntry[]): void;
@@ -176,6 +212,8 @@ export class Session {
   /** Lines without a statement stand for the next one; returns the lines used. */
   setBreakpoints(lines: Record<string, Iterable<number>>): Record<string, number[]>;
   stop(): void;
+  /** Tells the program whether its window fills the screen now. */
+  set fullScreen(on: boolean);
   /** Stops, and frees the screen. */
   dispose(): void;
 
@@ -187,6 +225,8 @@ export class Session {
   readonly js: string;
   show(element: HTMLElement, size: { width: number; height: number }): void;
   framesPerSecond(n: number): void;
+  /** Hands the program's wish to `onFullScreen`. */
+  askFullScreen(on: boolean): void;
   /** Continues a coroutine for some milliseconds; true: it is done. */
   advance(task: { name: string; gen: Generator; frames: unknown[]; wake: number }, ms?: number): boolean;
 }
@@ -200,6 +240,20 @@ export class Jaja {
   compile(files: Files): Promise<Program>;
   /** The pictures, sounds and other files that come with the libraries this source uses. */
   resourcesFor(files: Files): { path: string; library: string }[];
+  /** All places of the name at this position. "library": it does not belong to the program; "errors": the program has to be correct first. */
+  usages(files: Files, file: string, position: number): Promise<{ name: string; kind: "class" | "method" | "field" | "variable"; places: Record<string, number[]> } | { problem: "library" | "errors" } | null>;
+  /** The bytes of a file that comes with a library, or null. */
+  resource(path: string): Promise<Uint8Array | null>;
+  /** What can stand at a position of a file. The program may have errors. */
+  complete(files: Files, file: string, position: number): Promise<Completion | null>;
+  /** What the name at a position is, and where it is declared. */
+  describe(files: Files, file: string, position: number): Promise<Description | null>;
+  /** Classes that a program can import. */
+  readonly classes: { name: string; path: string }[];
+  /** What the libraries offer, with descriptions. */
+  reference(): Promise<ReferenceEntry[]>;
+  /** Everything a compiled program needs to run without the compiler. */
+  pack(program: Program, options?: { assets?: Record<string, string | URL | Uint8Array>; folder?: string; main?: string }): Promise<object>;
   /** Starts a compiled program. */
   run(program: Program, options?: RunOptions): Promise<Session>;
   close(): void;

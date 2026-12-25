@@ -28,12 +28,18 @@ export function resolvePath(from, relative) {
 }
 
 export const toText = bytes => new TextDecoder().decode(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
-const toBase64 = bytes => {
+export const toBase64 = bytes => {
   let text = "";
-  for (const b of bytes) text += String.fromCharCode(b & 255);
-  return btoa(text);
+  for (let i = 0; i < bytes.length; i += 8190) text += btoa(String.fromCharCode(...new Uint8Array(bytes.buffer, bytes.byteOffset + i, Math.min(8190, bytes.length - i))));
+  return text;
 };
-const fromBase64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+/** Assets are replaced, never changed, so each is encoded once: `difference` is asked for often. */
+const encoded = new WeakMap();
+const assetToBase64 = bytes => {
+  if (!encoded.has(bytes)) encoded.set(bytes, toBase64(bytes));
+  return encoded.get(bytes);
+};
+export const fromBase64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 
 /** The files a program writes. `onWrite(path)` after each change. */
 export class WrittenFiles extends Map {
@@ -64,7 +70,7 @@ export function difference(original, { files, assets, written, places }) {
   for (const p in assets) {
     if (assets[p] === original.assets[p]) continue;
     const from = assets[p] instanceof Uint8Array ? undefined : Object.keys(original.assets).find(o => original.assets[o] === assets[p]);
-    saved.assets[p] = assets[p] instanceof Uint8Array ? { data: toBase64(assets[p]) } : from ? { from } : { url: String(assets[p]) };
+    saved.assets[p] = assets[p] instanceof Uint8Array ? { data: assetToBase64(assets[p]) } : from ? { from } : { url: String(assets[p]) };
   }
   for (const p of [...Object.keys(original.files), ...Object.keys(original.assets)]) if (!(p in files) && !(p in assets)) saved.removed.push(p);
   for (const [p, bytes] of written) if (!(p in files)) saved.written[p] = toBase64(bytes);

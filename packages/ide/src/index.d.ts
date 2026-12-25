@@ -1,3 +1,4 @@
+import type { Message } from "@openpatch/jaja";
 import type { Files, Library, Session, Step } from "@openpatch/jaja";
 
 export type Assets = Record<string, string | URL | Uint8Array>;
@@ -28,7 +29,7 @@ export interface TestResult {
   message: string;
 }
 
-export type Command = "new" | "upload" | "rename" | "remove" | "open" | "export" | "reset" | "full" | "undo" | "redo" | "find";
+export type Command = "new" | "new-picture" | "new-sound" | "new-map" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find";
 
 /** What a user has changed in a project: plain data that can be stored as JSON. */
 export interface Changes {
@@ -74,16 +75,25 @@ export class JajaIde extends HTMLElement {
   readonly changes: Changes | null;
   readonly files: Files;
   readonly assets: Assets;
-  setFile(path: string, text: string): void;
+  /** Text, or bytes for pictures and other files. */
+  setFile(path: string, content: string | Uint8Array): void;
+  /** All files the user sees, with what a program has written. */
+  readFiles(): Promise<[path: string, bytes: Uint8Array<ArrayBuffer>][]>;
+  /** Keeps the changes at once; otherwise this happens a moment after each one. */
+  save(): Promise<void>;
   showFile(path: string, line?: number, column?: number): void;
   /** Full page only: what is shown beside the code. */
-  view: "stage" | "classes" | "objects";
+  view: "stage" | "designer" | "classes" | "objects" | "reference";
+  /** Full page only: opens the reference of the libraries, with this search. */
+  showReference(search?: string): void;
   /** Full page only: the code, the pictures beside it, or both. */
   arrangement: "code" | "both" | "visual";
   /** Full page only: the panel below, or null if it is folded. */
   panel: "problems" | "console" | "debugger" | null;
   /** Does what the button or menu entry of this name does; may ask the user. */
   command(name: Command): Promise<void>;
+  /** Saves the program as one HTML file that runs without Jaja's website, or as a ZIP with it. */
+  exportGame(kind?: "html" | "zip"): Promise<{ ok: boolean; errors?: Message[] }>;
   /** Lines by file; files that are not named have none. */
   setBreakpoints(lines: Record<string, number[]>): void;
   readonly breakpoints: Record<string, number[]>;
@@ -93,6 +103,8 @@ export class JajaIde extends HTMLElement {
   pause(): void;
   resume(step?: Step | null): void;
   readonly state: IdeState;
+  /** Where the text cursor is, or null if no text is shown. */
+  readonly cursor: { file: string; line: number; text: string } | null;
   /** The running program, or null. */
   readonly session: Session | null;
 }

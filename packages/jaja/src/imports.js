@@ -9,6 +9,13 @@ const JDK = {
   "java.time": "LocalDate LocalDateTime LocalTime",
 };
 
+/** All classes that can be imported, and those of java.lang that lessons use: [{ name, path }]. */
+export const importable = manifests => [
+  ..."String Math Integer Double Boolean Character Object System StringBuilder Thread Runnable Comparable Iterable Exception RuntimeException IllegalArgumentException".split(" ").map(name => ({ name, path: "java.lang." + name })),
+  ...Object.entries(JDK).flatMap(([pkg, names]) => names.split(" ").map(name => ({ name, path: `${pkg}.${name}` }))),
+  ...manifests.flatMap(m => m.classes.map(path => ({ name: path.split(".").at(-1), path }))),
+];
+
 /** The imports that would make the unknown name in this message known. */
 export function missingImports(text, manifests) {
   const name = /symbol: +(?:class|variable) (\w+)/.exec(text)?.[1];

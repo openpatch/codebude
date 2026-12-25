@@ -108,6 +108,8 @@ export function create(session) {
           if (done) {
             if (step.seconds > 0.01) cost = cost * 0.7 + 0.3 * step.busy / step.seconds;
             step = null;
+            const wanted = host.takeFullScreenRequest$();
+            if (wanted >= 0) session.askFullScreen(wanted === 1);
             screen.fit();
             host.draw$int$int$double(screen.canvas.width, screen.canvas.height, fps);
             frames++;
@@ -121,6 +123,7 @@ export function create(session) {
         session.framesPerSecond(fps);
       }
     },
+    fullScreen(on) { if (screen) host.fullScreenChanged$boolean(on); },
     /** After a breakpoint the game goes on where it was. */
     resumed() { last = performance.now(); },
     end() {

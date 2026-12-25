@@ -6,7 +6,7 @@ import { java } from "@codemirror/lang-java";
 import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { setDiagnostics } from "@codemirror/lint";
 import { Compartment, EditorState, Prec, RangeSet, StateEffect, StateField } from "@codemirror/state";
-import { Decoration, EditorView, GutterMarker, gutter, keymap } from "@codemirror/view";
+import { Decoration, EditorView, GutterMarker, gutter, hoverTooltip, keymap } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
 import { tags } from "@lezer/highlight";
 
@@ -95,6 +95,7 @@ export class Editor {
         }) : [],
         Prec.highest(keymap.of([
           { key: "Mod-Enter", run: () => { this.#options.onRun(); return true; } },
+          { key: "F2", run: view => { this.#options.onRename?.(view.state.selection.main.head); return true; } },
           { key: "F9", run: view => { this.toggleBreakpoint(view.state.doc.lineAt(view.state.selection.main.head).number); return true; } },
         ])),
         basicSetup, indentUnit.of("  "), EditorState.tabSize.of(2),
@@ -106,7 +107,23 @@ export class Editor {
             return true;
           },
         }]),
-        isJava ? [java(), EditorState.languageData.of(() => [{ autocomplete: this.#options.complete }]), completeInEmptyStrings] : EditorView.lineWrapping,
+        isJava ? [
+          java(), EditorState.languageData.of(() => this.#options.complete.map(autocomplete => ({ autocomplete }))), completeInEmptyStrings,
+          hoverTooltip(async (view, position) => {
+            const found = await this.#options.onHover?.(position);
+            return found && { pos: found.from, end: found.to, above: true, create: () => ({ dom: found.dom }) };
+          }, { hoverTime: 500 }),
+          Prec.highest(EditorView.domEventHandlers({
+            mousedown: (event, view) => {
+              if (event.button !== 0 || !(event.ctrlKey || event.metaKey) || event.altKey) return false;
+              const position = view.posAtCoords(event);
+              if (position === null) return false;
+              event.preventDefault();
+              this.#options.onFollow?.(position);
+              return true;
+            },
+          })),
+        ] : EditorView.lineWrapping,
         syntaxHighlighting(colours),
         this.#readOnly.of(EditorState.readOnly.of(this.#isLocked(path))),
         EditorView.contentAttributes.of({ "aria-label": this.#options.label }),
@@ -123,7 +140,7 @@ export class Editor {
 
   #change(path, spec) {
     if (path === this.#current) this.#view.dispatch(spec);
-    else if (this.#states.has(path)) this.#states.set(path, this.#states.get(path).update(spec).state);
+    else if (this.#states.has(path)) this.#states.set(path, spec.state ?? this.#states.get(path).update(spec).state);
   }
 
   /** Replaces all files. */
@@ -165,6 +182,25 @@ export class Editor {
     else if (state.doc.toString() !== text) this.#change(path, { changes: { from: 0, to: state.doc.length, insert: text } });
   }
 
+  /** Replaces a part of a file. */
+  replace(path, from, to, insert) { this.#change(path, { changes: { from, to, insert }, userEvent: "input" }); }
+
+  /** Writes a text where the cursor is; a text between quotes there is replaced. */
+  insertText(text) {
+    const { main } = this.#view.state.selection, line = this.#view.state.doc.lineAt(main.head);
+    let { from, to } = main;
+    if (from === to && text.startsWith('"')) for (const m of line.text.matchAll(/"(?:\\.|[^"\\])*"/g)) if (line.from + m.index < from && from < line.from + m.index + m[0].length) [from, to] = [line.from + m.index, line.from + m.index + m[0].length];
+    this.#view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: "input" });
+    this.focus();
+  }
+  /** Several changes as one step; their positions are those before the change. */
+  edit(path, changes) { this.#change(path, { changes, userEvent: "input" }); }
+  /** "undo" or "redo" in a file that need not be the one shown. */
+  step(path, name) {
+    const state = this.#state(path);
+    if (state) ({ undo, redo })[name]({ state, dispatch: change => this.#change(path, change) });
+  }
+
   /** Inserts an import where it belongs. */
   addImport(path, line) {
     const text = this.#state(path).doc.toString();
@@ -179,6 +215,8 @@ export class Editor {
     ({ undo, redo, find: openSearchPanel })[name](this.#view);
   }
 
+  /** Where the cursor is. */
+  get position() { return this.#view.state.selection.main.head; }
   /** The position in the text below a point of the window. */
   at(x, y) { return this.#view.posAtCoords({ x, y }, false); }
   showDrop(x, y) { this.#view.dispatch({ selection: { anchor: this.at(x, y) } }); }
@@ -244,7 +282,7 @@ export class Editor {
       const doc = state.doc, list = (errors[path] ?? []).map(e => {
         const line = doc.line(Math.max(1, Math.min(e.line, doc.lines))), from = Math.min(line.to, line.from + Math.max(0, e.column - 1));
         const word = /^(?:[\w$]+|"(?:[^"\\]|\\.)*")/.exec(doc.sliceString(from, line.to))?.[0].length ?? 1;
-        return { from: Math.min(from, Math.max(line.from, line.to - 1)), to: Math.min(line.to, from + word), severity: "error", message: e.text, actions: e.actions.map(a => ({ name: a.name, apply: () => a.apply() })) };
+        return { from: Math.min(from, Math.max(line.from, line.to - 1)), to: Math.min(line.to, from + word), severity: "error", message: e.text, renderMessage: e.render, actions: e.actions.map(a => ({ name: a.name, apply: () => a.apply() })) };
       });
       this.#change(path, setDiagnostics(state, list.sort((a, b) => a.from - b.from)));
     }

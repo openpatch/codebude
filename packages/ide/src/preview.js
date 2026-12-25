@@ -22,7 +22,7 @@ function loadImage(url) {
 }
 
 /** micromark leaves out HTML and dangerous links, so a file cannot run scripts in the page. */
-function markdown(path, text, project) {
+export function markdown(path, text, project) {
   const box = make("article", {
     className: "markdown",
     innerHTML: micromark(text, { extensions: [gfmTable(), gfmStrikethrough(), gfmTaskListItem()], htmlExtensions: [gfmTableHtml(), gfmStrikethroughHtml(), gfmTaskListItemHtml()] }),

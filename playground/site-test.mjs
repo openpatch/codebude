@@ -17,6 +17,7 @@ const ready = p => p.waitForFunction(() => document.querySelector("jaja-ide")?.s
 await Promise.all([
   visit("", async p => {
     await ready(p);
+    if (await p.evaluate(() => scrollY)) throw new Error("the IDE has moved the page");
     await p.click("#run");
     await p.waitForFunction(() => document.querySelector("jaja-ide").state.console.includes("Balance: -30"));
     await p.click("#test");

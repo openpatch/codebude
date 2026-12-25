@@ -65,6 +65,24 @@ public final class Browser {
     return this.result == null ? null : this.result.js();
   }
 
+  /** What can stand at this position of a file, see {@link Look}; JSON or null. The compiler's result stays as it is. */
+  @JSExport
+  public String complete(String file, int position) {
+    return this.compiler.look(file, position, true);
+  }
+
+  /** What the name at this position is; JSON or null. */
+  @JSExport
+  public String describe(String file, int position) {
+    return this.compiler.look(file, position, false);
+  }
+
+  /** All places of the name at this position; JSON or null. */
+  @JSExport
+  public String usages(String file, int position) {
+    return this.compiler.usages(file, position);
+  }
+
   @JSExport
   @JSProperty
   public String getSummary() {

@@ -2,17 +2,17 @@
 import { resolvePath } from "./files.js";
 
 const LARGEST = 4096;
-const number = (e, name, otherwise = 0) => e.hasAttribute(name) ? Number(e.getAttribute(name)) : otherwise;
-const inside = (e, name) => [...e.children].filter(c => c.localName === name);
+export const number = (e, name, otherwise = 0) => e.hasAttribute(name) ? Number(e.getAttribute(name)) : otherwise;
+export const inside = (e, name) => [...e.children].filter(c => c.localName === name);
 
-function parse(text, root) {
+export function parse(text, root) {
   const found = new DOMParser().parseFromString(text, "text/xml").documentElement;
   if (found.localName !== root) throw new Error("not a Tiled file");
   return found;
 }
 
 /** `files.text(path)` and `files.image(path)` read other files of the project; null if there is no such file. */
-async function readTileset(e, path, files) {
+export async function readTileset(e, path, files) {
   const missing = [], picture = async (image) => {
     const at = resolvePath(path, image.getAttribute("source") ?? ""), found = at && await files.image(at);
     if (!found) missing.push(at ?? image.getAttribute("source"));
@@ -36,7 +36,7 @@ async function readTileset(e, path, files) {
   return { name: e.getAttribute("name"), w, h, columns, tiles, missing };
 }
 
-async function readCells(data) {
+export async function readCells(data) {
   const encoding = data.getAttribute("encoding"), compression = data.getAttribute("compression");
   if (!encoding) return inside(data, "tile").map(t => number(t, "gid"));
   if (encoding === "csv") return data.textContent.split(",").map(Number);

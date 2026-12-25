@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import { blocks } from "./blocks.mjs";
+import { writeWorker } from "./offline.mjs";
+import { reference } from "./reference.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const at = (...parts) => path.join(root, ...parts);
@@ -79,7 +81,9 @@ library("junit", java(at("packages/junit/java")));
   const resources = list(assets).filter(f => /\.(png|xml|ttf|txt|json|wav|ogg)$/.test(f)).map(f => [f, path.join(assets, f)]);
   const dist = library("scratch", sources, { resources, hidden: /\/internal\/|\/scratch\/play\// });
 
-  fs.writeFileSync(path.join(dist, "blocks.json"), JSON.stringify(blocks(JSON.parse(fs.readFileSync(path.join(scratch, "catalogs/api.json"), "utf8")))));
+  const catalog = JSON.parse(fs.readFileSync(path.join(scratch, "catalogs/api.json"), "utf8"));
+  fs.writeFileSync(path.join(dist, "blocks.json"), JSON.stringify(blocks(catalog)));
+  fs.writeFileSync(path.join(dist, "api.json"), JSON.stringify(reference(catalog)));
   fs.copyFileSync(path.join(scratch, "LICENSE.md"), path.join(dist, "scratch-for-java.license.md"));
 
   // OpenGL on WebGL: this part of Scratch for Java's browser version
@@ -89,16 +93,25 @@ library("junit", java(at("packages/junit/java")));
   fs.writeFileSync(path.join(dist, "gl.js"), `// From Scratch for Java (web/src/main/resources/org/openpatch/scratch/web/s4j.js)\nexport function glApi(gl) {\n${s4j.slice(from, to)}  return glApi;\n}\n`);
 }
 
+/** One module without imports, as text for exported programs. */
+const single = (from, to) => build({ entryPoints: [from], outfile: to, bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none" });
+await single(at("packages/scratch/dist/host.js"), at("packages/scratch/dist/part.js"));
+
 // ---- the IDE: as modules for bundlers, and in one folder for plain web pages
 {
   const dist = start("ide"), page = path.join(dist, "standalone");
+  await single(at("packages/ide/src/player.js"), path.join(dist, "player.js"));
   const names = { "@openpatch/jaja": "jaja", "@openpatch/jaja-scratch": "scratch", "@openpatch/jaja-nrw": "nrw", "@openpatch/jaja-junit": "junit" };
+  // the editors for pictures, sounds and maps are a file of their own, loaded when they are needed
   const { metafile } = await build({
-    entryPoints: [path.join(dist, "index.js")], outfile: path.join(page, "jaja-ide.js"),
+    entryPoints: { "jaja-ide": path.join(dist, "index.js"), "jaja-editors": path.join(dist, "editors.js"), "jaja-explain": path.join(dist, "explain.js"), "jaja-designer": path.join(dist, "designer.js") }, outdir: page,
     bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none", metafile: true,
     plugins: [{
       name: "packages next to the IDE",
-      setup(b) { b.onResolve({ filter: /^@openpatch\// }, ({ path: p }) => ({ path: `./${names[p]}/index.js`, external: true })); },
+      setup(b) {
+        b.onResolve({ filter: /^@openpatch\// }, ({ path: p }) => ({ path: `./${names[p]}/index.js`, external: true }));
+        b.onResolve({ filter: /^\.\/(editors|explain|designer)\.js$/ }, ({ kind, path: p }) => kind === "dynamic-import" ? { path: "./jaja-" + p.slice(2), external: true } : undefined);
+      },
     }],
   });
   const used = new Set(Object.keys(metafile.inputs).map(f => /^.*node_modules\/(?:@[^/]+\/)?[^/]+/.exec(f)?.[0]).filter(Boolean));
@@ -108,6 +121,7 @@ library("junit", java(at("packages/junit/java")));
     return `${folder.replace(/^.*node_modules\//, "")}\n\n${fs.readFileSync(path.join(folder, file), "utf8")}`;
   }).join("\n----\n\n"));
   for (const f of ["LICENSE", "THIRD-PARTY.md"]) fs.copyFileSync(at(f), path.join(page, f));
+  fs.copyFileSync(path.join(dist, "player.js"), path.join(page, "player.js"));
   for (const name of Object.values(names)) fs.cpSync(at("packages", name, "dist"), path.join(page, name), { recursive: true, filter: f => !/\.d\.ts$/.test(f) });
 }
 
@@ -115,7 +129,7 @@ library("junit", java(at("packages/junit/java")));
 {
   const from = at("packages/ide/app"), app = at("packages/ide/dist/app");
   fs.mkdirSync(app);
-  for (const f of ["index.html", "app.css", "app.js", "cat.png"]) fs.copyFileSync(path.join(from, f), path.join(app, f));
+  for (const f of ["index.html", "app.css", "app.js", "folder.js", "sb3.js", "store.js", "server-store.js", "school.js", "school-words.js", "school.css", "logo.svg", "logo-small.svg", "logo.png", "icon-192.png", "icon-512.png", "app.webmanifest"]) fs.copyFileSync(path.join(from, f), path.join(app, f));
   fs.cpSync(at("packages/ide/dist/standalone"), path.join(app, "standalone"), { recursive: true });
   const demos = path.join(scratch, "examples/src/main/java/demos");
   const templates = JSON.parse(fs.readFileSync(path.join(from, "examples/about.json"), "utf8")).map(about => {
@@ -132,6 +146,16 @@ library("junit", java(at("packages/junit/java")));
     return { ...about, files, assets };
   });
   fs.writeFileSync(path.join(app, "templates.js"), `export const templates = ${JSON.stringify(templates)};\n`);
+  writeWorker(app);
+}
+
+// ---- the server for schools: dist/ holds all it needs
+{
+  const dist = start("server");
+  fs.mkdirSync(path.join(dist, "src"));
+  for (const f of fs.readdirSync(at("packages/server/src"))) fs.renameSync(path.join(dist, f), path.join(dist, "src", f));
+  for (const f of ["package.json", "README.md", "Dockerfile", "compose.yaml", "Caddyfile"]) fs.copyFileSync(at("packages/server", f), path.join(dist, f));
+  fs.cpSync(at("packages/ide/dist/app"), path.join(dist, "app"), { recursive: true });
 }
 for (const name of ["jaja", "scratch", "nrw", "junit", "ide"]) {
   const dist = at("packages", name, "dist"), size = list(dist).reduce((sum, f) => sum + fs.statSync(path.join(dist, f)).size, 0);

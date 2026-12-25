@@ -24,6 +24,9 @@ public final class WindowHost {
   private Renderer renderer;
   private double mouseX, mouseY;
   private boolean closed;
+  private boolean fullScreen;
+  /** What the game asked for: 1 full screen, 0 windowed, -1 nothing. */
+  private int fullScreenRequest = -1;
 
   private WindowHost(Game game, Settings settings) {
     this.game = game;
@@ -41,10 +44,12 @@ public final class WindowHost {
   }
 
   public boolean isFullScreen() {
-    return false;
+    return this.fullScreenRequest >= 0 ? this.fullScreenRequest == 1 : this.fullScreen;
   }
 
-  public void setFullScreen(boolean on) {}
+  public void setFullScreen(boolean on) {
+    this.fullScreenRequest = on ? 1 : 0;
+  }
 
   // ---- called by the page
 
@@ -58,6 +63,17 @@ public final class WindowHost {
 
   public static int height() {
     return current.game.getHeight();
+  }
+
+  /** What the game asked for since the last call, see fullScreenRequest. */
+  public static int takeFullScreenRequest() {
+    int request = current.fullScreenRequest;
+    current.fullScreenRequest = -1;
+    return request;
+  }
+
+  public static void fullScreenChanged(boolean on) {
+    current.fullScreen = on;
   }
 
   public static boolean pixelArt() {

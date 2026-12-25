@@ -276,7 +276,7 @@ await check("export as ZIP, start over, open it again", async () => {
   const sorted = ([files, names]) => [Object.entries(files).sort(), names.sort()];
   assert.deepEqual(sorted(after), sorted(before));
   await p.locator("#archive").setInputFiles({ name: "x.zip", mimeType: "application/zip", buffer: Buffer.from("no archive") });
-  assert.match(await p.textContent("dialog p"), /not a ZIP/);
+  await until(() => /not a ZIP/.test(document.querySelector("jaja-ide").shadowRoot.querySelector("dialog[open] p")?.textContent));
   await p.click("#ok");
 });
 await check("a storage of the page that answers later", async () => {
@@ -357,6 +357,64 @@ await check("full page: blocks go into the code by click and by dragging", async
   assert.match(await source("Bee.java"), /this\.move\(4\);\n    this\.turnLeft\(10\);/);
   await until(() => document.querySelector("jaja-ide").state.errors === 0);
   assert.equal(await p.locator('#palette .entry:has-text("nextBackdrop")').count(), 0); // that is a stage's
+});
+
+await check("full page: the stage in full screen, by button, key and program, and where the browser refuses", async () => {
+  await p.evaluate(() => document.querySelector("jaja-ide").open({ files: { "Main.java": `import org.openpatch.scratch.*;
+public class Main extends Stage {
+  public static void main(String[] args) { new Window(480, 360).setStage(new Main()); }
+  public void whenKeyPressed(KeyCode k) {
+    Window w = Window.getInstance();
+    if (k == KeyCode.F) w.setFullScreen(!w.isFullScreen());
+    if (k == KeyCode.I) System.out.println(w.isFullScreen());
+    if (k == KeyCode.X) throw new RuntimeException("x");
+  }
+  public void whenMouseClicked(MouseCode c) { System.out.println(Math.round(getMouseX()) + " " + Math.round(getMouseY())); }
+}` } }));
+  const full = on => p.waitForFunction(on => { const i = document.querySelector("jaja-ide"); return (i.shadowRoot.fullscreenElement?.id === "stage" || i.dataset.fullStage !== undefined) === on; }, on);
+  const said = text => p.waitForFunction(text => document.querySelector("jaja-ide").state.console.endsWith(text), text);
+  const start = async () => {
+    await p.evaluate(() => document.querySelector("jaja-ide").run());
+    await until(() => /[1-9]/.test(document.querySelector("jaja-ide").state.frames));
+    await p.locator("#stage canvas").focus();
+  };
+  const fills = async () => {
+    await p.waitForTimeout(150);
+    const box = await p.locator("#stage canvas").boundingBox(), { innerWidth: w, innerHeight: h } = await p.evaluate(() => ({ innerWidth, innerHeight }));
+    assert.ok(Math.abs(box.width - Math.min(w, h * 4 / 3)) < 2 && Math.abs(box.height - box.width * 3 / 4) < 2, JSON.stringify([box, w, h]));
+    await p.mouse.click(box.x + box.width / 2 + box.width / 480 * 100, box.y + box.height / 2 - box.width / 480 * 50);
+    await said("100 50\n");
+  };
+  assert.equal(await p.locator("#stage-full").isVisible(), false);
+  await start();
+  await p.click("#stage-full");
+  await full(true);
+  await fills();
+  await p.keyboard.press("i");
+  await said("true\n");
+  await p.keyboard.press("Alt+Enter");
+  await full(false);
+  await p.keyboard.press("i");
+  await said("false\n");
+  await p.keyboard.press("f");
+  await full(true);
+  await p.keyboard.press("f");
+  await full(false);
+  await p.evaluate(() => { Element.prototype.requestFullscreen = () => Promise.reject(new TypeError("no")); });
+  await p.click("#stage-full");
+  await full(true);
+  await fills();
+  await p.keyboard.press("Escape");
+  await full(false);
+  await p.click("#stage-full");
+  await p.click("#stage .leave");
+  await full(false);
+  await p.click("#stage-full");
+  await full(true);
+  await p.keyboard.press("x"); // an error ends the program: its message must be visible
+  await full(false);
+  await p.evaluate(() => document.querySelector("jaja-ide").stop());
+  assert.equal(await p.locator("#stage-full").isVisible(), false);
 });
 
 await p.goto(base + "/two");

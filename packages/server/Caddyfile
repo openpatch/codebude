@@ -1,0 +1,3 @@
+jaja.example.org {
+	reverse_proxy jaja:8080
+}

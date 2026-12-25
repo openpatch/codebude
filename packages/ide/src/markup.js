@@ -26,7 +26,7 @@ export const compact = `
   <div id="before" part="before"><slot name="before"></slot></div>
   <div id="columns">
     <section id="output" class="card" part="card output">
-      <div id="head" class="bar" part="bar output-bar"><b id="output-title"></b><span id="status" role="status" part="status"></span><span id="frames" class="soft"></span></div>
+      <div id="head" class="bar" part="bar output-bar"><b id="output-title"></b><span id="status" role="status" part="status"></span><span id="frames" class="soft"></span>${tool("stage-full")}</div>
       <div id="results">${debug}<div id="stage" part="stage"></div>${text}</div>
     </section>
     ${splitter}
@@ -58,8 +58,10 @@ export const page = `
           <div id="project">${content}</div>
           ${splitter}
           <div id="visual">
-            <div class="bar"><span id="views" role="group"><button data-view="stage" part="tab"></button><button data-view="classes" part="tab"></button><button data-view="objects" part="tab"></button></span><span class="space"></span><span id="frames" class="soft"></span></div>
+            <div class="bar"><span id="views" role="group"><button data-view="stage" part="tab"></button><button data-view="designer" part="tab" hidden></button><button data-view="classes" part="tab"></button><button data-view="objects" part="tab"></button><button data-view="reference" part="tab"></button></span><span class="space"></span><span id="frames" class="soft"></span>${tool("stage-full")}</div>
             <div id="stage" part="stage"></div>
+            <div id="designer" part="designer" hidden></div>
+            <div id="reference" part="reference" hidden></div>
             <div id="diagrams" part="diagrams" hidden>
               <div id="options">
                 <label class="classes"><input type="checkbox" id="attributes" checked><span></span></label>

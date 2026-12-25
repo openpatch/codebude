@@ -1,0 +1,21 @@
+# Jaja with HTTPS: write your address into Caddyfile, then `docker compose up -d`.
+# The code for the first account: `docker compose logs jaja`
+services:
+  jaja:
+    image: ghcr.io/openpatch/jaja-server:latest
+    # or from this folder: build: .
+    restart: unless-stopped
+    environment:
+      JAJA_PROXY: "true"
+    volumes:
+      - data:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+volumes:
+  data:
+  certificates:
