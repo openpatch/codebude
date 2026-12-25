@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Jaja compiler</title><script type="module">
+import { load } from "/w/jaja-compiler.wasm-runtime.js";
+const bin = async u => new Int8Array(await (await fetch(u)).arrayBuffer());
+window.run = async (files, { prefix, entries, repeat = 1, library, trace }) => {
+  const o = { times: [] }; let t = performance.now(); const lap = () => { const x = performance.now(), d = Math.round(x - t); t = x; return d; };
+  const c = (await load("/w/jaja-compiler.wasm")).exports.create(); o.load = lap();
+  const sdk = await bin("/sdk.zip"), rt = await (await fetch("/runtime.js")).text(); lap(); c.addZip(sdk, true); o.sdk = lap(); if (library) { c.addZip(await bin(library), false); lap(); }
+  for (const [n, s] of Object.entries(files)) c.addSource(n, s);
+  if (trace) c.trace(); for (let i = 0; i < repeat; i++) { lap(); try { o.js = c.compile(rt, prefix, false, entries); } catch (e) { o.error = String(e.stack ?? e).slice(0, 1500); break; } o.times.push(lap()); }
+  o.summary = c.summary; o.messages = c.messages().map(m => `${m.error ? "error" : "note"} ${m.file}:${m.line}:${m.column} [${m.code}] ${m.text}`); return o; };
+window.ready = 1;
+if (location.search === "?auto") fetch("/job").then(r => r.json()).then(([f, o]) => run(f, o)).catch(e => ({ error: String(e.stack ?? e) })).then(r => fetch("/done", { method: "POST", body: JSON.stringify(r) }));
+</script>

@@ -1,0 +1,11 @@
+# build output; compiler/javac/build also holds the downloaded JDK sources
+build/
+.gradle/
+.kotlin/
+node_modules/
+spike/out/
+# pictures the tests make
+spike/host/out/
+playground/playground/
+*.log
+.DS_Store

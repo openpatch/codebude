@@ -1,0 +1,4 @@
+pluginManagement { repositories { maven { url = uri("https://teavm.org/maven/repository") }; mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { maven { url = uri("https://teavm.org/maven/repository") }; mavenCentral() } }
+rootProject.name = "jaja-compiler"
+include "javac"

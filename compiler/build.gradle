@@ -1,0 +1,31 @@
+// javac and ToJs as one WebAssembly module (./gradlew buildWasmGC), and as classes for the JVM.
+plugins {
+    id "java"
+    alias libs.plugins.teavm
+}
+
+dependencies {
+    implementation project(":javac")
+    compileOnly libs.teavm.core
+    implementation libs.teavm.jso
+    implementation libs.teavm.jso.apis
+}
+
+allprojects { tasks.withType(JavaCompile).configureEach { options.encoding = "UTF-8" } }
+
+compileJava { options.compilerArgs.addAll("--limit-modules", "java.base") }
+
+teavm {
+    all { mainClass = "jaja.compiler.Browser" }
+    wasmGC {
+        outOfProcess = true
+        processMemory = 4096
+        modularRuntime = true
+    }
+}
+
+tasks.register("printClasspath") {
+    dependsOn classes
+    def cp = sourceSets.main.runtimeClasspath
+    doLast { println cp.asPath }
+}

@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Jaja experiment: Scratch from Java source</title><style>
+body{font:14px system-ui;margin:16px;background:#f4f5f7;color:#1c2330}h1{font-size:18px;margin:0 0 12px}main{display:flex;gap:16px;flex-wrap:wrap}canvas{width:560px;height:420px;background:#fff;border:1px solid #c6ccd6}
+.bar{margin:0 0 8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}button,select{font:inherit;padding:4px 10px}#code{font:13px/1.5 ui-monospace,monospace;background:#fff;border:1px solid #c6ccd6;width:480px;overflow:auto;max-height:480px}
+#code div{white-space:pre;cursor:pointer;padding-left:4px}#code div i{display:inline-block;width:44px;text-align:right;margin-right:10px;color:#7a8495;font-style:normal}#code .bp i{background:#c8324a;color:#fff}#code .at{background:#ffe9a8}
+#side{width:420px}table{border-collapse:collapse;width:100%;background:#fff}td{border:1px solid #dde1e8;padding:3px 8px;font-family:ui-monospace,monospace;font-size:13px}td input{width:100%;font:inherit;box-sizing:border-box}h2{font-size:14px;margin:12px 0 4px}</style></head><body>
+<h1>Scratch for Java, compiled from its Java source</h1>
+<div class="bar"><select id="scene" aria-label="Scene"><option value="move:50">50 sprites</option><option value="move:1000">1000 sprites</option><option value="collide:100">100 colliding</option><option value="collide:300">300 colliding</option></select>
+<button id="go">Pause</button><button id="over">Step over</button><button id="into">Step into</button><button id="out">Step out</button><span id="info" role="status"></span></div>
+<main><canvas id="stage" width="960" height="720"></canvas><div id="code"></div><div id="side"><h2>Call stack</h2><table id="stack"></table><h2>Variables</h2><table id="vars"></table><details><summary>Inherited fields</summary><table id="inherited"></table></details></div></main>
+<script type="module">
+import { J, H, D, canvas } from "/host/page.mjs";
+const $ = id => document.getElementById(id), text = await (await fetch("/java/bench/Mover.java")).text();
+text.split("\n").forEach((l, i) => { const d = document.createElement("div"), n = document.createElement("i"); n.textContent = i + 1; d.append(n, l); d.onclick = () => { const k = "Mover.java:" + (i + 1); D.breakpoints.has(k) ? D.breakpoints.delete(k) : D.breakpoints.add(k); d.classList.toggle("bp"); }; $("code").append(d); });
+let gen = null, paused = false, ms = 0, frames = 0, last = performance.now();
+const start = () => { const [s, n] = $("scene").value.split(":"); gen = null; D.frames.length = 0; H.setup$String$int$int$int(s, +n, 960, 720); }; $("scene").onchange = () => { start(); resume(null); };
+const show = v => v === null ? "null" : typeof v === "string" ? JSON.stringify(v) : typeof v === "number" || typeof v === "boolean" || typeof v === "bigint" ? String(v) : $N.str(v);
+function row(t, k, v, set) { const r = t.insertRow(); r.insertCell().textContent = k; const c = r.insertCell(); if (set && typeof v === "number") { const i = document.createElement("input"); i.value = v; i.setAttribute("aria-label", k); i.onchange = () => { set(+i.value); view(); }; c.append(i); } else c.textContent = show(v); }
+function view() {
+  for (const d of $("code").querySelectorAll(".at")) d.classList.remove("at"); $("stack").replaceChildren(); $("vars").replaceChildren(); $("inherited").replaceChildren(); $("go").textContent = paused ? "Continue" : "Pause";
+  if (!paused || !gen) return; const f = D.frames.at(-1); if (f.file === "Mover.java") { const d = $("code").children[f.line - 1]; d.classList.add("at"); d.scrollIntoView({ block: "nearest" }); }
+  for (const x of D.frames.toReversed()) row($("stack"), x.name, x.file + ":" + x.line);
+  const sc = f.scope(); for (const k in sc) row($("vars"), k, sc[k][0](), sc[k][1]);
+  if (f.self) { const all = Object.keys(f.self).filter(k => k[0] === "_"), lib = new Set(Object.keys(new (Object.getPrototypeOf(f.self.constructor))()));
+    for (const k of all) if (!lib.has(k)) row($("vars"), "this." + k.slice(1), f.self[k], v => f.self[k] = v); for (const k of all) if (lib.has(k)) row($("inherited"), "this." + k.slice(1), f.self[k], v => f.self[k] = v); }
+}
+function advance() { D.fuel = 1e8; D.watch = D.breakpoints.size > 0 || D.mode !== null; if (!gen && !D.watch) { H.tick$(); return true; } gen ??= H.tick$$$g(); const r = gen.next(); if (r.done) { gen = null; return true; } paused = true; D.mode = null; view(); return false; }
+function resume(mode) { D.mode = mode; D.depth = D.frames.length; paused = false; if (mode) while (!paused) advance(); else view(); }
+$("go").onclick = () => paused ? resume(null) : resume("into"); for (const m of ["over", "into", "out"]) $(m).onclick = () => resume(m);
+function frame() { if (!paused) { const t = performance.now(); if (advance()) H.render$int$int(960, 720); ms += performance.now() - t; frames++; }
+  const now = performance.now(); if (now - last > 1000) { $("info").textContent = paused ? "paused" : (frames * 1000 / (now - last)).toFixed(0) + " fps, " + (ms / Math.max(1, frames)).toFixed(1) + " ms per frame"; last = now; ms = frames = 0; } requestAnimationFrame(frame); }
+start(); frame(); window.jaja = { H, D, get paused() { return paused; } };
+</script></body></html>

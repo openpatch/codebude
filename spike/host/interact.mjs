@@ -1,0 +1,2 @@
+import { N } from "./node.mjs"; N.services = { "org.openpatch.scratch.extension.Extension": ["tiled.Tiled", "ui.Ui", "drawing.Drawing", "actions.Actions", "gamepad.Gamepad"].map(n => "org.openpatch.scratch." + n + "Extension") };
+const J = await import("../out/f/scratch.mjs"); J.spike_SpikePlatform.install$(); try { J.parity_Interact.$clinit(); process.stdout.write(J.parity_Interact.run$()); } catch (e) { console.log(e.stack ?? N.str(e), e.message); }
