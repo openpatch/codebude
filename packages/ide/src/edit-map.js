@@ -1,5 +1,7 @@
 // The editor for Tiled maps: tiles, layers, and objects with their properties.
-import { Choice, History, View, askFields, button, copyCode, drawFrame, gap, isTyping, javaString, make } from "./edit-parts.js";
+import { Choice, History, View, askFields, button, copyCode, drawFrame, foot, gap, isTyping, javaString, make, menuButton } from "./edit-parts.js";
+import { openMenu } from "./menu.js";
+import { readStage, showMap, stagesOf } from "./stage-code.js";
 import { FLIP_X, FLIP_Y, TURN, TiledFile, newMap } from "./tmx.js";
 
 export { newMap };
@@ -10,7 +12,7 @@ let copiedTiles = null, copiedObject = null;
 export class MapEditor {
   #T; #options; #map; #history; #view; #tools; #images = new Map(); #layer = null; #set = null; #brush = { w: 1, h: 1, cells: [0] }; #area = null; #object = null;
   #start = null; #hover = null; #isChanged = false; #polygon = []; #hasGrid = true; #palette; #paletteFrom = null; #busy = Promise.resolve(); #isDestroyed = false;
-  #layers; #fields = {}; #form; #sets; #status; #undo; #redo; #opacity; #message = "";
+  #layers; #fields = {}; #form; #sets; #status; #undo; #redo; #opacity; #message = ""; #overview; #small = null;
 
   /** `files`: `text(path)`, `image(path)`; `pictures()`: paths for new tilesets; `onChange(text)`. */
   static async open(text, options) {
@@ -79,17 +81,26 @@ export class MapEditor {
     this.#listenToPalette();
     this.#form = make("div", { className: "object-form" });
     this.#status = make("span", { role: "status" });
+    const go = e => {
+      const box = this.#overview.getBoundingClientRect(), map = this.#map;
+      if (e.buttons) this.#view.goTo((e.clientX - box.left) / box.width * map.width * map.tileWidth, (e.clientY - box.top) / box.height * map.height * map.tileHeight);
+    };
     this.element = make("section", { className: "tool map-editor", onkeydown: e => this.#key(e) },
-      make("div", { className: "tool-bar" }, this.#undo, this.#redo, gap(), button("flipX", T.flipX, back(() => this.#flip(true))), button("flipY", T.flipY, back(() => this.#flip(false))), button("size", T.resizeMap, () => this.#resize()), gap(),
-        button("smaller", T.smaller, back(() => this.#view.zoomBy(1 / 1.5))), button("bigger", T.bigger, back(() => this.#view.zoomBy(1.5))), button("fit", T.fit, back(() => this.#view.fit())), grid, make("span", { className: "space" }), button("code", T.copyCode, () => this.#copyCode(), { text: true })),
-      make("div", { className: "tool-middle" }, make("div", { className: "tool-rail", role: "toolbar", ariaLabel: T.tools }, ...this.#tools.elements), this.#view.canvas,
+      make("div", { className: "tool-bar" }, this.#undo, this.#redo, gap(), menuButton(T.mapMenu, () => [
+        { text: T.resizeMap, action: () => this.#resize() }, { text: T.addTileset + " …", action: () => this.#addTileset() }, null, { text: T.flipBrushX, action: back(() => this.#flip(true)) }, { text: T.flipBrushY, action: back(() => this.#flip(false)) }, null, { text: T.copyCode, action: () => this.#copyCode() },
+      ]), make("span", { className: "space" }), ...this.#options.hasScratch ? [button("play", T.useMap, () => this.#use(), { text: true })] : []),
+      make("div", { className: "tool-middle" }, make("div", { className: "tool-rail", role: "toolbar", ariaLabel: T.tools }, ...this.#tools.elements.flatMap(b => b.dataset.tool === "object" ? [make("hr"), b] : [b])), this.#view.canvas, this.#overview = make("canvas", { className: "overview", title: T.overview, ariaLabel: T.overview, hidden: true }),
         make("div", { className: "tool-side" },
           make("b", {}, T.layers), this.#layers,
-          make("div", { className: "tool-bar" }, button("add-tiles", T.addTiles, () => this.#addLayer("tiles")), button("add-objects", T.addObjects, () => this.#addLayer("objects")), button("up", T.layerUp, () => this.#moveLayer(1)), button("down", T.layerDown, () => this.#moveLayer(-1)), button("rename", T.renameLayer, () => this.#renameLayer()), button("remove", T.removeLayer, () => this.#removeLayer())),
-          this.#opacity,
+          make("div", { className: "tool-bar" }, button("add", T.addLayer, e => {
+            const box = e.currentTarget.getBoundingClientRect();
+            openMenu(this.element.getRootNode(), box.left, box.bottom + 3, [{ text: T.addTiles, action: () => this.#addLayer("tiles") }, { text: T.addObjects, action: () => this.#addLayer("objects") }]);
+          }), button("up", T.layerUp, () => this.#moveLayer(1)), button("down", T.layerDown, () => this.#moveLayer(-1)), button("rename", T.renameLayer, () => this.#renameLayer()), button("remove", T.removeLayer, () => this.#removeLayer())),
+          make("label", { className: "opacity" }, T.opacity, this.#opacity),
           make("div", { className: "tileset" }, make("b", {}, T.tileset), make("div", { className: "row" }, this.#sets, button("add", T.addTileset, () => this.#addTileset())), make("div", { className: "tiles-box" }, this.#palette)),
           this.#form)),
-      make("div", { className: "tool-status" }, this.#status));
+      foot(T, this.#status, { smaller: back(() => this.#view.zoomBy(1 / 1.5)), bigger: back(() => this.#view.zoomBy(1.5)), fit: back(() => this.#view.fit()) }, grid));
+    this.#overview.onpointerdown = this.#overview.onpointermove = go;
   }
 
   // ---- state. The text of the map is what can be undone.
@@ -165,6 +176,7 @@ export class MapEditor {
     this.#sets.disabled = !map.sets.length;
     this.#drawPalette();
     this.#showForm();
+    this.#small = null;
     this.#tell();
     this.#view.redraw();
   }
@@ -173,7 +185,7 @@ export class MapEditor {
     if (text !== undefined) this.#message = text;
     const map = this.#map, T = this.#T, h = this.#hover, x = h && Math.floor(h.x / map.tileWidth), y = h && Math.floor(h.y / map.tileHeight), tool = this.#tools.value;
     const hint = !map.sets.length && TILE_TOOLS.includes(tool) ? T.noTileset : tool === "new-polygon" ? T.polygonHint : TILE_TOOLS.includes(tool) && this.#layer?.kind !== "tiles" ? T.needTileLayer : !TILE_TOOLS.includes(tool) && this.#layer?.kind !== "objects" ? T.needObjectLayer : null;
-    this.#status.textContent = this.#message || [`${map.width} × ${map.height}`, h && map.isInside(x, y) ? T.cell(x, y) + `  (x ${Math.round(h.x)}, y ${Math.round(h.y)})` : null, hint].filter(Boolean).join("  ·  ");
+    this.#status.textContent = this.#message || [`${map.width} × ${map.height}`, h && map.isInside(x, y) ? T.cell(x, y) + `  (x ${Math.round(h.x)}, y ${Math.round(h.y)})` + (this.#options.hasScratch ? ", " + T.scratchAt(Math.round(h.x), -Math.round(h.y)) : "") : null, hint].filter(Boolean).join("  ·  ");
   }
 
   // ---- layers and tilesets
@@ -219,9 +231,10 @@ export class MapEditor {
   }
   async #resize() {
     const T = this.#T, map = this.#map;
-    const answer = await askFields(this.element, { title: T.resizeMap, ok: T.ok, cancel: T.cancel, fields: [{ name: "width", label: T.columns, type: "number", value: map.width, min: 1, max: 1000 }, { name: "height", label: T.rows, type: "number", value: map.height, min: 1, max: 1000 }] });
+    const answer = await askFields(this.element, { title: T.resizeMap, ok: T.ok, cancel: T.cancel, fields: [{ name: "width", label: T.columns, type: "number", value: map.width, min: 1, max: 1000 }, { name: "height", label: T.rows, type: "number", value: map.height, min: 1, max: 1000 }, { name: "anchor", label: T.stands, type: "select", value: "0", options: T.anchors.map((a, i) => [String(i), a]) }] });
     if (!answer || map !== this.#map) return;
-    map.resize(answer.width, answer.height);
+    const at = Number(answer.anchor), part = (space, i) => i === 0 ? 0 : i === 1 ? Math.floor(space / 2) : space;
+    map.resize(answer.width, answer.height, part(answer.width - map.width, at % 3), part(answer.height - map.height, Math.floor(at / 3)));
     this.#area = null;
     this.#commit();
   }
@@ -500,6 +513,18 @@ export class MapEditor {
     }
   }
 
+  /** Writes the map into the constructor of a stage. */
+  async #use() {
+    const T = this.#T, o = this.#options, stages = stagesOf(o.sources()).filter(s => !o.isLocked(s.path));
+    if (!stages.length) return this.#tell(T.noStage);
+    const name = stages.length === 1 ? stages[0].name : (await askFields(this.element, { title: T.useMap, ok: T.ok, cancel: T.cancel, fields: [{ name: "stage", label: T.useMapStage, type: "select", value: stages[0].name, options: stages.map(s => [s.name, s.name]) }] }))?.stage;
+    if (!name) return;
+    const changes = showMap(readStage(o.sources(), name), o.codePath, this.#map.layers.filter(l => l.kind === "tiles" && !l.group).map(l => this.#map.nameOf(l)));
+    if (!changes) return this.#tell(T.useMapKnown(name));
+    o.edit(changes[0].path, changes);
+    this.#tell(T.useMapDone(name));
+  }
+
   #copyCode() {
     const names = this.#map.layers.filter(l => l.kind === "tiles" && !l.group).map(l => `\nmap.showLayer(${javaString(this.#map.nameOf(l))}, Layer.BACKGROUND);`);
     copyCode(`TiledMap map = new TiledMap(${javaString(this.#options.codePath)}, this);${names.join("")}`, text => this.#tell(text), this.#T);
@@ -596,6 +621,30 @@ export class MapEditor {
     this.#view.redraw();
   }
 
+  // ---- the overview: the whole map, small, when not all of it is in sight
+
+  #showOverview(isFresh) {
+    const map = this.#map, canvas = this.#overview, w = map.width * map.tileWidth, h = map.height * map.tileHeight, box = this.#view.canvas.getBoundingClientRect(), [left, top] = this.#view.toWindow(0, 0), zoom = this.#view.zoom;
+    const isAll = left >= box.left - 1 && top >= box.top - 1 && left + w * zoom <= box.right + 1 && top + h * zoom <= box.bottom + 1;
+    canvas.hidden = isAll || box.width < 340;
+    if (isFresh) this.#small = null;
+    if (canvas.hidden) return;
+    const k = Math.min(150 / w, 110 / h, 1);
+    if (!this.#small) {
+      this.#small = make("canvas", { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) });
+      const c = this.#small.getContext("2d");
+      c.scale(k, k);
+      this.#drawLayers(c, 1 / k, [0, 0, map.width, map.height], false);
+    }
+    if (canvas.width !== this.#small.width || canvas.height !== this.#small.height) Object.assign(canvas, { width: this.#small.width, height: this.#small.height });
+    const c = canvas.getContext("2d");
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.drawImage(this.#small, 0, 0);
+    c.strokeStyle = "#007864";
+    c.lineWidth = 2;
+    c.strokeRect((box.left - left) / zoom * k, (box.top - top) / zoom * k, box.width / zoom * k, box.height / zoom * k);
+  }
+
   // ---- drawing
 
   #tile(c, gid, x, y, w, h) {
@@ -617,14 +666,8 @@ export class MapEditor {
     c.restore();
   }
 
-  #draw(c, pixel) {
-    const map = this.#map;
-    if (!map) return;
-    const tw = map.tileWidth, th = map.tileHeight, width = map.width * tw, height = map.height * th, tool = this.#tools.value, isTiles = TILE_TOOLS.includes(tool);
-    c.fillStyle = map.root.getAttribute("backgroundcolor")?.replace(/^#?/, "#") ?? "rgb(128 138 155 / .25)";
-    c.fillRect(0, 0, width, height);
-    // only what is in sight
-    const [left, top] = this.#view.toWindow(0, 0), box = this.#view.canvas.getBoundingClientRect(), x0 = Math.max(0, Math.floor((box.left - left) * pixel / tw) - 3), y0 = Math.max(0, Math.floor((box.top - top) * pixel / th) - 3), x1 = Math.min(map.width, Math.ceil((box.right - left) * pixel / tw) + 3), y1 = Math.min(map.height, Math.ceil((box.bottom - top) * pixel / th) + 3);
+  #drawLayers(c, pixel, [x0, y0, x1, y1], hasObjects) {
+    const map = this.#map, tw = map.tileWidth, th = map.tileHeight;
     for (const layer of map.layers) {
       if (!map.isVisible(layer)) continue;
       c.save();
@@ -639,9 +682,21 @@ export class MapEditor {
           }
         }
       }
-      if (layer.kind === "objects") for (const o of map.objectsOf(layer)) this.#drawObject(c, o, pixel, layer.element.getAttribute("color")?.replace(/^#?/, "#") ?? "#ffb300", o.element === this.#object);
+      if (hasObjects && layer.kind === "objects") for (const o of map.objectsOf(layer)) this.#drawObject(c, o, pixel, layer.element.getAttribute("color")?.replace(/^#?/, "#") ?? "#ffb300", o.element === this.#object);
       c.restore();
     }
+  }
+
+  #draw(c, pixel) {
+    const map = this.#map;
+    if (!map) return;
+    const tw = map.tileWidth, th = map.tileHeight, width = map.width * tw, height = map.height * th, tool = this.#tools.value, isTiles = TILE_TOOLS.includes(tool);
+    c.fillStyle = map.root.getAttribute("backgroundcolor")?.replace(/^#?/, "#") ?? "rgb(128 138 155 / .25)";
+    c.fillRect(0, 0, width, height);
+    // only what is in sight
+    const [left, top] = this.#view.toWindow(0, 0), box = this.#view.canvas.getBoundingClientRect(), x0 = Math.max(0, Math.floor((box.left - left) * pixel / tw) - 3), y0 = Math.max(0, Math.floor((box.top - top) * pixel / th) - 3), x1 = Math.min(map.width, Math.ceil((box.right - left) * pixel / tw) + 3), y1 = Math.min(map.height, Math.ceil((box.bottom - top) * pixel / th) + 3);
+    this.#drawLayers(c, pixel, [x0, y0, x1, y1], true);
+    this.#showOverview(false);
     if (this.#hasGrid && Math.min(tw, th) / pixel >= 6) {
       c.strokeStyle = "rgb(90 100 120 / .35)";
       c.lineWidth = pixel;

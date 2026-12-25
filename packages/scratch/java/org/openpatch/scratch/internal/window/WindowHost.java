@@ -76,6 +76,11 @@ public final class WindowHost {
     current.fullScreen = on;
   }
 
+  /** Hitboxes, positions and more; its panel in the corner of the stage has the choices. */
+  public static void toggleDebug() {
+    current.game.setDebug(!current.game.isDebug());
+  }
+
   public static boolean pixelArt() {
     return current.settings.pixelArt();
   }
@@ -106,6 +111,12 @@ public final class WindowHost {
   }
 
   public static void key(int code, String name, boolean down) {
+    if (code == 301) { // F12
+      if (down) {
+        toggleDebug();
+      }
+      return;
+    }
     KeyCode key = null;
     if (name != null && name.length() == 1) {
       char c = Character.toUpperCase(name.charAt(0));

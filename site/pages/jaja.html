@@ -1,8 +1,8 @@
-<!-- title: The runner -->
-<h1>The runner</h1>
-<p><code>@openpatch/jaja</code> compiles and runs Java without any user interface. Use it for your own editor, for tasks that check themselves, or for animations. It is not on npm yet; the files are in the folder <code>ide</code> of <a href="jaja-ide.zip">jaja-ide.zip</a>.</p>
-<pre><code>import { Jaja } from "https://openpatch.github.io/jaja/ide/jaja/index.js";
-import nrw from "https://openpatch.github.io/jaja/ide/nrw/index.js";
+<!-- title: Jaja, Java in JavaScript -->
+<h1>Jaja</h1>
+<p><b>Ja</b>va in <b>Ja</b>vaScript: the part of Codebude that compiles and runs Java, without any user interface. Scratch for Java, the NRW Abitur classes and JUnit are <a href="libraries.html">libraries</a> for it: <code>jaja-scratch</code>, <code>jaja-nrw</code>, <code>jaja-junit</code>. Use it for your own editor, for tasks that check themselves, or for animations. It is not on npm yet; the files are in the folder <code>ide</code> of <a href="codebude-ide.zip">codebude-ide.zip</a>.</p>
+<pre><code>import { Jaja } from "https://codebude.openpatch.org/ide/jaja/index.js";
+import nrw from "https://codebude.openpatch.org/ide/nrw/index.js";
 
 const jaja = new Jaja({ libraries: [nrw] });
 const program = await jaja.compile({ "Main.java": source });
@@ -43,7 +43,7 @@ if (program.ok) {
   };
 </script>
 <h2>A running program</h2>
-<p><code>run</code> returns a session: <code>stop()</code>, <code>pause()</code>, <code>resume("over" | "into" | "out")</code>, <code>setBreakpoints({ "Main.java": [12] })</code>, <code>stack</code>, <code>variables(call)</code> and <code>objects()</code>. A program with a stage hands its canvas to <code>onScreen</code>. With <code>tests: true</code> the JUnit tests run instead of <code>main</code>, and <code>onTest</code> reports each. The types are in <a href="https://github.com/openpatch/jaja/blob/main/packages/jaja/src/index.d.ts">index.d.ts</a>.</p>
+<p><code>run</code> returns a session: <code>stop()</code>, <code>pause()</code>, <code>resume("over" | "into" | "out")</code>, <code>setBreakpoints({ "Main.java": [12] })</code>, <code>stack</code>, <code>variables(call)</code> and <code>objects()</code>. A program with a stage hands its canvas to <code>onScreen</code>. With <code>tests: true</code> the JUnit tests run instead of <code>main</code>, and <code>onTest</code> reports each. The types are in <a href="https://github.com/openpatch/codebude/blob/main/packages/jaja/src/index.d.ts">index.d.ts</a>.</p>
 <p>The compiler runs in a worker, so the page stays responsive. The program itself runs on the page and takes turns with it, even in an endless loop.</p>
 <h2 id="library">A library of your own</h2>
 <p>A library is an object with addresses of a description and of its Java source:</p>
@@ -57,4 +57,4 @@ export default {
 { "packages": ["zoo"], "entries": [], "classes": ["zoo.Animal"] }</code></pre>
 <pre><code>// zoo/sources.json
 { "zoo/Animal.java": "package zoo;\npublic class Animal { … }" }</code></pre>
-<p>With <code>create(session)</code> it can also have a part in JavaScript, for <code>native</code> methods. <a href="https://github.com/openpatch/jaja/tree/main/packages/nrw">packages/nrw</a> is the smallest example, <a href="https://github.com/openpatch/jaja/tree/main/packages/scratch">packages/scratch</a> the largest.</p>
+<p>With <code>create(session)</code> it can also have a part in JavaScript, for <code>native</code> methods. <a href="https://github.com/openpatch/codebude/tree/main/packages/nrw">packages/nrw</a> is the smallest example, <a href="https://github.com/openpatch/codebude/tree/main/packages/scratch">packages/scratch</a> the largest.</p>

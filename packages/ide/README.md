@@ -1,12 +1,12 @@
-# @openpatch/jaja-ide
+# @openpatch/codebude-ide
 
-A Java IDE as one HTML element: files, editor, console, stage, JUnit tests and debugger. Everything runs in the browser.
-Documentation with live examples: https://openpatch.github.io/jaja/embed.html
+An IDE as one HTML element, for Java and for Python, websites, SQL and Typst: files, editor, console, stage, JUnit tests and debugger. Everything runs in the browser.
+Documentation with live examples: https://codebude.openpatch.org/embed.html
 
 ```html
-<script type="module" src="standalone/jaja-ide.js"></script>
+<script type="module" src="standalone/codebude-ide.js"></script>
 
-<jaja-ide lang="de" storage-key="lesson-3" style="height: 600px">
+<codebude-ide lang="de" storage-key="lesson-3" style="height: 600px">
   <script type="text/x-java" data-file="Main.java">
     public class Main {
       public static void main(String[] args) {
@@ -16,19 +16,23 @@ Documentation with live examples: https://openpatch.github.io/jaja/embed.html
   </script>
   <script type="text/x-java" data-file="MainTest.java" data-hidden>…</script>
   <link data-file="bee.png" href="pictures/bee.png">
-</jaja-ide>
+</codebude-ide>
 ```
 
 For a plain web page, copy the folder `dist/standalone` (it holds everything). It must come from a web server, not from `file:`.
-With a bundler: `import "@openpatch/jaja-ide";`
+With a bundler: `import "@openpatch/codebude-ide";`
 
-There are two layouts:
+`libraries` says what a project uses. For Java: `scratch`, `nrw`, `junit`, or all of them without the attribute. `python`, `web`, `sql` and `typst`
+are the other types of projects; their runners (`packages/python`, `sql`, `typst`) are loaded when a project needs them.
+
+There are three layouts:
 
 - without `layout`: small, for a task inside a text. Files are tabs, the output is beside them, hidden tests give a report.
+- `layout="player"`: only Run and what the program shows, stage or console; something with `slot="poster"` is seen before the first start.
 - `layout="page"`: fills a window. File tree, Scratch blocks, class diagram, live objects, panels. `app/` builds an app with a
-  start page, menus and stored projects around it (`dist/app`, https://openpatch.github.io/jaja/app/).
+  start page, menus and stored projects around it (`dist/app`, https://codebude.openpatch.org/app/).
 
-All attributes, methods and events are in `src/index.d.ts`; colours, fonts and measures are CSS variables such as `--jaja-accent`,
+All attributes, methods and events are in `src/index.d.ts`; colours, fonts and measures are CSS variables such as `--codebude-accent`,
 other styles go to `::part(…)`.
 
 Keys: Ctrl+Enter runs, Ctrl+Space completes, F9 sets a breakpoint, F2 renames everywhere, Tab indents (press Escape first to leave the editor with it).
@@ -36,12 +40,15 @@ On devices with a touch screen, keys that a game asks for with `KeyCode` appear 
 
 | File in `src/` | |
 |---|---|
-| `index.js` | the element; `markup.js` and `style.js` are its two layouts, `text.js` German and English |
+| `index.js` | the element; `markup.js` and `style.js` are its layouts, `text.js` German and English |
+| `types.js` | what differs between the types of projects: files, start, tests, runner |
+| `web.js`, `web-boot.js`, `python.js`, `typst-language.js` | websites and their frame; reading Python; colours for Typst |
 | `editor.js`, `paths.js` | CodeMirror, completion of file paths |
 | `diagram.js` | class and object diagram |
 | `files.js`, `tree.js`, `preview.js`, `tiled.js` | kinds of files, ZIP, stored changes, file tree, previews |
-| `editors.js`, `edit-picture.js`, `edit-sound.js`, `edit-map.js` | the editors of the full page, loaded when they are needed (`edit-parts.js`: what they share; `pixels.js`, `sound.js`, `tmx.js`: the work without a page) |
+| `editors.js`, `edit-picture.js`, `edit-animation.js`, `edit-frames.js`, `edit-sound.js`, `edit-map.js`, `edit-palette.js`, `edit-shader.js` | the editors of the full page, loaded when they are needed (`edit-parts.js`: what they share; `pixels.js`, `layers.js`, `palettes.js`, `pixel-font.js`, `sound.js`, `tmx.js`: the work without a page) |
 | `designer.js`, `stage-code.js` | the stage designer and the chooser for bundled pictures and sounds, loaded when needed; how the designer reads and changes Java |
 | `palette.js` | Scratch's blocks, from the library's `blocks` |
+| `ask-line.js` | input in the console; `player.js`, `game-page.js`: exported programs |
 | `report.js` | results of tests |
 | `touch.js` | keys on the screen |

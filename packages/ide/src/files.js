@@ -3,11 +3,11 @@
 const KINDS = {
   java: /\.java$/i, markdown: /\.(md|markdown)$/i, map: /\.(tmx|tsx)$/i, image: /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i,
   sound: /\.(wav|mp3|ogg|oga|opus|flac|m4a|aac)$/i, font: /\.(ttf|otf|woff2?)$/i,
-  text: /\.(txt|csv|tsv|json|xml|html?|css|js|yaml|yml|properties|ini|frag|vert|glsl|log|tmj|tsj|fnt|atlas|sql|gitignore)$/i,
+  text: /\.(txt|csv|tsv|json|xml|html?|css|m?js|yaml|yml|properties|ini|vert|log|tmj|tsj|fnt|atlas|sql|gitignore|py|typ|bib|toml|cfg|sh|ts|jsonl)$/i, palette: /\.gpl$/i, shader: /\.(frag|glsl)$/i,
 };
 export const kindOf = path => Object.keys(KINDS).find(k => KINDS[k].test(path)) ?? "other";
 /** Files that open in the editor. */
-export const isText = path => ["java", "markdown", "map", "text"].includes(kindOf(path));
+export const isText = path => ["java", "markdown", "map", "text", "palette", "shader"].includes(kindOf(path));
 export const isJava = path => KINDS.java.test(path);
 
 export const shortName = path => path.slice(path.lastIndexOf("/") + 1);
@@ -25,6 +25,16 @@ export function resolvePath(from, relative) {
   }
   const path = parts.join("/");
   try { return decodeURIComponent(path); } catch { return path; }
+}
+
+/** `to` as a page or style sheet at `from` names it. */
+export function relativePath(from, to) {
+  const a = from.split("/").slice(0, -1), b = to.split("/");
+  while (a.length && b.length > 1 && a[0] === b[0]) {
+    a.shift();
+    b.shift();
+  }
+  return [...a.map(() => ".."), ...b].join("/");
 }
 
 export const toText = bytes => new TextDecoder().decode(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
@@ -95,17 +105,18 @@ export function withChanges(original, saved) {
     else if (a.url !== undefined) assets[p] = a.url;
     else if (a.from in original.assets) assets[p] = original.assets[a.from];
   }
-  return { files, assets, places: saved.places ?? [], written: Object.entries(saved.written ?? {}).map(([p, data]) => [p, new Int8Array(fromBase64(data).buffer)]) };
+  return { files, assets, places: saved.places ?? [], written: Object.entries(saved.written ?? {}).map(([p, data]) => [p.replace(/^home\/user\/\.local\/share\/[^/]+\/saves\//, "saves/"), // where they were before 2027
+     new Int8Array(fromBase64(data).buffer)]) };
 }
 
 /** Keeps changes in this browser's localStorage. */
 export const localStore = key => ({
   load() {
-    try { return JSON.parse(localStorage["jaja-ide/" + key] ?? "null"); } catch { return null; }
+    try { return JSON.parse(localStorage["codebude-ide/" + key] ?? "null"); } catch { return null; }
   },
   save(saved) {
-    if (saved) localStorage["jaja-ide/" + key] = JSON.stringify(saved);
-    else localStorage.removeItem("jaja-ide/" + key);
+    if (saved) localStorage["codebude-ide/" + key] = JSON.stringify(saved);
+    else localStorage.removeItem("codebude-ide/" + key);
   },
 });
 

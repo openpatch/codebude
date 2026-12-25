@@ -124,6 +124,7 @@ export function create(session) {
       }
     },
     fullScreen(on) { if (screen) host.fullScreenChanged$boolean(on); },
+    toggleDebug() { if (screen) host.toggleDebug$(); },
     /** After a breakpoint the game goes on where it was. */
     resumed() { last = performance.now(); },
     end() {

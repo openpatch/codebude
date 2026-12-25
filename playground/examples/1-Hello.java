@@ -1,6 +1,6 @@
 public class Main {
   public static void main(String[] args) {
-    String name = "Jaja";
+    String name = "Codebude";
     for (int i = 1; i <= 3; i++) {
       System.out.println(i + ". Hello from " + name + "!");
     }

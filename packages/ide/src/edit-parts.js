@@ -1,5 +1,9 @@
 // What the editors for pictures, sounds and maps share: buttons, questions, undo, and a surface that can be zoomed and moved.
+import { openMenu } from "./menu.js";
 const PATHS = {
+  menu: "M5 12h.01M12 12h.01M19 12h.01", left: "M19 12H5M11 6l-6 6 6 6", right: "M5 12h14M13 6l6 6-6 6", layers: "M12 3l9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5", merge: "M5 4h14v5H5zM5 19h14M12 9v7M9 13.500l3 3 3-3", frames: "M3 7h12v12H3zM7 4h13v12", slice: "M4 4h16v16H4zM9 4v16M15 4v16M4 9h16M4 15h16", facing: "M4 12h15M13 6l6 6-6 6",
+  film: "M4 4h16v16H4zM8 4v16M16 4v16M4 9.300h4M4 14.700h4M16 9.300h4M16 14.700h4",
+  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "eye-off": "M4 4l16 16M9.5 5.4C15 4 20 8 22 12a15 15 0 0 1-2.6 3.5M6 7.200C4 8.600 2.700 10.500 2 12c2 4 6 7 10 7a10 10 0 0 0 4.500-1.100", copy: "M8 8h12v12H8zM16 8V4H4v12h4",
   undo: "M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3", redo: "M15 5l5 5-5 5M20 10H10a6 6 0 0 0 0 12h3", bigger: "M12 5v14M5 12h14", smaller: "M5 12h14", fit: "M4 9V4h5M20 9V4h-5M20 15v5h-5M4 15v5h5",
   grid: "M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16", code: "M8 7l-5 5 5 5M16 7l5 5-5 5", remove: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", add: "M12 5v14M5 12h14", up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6", rename: "M4 20h4L20 8l-4-4L4 16z",
   select: "M4 8V4h4M12 4h2M18 4h2v4M20 12v2M20 18v2h-4M12 20h-2M6 20H4v-4M4 12v-2", pencil: "M4 20h4L20 8l-4-4L4 16z", eraser: "M9 20l-6-6L13 4l7 7-9 9zM8 9l7 7M9 20h11", fill: "M10 3l9 9-7 7-8-8 7-7M4 12h14M20 16c2 3 1.5 5 0 5s-2-2 0-5", line: "M5 19L19 5",
@@ -51,6 +55,21 @@ export class Choice {
   }
   #show() { for (const [id, b] of this.#buttons) b.ariaPressed = String(id === this.#value); }
 }
+
+/** A named button that opens a menu; `entries()` as for openMenu. */
+export function menuButton(label, entries) {
+  const b = button(null, label, () => {
+    const box = b.getBoundingClientRect();
+    openMenu(b.getRootNode(), box.left, box.bottom + 3, entries());
+  }, { text: true });
+  b.classList.add("menu-button");
+  b.ariaHasPopup = "menu";
+  b.insertAdjacentHTML("beforeend", `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>`);
+  return b;
+}
+/** The line below an editor: what it has to say, and at the end, always in the same place, how the content is seen. `controls`: more buttons for that. */
+export const foot = (T, status, { smaller, bigger, fit }, ...controls) => make("div", { className: "tool-foot" }, make("div", { className: "tool-status" }, status),
+  make("div", { className: "view-controls", role: "group", ariaLabel: T.viewControls }, ...controls, button("smaller", T.smaller, smaller), button("bigger", T.bigger, bigger), button("fit", T.fit, fit)));
 
 /**
  * A dialog with fields: { name, label, type: "number" | "text" | "checkbox" | "select", value, min, max, options: [[value, label]] }.
@@ -218,6 +237,14 @@ export class View {
     this.#moveBy(0, 0);
   }
 
+  /** Brings a point of the content to the middle. */
+  goTo(x, y) {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    this.#x = w / 2 - x * this.#zoom;
+    this.#y = h / 2 - y * this.#zoom;
+    this.#moveBy(0, 0);
+  }
+
   /** The size of the content. */
   resize(width, height) {
     if (width === this.#width && height === this.#height) return;
@@ -241,6 +268,12 @@ export class View {
   toWindow(x, y) {
     const box = this.canvas.getBoundingClientRect();
     return [box.left + this.#x + x * this.#zoom, box.top + this.#y + y * this.#zoom];
+  }
+
+  /** The point of the content under a point of the window. */
+  fromWindow(x, y) {
+    const box = this.canvas.getBoundingClientRect();
+    return { x: (x - box.left - this.#x) / this.#zoom, y: (y - box.top - this.#y) / this.#zoom };
   }
 
   redraw() {

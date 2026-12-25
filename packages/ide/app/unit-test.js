@@ -85,10 +85,23 @@ export function testFor(c, language, files = {}) {
   return { path: `${c.file.slice(0, c.file.lastIndexOf("/") + 1)}${c.name}Test.java`, text };
 }
 
+/** The files of a Python project with functions: [{ file, functions: [{ name, parameters }] }]. */
+export function testableInPython(files) {
+  return Object.entries(files).filter(([p]) => /\.py$/.test(p) && !/(^|\/)(test_[^/]*|[^/]*_test|tests?)\.py$/.test(p)).map(([file, text]) => ({
+    file, functions: [...text.matchAll(/^def\s+(\p{L}[\p{L}\p{N}_]*)\s*\(([^)]*)\)/gmu)].map(m => ({ name: m[1], parameters: m[2].split(",").map(p => p.trim()).filter(p => p && !/[=*/]/.test(p)).map(p => p.split(":")[0].trim()) })),
+  })).filter(f => f.functions.length);
+}
+/** `{ path, text }`: tests as pytest finds them, one for each function. */
+export function pythonTestFor({ file, functions }, language) {
+  const T = words[language] ?? words.en, folder = file.slice(0, file.lastIndexOf("/") + 1), module = file.slice(0, -3).replaceAll("/", ".");
+  const tests = functions.map(f => `def test_${f.name}():\n    # TODO: ${T.expected}\n    assert ${f.name}(${f.parameters.map((_, i) => i + 1).join(", ")}) == 0\n`);
+  return { path: `${folder}test_${file.slice(folder.length)}`, text: `from ${module} import ${functions.map(f => f.name).join(", ")}\n\n\n${tests.join("\n\n")}` };
+}
+
 // ---- tasks to start from, for teachers
 const task = (id, name, about, libraries, { files, text, solution }) => ({ id, name, about, libraries, make: language => {
   const pick = x => typeof x === "string" ? x : x[language] ?? x.en;
-  const all = Object.fromEntries(Object.entries(files).map(([p, t]) => [p, pick(t)])), test = Object.keys(all).find(p => p.endsWith("Test.java")), answer = language === "de" ? "Loesung.md" : "Solution.md";
+  const all = Object.fromEntries(Object.entries(files).map(([p, t]) => [p, pick(t)])), test = Object.keys(all).find(p => p.endsWith("Test.java") || p.startsWith("test_")), answer = language === "de" ? "Loesung.md" : "Solution.md";
   return { files: { ...all, [answer]: pick(solution) }, assets: {}, libraries, text: pick(text), roles: { [test]: "hidden", [answer]: "teacher" } };
 } });
 export const testTasks = [
@@ -100,6 +113,15 @@ export const testTasks = [
       "AccountTest.java": Object.fromEntries([["en", ["deposit adds the amount", "withdraw takes money", "withdraw refuses what is not there"]], ["de", ["deposit erhöht den Kontostand", "withdraw zahlt aus", "withdraw verweigert, was nicht da ist"]]].map(([l, [a, b, c]]) => [l, `import static org.junit.jupiter.api.Assertions.*;\n\nimport org.junit.jupiter.api.*;\n\nclass AccountTest {\n  private Account account;\n\n  @BeforeEach\n  void setUp() {\n    account = new Account();\n    account.deposit(50);\n  }\n\n  @Test\n  @DisplayName("${a}")\n  void deposit() {\n    account.deposit(20);\n    assertEquals(70, account.getBalance());\n  }\n\n  @Test\n  @DisplayName("${b}")\n  void withdraw() {\n    assertTrue(account.withdraw(30));\n    assertEquals(20, account.getBalance());\n  }\n\n  @Test\n  @DisplayName("${c}")\n  void tooMuch() {\n    assertFalse(account.withdraw(80));\n    assertEquals(50, account.getBalance());\n  }\n}\n`])),
     },
     solution: "```java\npublic void deposit(int amount) {\n  balance += amount;\n}\n\npublic boolean withdraw(int amount) {\n  if (amount > balance) return false;\n  balance -= amount;\n  return true;\n}\n```\n",
+  }),
+  task("python", { en: "Python with unit tests", de: "Python mit Unit-Tests" }, { en: "Functions to complete, checked by hidden tests", de: "Funktionen zum Ergänzen, geprüft von versteckten Tests" }, ["python"], {
+    text: { en: "Complete the functions in `numbers_tools.py`:\n\n- `mean(numbers)` returns the mean, and 0 for an empty list.\n- `count_even(numbers)` returns how many of the numbers are even.\n\n`main.py` is for trying them out.", de: "Ergänze die Funktionen in `numbers_tools.py`:\n\n- `mean(numbers)` gibt den Durchschnitt zurück, bei einer leeren Liste 0.\n- `count_even(numbers)` gibt zurück, wie viele der Zahlen gerade sind.\n\n`main.py` ist zum Ausprobieren da." },
+    files: {
+      "main.py": "from numbers_tools import count_even, mean\n\nnumbers = [3, 8, 4, 1]\nprint(\"Mean:\", mean(numbers))\nprint(\"Even:\", count_even(numbers))\n",
+      "numbers_tools.py": "def mean(numbers):\n    # TODO\n    return 0\n\n\ndef count_even(numbers):\n    # TODO\n    return 0\n",
+      "test_numbers_tools.py": "from numbers_tools import count_even, mean\n\n\ndef test_mean():\n    assert mean([3, 8, 4, 1]) == 4\n\n\ndef test_mean_of_an_empty_list():\n    assert mean([]) == 0\n\n\ndef test_count_even():\n    assert count_even([3, 8, 4, 1]) == 2\n    assert count_even([1, 3]) == 0\n",
+    },
+    solution: "```python\ndef mean(numbers):\n    if not numbers:\n        return 0\n    return sum(numbers) / len(numbers)\n\n\ndef count_even(numbers):\n    return len([n for n in numbers if n % 2 == 0])\n```\n",
   }),
   task("scratch", { en: "Scratch with unit tests", de: "Scratch mit Unit-Tests" }, { en: "A sprite to complete; the tests press keys in a game without a window", de: "Eine Figur zum Ergänzen; die Tests drücken Tasten in einem Spiel ohne Fenster" }, ["scratch", "junit"], {
     text: { en: "The bunny is to move:\n\n- With the right arrow key it goes to the right, with the left one to the left.\n- It stays on the stage.\n\nComplete `run` in `Bunny`.", de: "Der Hase soll sich bewegen:\n\n- Mit der Pfeiltaste nach rechts geht er nach rechts, mit der nach links nach links.\n- Er bleibt auf der Bühne.\n\nErgänze `run` in `Bunny`." },

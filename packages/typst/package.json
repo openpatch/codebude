@@ -1,0 +1,19 @@
+{
+  "name": "@openpatch/codebude-typst",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Typst for the IDE of Codebude: documents that follow what is typed, and their PDF",
+  "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "@myriaddreamin/typst.ts": "0.7.0",
+    "@myriaddreamin/typst-ts-renderer": "0.7.0",
+    "@myriaddreamin/typst-ts-web-compiler": "0.7.0"
+  }
+}

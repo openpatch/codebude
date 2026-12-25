@@ -28,15 +28,15 @@ export function classDiagram(classes, { attributes = true, methods = true, libra
     for (const a of c.attributes) {
       let type = a.type, many = false;
       for (let m; (m = MANY.exec(type) ?? MAP.exec(type) ?? /^(.*)\[\]$/.exec(type)); many = true) type = m[1];
-      const target = find(classes, type, c);
-      if (target) links.push({ from: c.name, to: target.name, label: a.name + (many ? " *" : "") });
+      const target = find(classes, a.target ?? type, c);
+      if (target) links.push({ from: c.name, to: target.name, label: a.name + (many || a.many ? " *" : "") });
     }
     const sections = [];
     if (c.constants.length) sections.push(c.constants.map(text => ({ text })));
-    if (attributes) sections.push(c.attributes.map(a => ({ text: `${a.visibility} ${a.name}: ${a.type}`, underlined: a.static })));
+    if (attributes) sections.push(c.attributes.map(a => ({ text: `${a.visibility} ${a.name}${a.type ? ": " + a.type : ""}`, underlined: a.static })));
     if (methods) {
       sections.push(c.methods.map(m => ({
-        text: `${m.visibility} ${m.name}(${m.parameters.map(p => `${p.name}: ${p.type}`).join(", ")})${m.type === null ? "" : ": " + m.type}`,
+        text: `${m.visibility} ${m.name}(${m.parameters.map(p => p.type ? `${p.name}: ${p.type}` : p.name).join(", ")})${!m.type ? "" : ": " + m.type}`,
         underlined: m.static, italic: m.abstract,
       })));
     }

@@ -2,13 +2,21 @@
 import { basicSetup } from "codemirror";
 import { startCompletion } from "@codemirror/autocomplete";
 import { redo, undo } from "@codemirror/commands";
+import { html } from "@codemirror/lang-html";
 import { java } from "@codemirror/lang-java";
+import { css, cssLanguage } from "@codemirror/lang-css";
+import { javascript, javascriptLanguage, scopeCompletionSource } from "@codemirror/lang-javascript";
+import { python } from "@codemirror/lang-python";
+import { SQLite, keywordCompletionSource, schemaCompletionSource, sql } from "@codemirror/lang-sql";
 import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { setDiagnostics } from "@codemirror/lint";
 import { Compartment, EditorState, Prec, RangeSet, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, GutterMarker, gutter, hoverTooltip, keymap } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
 import { tags } from "@lezer/highlight";
+import { plainCompletion } from "./complete.js";
+import { webPathCompletion } from "./paths.js";
+import { typstLanguage } from "./typst-language.js";
 
 const colours = HighlightStyle.define([
   { tag: [tags.keyword, tags.modifier, tags.self, tags.null, tags.bool], color: "var(--keyword)" },
@@ -17,6 +25,27 @@ const colours = HighlightStyle.define([
   { tag: [tags.typeName, tags.className, tags.annotation, tags.meta], color: "var(--type)" },
   { tag: [tags.lineComment, tags.blockComment], color: "var(--comment)", fontStyle: "italic" },
 ]);
+
+const source = autocomplete => {
+  const all = [{ autocomplete }]; // the same function each time, else completion never settles
+  return EditorState.languageData.of(() => all);
+};
+/** SQL with completion; `schema()`: { table: [columns] }. Also for the console. */
+export const sqlLanguage = schema => [sql({ dialect: SQLite }), source(keywordCompletionSource(SQLite, true)), source(context => schemaCompletionSource({ dialect: SQLite, schema: schema() })(context))];
+/** JavaScript in the console looks the same. */
+export const colouring = syntaxHighlighting(colours);
+const webColours = [
+  syntaxHighlighting(HighlightStyle.define([{ tag: tags.tagName, color: "var(--keyword)" }, { tag: tags.attributeName, color: "var(--type)" }, { tag: tags.attributeValue, color: "var(--string)" }, { tag: [tags.documentMeta, tags.processingInstruction], color: "var(--comment)" }])),
+  syntaxHighlighting(HighlightStyle.define([{ tag: tags.propertyName, color: "var(--type)" }, { tag: [tags.color, tags.unit], color: "var(--number)" }], { scope: cssLanguage })),
+];
+/** The names a script in a page knows: document, addEventListener, Math … */
+const browserNames = javascriptLanguage.data.of({ autocomplete: scopeCompletionSource(globalThis) });
+const webLanguage = path => /\.html?$/i.test(path) ? [html(), browserNames, webColours] : /\.css$/i.test(path) ? [css(), webColours] : /\.m?js$/i.test(path) ? [javascript(), browserNames] : null;
+
+const typstColours = syntaxHighlighting(HighlightStyle.define([
+  { tag: tags.heading, color: "var(--keyword)", fontWeight: "bold" }, { tag: tags.strong, fontWeight: "bold" }, { tag: tags.emphasis, fontStyle: "italic" }, { tag: [tags.function(tags.variableName), tags.labelName], color: "var(--type)" }, { tag: tags.propertyName, color: "var(--number)" },
+], { scope: typstLanguage }));
+const pythonColours = syntaxHighlighting(HighlightStyle.define([{ tag: [tags.function(tags.definition(tags.variableName)), tags.definition(tags.className)], color: "var(--type)" }]));
 
 const breakpoint = new class extends GutterMarker {
   toDOM() {
@@ -63,6 +92,7 @@ const here = StateField.define({
 const completeInEmptyStrings = EditorView.updateListener.of(u => {
   if (!u.docChanged || !u.transactions.some(t => t.isUserEvent("input.type"))) return;
   const at = u.state.selection.main.head;
+  if (u.state.sliceDoc(at - 5, at) === " url(") setTimeout(() => startCompletion(u.view));
   if (u.state.sliceDoc(at - 1, at + 1) === '""' && u.state.sliceDoc(at - 2, at - 1) !== '"') setTimeout(() => startCompletion(u.view));
 });
 
@@ -76,12 +106,12 @@ export class Editor {
   }
 
   #create(text, path) {
-    const isJava = /\.java$/i.test(path);
+    const isJava = /\.java$/i.test(path), isPython = /\.py$/i.test(path), step = isPython ? "    " : "  ", help = () => this.#help();
     return EditorState.create({
       doc: text,
       extensions: [
         breakpoints, here,
-        isJava ? gutter({
+        isJava || isPython && this.#options.canPause?.() ? gutter({
           class: "cm-breakpoints",
           markers: view => view.state.field(breakpoints),
           renderEmptyElements: true,
@@ -96,33 +126,28 @@ export class Editor {
         Prec.highest(keymap.of([
           { key: "Mod-Enter", run: () => { this.#options.onRun(); return true; } },
           { key: "F2", run: view => { this.#options.onRename?.(view.state.selection.main.head); return true; } },
-          { key: "F9", run: view => { this.toggleBreakpoint(view.state.doc.lineAt(view.state.selection.main.head).number); return true; } },
+          { key: "F9", run: view => { if ((isJava || isPython) && this.#options.canPause?.()) this.toggleBreakpoint(view.state.doc.lineAt(view.state.selection.main.head).number); return true; } },
         ])),
-        basicSetup, indentUnit.of("  "), EditorState.tabSize.of(2),
+        basicSetup, indentUnit.of(step), EditorState.tabSize.of(step.length),
         // Tab indents; after Escape it moves the focus, as CodeMirror does everywhere
         keymap.of([{
           key: "Tab",
           run: view => {
-            view.dispatch(view.state.replaceSelection("  "), { scrollIntoView: true, userEvent: "input" });
+            view.dispatch(view.state.replaceSelection(step), { scrollIntoView: true, userEvent: "input" });
             return true;
           },
         }]),
         isJava ? [
           java(), EditorState.languageData.of(() => this.#options.complete.map(autocomplete => ({ autocomplete }))), completeInEmptyStrings,
-          hoverTooltip(async (view, position) => {
-            const found = await this.#options.onHover?.(position);
-            return found && { pos: found.from, end: found.to, above: true, create: () => ({ dom: found.dom }) };
-          }, { hoverTime: 500 }),
-          Prec.highest(EditorView.domEventHandlers({
-            mousedown: (event, view) => {
-              if (event.button !== 0 || !(event.ctrlKey || event.metaKey) || event.altKey) return false;
-              const position = view.posAtCoords(event);
-              if (position === null) return false;
-              event.preventDefault();
-              this.#options.onFollow?.(position);
-              return true;
-            },
-          })),
+          help(),
+        ] : webLanguage(path) ? [
+          webLanguage(path), completeInEmptyStrings, source(webPathCompletion(() => this.#options.webPaths?.())), /\.html?$/i.test(path) ? EditorView.lineWrapping : [],
+        ] : isPython ? [
+          python(), pythonColours, completeInEmptyStrings, source(this.#options.complete[0]), source(plainCompletion(this.#options)), help(),
+        ] : /\.sql$/i.test(path) ? [
+          sqlLanguage(() => this.#options.schema()),
+        ] : /\.typ$/i.test(path) ? [
+          typstLanguage, typstColours, completeInEmptyStrings, source(webPathCompletion(() => this.#options.webPaths?.())), source(plainCompletion({ ask: this.#options.ask })), EditorView.lineWrapping,
         ] : EditorView.lineWrapping,
         syntaxHighlighting(colours),
         this.#readOnly.of(EditorState.readOnly.of(this.#isLocked(path))),
@@ -130,6 +155,26 @@ export class Editor {
         EditorView.updateListener.of(u => { if (u.docChanged) this.#options.onChange(); }),
       ],
     });
+  }
+
+  /** Descriptions at the mouse, and Ctrl+click. */
+  #help() {
+    return [
+      hoverTooltip(async (view, position) => {
+        const found = await this.#options.onHover?.(position);
+        return found && { pos: found.from, end: found.to, above: true, create: () => ({ dom: found.dom }) };
+      }, { hoverTime: 500 }),
+      Prec.highest(EditorView.domEventHandlers({
+        mousedown: (event, view) => {
+          if (event.button !== 0 || !(event.ctrlKey || event.metaKey) || event.altKey) return false;
+          const position = view.posAtCoords(event);
+          if (position === null) return false;
+          event.preventDefault();
+          this.#options.onFollow?.(position);
+          return true;
+        },
+      })),
+    ];
   }
 
   #isLocked(path) { return this.#locked || !!this.#options.isLocked?.(path); }
@@ -201,7 +246,7 @@ export class Editor {
     if (state) ({ undo, redo })[name]({ state, dispatch: change => this.#change(path, change) });
   }
 
-  /** Inserts an import where it belongs. */
+  /** Inserts an import where it belongs (Java). */
   addImport(path, line) {
     const text = this.#state(path).doc.toString();
     const imports = [...text.matchAll(/^import .*;[ \t]*$/gm)], pkg = /^\s*package\s+[\w.]+\s*;[ \t]*$/m.exec(text);

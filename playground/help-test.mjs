@@ -20,18 +20,18 @@ const open = async (example, language = "en-US") => {
   p.setDefaultTimeout(8000);
   p.on("pageerror", e => problems.push(e.stack ?? e.message));
   await p.goto(base + "app/#example=" + example);
-  await p.waitForFunction(() => document.querySelector("jaja-ide")?.state.ready);
+  await p.waitForFunction(() => document.querySelector("codebude-ide")?.state.ready);
   return p;
 };
 /** Opens a program with the cursor at "|", as if it had been typed. */
 const write = async (p, text, file = "Main.java") => {
   const at = text.indexOf("|"), plain = text.replace("|", "");
-  await p.evaluate(([file, plain]) => { const i = document.querySelector("jaja-ide"); i.storage = null; i.open({ files: { [file]: plain } }); i.showFile(file); }, [file, plain]);
+  await p.evaluate(([file, plain]) => { const i = document.querySelector("codebude-ide"); i.storage = null; i.open({ files: { [file]: plain } }); i.showFile(file); }, [file, plain]);
   if (at < 0) return;
   const before = plain.slice(0, at).split("\n");
-  await p.evaluate(([file, line, column]) => document.querySelector("jaja-ide").showFile(file, line, column), [file, before.length, before.at(-1).length + 1]);
+  await p.evaluate(([file, line, column]) => document.querySelector("codebude-ide").showFile(file, line, column), [file, before.length, before.at(-1).length + 1]);
 };
-const code = (p, file = "Main.java") => p.evaluate(file => document.querySelector("jaja-ide").files[file], file);
+const code = (p, file = "Main.java") => p.evaluate(file => document.querySelector("codebude-ide").files[file], file);
 const list = async p => {
   await p.waitForSelector(".cm-tooltip-autocomplete li");
   return p.locator(".cm-tooltip-autocomplete .cm-completionLabel").allTextContents();
@@ -44,7 +44,7 @@ await Promise.all([
     const p = await open("empty");
     const first = async (body, expected, fixed) => {
       await write(p, main(body));
-      await p.waitForFunction(() => document.querySelector("jaja-ide").shadowRoot.querySelector("#problems li:not(.none)"));
+      await p.waitForFunction(() => document.querySelector("codebude-ide").shadowRoot.querySelector("#problems li:not(.none)"));
       const text = await p.locator("#problems li").first().textContent();
       assert.match(text, expected);
       if (!fixed) return;
@@ -68,7 +68,7 @@ await Promise.all([
     await check("a crash in plain words", async () => {
       const crash = async (body, expected) => {
         await write(p, main(body));
-        await p.evaluate(() => document.querySelector("jaja-ide").run());
+        await p.evaluate(() => document.querySelector("codebude-ide").run());
         await p.waitForSelector("#console .note", { state: "attached" });
         assert.match(await p.textContent("#console"), expected);
       };
@@ -110,7 +110,7 @@ await Promise.all([
       await write(p, "public class Main {\n  /* */\n  int count(int step) { return step; }\n  void go() { count(1); }\n}\n");
       await p.waitForTimeout(300);
       const word = await p.evaluate(() => {
-        const line = [...document.querySelector("jaja-ide").shadowRoot.querySelectorAll(".cm-line")][3], walk = document.createTreeWalker(line, 4);
+        const line = [...document.querySelector("codebude-ide").shadowRoot.querySelectorAll(".cm-line")][3], walk = document.createTreeWalker(line, 4);
         for (let n; (n = walk.nextNode());) if (n.data.includes("count")) {
           const r = document.createRange();
           r.setStart(n, n.data.indexOf("count") + 1);
@@ -126,13 +126,13 @@ await Promise.all([
       await p.mouse.click(...word);
       await p.keyboard.up("Control");
       await p.waitForFunction(() => {
-        const s = document.querySelector("jaja-ide").shadowRoot.querySelector(".cm-activeLine");
+        const s = document.querySelector("codebude-ide").shadowRoot.querySelector(".cm-activeLine");
         return s?.textContent.includes("int count");
       });
     });
   })(),
   (async () => {
-    const p = await open("game", "de-DE"), files = await p.evaluate(() => document.querySelector("jaja-ide").files), sprite = Object.keys(files).find(f => /extends Sprite/.test(files[f]));
+    const p = await open("game", "de-DE"), files = await p.evaluate(() => document.querySelector("codebude-ide").files), sprite = Object.keys(files).find(f => /extends Sprite/.test(files[f]));
     await check("Scratch for Java: methods with their description in German", async () => {
       const text = files[sprite], end = text.lastIndexOf("}"), at = /void run\(\)[^{]*\{/.exec(text);
       await write(p, text.slice(0, at.index + at[0].length) + "\n    this.|\n" + text.slice(at.index + at[0].length), sprite);

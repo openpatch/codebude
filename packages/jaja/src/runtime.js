@@ -313,17 +313,33 @@ java_lang_System._out = new java_io_PrintStream("out"); java_lang_System._err = 
 class java_lang_Thread extends java_lang_Object { static currentThread$() { return $thread; } static sleep$long() { throw new java_lang_UnsupportedOperationException().$msg("Thread.sleep is not possible here"); } static *sleep$long$$g(ms) { yield Number(ms); } interrupt$() {} getContextClassLoader$() { return $loader; } } const $thread = new java_lang_Thread();
 // input: one line at a time; the page's prompt unless the host has something better
 const $readLine = text => { const l = $N.readLine ? $N.readLine(text) : typeof prompt === "function" ? prompt(text) : null; return l ?? null; };
-class java_lang_IO { static println$Object(o) { $print("out", $str(o), true); } static println$() { $print("out", "", true); } static print$Object(o) { $print("out", $str(o), false); } static readln$() { return $readLine(""); } static readln$String(p) { return $readLine($str(p)); } }
+class java_lang_IO { static println$Object(o) { $print("out", $str(o), true); } static println$() { $print("out", "", true); } static print$Object(o) { $print("out", $str(o), false); } static readln$() { return $readLine(""); } static readln$String(p) { return $readLine($str(p)); }
+  static *readln$$$g() { return yield* java_lang_IO.readln$String$$g(""); } static *readln$String$$g(p) { if (!$N.askLine) return $readLine($str(p)); $print("out", $str(p), false); const l = yield* $askLine(); if (l !== null) $print("out", l, true); return l; } }
+/** Waits until the page has a line; null: there is no more. */
+function* $askLine() { let l; $N.askLine(x => { l = x ?? null; }); while (l === undefined) yield 20; return l; }
 java_lang_System._in = {};
 class java_util_Scanner extends java_lang_Object {
   $init$InputStream$c$java_util_Scanner() { this.s = null; return this; } $init$String$c$java_util_Scanner(s) { this.s = ""; this.rest = s; return this; }
-  $more() { if (this.rest !== undefined) { if (this.rest === null) return false; const i = this.rest.indexOf("\n"); this.s = i < 0 ? this.rest : this.rest.slice(0, i); this.rest = i < 0 ? null : this.rest.slice(i + 1); return true; } const l = $readLine("Input:"); if (l === null) return false; $print("out", l, true); this.s = l; return true; }
+  /** Fills the line that the plain versions below read from. */
+  *$fill(token) {
+    if (this.rest !== undefined || !$N.askLine) return;
+    while (!this.$end && (token ? !this.s?.trim() : !this.s && !this.$left)) {
+      const l = yield* $askLine();
+      if (l === null) this.$end = true;
+      else { $print("out", l, true); this.s = l; if (!l) this.$left = true; }
+    }
+  }
+  $more() { if (this.$end) return false; if (this.rest !== undefined) { if (this.rest === null) return false; const i = this.rest.indexOf("\n"); this.s = i < 0 ? this.rest : this.rest.slice(0, i); this.rest = i < 0 ? null : this.rest.slice(i + 1); return true; } const l = $readLine("Input:"); if (l === null) return false; $print("out", l, true); this.s = l; return true; }
   nextLine$() { if (!this.s && !this.$left) { if (!this.$more()) throw new java_util_NoSuchElementException().$msg("No line found"); } const r = this.s; this.s = ""; this.$left = false; return r; }
   next$() { while (!this.s || !this.s.trim()) if (!this.$more()) throw new java_util_NoSuchElementException(); const m = /^\s*(\S+)/.exec(this.s); this.s = this.s.slice(m[0].length); this.$left = true; return m[1]; }
   $num(re, f) { const t = this.next$(); if (!re.test(t)) { this.s = t + this.s; throw new java_util_InputMismatchException().$msg('For input string: "' + t + '"'); } return f(t); }
   nextInt$() { return this.$num(/^[+-]?\d+$/, Number); } nextLong$() { return this.$num(/^[+-]?\d+$/, BigInt); } nextDouble$() { return this.$num(/^[+-]?\d*[.,]?\d+$/, t => Number(t.replace(",", "."))); } nextBoolean$() { return this.$num(/^(true|false)$/i, t => t.toLowerCase() === "true"); }
+  $has(re) { while (!this.s || !this.s.trim()) if (!this.$more()) return false; return re.test(/\S+/.exec(this.s)[0]); }
+  hasNext$() { return this.$has(/./); } hasNextInt$() { return this.$has(/^[+-]?\d+$/); } hasNextDouble$() { return this.$has(/^[+-]?\d*[.,]?\d+$/); }
+  hasNextLine$() { if (this.s || this.$left) return true; if (this.rest !== undefined) return this.rest !== null; if (!this.$more()) return false; this.$left = true; return true; }
   close$() {}
 }
+for (const m of ["next", "nextLine", "nextInt", "nextLong", "nextDouble", "nextBoolean", "hasNext", "hasNextLine", "hasNextInt", "hasNextDouble"]) java_util_Scanner.prototype[m + "$$$g"] = function* () { yield* this.$fill(!m.endsWith("Line")); return this[m + "$"](); };
 $iface(java_util_Scanner, "java.util.Scanner", [java_io_Closeable]);
 class java_lang_ref_WeakReference extends java_lang_Object { $init$Object$c$java_lang_ref_WeakReference(o) { this.o = o; return this; } $init$Object$ReferenceQueue$c$java_lang_ref_WeakReference(o) { this.o = o; return this; } get$() { return this.o; } } $iface(java_lang_ref_WeakReference, "java.lang.ref.WeakReference", []);
 class java_lang_ref_ReferenceQueue extends java_lang_Object { $init$$c$java_lang_ref_ReferenceQueue() { return this; } poll$() { return null; } }

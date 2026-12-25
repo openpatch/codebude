@@ -1,0 +1,17 @@
+{
+  "name": "@openpatch/codebude-sql",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SQL for the IDE of Codebude: databases of a project with SQLite, results as tables",
+  "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "sql.js": "^1.17.0"
+  }
+}

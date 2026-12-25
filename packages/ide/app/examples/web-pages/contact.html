@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="facts.html">Facts</a>
+    <a href="contact.html">Contact</a>
+  </nav>
+  <main>
+    <h1>Have you seen one?</h1>
+    <!-- Without a server, nobody gets this: the thank-you page is shown. -->
+    <form action="thanks.html">
+      <label>Where? <input name="place" required></label>
+      <label>How many? <input name="number" type="number" min="1" value="1"></label>
+      <button>Send</button>
+    </form>
+  </main>
+</body>
+</html>

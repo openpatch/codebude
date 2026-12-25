@@ -36,6 +36,7 @@ export class Session {
       files: new ProgramFiles(options.files ?? new Map(), assets[0], options.folder),
       services,
       readLine: options.readLine,
+      askLine: options.askLine,
       write: (kind, text) => this.#emit("onOutput", text, kind === "err" ? "err" : "out"),
       out: text => this.#emit("onOutput", text + "\n", "out"),
       err: text => this.#emit("onOutput", text + "\n", "err"),
@@ -62,6 +63,8 @@ export class Session {
   askFullScreen(on) { this.#emit("onFullScreen", on); }
 
   /** Tells the program whether its window fills the screen. */
+  /** Switches the debug mode of the program's window, if it has one. */
+  toggleDebug() { for (const part of this.#parts) part.toggleDebug?.(); }
   set fullScreen(on) { for (const part of this.#parts) part.fullScreen?.(on); }
 
   // ---- running

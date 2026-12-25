@@ -10,7 +10,7 @@ import { createServer } from "./server.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { port: { type: "string" }, host: { type: "string" }, data: { type: "string" }, app: { type: "string" }, proxy: { type: "boolean" } } });
-const setting = (name, otherwise) => values[name] ?? process.env["JAJA_" + name.toUpperCase()] ?? otherwise;
+const setting = (name, otherwise) => values[name] ?? process.env["CODEBUDE_" + name.toUpperCase()] ?? otherwise;
 const data = new Data(path.resolve(setting("data", "data")));
 
 if (positionals[0] === "reset") {
@@ -26,7 +26,7 @@ const app = path.resolve(setting("app", [path.join(here, "../app"), path.join(he
 const setupCode = data.get("SELECT 1 FROM users") ? null : newCode(10), port = Number(setting("port", 8080)), host = setting("host", "127.0.0.1");
 const server = createServer({ data, app, isBehindProxy: /^(true|1|yes)$/.test(String(setting("proxy", false))), setupCode });
 server.listen(port, host, () => {
-  console.log(`Jaja is running: http://${host}:${port}/`);
+  console.log(`Codebude is running: http://${host}:${port}/`);
   if (setupCode) console.log(`Open it to make the first account. The code for it: ${setupCode}`);
 });
 const tidy = () => { try { data.tidy(); } catch (e) { console.error("The daily backup did not work", e); } };

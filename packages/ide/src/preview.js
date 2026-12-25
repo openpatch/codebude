@@ -94,7 +94,7 @@ export async function preview(path, project, T) {
       return [make("p", { className: "problem" }, T.noMap(e.message))];
     }
   }
-  const url = await project.url(path);
+  const isWritten = ["text", "palette", "shader"].includes(kind), url = isWritten ? "text" : await project.url(path);
   if (!url) return [make("p", { className: "problem" }, T.missingFiles([path]))];
   if (kind === "image") {
     const image = await loadImage(url).catch(() => null);
@@ -110,7 +110,7 @@ export async function preview(path, project, T) {
   }
   if (kind === "sound") return [make("audio", { controls: true, src: url })];
   if (kind === "font") {
-    const name = "jaja-preview-" + Math.random().toString(36).slice(2);
+    const name = "codebude-preview-" + Math.random().toString(36).slice(2);
     try {
       const font = await new FontFace(name, `url("${url}")`).load();
       document.fonts.add(font);
@@ -123,6 +123,6 @@ export async function preview(path, project, T) {
       return p;
     });
   }
-  if (kind === "text") return [make("pre", {}, (await project.text(path) ?? "").slice(0, 200000))];
+  if (kind === "text" || kind === "palette" || kind === "shader") return [make("pre", {}, (await project.text(path) ?? "").slice(0, 200000))];
   return [make("p", { className: "soft" }, T.noPreview)];
 }

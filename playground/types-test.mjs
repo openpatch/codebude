@@ -1,0 +1,175 @@
+// node playground/types-test.mjs [folder for pictures or -] [only]: the app with all types of projects: start page, menus, examples, links, archives.
+import assert from "node:assert/strict";
+import { open } from "./ide-parts.mjs";
+
+const { base, state, shot, all, example, ended } = await open("types");
+const ide = p => p.waitForFunction(() => document.querySelector("codebude-ide")?.state.ready);
+const home = async p => {
+  await p.goto(base + "?" + Math.random());
+  await p.waitForSelector("html[data-ready]");
+};
+const entries = async (p, menu) => {
+  await p.click(`.menus [data-menu="${menu}"]`);
+  const list = await p.locator(".menu > div:not([hidden]) > button").evaluateAll(l => l.map(b => b.firstChild.textContent));
+  await p.keyboard.press("Escape");
+  return list;
+};
+const fine = async (p, id) => {
+  const s = await state(p);
+  assert.equal(s.errors, 0, id + ": " + JSON.stringify(s));
+  return s;
+};
+const run = p => p.evaluate(() => void document.querySelector("codebude-ide").run());
+const TYPES = [["java", "Main.java"], ["python", "main.py"], ["web", "index.html"], ["sql", "setup.sql"], ["typst", "main.typ"]];
+
+const parts = [
+  ["start page: tiles, chips, one column when narrow", async p => {
+    await home(p);
+    assert.equal(await p.title(), "Codebude");
+    assert.deepEqual(await p.locator(".tiles b").allTextContents(), ["Java", "Python", "Website", "SQL", "Typst"]);
+    await shot(p, "app-start");
+    const before = await p.locator(".examples > *").count();
+    await p.click(".chips button:has-text('SQL')");
+    assert.ok(await p.locator(".examples > *").count() < before);
+    assert.deepEqual(await p.locator(".examples b").allTextContents(), ["Library", "Weather data"]);
+    await p.click(".chips button:has-text('All')");
+    for (const width of [820, 390]) {
+      await p.setViewportSize({ width, height: 800 });
+      assert.equal(await p.evaluate(() => document.querySelector(".page").scrollWidth - document.querySelector(".page").clientWidth), 0);
+      await shot(p, "app-start-" + width);
+    }
+  }],
+  ...TYPES.map(([type, file]) => [`${type}: from the tile to a project that runs`, async p => {
+    await home(p);
+    await p.click(`.tiles [data-type="${type}"]`);
+    assert.ok(await p.locator("#types").isHidden());
+    await p.fill("#name", "Mine " + type);
+    await p.click("dialog #ok");
+    await ide(p);
+    assert.ok(file in await p.evaluate(() => document.querySelector("codebude-ide").files));
+    const menus = { file: await entries(p, "file"), edit: await entries(p, "editMenu"), run: await entries(p, "run"), view: await entries(p, "view") };
+    const has = (menu, text) => menus[menu].some(e => e.includes(text)), only = (menu, text, ...types) => assert.equal(has(menu, text), types.includes(type), `${type}: ${text} in ${menus[menu]}`);
+    only("file", "PDF", "typst");
+    only("file", "database", "sql");
+    only("file", "Libraries", "java");
+    only("file", "HTML file", "java");
+    only("edit", "New map", "java");
+    only("edit", "unit test", "java", "python");
+    only("edit", "Rename class", "java", "python");
+    only("run", "Run tests", "java", "python");
+    only("run", "Step over", "java", "python");
+    only("view", "Page", "web");
+    only("view", "Result", "sql");
+    only("view", "Document", "typst");
+    await run(p);
+    await p.waitForFunction(() => { const s = document.querySelector("codebude-ide").state; return !s.busy && (s.running || s.status === "Finished" || s.status === "Ready for more"); });
+    await fine(p, type);
+    await home(p);
+    assert.equal(await p.locator(`.yours > :has-text("Mine ${type}") .type-icon`).getAttribute("data-type"), type);
+  }]),
+  ["the menu asks for the type first", async p => {
+    await example(p, "python-guess");
+    await p.click('.menus [data-menu="file"]');
+    await p.click('.menu > div button:has-text("New project")');
+    assert.ok(await p.locator("dialog > form > .choices > #ok[value=ok]").isDisabled());
+    await shot(p, "app-new");
+    await p.click("#types label:has-text('Typst')");
+    assert.deepEqual(await p.locator("#kinds label").evaluateAll(l => l.map(n => n.childNodes[1].textContent)), ["Empty document", "Report", "Worksheet"]);
+    await shot(p, "app-new-typst");
+  }],
+  ["example: guess the number, in the console", async p => {
+    await example(p, "python-guess");
+    await run(p);
+    for (let low = 1, high = 100; ;) {
+      await p.locator("#console .asked").waitFor();
+      const middle = low + high >> 1, before = (await state(p)).console.length;
+      await p.fill("#console .asked", String(middle));
+      await p.press("#console .asked", "Enter");
+      await p.waitForFunction(n => /larger|smaller|Right/.test(document.querySelector("codebude-ide").state.console.slice(n)), before);
+      const said = (await state(p)).console.slice(before);
+      if (/Right/.test(said)) break;
+      if (/larger/.test(said)) low = middle + 1; else high = middle - 1;
+      await p.waitForFunction(n => document.querySelector("codebude-ide").state.console.slice(n).includes("Your guess"), before);
+    }
+    await ended(p);
+    await shot(p, "ex-guess");
+  }],
+  ["example: turtle", async p => {
+    await example(p, "python-turtle");
+    await run(p);
+    await ended(p);
+    await fine(p, "turtle");
+    await shot(p, "ex-turtle");
+  }],
+  ["example: pygame", async p => {
+    await example(p, "python-pygame");
+    await run(p);
+    await p.waitForFunction(() => Number(document.querySelector("codebude-ide").state.frames) > 60 || document.querySelector("codebude-ide").shadowRoot.querySelector("#stage canvas"));
+    await p.waitForTimeout(2500);
+    await shot(p, "ex-pygame");
+    await p.waitForFunction(() => /Game over/.test(document.querySelector("codebude-ide").state.console));
+    await fine(p, "pygame");
+  }],
+  ["example: classes and tests; a new test file", async p => {
+    await example(p, "python-classes");
+    await p.evaluate(() => void document.querySelector("codebude-ide").test());
+    await ended(p);
+    assert.deepEqual((await state(p)).tests.map(t => t.state), ["passed", "passed", "passed", "failed"]);
+    await p.getByText("3 of 4 tests passed").waitFor();
+    await shot(p, "ex-classes");
+    await p.evaluate(() => document.querySelector("codebude-ide").setFile("tools.py", "def double(n, times=2):\n    return n * times\n"));
+    await p.click('.menus [data-menu="editMenu"]');
+    await p.click('.menu > div button:has-text("New unit test")');
+    await p.click("dialog #ok");
+    await p.waitForFunction(() => "test_tools.py" in document.querySelector("codebude-ide").files);
+    assert.match(await p.evaluate(() => document.querySelector("codebude-ide").files["test_tools.py"]), /from tools import double[^]*assert double\(1\) == 0/);
+  }],
+  ["example: data with matplotlib", async p => {
+    await example(p, "python-data");
+    await run(p);
+    await ended(p);
+    assert.match((await fine(p, "data")).console, /Warmest month:\s+Jul/);
+    await shot(p, "ex-data");
+  }],
+  ...[["sql-library", "1-books.sql"], ["sql-weather", "queries.sql"]].map(([id, first]) => ["example: " + id, async p => {
+    await example(p, id);
+    for (const file of Object.keys(await p.evaluate(() => document.querySelector("codebude-ide").files)).filter(f => /\.sql$/.test(f) && f !== "setup.sql")) {
+      await p.evaluate(f => document.querySelector("codebude-ide").showFile(f), file);
+      await run(p);
+      await p.waitForFunction(() => document.querySelector("codebude-ide").state.status === "Ready for more");
+      await fine(p, file);
+      if (file === first) await shot(p, "ex-" + id);
+    }
+  }]),
+  ...["typst-report", "typst-worksheet"].map(id => ["example: " + id, async p => {
+    await example(p, id);
+    await run(p);
+    await p.waitForFunction(() => document.querySelector("codebude-ide").state.running);
+    await p.waitForTimeout(800);
+    await fine(p, id);
+    await shot(p, "ex-" + id);
+  }]),
+  ["links and archives keep the type", async p => {
+    for (const [id, type, file] of [["python-guess", "python", "main.py"], ["sql-library", "sql", "setup.sql"], ["typst-worksheet", "typst", "main.typ"]]) {
+      await example(p, id);
+      await p.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async t => { window.copied = t; } } }); });
+      await p.click('.menus [data-menu="file"]');
+      await p.click('.menu > div button:has-text("Copy link")');
+      const link = await p.waitForFunction(() => window.copied).then(h => h.jsonValue());
+      const saved = p.waitForEvent("download");
+      await p.click('.menus [data-menu="file"]');
+      await p.click('.menu > div button:has-text("as ZIP")');
+      const zip = await (await saved).path();
+      await p.goto("about:blank");
+      await p.goto(link);
+      await p.waitForFunction(f => f in (document.querySelector("codebude-ide")?.files ?? {}), file);
+      assert.equal(await p.evaluate(() => document.querySelector("codebude-ide").getAttribute("libraries")), type);
+      await home(p);
+      await p.setInputFiles("#zip", { name: "again.zip", mimeType: "application/zip", buffer: (await import("node:fs")).readFileSync(zip) });
+      await p.waitForFunction(f => f in (document.querySelector("codebude-ide")?.files ?? {}), file);
+      assert.equal(await p.evaluate(() => document.querySelector("codebude-ide").getAttribute("libraries")), type);
+      assert.match(await p.title(), /Codebude/);
+    }
+  }],
+];
+await all(parts);

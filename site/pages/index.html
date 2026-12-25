@@ -1,14 +1,14 @@
-<!-- title: Java in the browser -->
+<!-- title: Java and more in the browser -->
 <section class="hero">
   <img src="logo.svg" alt="" width="140" height="140">
-  <h1>Jaja</h1>
-  <p class="lead"><b>Ja</b>va in <b>Ja</b>vaScript, made for games with <a href="https://scratch4j.openpatch.org">Scratch for Java</a>. Jaja compiles and runs real Java on a web page. There is no server behind it and nothing to install: javac itself runs in the browser.</p>
-  <p class="buttons"><a class="button main" href="app/">Open the full-page IDE</a> <a class="button" href="#embedded">Try the embedded IDE</a></p>
+  <h1>Codebude</h1>
+  <p class="lead">The programming environment for schools that needs nothing but a browser: <b>Java</b> with games in <a href="https://scratch4j.openpatch.org">Scratch for Java</a>, <b>Python</b>, <b>websites</b>, <b>SQL</b> and <b>Typst</b>. There is nothing to install. Its Java comes from <a href="jaja.html">Jaja</a>: javac itself runs in the browser.</p>
+  <p class="buttons"><a class="button main" href="app/">Open Codebude</a> <a class="button" href="#embedded">Try the embedded IDE</a></p>
 </section>
 
 <h2 id="embedded">The embedded IDE</h2>
-<p>This is <code>&lt;jaja-ide&gt;</code>, one HTML element for lessons, books and blogs. Change the program and press <b>Run</b>. Then press <b>Run tests</b>: the tests are hidden, and two of them find the mistake in <code>withdraw</code>.</p>
-<jaja-ide lang="en" theme="auto" name="account" libraries="junit" style="height: 520px">
+<p>This is <code>&lt;codebude-ide&gt;</code>, one HTML element for lessons, books and blogs. Change the program and press <b>Run</b>. Then press <b>Run tests</b>: the tests are hidden, and two of them find the mistake in <code>withdraw</code>.</p>
+<codebude-ide lang="en" theme="auto" name="account" libraries="junit" style="height: 520px">
   <script type="text/x-java" data-file="Main.java">
     public class Main {
       public static void main(String[] args) {
@@ -72,17 +72,21 @@
       }
     }
   </script>
-</jaja-ide>
+</codebude-ide>
 <p><a href="embed.html">How to put it on your page</a> · <a href="examples.html">More examples</a></p>
 
-<h2>The full-page IDE</h2>
-<p>For whole projects there is an app that fills the window: a file tree with previews, Scratch's blocks beside the code, the stage, a class diagram, the objects of the running program, tests and a debugger. Projects are kept in your browser, and can be exported as ZIP or passed on as a link.</p>
-<a href="app/"><img class="picture" src="app.png" alt="The full-page IDE with a game: files, blocks, code, stage and console" width="1400" height="820" loading="lazy"></a>
+<h2>Codebude</h2>
+<p>For whole projects there is an app that fills the window. You first choose what to make: a Java or Python program, a website, a database or a document; menus and tools follow from that. For Java there are a file tree with previews, Scratch's blocks beside the code, the stage, a class diagram, the objects of the running program, tests and a debugger. Projects are kept in your browser, and can be exported as ZIP or passed on as a link.</p>
+<a href="app/"><img class="picture" src="app.png" alt="Codebude with a game: files, blocks, code, stage and console" width="1400" height="820" loading="lazy"></a>
 <div class="cards">
   <a class="card" href="app/#example=game"><b>Catch the bees</b><span>A game with Scratch for Java</span></a>
   <a class="card" href="app/#example=tiled"><b>Adventure with a map</b><span>Maps made with Tiled, pictures, folders</span></a>
   <a class="card" href="app/#example=classes"><b>Classes and lists</b><span>Look at the class diagram and the objects</span></a>
   <a class="card" href="app/#example=tests"><b>Tests with JUnit</b><span>Two tests find a mistake</span></a>
+  <a class="card" href="app/#example=python-turtle"><b>A tree of branches</b><span>Python: recursion with the turtle</span></a>
+  <a class="card" href="app/#example=web-canvas"><b>Catch the stars</b><span>HTML, CSS and JavaScript</span></a>
+  <a class="card" href="app/#example=sql-library"><b>Library</b><span>SQL: tables, joins, groups</span></a>
+  <a class="card" href="app/#example=typst-report"><b>Report</b><span>Typst: a document with a formula, as PDF</span></a>
 </div>
 
 <h2>Which one do I need?</h2>
@@ -102,6 +106,6 @@
   <li><b>Standard Java.</b> Programs need the usual imports, and errors are javac's own messages. The IDE offers missing imports.</li>
   <li><b>Libraries:</b> <a href="libraries.html">Scratch for Java, the NRW Abitur classes and JUnit 5</a>. Each is loaded only when a program uses it.</li>
   <li><b>Private.</b> Code never leaves the browser.</li>
-  <li><b>Yours to build on.</b> The <a href="runner.html">runner</a> works without the IDE, and the IDE's look can be <a href="embed.html#look">changed with CSS</a>.</li>
+  <li><b>Yours to build on.</b> <a href="jaja.html">Jaja</a>, the part that runs Java, works without the IDE, and the IDE's look can be <a href="embed.html#look">changed with CSS</a>.</li>
 </ul>
 <p>It needs a current Firefox, Edge or Chrome. See the <a href="libraries.html#limits">limits</a>.</p>

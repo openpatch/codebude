@@ -1,5 +1,5 @@
 {
-  "name": "jaja-workspace",
+  "name": "codebude-workspace",
   "private": true,
   "type": "module",
   "workspaces": ["packages/*"],

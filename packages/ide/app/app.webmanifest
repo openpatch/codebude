@@ -1,6 +1,6 @@
 {
-  "name": "Jaja – Java in the browser",
-  "short_name": "Jaja",
+  "name": "Codebude – Java, Python, web, SQL and Typst in the browser",
+  "short_name": "Codebude",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

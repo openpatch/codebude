@@ -7,7 +7,7 @@ import path from "node:path";
 import { Data } from "../packages/server/src/data.js";
 import { createServer } from "../packages/server/src/server.js";
 
-const folder = fs.mkdtempSync(path.join(os.tmpdir(), "jaja-school-")), app = path.join(folder, "app");
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-school-")), app = path.join(folder, "app");
 fs.mkdirSync(app);
 fs.writeFileSync(path.join(app, "index.html"), "<html><head></head></html>");
 const data = new Data(path.join(folder, "data")), errors = [], server = createServer({ data, app, setupCode: "letmein", log: { error: e => errors.push(e) } });
@@ -85,7 +85,7 @@ await check("a class: joining with the code, accounts by the teacher", async () 
   const list = await teacher.ok("POST", `classes/${room}/students`, { count: 30, names: ["Tom Realname"] });
   assert.equal(new Set(list.map(s => s.name)).size, 30);
   tomName = list[0].name;
-  for (const f of fs.readdirSync(path.join(folder, "data")).filter(f => f.startsWith("jaja.sqlite"))) assert.ok(!fs.readFileSync(path.join(folder, "data", f)).includes("Realname"), f);
+  for (const f of fs.readdirSync(path.join(folder, "data")).filter(f => f.startsWith("codebude.sqlite"))) assert.ok(!fs.readFileSync(path.join(folder, "data", f)).includes("Realname"), f);
   await tom.ok("POST", "login", { code: ` ${list[0].code.toUpperCase().replace("-", " ")}` });
   await stranger.no("login", "POST", "login", { name: tomName, password: list[0].code });
   await tom.no("missing", "POST", "password", { old: list[0].code, password: "password-j" });
@@ -200,7 +200,7 @@ await check("other websites and strange content are refused", async () => {
   const raw = await new Promise(done => http.get(base + "../../../etc/passwd", done));
   assert.equal(raw.statusCode, 404);
   const page = await fetch(base);
-  assert.match(await page.text(), /<meta name="jaja-server" content="api\/">/);
+  assert.match(await page.text(), /<meta name="codebude-server" content="\/api\/">/);
   assert.match(page.headers.get("content-security-policy"), /default-src 'none'/);
   assert.equal((await fetch(base, { headers: { "if-none-match": page.headers.get("etag") } })).status, 304);
 });
@@ -223,7 +223,7 @@ await check("cookies, logging out, a new code ends all sessions", async () => {
   await teacher.ok("POST", "password", { old: "password-t", password: "password-u" });
   await laptop.no("session", "GET", "classes");
   await teacher.ok("GET", "classes");
-  for (const f of fs.readdirSync(path.join(folder, "data")).filter(f => f.startsWith("jaja.sqlite"))) for (const secret of [fresh, fresh.replace("-", ""), "password-u"]) assert.ok(!fs.readFileSync(path.join(folder, "data", f)).includes(secret), f);
+  for (const f of fs.readdirSync(path.join(folder, "data")).filter(f => f.startsWith("codebude.sqlite"))) for (const secret of [fresh, fresh.replace("-", ""), "password-u"]) assert.ok(!fs.readFileSync(path.join(folder, "data", f)).includes(secret), f);
 });
 await check("guessing is slowed down", async () => {
   const thief = person();
@@ -262,7 +262,7 @@ await check("the backup, what nobody needs, and accounts that are not used", asy
   const copies = fs.readdirSync(path.join(folder, "data/backups"));
   assert.equal(copies.length, 7);
   fs.mkdirSync(path.join(folder, "again"));
-  fs.copyFileSync(path.join(folder, "data/backups", copies[6]), path.join(folder, "again/jaja.sqlite"));
+  fs.copyFileSync(path.join(folder, "data/backups", copies[6]), path.join(folder, "again/codebude.sqlite"));
   const again = new Data(path.join(folder, "again"));
   assert.equal(again.setting("name"), "Test school");
   again.close();

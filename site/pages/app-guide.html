@@ -1,21 +1,31 @@
-<!-- title: Using the full-page IDE -->
-<h1>Using the full-page IDE</h1>
+<!-- title: Using Codebude -->
+<h1>Using Codebude</h1>
 <p class="buttons"><a class="button main" href="app/">Open it</a></p>
-<img class="picture" src="app.png" alt="The full-page IDE" width="1400" height="820">
+<img class="picture" src="app.png" alt="Codebude" width="1400" height="820">
+<h2 id="types">What do you want to make?</h2>
+<p>A project has a type, which is chosen first and stays. The menus, the views and the help follow from it.</p>
+<table>
+  <tr><th>Type</th><th>What it can do</th></tr>
+  <tr><td><b>Java</b></td><td>programs, games with Scratch for Java, class diagram, objects, unit tests, debugger; most of this page is about it</td></tr>
+  <tr><td><b>Python</b></td><td>programs with <code>input</code>, <code>turtle</code>, <code>pygame</code>, <code>numpy</code>, <code>pandas</code>, <code>matplotlib</code>, <code>pillow</code> and <code>sympy</code>; class diagram, objects, tests as for pytest, debugger. Files of the project can be opened, also CSV. A library is loaded when the program imports it; others cannot be installed.</td></tr>
+  <tr><td><b>Website</b></td><td>HTML, CSS and JavaScript with several pages, pictures and modules. After <b>Run</b> the page follows what you type. It is shown in a small browser with back, forward, reload, an address to type and a list of all pages; the tab has the page's <code>&lt;title&gt;</code>. The console works like that of a browser: every message leads to its line, objects can be opened, <code>console.table</code> draws a table, and errors are explained. You can type JavaScript there, with completion; the arrow keys bring back earlier lines.</td></tr>
+  <tr><td><b>SQL</b></td><td>SQLite. <code>setup.sql</code> makes the tables and runs first, each time; the other files hold queries, and <b>Run</b> shows the result of the open one. A comment above a statement becomes its heading, mistakes are explained where they happen, and <b>Copy</b> takes a table into a spreadsheet. In the console you can try more SQL with the same database, with completion. A CSV file becomes a table with its name, and a <code>.db</code> file can be uploaded. <b>Tables</b> draws the tables and their foreign keys. <b>File → Export the database</b> saves it.</td></tr>
+  <tr><td><b>Typst</b></td><td><a href="https://typst.app/docs/">Typst</a> documents with formulas, tables, pictures and sources. After <b>Run</b> the pages follow what you type. <b>File → Export as PDF</b> saves the document. Packages (<code>@preview/…</code>) are fetched from typst.app, so they need a connection.</td></tr>
+</table>
 <h2>Projects</h2>
 <p>The start page lists your projects and some examples. Everything you change is saved in this browser at once; there is no save button. Clearing the browser's data deletes the projects, so keep a copy of what matters:</p>
 <ul>
-  <li><b>File → Save in a folder</b> (Edge and Chrome) also keeps the project in a folder of your computer, for example one in your school's cloud. Changes you make there with another program come into Jaja, and the other way round. After a restart, the browser may ask again whether Jaja may use the folder. <b>File → Open folder</b> opens a project that is already there.</li>
+  <li><b>File → Save in a folder</b> (Edge and Chrome) also keeps the project in a folder of your computer, for example one in your school's cloud. Changes you make there with another program come into Codebude, and the other way round. After a restart, the browser may ask again whether it may use the folder. <b>File → Open folder</b> opens a project that is already there.</li>
   <li><b>File → Back up all projects</b> packs all projects into one ZIP. <b>File → Open project</b> brings them back, in any browser. The start page tells you when projects exist only in this browser.</li>
   <li><b>File → Export project as ZIP</b> packs one project. <b>Open project</b> also opens projects from BlueJ, VS Code or Maven that were packed as ZIP, and projects from <a href="#scratch">Scratch</a>.</li>
-  <li><b>File → Versions</b> lists how the project was before. Jaja keeps a version every ten minutes while you work, and <b>Save version</b> keeps one with a name. Going back is safe: the current state becomes a version, too.</li>
+  <li><b>File → Versions</b> lists how the project was before. Codebude keeps a version every ten minutes while you work, and <b>Save version</b> keeps one with a name. Going back is safe: the current state becomes a version, too.</li>
   <li><b>File → Copy link to this project</b> puts the program into a link. It holds the text files only, no pictures or sounds, and works for small projects.</li>
 </ul>
 <h2 id="scratch">From Scratch to Java</h2>
 <p><b>File → Open project</b> also takes a project of Scratch 3 (<code>.sb3</code>). Every sprite becomes a class with its costumes, sounds and scripts, the stage becomes <code>MyStage</code>, and custom blocks become methods. The game can be started at once.</p>
 <p>Two things work differently: in Java a script cannot wait in the middle, and a <code>repeat</code> loop runs to its end at once. Such places, and blocks that Scratch for Java does not have, are marked in the code with <code>TODO Scratch</code>. The project's README says how many there are.</p>
 <h2 id="offline">Without internet</h2>
-<p>After the first visit, the IDE starts without a connection, with examples, tests and exports. The browser can install it like a program: in Edge and Chrome with the button in the address bar, on an iPad with <b>Share → Add to Home Screen</b>.</p>
+<p>After the first visit, the IDE starts without a connection, with examples, tests and exports. Python and Typst are large; they are kept once you have used them, and so is each Python library. The browser can install it like a program: in Edge and Chrome with the button in the address bar, on an iPad with <b>Share → Add to Home Screen</b>.</p>
 <h2 id="export">Give a game to others</h2>
 <ul>
   <li><b>File → Export game as HTML file</b> makes one file. A double click starts the game in the browser on Windows, macOS and Linux, without internet and without Java. You can send it or put it on a USB stick.</li>
@@ -30,19 +40,30 @@
   <li>Inside quotation marks, the editor completes paths of files: type <code>"</code> in <code>addCostume("bee", "")</code>, or press Ctrl+Space.</li>
 </ul>
 <h2 id="editors">Pictures, sounds and maps</h2>
-<p><b>Edit → New picture, New sound, New map</b> makes an empty one; a click on a file opens it. Every change is stored at once and can be undone. <b>Copy code</b> gives you the Java line that uses the file.</p>
+<p><b>Edit → New picture, New sound, New map</b> makes an empty one; palettes (<code>.gpl</code>) and shaders (<code>.frag</code>) are made with <b>New file</b>. A click on a file opens it. Every change is stored at once and can be undone. All editors are arranged alike: tools at the left, what belongs to the chosen tool above, everything rare in the menu (<b>Picture</b>, <b>Map</b>, <b>Palette</b>), and zoom at the lower right.</p>
 <ul>
-  <li><b>Pictures</b> (<code>.png</code>): pencil, eraser, fill, line, rectangle, ellipse, text; select, move, copy, crop, flip, turn, resize. Mark a hitbox or the rotation centre and copy the code for it. Other kinds of pictures can be edited as a PNG copy.</li>
+  <li><b>Pictures</b> (<code>.png</code>): pencil, eraser, fill, line, rectangle, ellipse, text and palettes. <b>Select</b> a part to move, turn, copy or cut it out, or to use it as a costume. <b>Layers</b> can be hidden, moved, merged and made transparent; they stay in the PNG. Other kinds of pictures can be edited as a PNG copy.</li>
+  <li id="hitbox"><b>Hitbox</b>: the shape that counts when sprites touch. The dashed box is what counts without one: the box around everything painted. Click to set corners, or begin with <b>Around the picture</b>; a click on a side adds a corner, drag one to move it, a right click removes it.</li>
+  <li id="origin"><b>Origin</b>: the point of the picture that stands at the sprite's x and y, and around which it turns. Without one it is the middle. Click the place, or choose <b>Middle</b> or <b>At the feet</b>; the small picture shows how it turns.<br><b>Write into the code</b> puts <code>setHitbox</code> or <code>setRotationCenter</code> into the class of your sprite; the bin goes back to the default, also in the code.</li>
+  <li id="animations"><b>Animation</b>, above the picture, knows two ways. <b>Frames in this picture</b>: enter the size of one frame, then click the frames in their order, or drag along a row. <b>A file for each frame</b>: add, copy and move frames, and see the ones before and after shine through (onion skin). The preview plays while you go on painting. <b>Write into the code</b> puts <code>addAnimation</code> into the class of your sprite; show it in <code>run()</code> with <code>this.playAnimation("walk");</code>. Opened again, it shows the animations your code already makes.</li>
   <li><b>Sounds</b> (<code>.wav</code>): record with the microphone, cut, paste, trim, fade, change volume and speed, echo and more, for the whole sound or the selected part. MP3 and OGG can be edited as a WAV copy.</li>
-  <li><b>Maps</b> (<code>.tmx</code>): add tiles from a picture of the project, then paint, fill and stamp several tiles at once; layers; rectangles, ellipses, points and polygons with a name, a type and properties. The files also open in <a href="https://www.mapeditor.org">Tiled</a>. Isometric and infinite maps have a preview only.</li>
+  <li><b>Maps</b> (<code>.tmx</code>): add tiles from a picture of the project, then paint, fill and stamp several tiles at once; layers; rectangles, ellipses, points and polygons with a name, a type and properties. <b>Use in a stage</b> writes the code that shows the map. The files also open in <a href="https://www.mapeditor.org">Tiled</a>. Isometric and infinite maps have a preview only.</li>
+  <li><b>Palettes</b> (<code>.gpl</code>): your colours for painting, also taken from a picture, blended or sorted. The picture editor offers them.</li>
+  <li><b>Shaders</b> (<code>.frag</code>): write one and see at once what it does to a picture; its uniforms become fields to try values.</li>
 </ul>
 <p>Ctrl and the wheel zoom, the wheel or the space bar with the mouse move the view; on a tablet use two fingers.</p>
 <h2 id="libraries">Libraries and unit tests</h2>
 <p><b>File → Libraries</b> chooses what a project can use: Scratch for Java, the classes for the Abitur in North Rhine-Westphalia, and JUnit. What is off is not offered and cannot be imported. Stage, blocks and reference only appear when the program uses Scratch for Java.</p>
-<p><b>Edit → New unit test</b> writes the beginning of a JUnit test for one of your classes: one test for each method. You add what should come out. For sprites and stages, the test plays a game without a window: it presses the arrow keys your code asks for and checks that the sprite moves.</p>
+<p><b>Edit → New unit test</b> writes the beginning of a JUnit test for one of your classes: one test for each method. In Python it writes a file <code>test_….py</code> for the functions of a file. You add what should come out. For sprites and stages, the test plays a game without a window: it presses the arrow keys your code asks for and checks that the sprite moves.</p>
 
 <h2 id="designer">Design the stage</h2>
-<p><b>Design</b>, beside the stage, shows the stage as your code sets it up. Drag sprites to their place, pull the round handles for size and direction, or type exact values. <b>New sprite</b> takes one of your classes or a picture, <b>Backdrop</b> changes the background. Everything is written into your code as ordinary Java, for example <code>this.bee.setPosition(-100, 40);</code>, and what you type appears in the picture.</p>
+<p>While no program runs, <b>Stage</b> shows the stage as your code sets it up, and you can arrange it. Drag sprites to their place, pull the round handles for size and direction, or type exact values. Everything is written into your code as ordinary Java, for example <code>this.bee.setPosition(-100, 40);</code>, and what you type appears in the picture. <b>Run</b> turns the same place into the running game.</p>
+<ul>
+  <li><b>Below the stage</b> are all sprites of the project, with how many of each are on the stage; pale ones are not on it yet. Drag one onto the stage, or press its +, as often as you like. <b>New sprite</b> makes a class from a picture.</li>
+  <li><b>Duplicate</b> a sprite on the stage with Ctrl+D or a right click.</li>
+  <li><b>Backdrops</b> and <b>sounds</b> of the stage are at the right: + adds one, a click chooses the one the stage begins with.</li>
+  <li>The menu <b>Stage</b> makes, copies and renames stages, chooses the one the program begins with, shows a map, and sets the window's size. The pentagon at the lower right shows all hitboxes.</li>
+</ul>
 <p>What your program computes, for example in a loop or with a random number, is left alone: change it in the code.</p>
 <p><b>Edit → Insert picture</b> and <b>Insert sound</b> show the 900 pictures and 260 sounds that come with Scratch for Java, and those of your project. The one you choose is written where the cursor is.</p>
 <h2>Blocks</h2>
@@ -55,11 +76,15 @@
   <li><b>Right-click</b> a name in the code to rename it everywhere, to see where it is used or to go to its declaration. Files, folders and tabs have such a menu, too; on a tablet, press a file for a moment.</li>
   <li><b>Reference</b>, beside the stage, lists all methods of Scratch for Java. Search for a word such as "mouse" or for the text of a Scratch block, and insert the call.</li>
 </ul>
+<h2 id="debug-mode">Debug mode</h2>
+<p><b>Run → Debug mode of the stage</b>, or F12 after a click on the stage, shows hitboxes, positions, directions and the frame rate while the game runs. The button <b>Debug</b> in the corner of the stage chooses what is shown. In code: <code>Window.getInstance().setDebug(true);</code>. Then <code>debug(…)</code> prints, too.</p>
+<h2 id="input">Input</h2>
+<p>A program with <code>Scanner</code> or <code>IO.readln</code> waits for a line that you type into the console, as in a terminal: Enter sends it, Ctrl+D ends the input.</p>
 <h2>Full screen</h2>
 <p>The button at the right above the stage, or Alt+Enter, shows only the stage, as large as the screen. Escape brings the IDE back; so do a breakpoint, an error and the end of the program. A game can switch it itself with <code>Window.getInstance().setFullScreen(true)</code>, best when a key is pressed or something is clicked, because browsers allow it only then. <code>Window.useFullScreen()</code> has no effect here.</p>
 <h2>Diagrams</h2>
 <ul>
-  <li><b>Classes</b> shows the class diagram while you type. Drag the boxes where you want them; the picture can be saved.</li>
+  <li><b>Classes</b> shows the class diagram while you type. Drag the boxes where you want them, or the empty space to move everything; Ctrl and the wheel zoom. The picture can be saved.</li>
   <li><b>Objects</b> shows which objects exist while the program runs, their values, and which know each other.</li>
   <li>A double click on an object shows its class in the class diagram. A double click on a class opens its code.</li>
 </ul>
@@ -67,9 +92,10 @@
 <p>Click beside a line number, or press F9, to set a breakpoint. When the program stops there, the panel below shows the calls and the variables. You can change numbers, and go on step by step. The pause button works at any time.</p>
 <h2>Keys</h2>
 <table>
-  <tr><td>F5, Ctrl+Enter</td><td>run</td></tr><tr><td>Ctrl+Space</td><td>complete</td></tr><tr><td>Alt+Enter</td><td>stage in full screen</td></tr>
+  <tr><td>F5, Ctrl+Enter</td><td>run</td></tr><tr><td>Ctrl+Space</td><td>complete</td></tr><tr><td>Alt+Enter</td><td>stage in full screen</td></tr><tr><td>F12, on the stage</td><td>debug mode</td></tr>
   <tr><td>F9</td><td>breakpoint</td></tr><tr><td>F2</td><td>rename everywhere</td></tr>
   <tr><td>Ctrl+Z, Ctrl+Y</td><td>undo, redo</td></tr><tr><td>Ctrl+F</td><td>find</td></tr><tr><td>Escape, then Tab</td><td>leave the editor</td></tr>
 </table>
 <h2>Links for a class</h2>
-<p><code>app/#example=game</code> opens an example (<code>empty</code>, <code>game</code>, <code>tiled</code>, <code>classes</code>, <code>tests</code>, <code>nrw</code>). For your own starting point, prepare a project and copy its link. A linked program is opened, never started by itself.</p>
+<p>Every project has an address of its own: bookmark it, or open several in tabs. It works only in the browser that has the project; to pass a project on, share a link or export it.</p>
+<p><code>app/#example=game</code> opens an example (<code>empty</code>, <code>game</code>, <code>tiled</code>, <code>classes</code>, <code>tests</code>, <code>nrw</code>, <code>python-empty</code>, <code>python-guess</code>, <code>python-turtle</code>, <code>python-pygame</code>, <code>python-classes</code>, <code>python-data</code>, <code>web-empty</code>, <code>web-pages</code>, <code>web-list</code>, <code>web-canvas</code>, <code>sql-empty</code>, <code>sql-library</code>, <code>sql-weather</code>, <code>typst-empty</code>, <code>typst-report</code>, <code>typst-worksheet</code>). For your own starting point, prepare a project and copy its link. A linked program is opened, never started by itself.</p>

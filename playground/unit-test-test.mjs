@@ -1,4 +1,4 @@
-// node playground/unit-test-test.mjs [folder for pictures]: unit tests that Jaja writes, tasks with tests, and choosing libraries.
+// node playground/unit-test-test.mjs [folder for pictures]: unit tests that Codebude writes, tasks with tests, and choosing libraries.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { testFor, testTasks, testable } from "../packages/ide/app/unit-test.js";
@@ -19,26 +19,29 @@ async function check(name, job) {
   }
 }
 await p.goto(`http://127.0.0.1:${server.address().port}/app/#example=empty`);
-await p.waitForFunction(() => document.querySelector("jaja-ide")?.state.ready);
+await p.waitForFunction(() => document.querySelector("codebude-ide")?.state.ready);
 /** Runs all tests: { name: state }. */
-const test = files => p.evaluate(async files => {
-  const i = document.querySelector("jaja-ide");
+const test = (files, libraries = null) => p.evaluate(async ([files, libraries]) => {
+  const i = document.querySelector("codebude-ide");
   i.storage = null;
+  i[libraries ? "setAttribute" : "removeAttribute"]("libraries", libraries?.join(" "));
   i.open({ files, assets: {} });
   const done = new Promise((yes, no) => {
-    i.addEventListener("jaja-tests", e => yes(e.detail.tests), { once: true });
+    i.addEventListener("codebude-tests", e => yes(e.detail.tests), { once: true });
     setTimeout(() => no(new Error("no end: " + JSON.stringify(i.state) + i.shadowRoot.querySelector("#problems").textContent)), 8000);
   });
+  while (!i.state.ready) await new Promise(next => setTimeout(next, 20)); // another type has another runner
   await i.test();
   if (i.state.errors) throw new Error(i.shadowRoot.querySelector("#problems").textContent);
   return Object.fromEntries((await done).map(t => [t.name, t.state === "passed" ? "passed" : `${t.state}: ${t.message}`]));
-}, files);
+}, [files, libraries]);
 
 for (const language of ["en", "de"]) for (const t of testTasks) await check(`task ${t.id}, ${language}: fails at first, the solution passes`, async () => {
-  const { files, roles } = t.make(language), before = await test(files);
-  assert.ok(Object.values(before).some(s => s !== "passed"), JSON.stringify(before));
+  const { files, roles } = t.make(language), libraries = t.id === "python" ? t.libraries : null, before = await test(files, libraries);
+  assert.ok(Object.keys(before).length > 2 && Object.values(before).some(s => s !== "passed"), JSON.stringify(before));
   assert.deepEqual(Object.values(roles).sort(), ["hidden", "teacher"]);
-  const answer = Object.entries(files).find(([f]) => f.endsWith(".md"))[1].replace(/```(java)?\n/g, ""), file = t.id === "java" ? "Account.java" : "Bunny.java";
+  const answer = Object.entries(files).find(([f]) => f.endsWith(".md"))[1].replace(/```(java|python)?\n/g, ""), file = t.id === "java" ? "Account.java" : "Bunny.java";
+  if (libraries) return assert.ok(Object.values(await test({ ...files, "numbers_tools.py": answer }, libraries)).every(s => s === "passed"));
   const at = files[file].search(t.id === "java" ? /  public void deposit/ : /  public void run/);
   const after = await test({ ...files, [file]: files[file].slice(0, at) + answer + "}\n" });
   assert.ok(Object.values(after).every(s => s === "passed"), JSON.stringify(after));
@@ -70,24 +73,24 @@ const menu = async (head, item) => {
 await check("from the menu; the libraries of a project stay chosen", async () => {
   await p.goto("about:blank");
   await p.goto(`http://127.0.0.1:${server.address().port}/app/#example=tests`);
-  await p.waitForFunction(() => document.querySelector("jaja-ide")?.state.ready && document.querySelector("jaja-ide").files["Account.java"]);
-  await p.evaluate(() => document.querySelector("jaja-ide").setFile("Dice.java", "public class Dice { public int roll() { return 0; } }"));
-  await p.evaluate(() => document.querySelector("jaja-ide").save());
+  await p.waitForFunction(() => document.querySelector("codebude-ide")?.state.ready && document.querySelector("codebude-ide").files["Account.java"]);
+  await p.evaluate(() => document.querySelector("codebude-ide").setFile("Dice.java", "public class Dice { public int roll() { return 0; } }"));
+  await p.evaluate(() => document.querySelector("codebude-ide").save());
   await menu("file", "Libraries");
   for (const l of ["scratch", "junit"]) await p.locator(`.libraries input[value=${l}]`).uncheck();
   if (shots) await p.screenshot({ path: shots + "/libraries.png" });
   await p.click("dialog #ok");
-  await p.waitForFunction(() => document.querySelector("jaja-ide").state.ready && document.querySelector("jaja-ide").state.errors > 0); // no JUnit
+  await p.waitForFunction(() => document.querySelector("codebude-ide").state.ready && document.querySelector("codebude-ide").state.errors > 0); // no JUnit
   await p.reload();
-  await p.waitForFunction(() => document.querySelector("jaja-ide")?.state.ready && document.querySelector("jaja-ide").state.errors > 0);
+  await p.waitForFunction(() => document.querySelector("codebude-ide")?.state.ready && document.querySelector("codebude-ide").state.errors > 0);
   await menu("edit", "New unit test").catch(() => menu("editMenu", "New unit test"));
   await p.locator("dialog select").selectOption("Dice");
   await p.click("dialog #ok");
   // a test needs JUnit: it is on again, Scratch is not
-  await p.waitForFunction(() => document.querySelector("jaja-ide").getAttribute("libraries") === "nrw junit" && document.querySelector("jaja-ide").state.ready && document.querySelector("jaja-ide").state.errors === 0);
-  await p.evaluate(() => document.querySelector("jaja-ide").setFile("Game.java", "import org.openpatch.scratch.*;\nclass Game extends Stage { }"));
-  await p.waitForFunction(() => document.querySelector("jaja-ide").state.errors > 0);
-  assert.deepEqual(await p.evaluate(() => document.querySelector("jaja-ide").views), ["classes", "objects"]);
+  await p.waitForFunction(() => document.querySelector("codebude-ide").getAttribute("libraries") === "nrw junit" && document.querySelector("codebude-ide").state.ready && document.querySelector("codebude-ide").state.errors === 0);
+  await p.evaluate(() => document.querySelector("codebude-ide").setFile("Game.java", "import org.openpatch.scratch.*;\nclass Game extends Stage { }"));
+  await p.waitForFunction(() => document.querySelector("codebude-ide").state.errors > 0);
+  assert.deepEqual(await p.evaluate(() => document.querySelector("codebude-ide").views), ["classes", "objects"]);
 });
 await check("in a narrow window, the menus are one", async () => {
   const wide = p.locator('.menus [data-menu="file"]'), one = p.locator('.menus [data-menu="all"]');
@@ -102,14 +105,14 @@ await check("in a narrow window, the menus are one", async () => {
   await p.locator(".menu.all > div .back").click();
   await p.locator(".menu.all > div button:has-text('View')").click();
   await p.locator(".menu.all > div button:has-text('Objects')").click();
-  await p.waitForFunction(() => document.querySelector("jaja-ide").view === "objects");
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelector("jaja-ide").shadowRoot.querySelectorAll("#actions button")].every(b => b.getBoundingClientRect().right <= innerWidth)));
+  await p.waitForFunction(() => document.querySelector("codebude-ide").view === "objects");
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelector("codebude-ide").shadowRoot.querySelectorAll("#actions button")].every(b => b.getBoundingClientRect().right <= innerWidth)));
   await p.setViewportSize({ width: 1400, height: 860 });
   await wide.waitFor();
   await p.click(".menus .home"); // the logo leads to the start page
   await p.click(".person");
   await p.locator(".list button:has-text('Deutsch')").click();
-  await p.locator("h1:has-text('Deine Projekte')").waitFor();
+  await p.locator("h1:has-text('Was möchtest du machen?')").waitFor();
   if (shots) for (const [n, w, h] of [["start", 1400, 860], ["start-phone", 390, 800]]) {
     await p.setViewportSize({ width: w, height: h });
     await p.screenshot({ path: `${shots}/${n}.png` });

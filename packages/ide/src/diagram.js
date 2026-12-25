@@ -18,7 +18,7 @@ const shorten = text => text.length > LONGEST ? text.slice(0, LONGEST - 1) + "â€
 
 export class Diagram {
   #parent; #svg = element("svg", { class: "diagram", tabindex: "-1" }); #world = element("g");
-  #boxes = []; #links = []; #zoom = 1; #dragging = false; #held = false; #late = null; #clicked = null; #widths = new Map(); #key = ""; #wrap = false; #options;
+  #boxes = []; #links = []; #zoom = 1; #dragging = false; #held = false; #late = null; #clicked = null; #widths = new Map(); #key = ""; #wrap = false; #options; #margin = [0, 0]; #corner = [0, 0];
   /** Boxes that were moved by hand: id to { x, y }. */
   pinned = new Map();
 
@@ -31,8 +31,36 @@ export class Diagram {
     parent.addEventListener("wheel", e => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      this.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+      this.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1, e);
     }, { passive: false });
+    // the empty space is a handle for the whole drawing; a finger scrolls it anyway
+    parent.addEventListener("pointerdown", e => {
+      const isEmpty = !e.target.closest?.(".box");
+      if (e.pointerType === "touch" || !(e.button === 1 || e.button === 0 && isEmpty)) return;
+      e.preventDefault();
+      parent.focus({ preventScroll: true });
+      const from = [e.clientX + parent.scrollLeft, e.clientY + parent.scrollTop];
+      parent.setPointerCapture(e.pointerId);
+      parent.classList.add("moving");
+      const move = m => {
+        parent.scrollLeft = from[0] - m.clientX;
+        parent.scrollTop = from[1] - m.clientY;
+      };
+      const end = () => {
+        parent.classList.remove("moving");
+        parent.removeEventListener("pointermove", move);
+        for (const type of ["pointerup", "pointercancel"]) parent.removeEventListener(type, end);
+      };
+      parent.addEventListener("pointermove", move);
+      for (const type of ["pointerup", "pointercancel"]) parent.addEventListener(type, end);
+    });
+    parent.addEventListener("keydown", e => {
+      const step = e.target === parent && { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] }[e.key];
+      if (!step) return;
+      parent.scrollBy(...step);
+      e.preventDefault();
+    });
+    new ResizeObserver(() => this.#boxes.length && this.#resize()).observe(parent);
   }
 
   /**
@@ -79,15 +107,22 @@ export class Diagram {
 
   #route() { this.#routes = route(this.#boxes, this.#links, this.#wrap ? 60 : 400); }
 
-  /** A diagram that is too wide starts smaller, but readable. */
-  fit() {
-    const width = this.#size()[2];
-    this.#zoom = this.#wrap ? 1 : Math.min(1, Math.max(0.6, this.#parent.clientWidth / width));
+  /** A diagram that is too wide starts smaller, but readable; `isAll`: as small as it needs. */
+  fit(isAll = false) {
+    const [, , width, height] = this.#size(), { clientWidth: w, clientHeight: h } = this.#parent;
+    this.#zoom = this.#wrap ? 1 : Math.min(1, isAll ? Math.max(0.3, Math.min(w / width, h / height)) : Math.max(0.6, w / width));
     this.#resize();
+    [this.#parent.scrollLeft, this.#parent.scrollTop] = this.#margin;
   }
 
-  zoom(factor) {
-    this.#zoom = Math.min(3, Math.max(0.3, this.#zoom * factor));
+  /** `at`: the point of the window that stays where it is, otherwise the middle. */
+  zoom(factor, at = null) {
+    const parent = this.#parent, box = parent.getBoundingClientRect(), before = this.#zoom, x = at ? at.clientX - box.left : box.width / 2, y = at ? at.clientY - box.top : box.height / 2, inside = [(parent.scrollLeft + x - this.#margin[0]) / before, (parent.scrollTop + y - this.#margin[1]) / before];
+    this.#zoom = Math.min(3, Math.max(0.3, before * factor));
+    queueMicrotask(() => {
+      parent.scrollLeft = inside[0] * this.#zoom + this.#margin[0] - x;
+      parent.scrollTop = inside[1] * this.#zoom + this.#margin[1] - y;
+    });
     if (this.#wrap) this.arrange();
     else this.#resize();
   }
@@ -118,6 +153,15 @@ export class Diagram {
     this.#svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
     this.#svg.setAttribute("width", w * this.#zoom);
     this.#svg.setAttribute("height", h * this.#zoom);
+    // room on all sides, so that it can be moved wherever one wants it
+    const parent = this.#parent, [mx, my] = this.#margin, margin = [parent.clientWidth, parent.clientHeight].map(n => Math.max(0, Math.round(n - 60)));
+    if (!parent.clientWidth) return;
+    const shift = [margin[0] - mx + (this.#corner[0] - x) * this.#zoom, margin[1] - my + (this.#corner[1] - y) * this.#zoom], left = parent.scrollLeft, top = parent.scrollTop;
+    this.#svg.style.margin = `${margin[1]}px ${margin[0]}px`;
+    this.#margin = margin;
+    this.#corner = [x, y];
+    if (shift[0]) parent.scrollLeft = left + shift[0];
+    if (shift[1]) parent.scrollTop = top + shift[1];
   }
 
   /** Makes room for a box while it is dragged. The drawing gets smaller again when it is dropped, so that nothing jumps. */

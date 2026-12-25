@@ -172,13 +172,18 @@ export class TiledFile {
     for (const i of done) layer.cells[i] = pattern.cells[from(Math.floor(i / this.width), y, pattern.h) * pattern.w + from(i % this.width, x, pattern.w)];
   }
 
-  resize(width, height) {
+  /** `dx`, `dy`: how many columns and rows come before what there is. */
+  resize(width, height, dx = 0, dy = 0) {
+    if (dx || dy) for (const e of this.root.querySelectorAll("object")) {
+      e.setAttribute("x", number(e, "x") + dx * this.tileWidth);
+      e.setAttribute("y", number(e, "y") + dy * this.tileHeight);
+    }
     for (const layer of this.layers) {
       if (layer.kind !== "tiles") continue;
       const old = layer.cells, before = this.width;
       layer.cells = Uint32Array.from({ length: width * height }, (_, i) => {
-        const x = i % width, y = Math.floor(i / width);
-        return x < before && y < this.height ? old[y * before + x] : 0;
+        const x = i % width - dx, y = Math.floor(i / width) - dy;
+        return x >= 0 && y >= 0 && x < before && y < this.height ? old[y * before + x] : 0;
       });
     }
     this.width = width;

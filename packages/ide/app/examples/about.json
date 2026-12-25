@@ -1,8 +1,24 @@
 [
-  {"id": "empty", "name": {"en": "Empty project", "de": "Leeres Projekt"}, "about": {"en": "A class with a main method", "de": "Eine Klasse mit main-Methode"}},
+  {"id": "empty", "name": {"en": "Empty project", "de": "Leeres Projekt"}, "about": {"en": "A class with a main method", "de": "Eine Klasse mit main-Methode"}, "isEmpty": true},
   {"id": "game", "name": {"en": "Catch the bees", "de": "Bienen fangen"}, "about": {"en": "A small game with Scratch for Java", "de": "Ein kleines Spiel mit Scratch for Java"}},
   {"id": "tiled", "name": {"en": "Adventure with a map", "de": "Abenteuer mit Karte"}, "about": {"en": "Folders, pictures and maps made with Tiled", "de": "Ordner, Bilder und Karten aus Tiled"}},
   {"id": "classes", "name": {"en": "Classes and lists", "de": "Klassen und Listen"}, "about": {"en": "Inheritance and polymorphism, good for the diagrams", "de": "Vererbung und Polymorphie, gut für die Diagramme"}},
   {"id": "tests", "name": {"en": "Tests with JUnit", "de": "Tests mit JUnit"}, "about": {"en": "Two of the tests find a mistake", "de": "Zwei der Tests finden einen Fehler"}},
-  {"id": "nrw", "name": {"en": "Queue (NRW)", "de": "Warteschlange (NRW)"}, "about": {"en": "The classes for the Abitur in North Rhine-Westphalia", "de": "Die Klassen für das Zentralabitur in Nordrhein-Westfalen"}}
+  {"id": "nrw", "name": {"en": "Queue (NRW)", "de": "Warteschlange (NRW)"}, "about": {"en": "The classes for the Abitur in North Rhine-Westphalia", "de": "Die Klassen für das Zentralabitur in Nordrhein-Westfalen"}},
+  {"id": "web-empty", "isEmpty": true, "libraries": ["web"], "name": {"en": "Empty website", "de": "Leere Website"}, "about": {"en": "A page with style sheet and script", "de": "Eine Seite mit Stylesheet und Skript"}},
+  {"id": "web-pages", "libraries": ["web"], "name": {"en": "Website with several pages", "de": "Website mit mehreren Seiten"}, "about": {"en": "HTML and CSS: menu, picture, table, form", "de": "HTML und CSS: Menü, Bild, Tabelle, Formular"}},
+  {"id": "web-list", "libraries": ["web"], "name": {"en": "To-do list", "de": "Aufgabenliste"}, "about": {"en": "JavaScript that changes the page and remembers", "de": "JavaScript, das die Seite ändert und sich etwas merkt"}},
+  {"id": "web-canvas", "libraries": ["web"], "name": {"en": "Catch the stars", "de": "Sterne fangen"}, "about": {"en": "A game on a canvas, with keys and mouse", "de": "Ein Spiel auf einem Canvas, mit Tasten und Maus"}},
+  {"id": "python-empty", "isEmpty": true, "libraries": ["python"], "name": {"en": "Empty project", "de": "Leeres Projekt"}, "about": {"en": "One file, main.py", "de": "Eine Datei, main.py"}},
+  {"id": "python-guess", "libraries": ["python"], "name": {"en": "Guess the number", "de": "Zahlenraten"}, "about": {"en": "Input and output in the console", "de": "Eingabe und Ausgabe in der Konsole"}},
+  {"id": "python-turtle", "libraries": ["python"], "name": {"en": "A tree of branches", "de": "Ein Baum aus Ästen"}, "about": {"en": "Recursion with the turtle", "de": "Rekursion mit der Turtle"}},
+  {"id": "python-pygame", "libraries": ["python"], "name": {"en": "Catch the stars", "de": "Sterne fangen"}, "about": {"en": "A game with pygame", "de": "Ein Spiel mit pygame"}},
+  {"id": "python-classes", "libraries": ["python"], "name": {"en": "Classes and tests", "de": "Klassen und Tests"}, "about": {"en": "One of the tests finds a mistake", "de": "Einer der Tests findet einen Fehler"}},
+  {"id": "python-data", "libraries": ["python"], "name": {"en": "Weather data", "de": "Wetterdaten"}, "about": {"en": "A CSV file with pandas and matplotlib", "de": "Eine CSV-Datei mit pandas und matplotlib"}},
+  {"id": "sql-empty", "isEmpty": true, "libraries": ["sql"], "name": {"en": "Empty database", "de": "Leere Datenbank"}, "about": {"en": "One table and a query", "de": "Eine Tabelle und eine Abfrage"}},
+  {"id": "sql-library", "libraries": ["sql"], "name": {"en": "Library", "de": "Bibliothek"}, "about": {"en": "Four tables: choose, join, group", "de": "Vier Tabellen: auswählen, verbinden, gruppieren"}},
+  {"id": "sql-weather", "libraries": ["sql"], "name": {"en": "Weather data", "de": "Wetterdaten"}, "about": {"en": "A CSV file becomes a table", "de": "Eine CSV-Datei wird zur Tabelle"}},
+  {"id": "typst-empty", "isEmpty": true, "libraries": ["typst"], "name": {"en": "Empty document", "de": "Leeres Dokument"}, "about": {"en": "A page to begin with", "de": "Eine Seite zum Anfangen"}},
+  {"id": "typst-report", "libraries": ["typst"], "name": {"en": "Report", "de": "Protokoll"}, "about": {"en": "Contents, picture, table, formula", "de": "Inhaltsverzeichnis, Bild, Tabelle, Formel"}},
+  {"id": "typst-worksheet", "libraries": ["typst"], "name": {"en": "Worksheet", "de": "Arbeitsblatt"}, "about": {"en": "Tasks with a template of its own", "de": "Aufgaben mit einer eigenen Vorlage"}}
 ]

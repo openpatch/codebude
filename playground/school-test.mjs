@@ -8,7 +8,7 @@ import { chromium } from "playwright-core";
 import { Data } from "../packages/server/src/data.js";
 import { createServer } from "../packages/server/src/server.js";
 
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url))), shots = process.argv[2], folder = fs.mkdtempSync(path.join(os.tmpdir(), "jaja-school-"));
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url))), shots = process.argv[2], folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-school-"));
 const data = new Data(folder), problems = [], server = createServer({ data, app: path.join(root, "packages/ide/dist/app"), setupCode: "letmein", log: { error: e => problems.push(e) } });
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const base = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch(), pages = {};
@@ -35,11 +35,11 @@ const picture = (p, name) => shots && p.screenshot({ path: `${shots}/${name}.png
 const fill = async (p, values, box = ".login") => { for (const label in values) await p.locator(`${box} label:visible`, { hasText: label }).first().locator("input:not([type=checkbox]), textarea").fill(values[label]); };
 const click = (p, text, box = "") => p.locator(`${box} button`, { hasText: text }).first().click();
 const toast = (p, part) => p.waitForFunction(part => document.getElementById("toast").textContent.includes(part), part);
-const ready = p => p.waitForFunction(() => document.querySelector("jaja-ide")?.state.ready);
-const text = (p, file) => p.evaluate(f => document.querySelector("jaja-ide").files[f], file);
-const set = (p, file, text) => p.evaluate(([f, t]) => document.querySelector("jaja-ide").setFile(f, t), [file, text]);
+const ready = p => p.waitForFunction(() => document.querySelector("codebude-ide")?.state.ready);
+const text = (p, file) => p.evaluate(f => document.querySelector("codebude-ide").files[f], file);
+const set = (p, file, text) => p.evaluate(([f, t]) => document.querySelector("codebude-ide").setFile(f, t), [file, text]);
 const saved = async p => {
-  await p.evaluate(() => document.querySelector("jaja-ide").save());
+  await p.evaluate(() => document.querySelector("codebude-ide").save());
   await p.waitForFunction(() => document.querySelector("#server-state, .menus .server")?.textContent === "Saved on the server");
 };
 const menu = async (p, head, item) => {
@@ -72,7 +72,7 @@ await check("set up, a class, a student with a first password", async () => {
   await answer(teacher);
   await teacher.waitForSelector(".overview th:has-text('Tom Realname')");
   // nothing of it has reached the server
-  for (const f of fs.readdirSync(folder).filter(f => f.startsWith("jaja.sqlite"))) assert.ok(!fs.readFileSync(path.join(folder, f)).includes("Realname"), f);
+  for (const f of fs.readdirSync(folder).filter(f => f.startsWith("codebude.sqlite"))) assert.ok(!fs.readFileSync(path.join(folder, f)).includes("Realname"), f);
 });
 if (failed) process.exit(1); // nothing else can work without it
 await check("a task with a hidden test and a solution", async () => {
@@ -82,7 +82,7 @@ await check("a task with a hidden test and a solution", async () => {
   await answer(teacher);
   await ready(teacher);
   await teacher.evaluate(() => {
-    const i = document.querySelector("jaja-ide");
+    const i = document.querySelector("codebude-ide");
     i.setFile("Main.java", "public class Main {\n  static int add(int a, int b) {\n    return 0;\n  }\n  public static void main(String[] args) {\n    System.out.println(add(1, 2));\n  }\n}\n");
     i.setFile("AddTest.java", "import org.junit.jupiter.api.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass AddTest {\n  @Test void adds() { assertEquals(5, Main.add(2, 3)); }\n  @Test void zero() { assertEquals(0, Main.add(0, 0)); }\n}\n");
     i.setFile("Solution.md", "return a + b");
@@ -100,7 +100,7 @@ await check("a task with a hidden test and a solution", async () => {
   await click(teacher, "Save", "#panel");
   await toast(teacher, "The task is saved");
   await teacher.locator("#panel").getByRole("button", { name: "Back", exact: true }).click();
-  await teacher.waitForSelector(".overview thead button:has-text('Add two numbers')");
+  await teacher.waitForSelector(".overview thead a:has-text('Add two numbers')");
 });
 await check("the student logs in with nothing but the code, opens the task", async () => {
   student = await enter("student");
@@ -117,14 +117,14 @@ await check("the student logs in with nothing but the code, opens the task", asy
   assert.equal(await student.locator("#panel .markdown strong").textContent(), "add");
   assert.equal(await student.locator("#panel .markdown img").count(), 0);
   assert.equal(await text(student, "Solution.md"), undefined);
-  assert.equal(await student.locator("jaja-ide #tree :text('AddTest')").count(), 0);
+  assert.equal(await student.locator("codebude-ide #tree :text('AddTest')").count(), 0);
 });
 const right = "public class Main {\n  static int add(int a, int b) {\n    return a * b;\n  }\n  public static void main(String[] args) {\n    System.out.println(add(1, 2));\n  }\n}\n";
 await check("work is saved, runs, and is handed in with its tests", async () => {
   await set(student, "Main.java", right);
   await saved(student);
-  await student.evaluate(() => document.querySelector("jaja-ide").run());
-  await student.waitForFunction(() => document.querySelector("jaja-ide").state.console.includes("2"));
+  await student.evaluate(() => document.querySelector("codebude-ide").run());
+  await student.waitForFunction(() => document.querySelector("codebude-ide").state.console.includes("2"));
   await click(student, "Hand in", "#panel");
   await toast(student, "Handed in");
   await student.waitForSelector("#panel section:has-text('1 of 2 tests')");
@@ -135,21 +135,31 @@ await check("work is saved, runs, and is handed in with its tests", async () => 
 });
 await check("the teacher sees it, the tests run again, a comment, giving back", async () => {
   await teacher.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
-  await teacher.click(".overview td button.new:has-text('1 of 2 tests')");
+  await teacher.click(".overview td a.new:has-text('1 of 2 tests')");
   await ready(teacher);
   await teacher.waitForSelector("#panel .tests .passed");
   assert.equal(await teacher.locator("#panel .tests .failed, #panel .tests .error").count(), 1);
   assert.equal(await teacher.locator("#panel .changed button").textContent(), "Main.java");
-  await teacher.evaluate(() => document.querySelector("jaja-ide").showFile("Main.java", 3, 1));
+  await teacher.evaluate(() => document.querySelector("codebude-ide").showFile("Main.java", 3, 1));
   await click(teacher, "Comment on the line", "#panel");
   await fill(teacher, { Comment: "Really times?" }, "dialog");
   await answer(teacher);
   await teacher.locator("#panel label:has-text('To the student') textarea").fill("Nearly!");
-  await picture(teacher, "review");
-  await click(teacher, "Give back", "#panel");
+  const decided = () => teacher.locator("#panel .decision [aria-pressed=true] b").textContent();
+  assert.equal(await decided(), "Not decided yet");
+  // what is written is kept without a decision
+  await Promise.all([teacher.waitForResponse(r => r.request().method() === "PATCH" && r.request().postData().includes("Nearly!")), teacher.locator("#panel textarea").blur()]);
+  await click(teacher, "Done", "#panel .decision");
   await toast(teacher, "can read it now");
+  await click(teacher, "Not decided yet", "#panel .decision");
+  await toast(teacher, "does not see it yet");
+  await click(teacher, "Give back", "#panel .decision");
+  await toast(teacher, "can read it now");
+  await teacher.waitForSelector("#panel .decision .returned[aria-pressed=true]");
+  assert.equal(await decided(), "Give back to work on");
+  await picture(teacher, "review");
   await teacher.locator("#panel").getByRole("button", { name: "Back", exact: true }).click();
-  await teacher.waitForSelector(".overview td button.returned");
+  await teacher.waitForSelector(".overview td a.returned");
 });
 await check("the student reads the answer; the comment finds its line", async () => {
   await set(student, "Main.java", "// new\n" + right);
@@ -157,7 +167,7 @@ await check("the student reads the answer; the comment finds its line", async ()
   await student.waitForSelector("#panel .comment:has-text('Really times?')");
   assert.match(await student.locator("#panel").textContent(), /Given back.*Nearly!/s);
   await click(student, "Main.java, line 3", "#panel");
-  await student.waitForFunction(() => document.querySelector("jaja-ide").cursor?.line === 4);
+  await student.waitForFunction(() => document.querySelector("codebude-ide").cursor?.line === 4);
   await picture(student, "answer");
   await saved(student);
 });
@@ -173,7 +183,7 @@ await check("without a connection nothing is lost", async () => {
   assert.match(await text(student, "Main.java"), /^\/\/ offline/);
 });
 await check("the page itself opens without a connection", async () => {
-  await student.goto(base + "?offline");
+  await student.goto(student.url() + "?offline");
   await ready(student);
   await student.evaluate(() => navigator.serviceWorker.ready);
   await student.reload();
@@ -201,7 +211,7 @@ await check("a second device has it all, and changes reach the first one", async
   await set(phone, "Main.java", "// second device\n" + right);
   await saved(phone);
   await student.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
-  await student.waitForFunction(() => document.querySelector("jaja-ide")?.files["Main.java"]?.startsWith("// second device"));
+  await student.waitForFunction(() => document.querySelector("codebude-ide")?.files["Main.java"]?.startsWith("// second device"));
   await menu(student, "file", "Versions");
   await student.waitForSelector(".versions div:has-text('Handed in')");
   await answer(student);
@@ -211,8 +221,8 @@ await check("an own project of the student, an example with pictures", async () 
   await student.waitForSelector("h1:has-text('Hello')");
   await student.locator("#start .cards").last().locator("button").first().click();
   await ready(student);
-  await student.evaluate(() => document.querySelector("jaja-ide").run());
-  await student.waitForFunction(() => /\d/.test(document.querySelector("jaja-ide").state.frames) || document.querySelector("jaja-ide").state.running);
+  await student.evaluate(() => document.querySelector("codebude-ide").run());
+  await student.waitForFunction(() => /\d/.test(document.querySelector("codebude-ide").state.frames) || document.querySelector("codebude-ide").state.running);
   await saved(student);
   await student.reload();
   await ready(student);
@@ -220,7 +230,7 @@ await check("an own project of the student, an example with pictures", async () 
 });
 await check("the session ends while working: log in again, go on", async () => {
   data.run("DELETE FROM sessions WHERE user = (SELECT id FROM users WHERE name = ?)", mia);
-  await student.evaluate(() => { const i = document.querySelector("jaja-ide"); i.setFile("New.java", "class New { }"); });
+  await student.evaluate(() => { const i = document.querySelector("codebude-ide"); i.setFile("New.java", "class New { }"); });
   await student.waitForSelector("dialog[open] label:has-text('Your code') input");
   await fill(student, { "Your code": password }, "dialog");
   await answer(student);
@@ -231,7 +241,7 @@ await check("logging out leaves nothing on the computer", async () => {
   await student.click(".person");
   await click(student, "Log out", ".top");
   await student.waitForSelector(".login h1:has-text('Lake School')");
-  assert.deepEqual((await student.evaluate(() => indexedDB.databases())).filter(d => d.name.startsWith("jaja")), []);
+  assert.deepEqual((await student.evaluate(() => indexedDB.databases())).filter(d => d.name.startsWith("codebude")), []);
 });
 await check("joining with the code gives a pseudonym; the teacher enters who it is", async () => {
   const tom = await enter("joined");
@@ -271,7 +281,7 @@ await check("a task that is ready with tests; its libraries reach the student", 
   await answer(teacher);
   await ready(teacher);
   assert.equal(await teacher.locator("#panel .roles label:has-text('AccountTest.java') select").inputValue(), "hidden");
-  assert.equal(await teacher.evaluate(() => document.querySelector("jaja-ide").getAttribute("libraries")), "junit");
+  assert.equal(await teacher.evaluate(() => document.querySelector("codebude-ide").getAttribute("libraries")), "junit");
   await teacher.locator("#panel .libraries input[value=nrw]").check();
   await set(teacher, "Dice.java", "public class Dice { public int roll() { return 4; } }");
   await click(teacher, "Add unit test", "#panel");
@@ -281,28 +291,88 @@ await check("a task that is ready with tests; its libraries reach the student", 
   // with a start, the task is meant to be seen
   await teacher.locator("#panel label:has-text('Starts') input").fill("2020-01-01T10:00");
   assert.ok(await teacher.locator("#panel label:has-text('Students can see') input").isChecked());
-  await teacher.waitForFunction(() => document.querySelector("jaja-ide").shadowRoot.querySelector("#diagram").textContent.includes("Account"));
+  await teacher.waitForFunction(() => document.querySelector("codebude-ide").shadowRoot.querySelector("#diagram").textContent.includes("Account"));
   await teacher.locator("#panel label:has-text('Ends') input").fill("2020-01-02T10:00");
   await teacher.locator("#panel label:has-text('Ends')").scrollIntoViewIfNeeded();
   await picture(teacher, "task-tests");
   await click(teacher, "Save", "#panel");
   await toast(teacher, "The task is saved");
   await teacher.locator("#panel").getByRole("button", { name: "Back", exact: true }).click();
-  await teacher.waitForSelector(".overview thead button:has-text('Ready made')");
+  await teacher.waitForSelector(".overview thead a:has-text('Ready made')");
   const pupil = pages.joined;
   await pupil.reload();
   assert.match(await pupil.locator(".task.over:has-text('Ready made')").textContent(), /until Jan 2, 2020/);
   await pupil.click(".task:has-text('Ready made')");
   await ready(pupil);
-  assert.equal(await pupil.evaluate(() => document.querySelector("jaja-ide").getAttribute("libraries")), "nrw junit");
-  assert.equal(await pupil.locator("jaja-ide #tree :text('DiceTest')").count(), 0);
+  assert.equal(await pupil.evaluate(() => document.querySelector("codebude-ide").getAttribute("libraries")), "nrw junit");
+  assert.equal(await pupil.locator("codebude-ide #tree :text('DiceTest')").count(), 0);
+});
+await check("every page has an address: loading again, back, new tabs, what does not exist", async () => {
+  assert.match(teacher.url(), /\/classes\/[\w-]+$/);
+  const address = teacher.url();
+  assert.equal(await teacher.title(), "10a – Codebude");
+  assert.deepEqual((await teacher.locator(".overview thead a").allTextContents()).map(t => t.slice(0, 5)), ["Ready", "Add t"], "the newest task comes first");
+  await teacher.click(".overview thead a:has-text('Ready made')");
+  await ready(teacher);
+  assert.match(teacher.url(), /\/tasks\/[\w-]+$/);
+  const task = teacher.url();
+  await teacher.reload();
+  await ready(teacher);
+  assert.equal(await teacher.locator("#panel label:has-text('Title') input").inputValue(), "Ready made");
+  await teacher.goBack();
+  await teacher.waitForSelector(".overview");
+  assert.equal(teacher.url(), address);
+  // what is written is with the server even if the page is left at once
+  await teacher.click(".overview td a:has-text('Given back')");
+  await teacher.waitForSelector("#panel .decision");
+  const review = teacher.url();
+  assert.match(review, /\/submissions\/[\w-]+$/);
+  await teacher.locator("#panel textarea").fill("Nearly there!");
+  await teacher.goBack();
+  await teacher.waitForSelector(".overview");
+  const [tab] = await Promise.all([teacher.context().waitForEvent("page"), teacher.click(".overview td a:has-text('Given back')", { modifiers: ["ControlOrMeta"] })]);
+  await tab.waitForSelector("#panel .decision");
+  assert.equal(tab.url(), review);
+  assert.equal(await tab.locator("#panel textarea").inputValue(), "Nearly there!");
+  await tab.goto(base + "classes/nothing");
+  await tab.waitForSelector(".notice");
+  await tab.waitForSelector("h1:has-text('Hello, Ms Lake')");
+  assert.equal((await tab.goto(base + "nothing/here")).status(), 404);
+  await tab.close();
+  // handed in once more: the table leads to the newest, and from there to the one before
+  assert.equal(await teacher.locator(".times").count(), 0);
+  data.run("INSERT INTO submissions SELECT 'again', task, user, time + 60000, base, roles, NULL, results, NULL, 'new', NULL, NULL FROM submissions WHERE id = ?", review.split("/").at(-1));
+  await teacher.reload();
+  await teacher.click(".overview td a.new");
+  await teacher.waitForSelector("#panel .times li:nth-child(2)");
+  assert.match(teacher.url(), /again$/);
+  assert.match(await teacher.locator("#panel .times li").first().textContent(), /newest · Handed in/);
+  await teacher.waitForSelector("#panel .tests .failed, #panel .tests .error");
+  await picture(teacher, "earlier");
+  await teacher.click("#panel .times li:nth-child(2) a");
+  await teacher.waitForURL(review);
+  await ready(teacher);
+  assert.match(await text(teacher, "Main.java"), /return a \* b/);
+  assert.equal(await teacher.locator("#panel textarea").inputValue(), "Nearly there!");
+  await teacher.goto(address);
+  await teacher.waitForSelector(".overview");
+  // a student gets no page of the teacher
+  const pupil = pages.joined;
+  for (const page of [address, review, address + "/tasks/new?from=test+java"]) {
+    await pupil.goto(page);
+    await pupil.waitForSelector(".notice");
+    assert.equal(await pupil.locator("#panel, .overview").count(), 0);
+  }
+  await pupil.goto(task);
+  await ready(pupil);
+  assert.equal(await pupil.locator("#panel h2").textContent(), "Ready made");
 });
 await check("the download of a class, the page for the server", async () => {
   const [file] = await Promise.all([teacher.waitForEvent("download"), click(teacher, "Download everything")]);
   assert.equal(file.suggestedFilename(), "10a.zip");
   assert.ok(fs.readFileSync(await file.path()).includes("return a * b"));
   assert.ok(fs.readFileSync(await file.path()).includes(`Mia Realname (${mia})`));
-  assert.equal(await teacher.locator(".side [aria-current]").textContent(), "10a");
+  assert.equal(await teacher.locator(".places [aria-current]").textContent(), "10a");
   await picture(teacher, "class");
   await teacher.click(".person");
   await teacher.locator(".list button:has-text('Dark theme')").click();
@@ -310,7 +380,7 @@ await check("the download of a class, the page for the server", async () => {
   await picture(teacher, "class-dark");
   await teacher.click(".person");
   await teacher.locator(".list button:has-text('Light theme')").click();
-  await click(teacher, "Manage the server");
+  await teacher.click(".places a:has-text('Server')");
   await click(teacher, "Add teacher");
   await fill(teacher, { Name: "Mr Hill" }, "dialog");
   await answer(teacher);

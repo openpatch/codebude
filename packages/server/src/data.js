@@ -52,6 +52,17 @@ const SCHEMA = [`
   CREATE INDEX submissions_user ON submissions (user);
 `, `
   ALTER TABLE tasks ADD COLUMN start INTEGER;
+`, `
+  -- what people show each other: a copy of a project, seen by others only as "accepted"
+  CREATE TABLE exhibits (id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, project TEXT NOT NULL, task TEXT, name TEXT NOT NULL, text TEXT NOT NULL, picture TEXT, content TEXT NOT NULL,
+    time INTEGER NOT NULL, state TEXT NOT NULL CHECK (state IN ('new', 'returned', 'accepted')), note TEXT, teacher TEXT REFERENCES users ON DELETE SET NULL);
+  CREATE INDEX exhibits_user ON exhibits (user, project);
+  CREATE INDEX exhibits_state ON exhibits (state, time);
+  CREATE TABLE studios (id TEXT PRIMARY KEY, name TEXT NOT NULL, text TEXT NOT NULL, teacher TEXT REFERENCES users ON DELETE SET NULL, created INTEGER NOT NULL, password TEXT);
+  -- who has entered the password of a studio
+  CREATE TABLE opened (studio TEXT NOT NULL REFERENCES studios ON DELETE CASCADE, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, PRIMARY KEY (studio, user));
+  CREATE TABLE shown (studio TEXT NOT NULL REFERENCES studios ON DELETE CASCADE, exhibit TEXT NOT NULL REFERENCES exhibits ON DELETE CASCADE, PRIMARY KEY (studio, exhibit));
+  CREATE INDEX shown_exhibit ON shown (exhibit);
 `];
 
 export class Data {
@@ -59,10 +70,10 @@ export class Data {
   constructor(folder) {
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
     this.folder = folder;
-    this.database = new DatabaseSync(path.join(folder, "jaja.sqlite"));
+    this.database = new DatabaseSync(path.join(folder, "codebude.sqlite"));
     this.database.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;");
     const { user_version: version } = this.get("PRAGMA user_version");
-    if (version > SCHEMA.length) throw new Error("These data belong to a newer version of Jaja");
+    if (version > SCHEMA.length) throw new Error("These data belong to a newer version of Codebude");
     for (let i = version; i < SCHEMA.length; i++) this.all_or_nothing(() => this.database.exec(`${SCHEMA[i]}; PRAGMA user_version = ${i + 1};`));
   }
 
@@ -109,7 +120,7 @@ export class Data {
   /** Bytes of everything a person keeps. */
   spaceOf(user) {
     return this.get(`SELECT coalesce(sum(length(data)), 0) AS size FROM blobs WHERE hash IN (
-      SELECT base FROM projects WHERE user = ?1 UNION SELECT changes FROM projects WHERE user = ?1 UNION SELECT changes FROM versions WHERE user = ?1 UNION SELECT changes FROM submissions WHERE user = ?1
+      SELECT base FROM projects WHERE user = ?1 UNION SELECT changes FROM projects WHERE user = ?1 UNION SELECT changes FROM versions WHERE user = ?1 UNION SELECT changes FROM submissions WHERE user = ?1 UNION SELECT content FROM exhibits WHERE user = ?1
       UNION SELECT base FROM tasks WHERE class IN (SELECT id FROM classes WHERE teacher = ?1))`, user).size;
   }
 
@@ -127,12 +138,12 @@ export class Data {
       this.run("DELETE FROM sessions WHERE ends < ?", now);
       if (months) this.run("DELETE FROM users WHERE role = 'student' AND seen < ?", now - months * 30.5 * 864e5);
       this.run(`DELETE FROM blobs WHERE hash NOT IN (SELECT base FROM projects WHERE base NOT NULL UNION SELECT changes FROM projects WHERE changes NOT NULL UNION SELECT changes FROM versions WHERE changes NOT NULL
-        UNION SELECT base FROM tasks UNION SELECT base FROM submissions UNION SELECT changes FROM submissions WHERE changes NOT NULL)`);
+        UNION SELECT base FROM tasks UNION SELECT base FROM submissions UNION SELECT changes FROM submissions WHERE changes NOT NULL UNION SELECT content FROM exhibits)`);
     });
     const folder = path.join(this.folder, "backups");
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    this.backup(path.join(folder, `jaja-${new Date(now).toISOString().slice(0, 10)}.sqlite`));
-    for (const f of fs.readdirSync(folder).filter(f => /^jaja-\d{4}-\d\d-\d\d\.sqlite$/.test(f)).sort().slice(0, -7)) fs.rmSync(path.join(folder, f));
+    this.backup(path.join(folder, `codebude-${new Date(now).toISOString().slice(0, 10)}.sqlite`));
+    for (const f of fs.readdirSync(folder).filter(f => /^codebude-\d{4}-\d\d-\d\d\.sqlite$/.test(f)).sort().slice(0, -7)) fs.rmSync(path.join(folder, f));
   }
   close() { this.database.close(); }
 }

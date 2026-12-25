@@ -1,21 +1,21 @@
 <!-- title: For schools -->
-<h1>Jaja for schools</h1>
-<p>A server of your own with accounts, classes, tasks and submissions. The IDE is the same <a href="app-guide.html">full-page IDE</a>; without a server it stays free and needs no account.</p>
+<h1>Codebude for schools</h1>
+<p>A server of your own with accounts, classes, tasks and submissions. The IDE is the same <a href="app-guide.html">Codebude</a>; without a server it stays free and needs no account.</p>
 
 <h2>What it does</h2>
 <ul>
 <li><b>Students</b> log in with nothing but a code, open a task, work on it on any device, hand it in and read the answer.</li>
-<li><b>Teachers</b> make classes and tasks, see who is how far, open what was handed in with its tests, comment on lines and give it back.</li>
+<li><b>Teachers</b> make classes and tasks in Java, Python, SQL, Typst or HTML, see who is how far, open what was handed in with its tests, comment on lines and give it back.</li>
 <li><b>Admins</b> add teachers, decide how long unused accounts stay, and download backups.</li>
 </ul>
 
 <h2>Start it</h2>
-<p>You need <a href="https://nodejs.org">Node</a> 24 or newer. Download <code>jaja-server.tar.gz</code> from the <a href="https://github.com/openpatch/jaja/releases">releases</a>, unpack it and run this in its folder:</p>
+<p>You need <a href="https://nodejs.org">Node</a> 24 or newer. Download <code>codebude-server.tar.gz</code> from the <a href="https://github.com/openpatch/codebude/releases">releases</a>, unpack it and run this in its folder:</p>
 <pre><code>node src/main.js --data ./data</code></pre>
 <p>Open <code>http://127.0.0.1:8080/</code>. The server has printed a code; with it you make the first account, which manages the server.</p>
 <p>For a whole school the server needs an address with HTTPS. The folder has a <code>compose.yaml</code> for Docker: write your address into <code>Caddyfile</code>, then run</p>
 <pre><code>docker compose up -d
-docker compose logs jaja    # the code for the first account</code></pre>
+docker compose logs codebude    # the code for the first account</code></pre>
 
 <h2>A class</h2>
 <ol>
@@ -37,7 +37,18 @@ docker compose logs jaja    # the code for the first account</code></pre>
 <p>Students see the task when you tick the box and save. You can correct a task later: the correction reaches everybody who has not changed that file.</p>
 
 <h2>What was handed in</h2>
-<p>The table of the class shows it all. Open a cell, and the tests run again in your browser; this result counts, not the one from the student's computer. Put the cursor on a line to comment on it. Students read your answer when you choose <b>Done</b> or <b>Give back to work on</b>; until then it is only for you.</p>
+<p>Classes, tasks and everything handed in have addresses of their own. Copy the one of a task to send students straight to it; they log in first if they have to.</p>
+<p>The table of the class shows it all. Open a cell, and the tests run again in your browser; this result counts, not the one from the student's computer. Put the cursor on a line to comment on it. If a student has handed in more than once, the cell opens the newest, and the earlier ones are listed beside it. Your decision has three answers, and you can change it at any time: with <b>Not decided yet</b>, only you see your feedback; with <b>Give back to work on</b> or <b>Done</b>, the student sees it, too.</p>
+
+<h2 id="gallery">The gallery</h2>
+<p>In the gallery, everybody with an account on your server can try what others have made: games as well as programs that only print and ask. The page of a project has its name, a few words about it, and <b>Run</b>; the code is not shown.</p>
+<ol>
+<li>A student opens a project, runs it, and chooses <b>File → Show in the gallery</b>. What the stage or the console shows at that moment becomes the picture.</li>
+<li>The student's teachers see the request on their start page. Try it, look at the code if you like, put it into <b>studios</b> such as "Games" or "10a", and accept it; or give it back with a reason.</li>
+<li>Later changes do not appear by themselves: the student asks again, and until you accept, the earlier version is shown.</li>
+</ol>
+<p>A studio can have a <b>password</b>. Everybody sees its name, but only those who enter the password once see what is in it; the author and the author's teachers always do. If a project is in an open studio as well, everybody sees it. A new password asks everybody again.</p>
+<p>Projects of teachers appear at once. Students and their teachers can take a project out again at any time; if an account is deleted, its projects go, too. Names are pseudonyms here as well, but do look for real names in texts and pictures.</p>
 
 <h2>Without a connection, on two devices</h2>
 <p>Work is always kept in the browser first and sent a moment later. If the connection is gone, students go on, and the rest is sent when it is back. If the same project was changed on two devices, the later one wins, and the other one is among the versions. Logging out removes everything from the computer.</p>

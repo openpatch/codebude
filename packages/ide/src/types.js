@@ -1,0 +1,61 @@
+// The types of projects. A project says which one it is with its libraries: "web", "python", "sql" or "typst"; anything else is Java.
+import { findMains, findTests } from "@openpatch/jaja";
+import { isJava, shortName } from "./files.js";
+import { drawsInPython, findPythonTests } from "./python.js";
+import { WebRunner, isPage, isWebSource } from "./web.js";
+
+const is = pattern => path => pattern.test(path);
+const isPython = is(/\.py$/i), isSql = is(/\.sql$/i), isTypst = is(/\.typ$/i);
+const JAVA_NAMES = new Set("abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new null package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false".split(" "));
+
+/** A runner of its own package, loaded when a project needs it. */
+const loaded = new Map();
+const load = (name, from) => {
+  if (!loaded.has(name)) loaded.set(name, from().catch(e => {
+    loaded.delete(name); // the next project tries again
+    throw e;
+  }));
+  return loaded.get(name).then(m => m.default);
+};
+
+/**
+ * `isSource`: files that are compiled; `isStart`: files of which one has to stay; `isMain(files, path)`: where to begin;
+ * `runner(options)`: an object with the methods of `Jaja` that the IDE uses; it is not there for Java, whose runner depends on the libraries.
+ * `isShown`: running means showing something until it is stopped (a page, tables, a document); `isLive`: it then follows what is typed.
+ * `draws(files)`: whether there will be a picture; `findTests(files)`: { file, name, tests … }, missing where there are no tests.
+ * `asks`: the console takes lines of this language meanwhile (live-console.js). `names`: names in the code can be followed and changed.
+ * `isLight`: loads nothing, so that it need not be announced.
+ */
+export const types = {
+  java: {
+    ending: ".java", isSource: isJava, isStart: isJava, isMain: (files, path) => findMains({ [path]: files[path] }).length > 0, findTests,
+    starter: { "Main.java": "public class Main {\n  public static void main(String[] args) {\n    \n  }\n}\n" }, draws: files => Object.values(files).some(text => /\borg\.openpatch\.scratch\b/.test(text)), names: true, hasPause: true, archive: "java",
+    isName: text => /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(text) && !JAVA_NAMES.has(text), isFileName: path => /^[\p{L}_][\p{L}\p{N}_]*\.java$/u.test(shortName(path)),
+  },
+  web: {
+    ending: ".html", isSource: isWebSource, isStart: isPage, isMain: (files, path) => path === "index.html",
+    starter: { "index.html": "<!doctype html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title></title>\n</head>\n<body>\n  \n</body>\n</html>\n" },
+    isShown: true, isLive: true, asks: "js", isLight: true, archive: "website", runner: async options => new WebRunner(options),
+  },
+  python: {
+    ending: ".py", isSource: isPython, isStart: isPython, isMain: (files, path) => path === "main.py", starter: { "main.py": "\n" }, findTests: findPythonTests, draws: drawsInPython, names: true, hasPause: "Suspending" in WebAssembly, archive: "python",
+    isName: text => /^[\p{L}_][\p{L}\p{N}_]*$/u.test(text) && !/^(False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)$/.test(text),
+    runner: async options => new (await load("python", () => import("@openpatch/codebude-python")))({ ...options, findTests: findPythonTests }),
+  },
+  sql: {
+    ending: ".sql", isSource: isSql, isStart: isSql, isMain: (files, path) => !/(^|\/)setup\.sql$/i.test(path), starter: { "main.sql": "\n" }, isShown: true, asks: "sql", archive: "sql",
+    runner: async options => new (await load("sql", () => import("@openpatch/codebude-sql")))(options),
+  },
+  typst: {
+    ending: ".typ", isSource: isTypst, isStart: isTypst, isMain: (files, path) => path === "main.typ", starter: { "main.typ": "\n" }, isShown: true, isLive: true, archive: "typst",
+    runner: async options => new (await load("typst", () => import("@openpatch/codebude-typst")))(options),
+  },
+};
+
+/** The type of a project with these libraries. */
+export const typeOf = libraries => (libraries ?? []).find(l => l !== "java" && Object.hasOwn(types, l)) ?? "java";
+/** The type of a project with these files, or null. `wanted` comes first if there is a file for it. */
+export function typeOfFiles(paths, wanted = null) {
+  const order = [wanted, "java", "python", "web", "typst", "sql"].filter(Boolean);
+  return order.find(t => paths.some(types[t].isStart)) ?? null;
+}

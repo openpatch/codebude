@@ -15,7 +15,7 @@ async function check(name, job) {
     failed++;
     console.log("FAILED  " + name + "\n" + String(e.stack ?? e).split("\n").slice(0, 14).join("\n"));
     await p.screenshot({ path: "playground/build-rename-failed.png" }).catch(() => { });
-    await p.evaluate(() => document.querySelector("jaja-ide").shadowRoot.querySelector("dialog[open]")?.close());
+    await p.evaluate(() => document.querySelector("codebude-ide").shadowRoot.querySelector("dialog[open]")?.close());
   }
 }
 const files = {
@@ -24,13 +24,13 @@ const files = {
   "Main.java": "import java.util.*;\nimport java.util.function.*;\n\npublic class Main {\n  public static void main(String[] args) {\n    List<Lion> all = new ArrayList<>(List.of(new Lion(), Lion.make()));\n    Animal a = (Animal) all.get(0);\n    Supplier<String> s = a::sound;\n    Supplier<Lion> t = Lion::new;\n    for (Lion lion : all) System.out.println(lion.sound() + s.get() + t.get().title() + lion.age);\n  }\n}\n",
 };
 await p.goto(`http://127.0.0.1:${server.address().port}/app/#example=empty`);
-await p.waitForFunction(() => document.querySelector("jaja-ide")?.state.ready);
-const now = () => p.evaluate(() => document.querySelector("jaja-ide").files);
+await p.waitForFunction(() => document.querySelector("codebude-ide")?.state.ready);
+const now = () => p.evaluate(() => document.querySelector("codebude-ide").files);
 /** Puts the cursor behind the first `mark` in a file, presses F2 and gives a name. Returns the question. */
 async function rename(file, mark, name, start = files) {
-  if (start) await p.evaluate(files => { const i = document.querySelector("jaja-ide"); i.storage = null; i.open({ files, assets: {} }); }, start);
+  if (start) await p.evaluate(files => { const i = document.querySelector("codebude-ide"); i.storage = null; i.open({ files, assets: {} }); }, start);
   const before = (await now())[file], at = before.indexOf(mark) + mark.length, lines = before.slice(0, at).split("\n");
-  await p.evaluate(([f, l, c]) => document.querySelector("jaja-ide").showFile(f, l, c), [file, lines.length, lines.at(-1).length + 1]);
+  await p.evaluate(([f, l, c]) => document.querySelector("codebude-ide").showFile(f, l, c), [file, lines.length, lines.at(-1).length + 1]);
   await p.keyboard.press("F2");
   await p.locator("dialog[open]").waitFor();
   const question = await p.locator("dialog[open] p").first().textContent();
@@ -39,16 +39,16 @@ async function rename(file, mark, name, start = files) {
   await p.keyboard.press("Enter");
   return question;
 }
-const close = () => p.evaluate(() => document.querySelector("jaja-ide").shadowRoot.querySelector("dialog[open]").close());
+const close = () => p.evaluate(() => document.querySelector("codebude-ide").shadowRoot.querySelector("dialog[open]").close());
 const expect = async (part, file) => {
-  await p.waitForFunction(([part, file]) => document.querySelector("jaja-ide").files[file]?.includes(part), [part, file]);
+  await p.waitForFunction(([part, file]) => document.querySelector("codebude-ide").files[file]?.includes(part), [part, file]);
   return now();
 };
 /** The program still prints the same. */
 const runs = async () => {
   await p.locator("#run").first().click();
-  await p.waitForFunction(() => /age1?3/.test(document.querySelector("jaja-ide").state.console) || document.querySelector("jaja-ide").state.errors);
-  assert.match(await p.evaluate(() => document.querySelector("jaja-ide").state.console), /^roar33roar33Animal sound age3\n/);
+  await p.waitForFunction(() => /age1?3/.test(document.querySelector("codebude-ide").state.console) || document.querySelector("codebude-ide").state.errors);
+  assert.match(await p.evaluate(() => document.querySelector("codebude-ide").state.console), /^roar33roar33Animal sound age3\n/);
 };
 
 await check("a method, with those that replace it, and a reference to it", async () => {
@@ -95,7 +95,7 @@ await check("what cannot be renamed says why", async () => {
 await check("a name that would mean something else is refused", async () => {
   // "age = n" would then set the parameter
   await rename("A.java", "int score", "n", { "A.java": "class A { int score; void set(int n) { score = n; } public static void main(String[] a) { } }" });
-  await p.waitForFunction(() => /already means something else/.test(document.querySelector("jaja-ide").shadowRoot.querySelector("dialog[open] p")?.textContent));
+  await p.waitForFunction(() => /already means something else/.test(document.querySelector("codebude-ide").shadowRoot.querySelector("dialog[open] p")?.textContent));
   await close();
   assert.match((await now())["A.java"], /int score;/);
 });

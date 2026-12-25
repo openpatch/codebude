@@ -1,7 +1,7 @@
 # @openpatch/jaja
 
 Compiles and runs Java in the browser: javac itself, as WebAssembly, and a translation to JavaScript. No server, no user interface.
-For an IDE see `@openpatch/jaja-ide`.
+For an IDE see `@openpatch/codebude-ide`.
 
 ```js
 import { Jaja } from "@openpatch/jaja";

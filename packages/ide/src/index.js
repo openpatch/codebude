@@ -1,21 +1,25 @@
-import { Jaja, findMains, findTests } from "@openpatch/jaja";
+import { Jaja, findMains } from "@openpatch/jaja";
 import { Diagram } from "./diagram.js";
 import { classDiagram, objectDiagram } from "./diagram-content.js";
-import { card, describe, javaCompletion } from "./complete.js";
+import { card, describe, plainCard, javaCompletion } from "./complete.js";
 import { Editor } from "./editor.js";
 import { gamePage } from "./game-page.js";
 import { WrittenFiles, difference, droppedFiles, folderOf, fromBase64, isJava, isText, kindOf, localStore, shortName, toBase64, toText, unzip, withChanges, zip } from "./files.js";
-import { compact, page } from "./markup.js";
+import { compact, page, player } from "./markup.js";
 import { Palette } from "./palette.js";
 import { pathCompletion } from "./paths.js";
 import { markdown, preview } from "./preview.js";
 import { Reference } from "./reference.js";
+import { askLine } from "./ask-line.js";
+import { LiveConsole } from "./live-console.js";
 import { Report } from "./report.js";
 import { style } from "./style.js";
 import { texts } from "./text.js";
 import { isTouch, keyPad, keysOf } from "./touch.js";
 import { icon } from "./icons.js";
 import { FileTree } from "./tree.js";
+import { typeOf, typeOfFiles, types } from "./types.js";
+import { isPage } from "./web.js";
 import { closeMenu, onContext, openMenu } from "./menu.js";
 
 /** Libraries by the names the attribute `libraries` uses; loaded when an IDE asks for them. */
@@ -58,16 +62,14 @@ const MAX_OUTPUT = 200000;
 const PATIENCE = 700;
 
 /** What an exported program must say about the parts by others. */
-const LICENSES = `This program runs with Jaja, https://github.com/openpatch/jaja
+const LICENSES = `This program was made with Codebude and runs with Jaja, https://github.com/openpatch/codebude
 Copyright OpenPatch. GPLv2 with the Classpath Exception: programs that contain it may have any license.
 Scratch for Java, https://github.com/openpatch/scratch-for-java, Copyright OpenPatch, MIT License: Permission is hereby granted, free of
 charge, to any person obtaining a copy of this software, to deal in it without restriction. It is provided "as is", without warranty of any kind.
 Bundled pictures and sounds by Kenney, https://kenney.nl, CC0.`;
 
-const KEYWORDS = new Set("abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var record yield _".split(" "));
-
 /** Files that have an editor of their own on a full page. Other pictures and sounds can be copied as PNG and WAV. */
-const hasTool = path => /\.(png|wav|tmx)$/i.test(path);
+const hasTool = path => /\.(png|wav|tmx|gpl|frag|glsl)$/i.test(path);
 let tools = null;
 /** Loads the editors for pictures, sounds and maps. */
 const loadTools = () => tools ??= import("./editors.js").catch(e => {
@@ -76,10 +78,16 @@ const loadTools = () => tools ??= import("./editors.js").catch(e => {
 });
 
 /** Files with a preview and a text to edit. */
-const hasBoth = path => ["markdown", "map"].includes(kindOf(path));
+const hasBoth = path => ["markdown", "map", "palette", "shader"].includes(kindOf(path));
 
-export class JajaIde extends HTMLElement {
+export class CodebudeIde extends HTMLElement {
   static observedAttributes = ["readonly", "lang", "libraries", "name"];
+  /** On a website whose Content-Security-Policy forbids scripts in a page: the address of a file with `webFrame.document`, which must be sent with a policy of its own. Web projects are shown in it. */
+  static webFrame = null;
+
+  /** The type of the project, see types.js: `libraries="python"` and so on. */
+  get #type() { return types[typeOf(this.#libraries)]; }
+  get #isJava() { return this.#type === types.java; }
 
   #root; #$; #editor = null; #text = texts("en");
   #original = { files: {}, assets: {} }; #assets = {}; #folder = ""; #hidden = new Set(); #locked = new Set();
@@ -94,7 +102,7 @@ export class JajaIde extends HTMLElement {
     super();
     this.#root = this.attachShadow({ mode: "open", delegatesFocus: false });
     const spare = {}; // parts that this layout does not have
-    this.#$ = id => this.#root.getElementById(id) ?? (spare[id] ??= document.createElement("button"));
+    this.#$ = id => this.#root.getElementById(id) ?? (spare[id] ??= Object.assign(document.createElement("button"), { innerHTML: "<span></span>" }));
   }
 
   // ---- life of the element
@@ -103,7 +111,7 @@ export class JajaIde extends HTMLElement {
     if (this.#editor) return;
     this.#isPage = this.getAttribute("layout") === "page";
     if (this.#isPage) this.#view = "stage";
-    this.#root.innerHTML = `<style>${style}</style>${this.#isPage ? page : compact}`;
+    this.#root.innerHTML = `<style>${style}</style>${this.#isPage ? page : this.getAttribute("layout") === "player" ? player : compact}`;
     this.#label();
     this.#editor = new Editor(this.#$("editor"), this.#root, {
       label: this.#text.code,
@@ -111,6 +119,7 @@ export class JajaIde extends HTMLElement {
       onBreakpoints: () => this.#sendBreakpoints(),
       onRun: () => this.run(),
       isLocked: path => this.#locked.has(path),
+      webPaths: () => this.#type === types.web || this.#type === types.typst ? { from: this.#current, files: this.#visible().map(path => ({ path, picture: () => this.#url(path) })) } : null,
       complete: [pathCompletion(() => this.#pathsForPrograms()), javaCompletion({
         ask: async (text, position) => await this.#jaja?.complete({ ...this.#sources(), [this.#current]: text }, this.#current, position),
         classes: () => [...this.#ownClasses(), ...this.#jaja?.classes ?? []],
@@ -118,6 +127,10 @@ export class JajaIde extends HTMLElement {
         onImport: path => this.#import(path),
         isGerman: () => this.#text.isGerman,
       })],
+      ask: async (text, position) => await this.#jaja?.complete({ ...this.#sources(), [this.#current]: text }, this.#current, position),
+      info: index => this.#jaja?.info?.(index),
+      schema: () => this.#jaja?.schema ?? {},
+      canPause: () => !!this.#type.hasPause,
       onHover: position => this.#hover(position),
       onFollow: position => this.#follow(position),
       onRename: position => this.#renameSymbol(position),
@@ -183,7 +196,10 @@ export class JajaIde extends HTMLElement {
       this.#showDiagram();
       this.#files();
     } else if (name === "name") this.#$("title").textContent = this.getAttribute("name") ?? "";
-    else this.#load();
+    else {
+      this.#label();
+      this.#load();
+    }
   }
 
   get #libraries() { return (this.getAttribute("libraries") ?? "scratch nrw junit").split(/[\s,]+/).filter(Boolean); }
@@ -194,7 +210,7 @@ export class JajaIde extends HTMLElement {
     this.#status(this.#text.loading);
     this.#buttons();
     try {
-      const jaja = await compilerFor(names);
+      const jaja = this.#isJava ? await compilerFor(names.filter(n => n !== "java")) : await this.#type.runner({ isGerman: () => this.#text.isGerman, others: () => this.#visible(), contents: () => this.#contents() });
       if (this.#loading !== key) return;
       this.#jaja = jaja;
       this.#status(this.#text.ready);
@@ -203,8 +219,9 @@ export class JajaIde extends HTMLElement {
         this.#blocks = await jaja.blocks().catch(() => []);
         if (this.#loading !== key) return;
         this.#sides();
+        this.#showDesigner();
       }
-      this.dispatchEvent(new CustomEvent("jaja-ready"));
+      this.dispatchEvent(new CustomEvent("codebude-ready"));
     } catch (e) {
       if (this.#loading !== key) return;
       this.#status(this.#text.noStart);
@@ -230,7 +247,7 @@ export class JajaIde extends HTMLElement {
       }
     }
     for (const l of all.filter(e => e.localName === "link")) assets[l.dataset.file] = l.href;
-    if (!Object.keys(files).some(isJava)) files["Main.java"] = "public class Main {\n  public static void main(String[] args) {\n    \n  }\n}\n";
+    if (!Object.keys(files).some(this.#type.isStart)) Object.assign(files, this.#type.starter);
     if (this.#current === null && !this.#waiting) this.open({ files, assets, hidden: marked("hidden"), readonly: marked("readonly") });
   }
 
@@ -254,6 +271,7 @@ export class JajaIde extends HTMLElement {
     }
     if (!this.#waiting) this.#save();
     this.#clear();
+    this.#jaja?.forget?.();
     this.#original = { files: { ...files }, assets: { ...assets } };
     this.#folder = folder ? folder.replace(/\/?$/, "/") : "";
     this.#hidden = new Set(hidden);
@@ -267,13 +285,13 @@ export class JajaIde extends HTMLElement {
     };
     this.#waiting = false;
     let saved = null;
-    try { saved = this.storage?.load() ?? null; } catch (e) { console.warn("Jaja: the saved changes could not be read", e); }
+    try { saved = this.storage?.load() ?? null; } catch (e) { console.warn("Codebude: the saved changes could not be read", e); }
     if (typeof saved?.then !== "function") return show(saved);
     this.#waiting = true;
     this.#current = null;
     this.#buttons();
     saved.then(show, e => {
-      console.warn("Jaja: the saved changes could not be read", e);
+      console.warn("Codebude: the saved changes could not be read", e);
       show(null);
     });
   }
@@ -295,18 +313,26 @@ export class JajaIde extends HTMLElement {
     this.#current = null;
     this.#editor.open(files);
     const paths = this.#visible();
-    if (this.#isPage) this.view = this.#usesStage() ? "stage" : "classes";
-    this.showFile(paths.find(p => isJava(p) && findMains({ [p]: files[p] }).length) ?? paths.find(isJava) ?? paths[0], undefined, undefined, true);
+    if (this.#isPage) this.view = this.#type.isShown || this.#usesStage() ? "stage" : "classes";
+    this.showFile(this.#first(paths), undefined, undefined, true);
     this.#schedule(0);
+  }
+
+  /** The file to begin with. */
+  #first(paths) {
+    const { isSource, isStart, isMain } = this.#type, sources = paths.filter(p => isSource(p) && p in this.files);
+    return sources.find(p => isStart(p) && isMain(this.files, p)) ?? sources.find(isStart) ?? sources[0] ?? paths[0];
   }
 
   /** The text files, hidden ones as well. */
   get files() { return this.#editor?.files ?? this.#early?.files ?? {}; }
   get assets() { return { ...this.#assets }; }
-  /** Java files. Hidden tests are left out unless they are to run: a class they need may not be written yet. */
-  #sources(withTests = false) { return Object.fromEntries(Object.entries(this.files).filter(([path, text]) => isJava(path) && (withTests || !this.#isHiddenTest(path, text)))); }
-  #isHiddenTest(path, text) { return this.#hidden.has(path) && findTests({ [path]: text }).length > 0; }
-  #usesStage() { return this.#libraries.includes("scratch") && Object.values(this.#sources()).some(text => /\borg\.openpatch\.scratch\b/.test(text)); }
+  /** The files with the program. Hidden tests are left out unless they are to run: a class they need may not be written yet. */
+  #sources(withTests = false) { return Object.fromEntries(Object.entries(this.files).filter(([path, text]) => this.#type.isSource(path) && (withTests || !this.#isHiddenTest(path, text)))); }
+  #isHiddenTest(path, text) { return this.#hidden.has(path) && this.#findTests({ [path]: text }).length > 0; }
+  #findTests(files) { return this.#type.findTests?.(files) ?? []; }
+  /** Whether the program will show a window of its own. */
+  #usesStage() { return !!this.#type.draws && (!this.#isJava || this.#libraries.includes("scratch")) && this.#type.draws(this.#sources()); }
   /** Paths the tree shows. */
   #visible() { return [...new Set([...Object.keys(this.files), ...Object.keys(this.#assets), ...this.#data.keys()])].filter(p => !this.#hidden.has(p)); }
 
@@ -385,7 +411,7 @@ export class JajaIde extends HTMLElement {
   async #preview(path) {
     const box = this.#$("preview"), mine = this.#previewing = {};
     // plain text that came with the page is opened in the editor; what a program wrote is only shown
-    if (kindOf(path) === "text" && path in this.#assets && !this.#data.has(path) && await this.#adopt(path)) {
+    if (isText(path) && !isJava(path) && path in this.#assets && !this.#data.has(path) && await this.#adopt(path)) {
       if (mine === this.#previewing && path === this.#current) this.showFile(path, undefined, undefined, true);
       return;
     }
@@ -402,7 +428,7 @@ export class JajaIde extends HTMLElement {
       } catch (e) {
         problem = e;
       }
-      console.warn("Jaja: only a preview,", problem);
+      console.warn("Codebude: only a preview,", problem);
       if (mine !== this.#previewing) return;
     }
     const parts = await preview(path, {
@@ -447,33 +473,72 @@ export class JajaIde extends HTMLElement {
     return new Uint8Array(await answer.arrayBuffer());
   }
 
+  #filesForMaps() {
+    return {
+      text: at => this.#read(at),
+      image: async at => {
+        const url = await this.#url(at);
+        if (!url) return null;
+        const image = new Image();
+        image.src = url;
+        return image.decode().then(() => image, () => null);
+      },
+    };
+  }
+
   /** The editor for a file. It stays, with what can be undone, as long as the file is open and nobody else changes it. */
   async #tool(path) {
-    const { openEditor, editorStyle } = await loadTools(), content = this.#content(path), isGerman = this.#text.isGerman, old = this.#tools.get(path);
-    if (old && old.content === content && old.isGerman === isGerman) return old.tool;
+    const { openEditor, editorStyle } = await loadTools(), content = this.#content(path), isGerman = this.#text.isGerman, old = this.#tools.get(path), hasScratch = this.#libraries.includes("scratch");
+    if (old && old.content === content && old.isGerman === isGerman && old.hasScratch === hasScratch) {
+      old.tool.refresh?.();
+      return old.tool;
+    }
     if (!this.#root.getElementById("editor-style")) {
       const style = document.createElement("style");
       style.id = "editor-style";
       style.textContent = editorStyle;
       this.#root.firstElementChild.after(style);
     }
-    const kind = kindOf(path), entry = { content, isGerman }, tool = await openEditor(kind, kind === "map" ? content : await this.#bytes(path), {
-      path, isGerman, codePath: path.startsWith(this.#folder) ? path.slice(this.#folder.length) : path,
-      files: {
-        text: at => this.#read(at),
-        image: async at => {
-          const url = await this.#url(at);
-          if (!url) return null;
-          const image = new Image();
-          image.src = url;
-          return image.decode().then(() => image, () => null);
+    const kind = kindOf(path), entry = { content, isGerman, hasScratch }, tool = await openEditor(kind, isText(path) ? content : await this.#bytes(path), {
+      hasScratch, sources: () => this.#sources(), isLocked: at => this.#locked.has(at) || this.hasAttribute("readonly"),
+      edit: (at, changes) => {
+        this.#editor.edit(at, changes);
+        this.#changed();
+      },
+      project: {
+        list: () => this.#visible().filter(p => /\.png$/i.test(p) && !this.#data.has(p)), bytes: at => this.#bytes(at),
+        put: files => {
+          for (const [at, bytes] of Object.entries(files)) {
+            this.#urls.delete(at);
+            if (bytes) this.#assets[at] = bytes;
+            else delete this.#assets[at];
+          }
+          this.#changed();
+        },
+        // the next frame takes the place of this one among the open files
+        show: async at => {
+          const i = this.#opened.indexOf(path);
+          if (at !== path && i >= 0) this.#opened = this.#opened.map((p, j) => j === i ? at : p).filter((p, j, all) => all.indexOf(p) === j);
+          this.showFile(at);
+          this.#tidyTools();
         },
       },
+      palettes: () => this.#visible().filter(p => /\.gpl$/i.test(p)),
+      writeText: (at, text) => this.setFile(at, text),
+      newPalette: async text => {
+        const at = await this.#ask({ label: this.#text.newName, value: this.#freeName(path.replace(/[^/]*$/, "") + "palette.gpl"), ok: "OK", check: n => this.#checkPath(/\.gpl$/i.test(n) ? n : n + ".gpl", []) });
+        if (at === null) return null;
+        const name = /\.gpl$/i.test(at) ? at : at + ".gpl";
+        this.setFile(name, text);
+        return name;
+      },
+      path, isGerman, codePath: path.startsWith(this.#folder) ? path.slice(this.#folder.length) : path,
+      files: this.#filesForMaps(),
       pictures: () => this.#visible().filter(p => kindOf(p) === "image"),
       onChange: next => {
         if (this.#tools.get(path) !== entry) return;
         entry.content = next;
-        if (kind === "map") this.#editor.setText(path, next);
+        if (isText(path)) this.#editor.setText(path, next);
         else this.#assets[path] = next;
         this.#changed();
       },
@@ -513,21 +578,21 @@ export class JajaIde extends HTMLElement {
       this.#changed();
       this.showFile(to);
     } catch (e) {
-      console.warn("Jaja:", e);
+      console.warn("Codebude:", e);
       button.textContent = this.#text.noConversion;
     }
   }
 
   #freeName(path) {
     let free = path;
-    for (let i = 2; this.#exists(free); i++) free = path.replace(/(\.[^.]+)$/, `${isJava(path) ? "" : "-"}${i}$1`);
+    for (let i = 2; this.#exists(free); i++) free = path.replace(/(\.[^.]+)$/, `${isJava(path) ? "" : /\.py$/.test(path) ? "_" : "-"}${i}$1`);
     return free;
   }
 
   /** A program has written or deleted a file. */
   #written(path) {
     const own = this.#folder + path in this.files ? this.#folder + path : path;
-    if (own in this.files && !isJava(own) && !this.#locked.has(own) && this.#data.has(path)) this.#editor.setText(own, toText(this.#data.get(path)));
+    if (own in this.files && !this.#type.isSource(own) && !this.#locked.has(own) && this.#data.has(path)) this.#editor.setText(own, toText(this.#data.get(path)));
     this.#saveSoon();
     clearTimeout(this.#treeTimer);
     this.#treeTimer = setTimeout(() => {
@@ -541,7 +606,7 @@ export class JajaIde extends HTMLElement {
 
   /** Files as a program names them: from the folder where it is started. */
   #pathsForPrograms() {
-    const own = this.#visible().filter(p => !isJava(p)).map(p => ({ path: p.startsWith(this.#folder) ? p.slice(this.#folder.length) : p, picture: () => this.#url(p) }));
+    const own = this.#visible().filter(p => !this.#type.isSource(p)).map(p => ({ path: p.startsWith(this.#folder) ? p.slice(this.#folder.length) : p, picture: () => this.#url(p) }));
     const seen = new Set(own.map(f => f.path));
     return [...own, ...(this.#jaja?.resourcesFor(this.#sources()) ?? []).filter(r => !seen.has(r.path) && /\.(png|jpe?g|wav|mp3|ogg|ttf)$/i.test(r.path)).map(r => ({ path: r.path, detail: r.library }))];
   }
@@ -554,7 +619,7 @@ export class JajaIde extends HTMLElement {
     this.#saveSoon();
     if (this.#isPage) this.#sides();
     this.#showDesigner();
-    this.dispatchEvent(new CustomEvent("jaja-change", { bubbles: true, composed: true }));
+    this.dispatchEvent(new CustomEvent("codebude-change", { bubbles: true, composed: true }));
   }
 
   // ---- keeping changes
@@ -585,7 +650,7 @@ export class JajaIde extends HTMLElement {
     clearTimeout(this.#saving);
     this.#saving = 0;
     if (!due || !this.#editor || this.#waiting || this.#current === null) return;
-    const store = this.storage, warn = e => console.warn("Jaja: the changes could not be saved", e);
+    const store = this.storage, warn = e => console.warn("Codebude: the changes could not be saved", e);
     let done = null;
     try { done = Promise.resolve(store?.save(this.changes)).catch(warn); } catch (e) { warn(e); }
     this.#buttons();
@@ -601,17 +666,20 @@ export class JajaIde extends HTMLElement {
 
   /** Shows errors while the program is being written. Starting it afterwards needs no more compiling. */
   async #check() {
-    if (!this.#jaja || !this.#seen || this.#session || this.#busy || this.#current === null) return;
+    if (!this.#jaja || !this.#seen || this.#session && !this.#type.isShown || this.#busy || this.#current === null) return;
     const files = this.#sources();
     let program;
     try { program = await this.#jaja.compile(files); } catch { return; } // starting the program will tell
     const isSame = () => JSON.stringify(this.#sources()) === JSON.stringify(files);
-    if (isSame()) await this.#showErrors(program, isSame);
+    if (!isSame()) return;
+    await this.#showErrors(program, isSame);
+    if (this.#type.isLive && this.#session && isSame()) this.#refresh(program);
   }
 
   /** The compiler's messages in plain words. */
-  #explained = new WeakMap();
+  #tables = null; #explained = new WeakMap();
   async #explain(program) {
+    if (!this.#isJava) return program.messages;
     if (!program.messages.some(m => m.error)) return program.messages;
     if (!this.#explained.has(program)) {
       const list = Promise.all([import("./explain.js"), program.messages.some(m => /symbol: +method/.test(m.text) || m.code === "compiler.err.method.does.not.override.superclass") ? this.#reference() : [], this.#jaja?.classes ?? []])
@@ -619,7 +687,7 @@ export class JajaIde extends HTMLElement {
       this.#explained.set(program, list);
     }
     try { return await this.#explained.get(program); } catch (e) {
-      console.warn("Jaja: no explanations", e);
+      console.warn("Codebude: no explanations", e);
       this.#explained.delete(program);
       return program.messages;
     }
@@ -631,6 +699,7 @@ export class JajaIde extends HTMLElement {
     if (!isMine()) return;
     this.#outdated = !program.classes;
     if (program.classes) this.#classes = program.classes.filter(c => !this.#hidden.has(c.file));
+    this.#tables = program.diagram ?? null;
     if (this.#view === "classes") {
       const first = this.#$("diagram").hidden;
       this.#showDiagram();
@@ -672,6 +741,75 @@ export class JajaIde extends HTMLElement {
     return box;
   }
 
+  /** Shows a page, tables or a document until it is stopped. */
+  async #open(program, mine) {
+    const T = this.#text, current = this.#current;
+    const type = this.#type, session = this.#jaja.open({
+      frame: CodebudeIde.webFrame,
+      onScreen: (element, size) => mine() && this.#showScreen(element, size),
+      onPage: page => { if (mine()) this.#$("frames").textContent = page; },
+      onProblem: line => mine() && this.#printLine(line),
+      onClear: () => {
+        if (!mine()) return;
+        if (this.#liveConsole) return this.#liveConsole.clear();
+        this.#$("console").replaceChildren();
+        this.#printed = 0;
+      },
+      onKey: key => mine() && this.#pageKey(key),
+      onPlace: (file, line) => mine() && this.showFile(file, line, 1),
+      onFull: () => mine() && this.#stageFull(),
+      onEnd: state => mine() && this.#ended(state),
+    });
+    this.#screen = session;
+    if (type.asks) {
+      const canType = this.getAttribute("layout") !== "player";
+      this.#liveConsole = new LiveConsole({
+        T, root: this.#root, language: type.asks, schema: () => this.#jaja?.schema ?? {}, place: (file, line) => this.#place(file, line), explain: text => this.#jaja?.explain(text), onRun: () => this.run(),
+        open: id => session.open(id), names: path => session.names(path), evaluate: canType ? text => session.evaluate(text) : null,
+      });
+      this.#$("console").append(this.#liveConsole.element);
+    }
+    const files = await this.#contents();
+    if (!mine()) return session.dispose();
+    this.#session = session;
+    this.#status(T.running);
+    session.show(files, this.#jaja.mainOf?.(program.files, current) ?? (type.isStart(current) ? current : program.mains[0]));
+    this.dispatchEvent(new CustomEvent("codebude-run", { bubbles: true, composed: true }));
+  }
+  /** All files of the project with their contents: Map of path to text or bytes. */
+  async #contents() {
+    const all = new Map(Object.entries(this.files));
+    for (const [path, from] of Object.entries(this.#assets)) if (!all.has(path)) all.set(path, from instanceof Uint8Array ? from : await this.#bytes(path).catch(() => null) ?? new Uint8Array(0));
+    return all;
+  }
+  async #refresh(program) {
+    // half a line of JavaScript is no new page yet
+    if (this.#type === types.web && program.messages.some(m => /\.m?js$/i.test(m.file))) return;
+    const session = this.#session, files = await this.#contents();
+    if (session === this.#session && session?.state === "running") session.refresh(files);
+  }
+  #liveConsole = null;
+  #printLine(printed) {
+    if (this.#liveConsole) return this.#liveConsole.add(printed);
+    const { kind, text: plain, file, line } = printed;
+    let text = plain;
+    const isError = kind === "err", box = this.#$("console");
+    if (file && isError) {
+      const at = this.#place(file, line), asked = box.querySelector(".asked");
+      asked ? asked.before(at) : box.append(at);
+      text = " " + text;
+    }
+    this.#print((kind === "result" ? "< " : "") + text + "\n", isError ? "err" : kind === "out" ? "out" : "note");
+    const words = isError && file && this.#jaja?.explain(text);
+    if (words) this.#print(words + "\n", "note");
+  }
+  /** Keys that belong to the IDE, pressed in the page. */
+  #pageKey(key) {
+    if (key === "F5") this.run();
+    else if (key === "Enter") this.#stageFull();
+    else if (key === "Escape" && this.dataset.fullStage !== undefined) this.#stageFull(false);
+  }
+
   /** Compiles the program and starts it. */
   run() { return this.#start(false); }
   /** Compiles the program and runs its JUnit tests. */
@@ -680,6 +818,7 @@ export class JajaIde extends HTMLElement {
   async #start(tests) {
     if (!this.#jaja || this.#busy || this.#current === null) return;
     this.#clear();
+    this.#$("poster").hidden = true;
     const turn = this.#turn, T = this.#text, all = this.#sources(tests), current = this.#current;
     let files = all;
     this.#busy = true;
@@ -714,7 +853,7 @@ export class JajaIde extends HTMLElement {
       }
       let report = null;
       if (tests) {
-        const suites = findTests(all);
+        const suites = this.#findTests(all);
         report = this.#report = new Report(this.#$("report"), suites.flatMap(s => s.tests.map(test => ({ suite: s.name, test, name: s.names[test] ?? test }))), T);
         this.#$("report").hidden = false;
         for (const s of suites) if (unfit.has(s.file)) for (const test of s.tests) report.result(s.name, test, "error", `${T.testsDoNotFit}\n${unfit.get(s.file)}`);
@@ -727,33 +866,41 @@ export class JajaIde extends HTMLElement {
         if (!tests) this.#print(T.noMain + "\n", "err");
         return;
       }
+      if (this.#type.isShown) return void await this.#open(program, mine);
       this.#status(T.loadingFiles);
-      const texts = Object.entries(this.files).filter(([path]) => !isJava(path));
+      const texts = Object.entries(this.files).filter(([path]) => !this.#type.isSource(path));
       // the user's version of a text file comes before what an earlier run wrote
       for (const [path] of texts) for (const p of [path, path.startsWith(this.#folder) ? path.slice(this.#folder.length) : path]) if (this.#data.has(p)) this.#data.delete(p);
       const session = await this.#jaja.run(program, {
         tests, folder: this.#folder, assets: { ...this.#assets, ...Object.fromEntries(texts.map(([path, text]) => [path, new TextEncoder().encode(text)])) }, files: this.#data,
         // with several main methods, the one on the screen
-        main: findMains(current in files ? { [current]: files[current] } : {})[0] ?? program.mains[0],
+        main: this.#jaja.mainOf?.(files, current) ?? findMains(current in files ? { [current]: files[current] } : {})[0] ?? program.mains[0],
         breakpoints: this.#editor.breakpoints,
         onOutput: (text, kind) => {
           if (!mine()) return;
           if (kind === "err") this.#stageFull(false); // or nobody would see it
           report?.print(text, kind) || this.#print(text, kind);
         },
+        askLine: answer => mine() && this.#askLine(answer),
         onMissing: names => mine() && this.#print(`${T.missingParts}\n${names.map(n => `  ${n}\n`).join("")}\n`, "err"),
         onScreen: (canvas, size) => mine() && this.#showScreen(canvas, size),
         onFullScreen: on => mine() && this.#stageFull(on),
         onFrames: n => { if (mine() && !this.#session?.paused) this.#$("frames").textContent = T.frames(Math.round(n)); },
         onPause: () => mine() && this.#showPaused(0),
         onResume: step => mine() && this.#resumed(step),
+        onLook: () => mine() && this.#session?.paused && this.#showPaused(this.#call),
+        onObjects: objects => {
+          if (!mine()) return;
+          this.#objects = objects;
+          if (this.#view === "objects") this.#showDiagram();
+        },
         onTest: ({ suite, test, ok, error }) => {
           if (!mine()) return;
           if (test === null) {
             this.#print(`${suite}, ${T.outsideTests}\n`, "err");
             return this.#printError(error, "  ");
           }
-          const assertion = /^org\.opentest4j\.\w+(?::\s*|$)/.exec(error?.message ?? "");
+          const assertion = error?.isAssertion ? [""] : /^org\.opentest4j\.\w+(?::\s*|$)/.exec(error?.message ?? "");
           report.result(suite, test, ok ? "passed" : assertion ? "failed" : "error", ok ? null : assertion ? error.message.slice(assertion[0].length) : error.missing ? T.missingPart(error.missing) : error.message,
             ok ? [] : error.stack.filter(s => s.file in this.files && !this.#hidden.has(s.file)).slice(0, 5).map(s => this.#place(s.file, s.line)));
         },
@@ -766,7 +913,7 @@ export class JajaIde extends HTMLElement {
       this.#editorMarks(session.setBreakpoints(this.#editor.breakpoints));
       this.#status(T.running);
       this.#readSoon(150);
-      this.dispatchEvent(new CustomEvent("jaja-run", { bubbles: true, composed: true }));
+      this.dispatchEvent(new CustomEvent("codebude-run", { bubbles: true, composed: true }));
     } catch (e) {
       if (!mine()) return;
       console.error(e);
@@ -785,7 +932,7 @@ export class JajaIde extends HTMLElement {
     this.#report.end();
     const tests = this.#report.results, passed = tests.filter(t => t.state === "passed").length;
     this.#status(this.#text.finished);
-    this.dispatchEvent(new CustomEvent("jaja-tests", { bubbles: true, composed: true, detail: { passed, failed: tests.length - passed, tests } }));
+    this.dispatchEvent(new CustomEvent("codebude-tests", { bubbles: true, composed: true, detail: { passed, failed: tests.length - passed, tests } }));
   }
 
   /** Breakpoints on lines without a statement move to the next one. */
@@ -805,9 +952,12 @@ export class JajaIde extends HTMLElement {
   #ended(state, error) {
     const T = this.#text;
     this.#session = null;
+    this.#isLive = false;
     this.#$("stage-full").hidden = true;
     this.#stageFull(false);
     clearTimeout(this.#reading);
+    this.#$("console").querySelector(".asked")?.remove();
+    this.#liveConsole?.end();
     this.#report?.end();
     if (this.#panel === "debugger") this.panel = "console";
     if (this.#view === "objects") this.#showDiagram();
@@ -815,7 +965,27 @@ export class JajaIde extends HTMLElement {
     this.#status({ finished: T.finished, stopped: T.stopped, error: T.failed }[state]);
     this.#editor.showPaused(null);
     this.#buttons();
-    this.dispatchEvent(new CustomEvent("jaja-end", { bubbles: true, composed: true, detail: { state } }));
+    this.#showDesigner();
+    this.dispatchEvent(new CustomEvent("codebude-end", { bubbles: true, composed: true, detail: { state } }));
+  }
+
+  /** What the stage shows, or what the program has printed, as the address of a small picture (data:); null if there is nothing. */
+  async picture(width = 400) {
+    if (this.#type.isShown) return await this.#session?.picture(width) ?? null;
+    const stage = this.#$("stage").querySelector("canvas"), lines = (this.#$("console").textContent ?? "").split("\n").slice(0, 11);
+    if (!stage?.width && !lines.some(l => l.trim())) return null;
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = width;
+    c.height = stage?.width ? Math.round(width * stage.height / stage.width) : width * 3 / 4;
+    if (stage?.width) g.drawImage(stage, 0, 0, c.width, c.height);
+    else {
+      g.fillStyle = "#1e1e1e";
+      g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = "#f5f5f5";
+      g.font = `${width / 25}px ui-monospace, Consolas, monospace`;
+      lines.forEach((l, i) => g.fillText(l.slice(0, 60), width / 25, width / 25 * (2 + i * 1.5)));
+    }
+    return c.toDataURL("image/jpeg", 0.8);
   }
 
   /** Stops the program, or a start that is still compiling. */
@@ -837,11 +1007,14 @@ export class JajaIde extends HTMLElement {
   #clear() {
     this.#session?.stop();
     this.#session = null;
+    this.#isLive = false;
     this.#turn++;
     this.#busy = false;
     this.#screen?.dispose();
     this.#screen = null;
     this.#emptyStage();
+    this.#liveConsole?.end();
+    this.#liveConsole = null;
     this.#$("console").replaceChildren();
     this.#report = null;
     this.#$("report").hidden = true;
@@ -863,12 +1036,13 @@ export class JajaIde extends HTMLElement {
   }
 
   #showScreen(canvas, { width, height }) {
+    this.#isLive = true;
     if (this.#isPage) this.view = "stage";
-    canvas.setAttribute("aria-label", this.#text.stage);
+    if (!this.#type.isShown) canvas.setAttribute("aria-label", this.#text.stage);
     const hint = document.createElement("p");
     hint.className = "soft";
     hint.textContent = this.#text.stageHint;
-    const keys = isTouch() ? keysOf(this.#sources()) : [];
+    const keys = isTouch() && !this.#type.isShown ? keysOf(this.#sources()) : [];
     const leave = document.createElement("button");
     leave.className = "leave";
     leave.innerHTML = icon("leave-full");
@@ -876,7 +1050,7 @@ export class JajaIde extends HTMLElement {
     leave.onclick = () => this.#stageFull(false);
     canvas.style.setProperty("--ratio", width / height);
     this.#$("stage-full").hidden = this.#$("stage-full").disabled = false;
-    this.#$("stage").replaceChildren(leave, canvas, ...keys.length ? [keyPad(keys, canvas)] : [], hint);
+    this.#$("stage").replaceChildren(leave, canvas, ...keys.length ? [keyPad(keys, canvas)] : [], this.#type.isShown ? "" : hint);
     if (isTouch()) hint.textContent = "";
     // the game gets the keyboard, unless the user is somewhere else on the page
     if (document.activeElement === this || document.activeElement === document.body) canvas.focus();
@@ -886,7 +1060,7 @@ export class JajaIde extends HTMLElement {
 
   /** The stage alone fills the screen, or the window where the browser does not allow more (iPhone, frames). */
   async #stageFull(on = !this.#isStageFull()) {
-    const stage = this.#$("stage"), canvas = stage.querySelector("canvas");
+    const stage = this.#$("stage"), canvas = stage.querySelector("canvas, .web, .sql, .typst");
     if (on === this.#isStageFull() || on && (!canvas || !this.#session || this.#session.paused)) return;
     if (!on) {
       delete this.dataset.fullStage;
@@ -904,10 +1078,16 @@ export class JajaIde extends HTMLElement {
     if (!this.#session || this.#session.paused) this.#stageFull(false);
   }
 
+  /** Hitboxes, positions and more on the stage, as with F12. */
+  #toggleDebug() {
+    this.#session?.toggleDebug();
+    if (!this.#session?.paused) this.#$("stage").querySelector("canvas")?.focus();
+  }
+
   #stageChanged() {
     const full = this.#isStageFull();
     if (this.#session) this.#session.fullScreen = full;
-    if (this.#session && !this.#session.paused) this.#$("stage").querySelector("canvas")?.focus();
+    if (this.#session && !this.#session.paused) this.#$("stage").querySelector("canvas, .web, .sql, .typst")?.focus();
   }
 
   // ---- debugger
@@ -970,10 +1150,10 @@ export class JajaIde extends HTMLElement {
 
   // ---- diagrams
 
-  /** On a full page, what is shown beside the code: "stage", "designer" (places figures on the stage), "classes" (class diagram), "objects" (the running program's objects) or "reference". */
+  /** On a full page, what is shown beside the code: "stage" (the running program; before that, a surface for placing figures), "classes" (class diagram), "objects" (the running program's objects) or "reference". */
   get view() { return this.#view; }
   set view(view) {
-    if (!["stage", "designer", "classes", "objects", "reference"].includes(view) || !(this.#editor ? this.#isPage : this.getAttribute("layout") === "page")) return;
+    if (!["stage", "classes", "objects", "reference"].includes(view) || !(this.#editor ? this.#isPage : this.getAttribute("layout") === "page")) return;
     if (this.#editor && !this.views.includes(view)) return;
     this.#wanted = this.#view = view;
     if (!this.#editor) return;
@@ -981,10 +1161,14 @@ export class JajaIde extends HTMLElement {
     this.#showView();
   }
 
-  /** What `view` can be for this program: stage and reference are for Scratch, the designer needs a class for a stage. */
+  /** What `view` can be for this program: stage and reference are for Scratch. */
   get views() {
     if (!this.#isPage) return [];
-    const uses = this.#usesStage(), has = { stage: uses || !!this.#$("stage").querySelector("canvas"), designer: this.#hasStage(), classes: true, objects: true, reference: uses };
+    if (this.#type === types.sql) return ["stage", "classes"];
+    if (this.#type.isShown) return ["stage"];
+    // Python can do without classes
+    const uses = this.#usesStage(), hasClasses = this.#isJava || !!this.#classes?.length || Object.values(this.#sources()).some(text => /^class\s/m.test(text));
+    const has = { stage: uses || !!this.#$("stage").querySelector("canvas"), classes: hasClasses, objects: hasClasses, reference: uses && this.#isJava };
     return Object.keys(has).filter(v => has[v]);
   }
 
@@ -1010,7 +1194,7 @@ export class JajaIde extends HTMLElement {
 
   /** Which parts are visible. */
   #sides() {
-    const isPreview = this.#current !== null && this.#isPreviewed(this.#current), beside = this.#arrangement !== "code";
+    const isPreview = this.#current !== null && this.#isPreviewed(this.#current), isAlone = this.#isPage && !this.views.length, arrangement = isAlone ? "code" : this.#arrangement, beside = arrangement !== "code";
     this.#$("editor").hidden = isPreview;
     this.#$("preview").hidden = !isPreview;
     if (!this.#isPage) {
@@ -1020,19 +1204,24 @@ export class JajaIde extends HTMLElement {
     }
     const views = this.views, view = views.includes(this.#wanted) ? this.#wanted : views[0];
     for (const b of this.#root.querySelectorAll("[data-view]")) b.hidden = !views.includes(b.dataset.view);
-    if (view !== this.#view) {
+    // a website is only its page: the little browser around it has what the bar would have
+    if (this.#isPage) this.#$("visual").firstElementChild.hidden = this.#type === types.web;
+    this.#$("arrangement").hidden = isAlone;
+    if (view && view !== this.#view) {
       // the program uses Scratch now, or no longer; what the user had chosen comes back with it
       this.#view = view;
       return this.#showView();
     }
-    this.#$("project").hidden = this.#arrangement === "visual";
+    this.#$("project").hidden = arrangement === "visual";
     this.#$("visual").hidden = !beside;
-    this.#$("splitter").hidden = this.#arrangement !== "both";
-    this.#$("panes").dataset.show = this.#arrangement;
-    this.#$("stage").hidden = this.#view !== "stage";
+    this.#$("splitter").hidden = arrangement !== "both";
+    this.#$("panes").dataset.show = arrangement;
+    const isDesigned = this.#isDesigned;
+    this.#$("stage").hidden = this.#view !== "stage" || isDesigned;
+    this.#$("frames").hidden = isDesigned;
     this.#$("diagrams").hidden = !this.#isDiagram;
     this.#$("reference").hidden = this.#view !== "reference";
-    this.#$("designer").hidden = this.#view !== "designer";
+    this.#$("designer").hidden = !isDesigned;
     const code = this.#current !== null && isJava(this.#current) ? this.files[this.#current] ?? "" : "", hasBlocks = this.#blocks.length > 0 && !!code && this.#arrangement !== "visual" && this.#usesStage() && !this.#locked.has(this.#current) && !this.hasAttribute("readonly");
     this.#$("palette").hidden = !hasBlocks;
     if (hasBlocks) this.#palette.show(this.#blocks, this.#text, /\bextends\s+\w*Stage\b/.test(code) ? "Stage" : /\bextends\s+\w*Sprite\b/.test(code) ? "Sprite" : null);
@@ -1046,7 +1235,7 @@ export class JajaIde extends HTMLElement {
     if (!this.#isPage) return;
     for (const b of this.#root.querySelectorAll("[data-view]")) b.ariaPressed = String(b.dataset.view === this.#view);
     for (const b of this.#root.querySelectorAll("button[data-show]")) b.ariaPressed = String(b.dataset.show === this.#arrangement);
-    for (const kind of ["classes", "objects"]) for (const e of this.#root.querySelectorAll("#options ." + kind)) e.hidden = this.#view !== kind;
+    for (const kind of ["classes", "objects"]) for (const e of this.#root.querySelectorAll("#options ." + kind)) e.hidden = this.#view !== kind || this.#type === types.sql;
     this.#showDiagram();
     if (this.#isDiagram) this.#diagram.fit();
     this.#showReference();
@@ -1057,6 +1246,10 @@ export class JajaIde extends HTMLElement {
   // ---- the stage designer
 
   #designer = null; #pictures = null;
+  /** The program shows its window: from its start until it ends. */
+  #isLive = false;
+  /** Whether the stage is there for placing figures. */
+  get #isDesigned() { return this.#isPage && this.#view === "stage" && !this.#isLive && this.#hasStage(); }
   #hasStage() { return this.#libraries.includes("scratch") && Object.values(this.#sources()).some(text => /\bextends\s+Stage\b/.test(text)); }
   async #designerParts() {
     const parts = await import("./designer.js");
@@ -1084,7 +1277,7 @@ export class JajaIde extends HTMLElement {
 
   #drawing = false; #again = false;
   async #showDesigner() {
-    if (!this.#isPage || this.#view !== "designer" || !this.#jaja || !this.#hasStage()) return;
+    if (!this.#jaja || !this.#isDesigned) return;
     // once it is there, it follows the code without a pause
     if (this.#designer?.jaja === this.#jaja && this.#designer.isGerman === this.#text.isGerman) return this.#readDesign();
     if (this.#drawing) {
@@ -1097,7 +1290,17 @@ export class JajaIde extends HTMLElement {
       if (this.#designer?.isGerman !== isGerman || this.#designer.pictures !== pictures) {
         this.#designer?.tool.destroy();
         this.#designer = { isGerman, pictures, jaja: this.#pictures.jaja, tool: new Designer({
-          isGerman, pictures, files: () => this.#sources(), ownPictures: () => this.#ownFiles("image"),
+          isGerman, pictures, files: () => this.#sources(), ownPictures: () => this.#ownFiles("image"), ownSounds: () => this.#ownFiles("sound"), urlOf: at => this.#url(this.#folder + at),
+          openFile: at => this.showFile(this.#folder + at), renameAt: (path, at) => this.#renameSymbol(at, path),
+          removeFile: path => {
+            this.#editor.remove(path);
+            if (path === this.#current) this.showFile(this.#visible().find(isJava));
+            this.#changed();
+          },
+          mapPicture: async (at, layers) => {
+            const path = this.#folder + at, text = await this.#read(path);
+            return text ? (await loadTools()).drawMap(path, text, this.#filesForMaps(), layers) : null;
+          },
           edit: (path, changes) => {
             this.#editor.edit(path, changes);
             if (path !== this.#current) this.#changed();
@@ -1159,6 +1362,7 @@ export class JajaIde extends HTMLElement {
 
   async #hover(position) {
     const found = await this.#jaja?.describe(this.#sources(), this.#current, position).catch(() => null);
+    if (found && !this.#isJava) return found.text || found.description ? { from: found.from, to: found.from + found.name.length, dom: plainCard(found.description || found.name, found.text) } : null;
     return found && { from: found.from, to: found.from + found.name.length, dom: card(found, describe(found, await this.#reference(), this.#text.isGerman)) };
   }
 
@@ -1167,6 +1371,7 @@ export class JajaIde extends HTMLElement {
     const found = await this.#jaja?.describe(this.#sources(), this.#current, position).catch(() => null);
     if (!found) return;
     if (found.file in this.files && !this.#hidden.has(found.file)) return this.showFile(found.file, found.line, found.column);
+    if (!this.#isJava) return;
     const help = describe(found, await this.#reference(), this.#text.isGerman);
     if (help && this.#isPage && help.url) this.showReference(`${found.owner.split(".").at(-1)} ${found.name}`);
   }
@@ -1174,12 +1379,12 @@ export class JajaIde extends HTMLElement {
   /** Gives the class, method or variable at this position another name, wherever it is used. */
   async #renameSymbol(position = this.#editor.position, file = this.#current) {
     const T = this.#text, jaja = this.#jaja, files = this.#sources(true), no = question => this.#ask({ question, ok: "OK", only: true });
-    if (!jaja || !isJava(file ?? "") || this.hasAttribute("readonly")) return;
+    if (!jaja || !this.#type.names || !this.#type.isSource(file ?? "") || this.hasAttribute("readonly")) return;
     const found = await jaja.usages(files, file, position).catch(() => null);
     if (!found || found.problem) return no(found?.problem === "library" ? T.renameLibrary : found ? T.renameErrors : T.renameNothing);
     const places = Object.entries(found.places);
     if (places.some(([p]) => this.#locked.has(p) || this.#hidden.has(p))) return no(T.renameLocked);
-    const name = await this.#ask({ question: T.renameWhere[found.kind](found.name, places.reduce((n, [, at]) => n + at.length, 0)), label: T.newName, value: found.name, ok: T.rename, check: n => /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(n) && !KEYWORDS.has(n) ? null : T.noJavaName });
+    const name = await this.#ask({ question: T.renameWhere[found.kind](found.name, places.reduce((n, [, at]) => n + at.length, 0)), label: T.newName, value: found.name, ok: T.rename, check: n => this.#type.isName(n) ? null : T.noJavaName });
     if (name === null || name === found.name) return;
     const now = this.#sources(true);
     if (places.some(([p]) => now[p] !== files[p])) return;
@@ -1209,7 +1414,7 @@ export class JajaIde extends HTMLElement {
     const T = this.#text, isReadonly = this.hasAttribute("readonly"), isFolder = path.endsWith("/") || !path, folder = isFolder ? path : folderOf(path), inside = isFolder ? this.#visible().filter(p => p.startsWith(path)) : [path];
     const isFixed = isReadonly || inside.some(p => this.#locked.has(p)), isWritten = inside.some(p => this.#data.has(p)), at = this.#ownClass(path);
     const add = [{ text: T.menu.newFile, action: () => this.#newFile("", folder), disabled: isReadonly }, { text: T.menu.upload, action: () => this.#upload(folder), disabled: isReadonly }];
-    const lastJava = !isFolder && isJava(path) && this.#visible().filter(isJava).length < 2;
+    const lastJava = !isFolder && this.#type.isStart(path) && this.#visible().filter(p => this.#type.isStart(p)).length < 2;
     openMenu(this.#root, x, y, !path ? add : [
       ...isFolder ? [] : [{ text: T.menu.open, action: () => this.showFile(path) }, null],
       ...at >= 0 ? [{ text: T.menu.renameClass, action: () => this.#renameSymbol(at, path), disabled: isFixed }] : [],
@@ -1237,7 +1442,7 @@ export class JajaIde extends HTMLElement {
     const T = this.#text, { ctrl } = this.#hints(), file = this.#current, position = this.#editor.at(x, y);
     if (file === null || position === null) return false;
     const { name, from, selected, line } = this.#editor.choose(position), isFixed = this.hasAttribute("readonly") || this.#locked.has(file), copy = () => this.#copy(selected);
-    const isName = isJava(file) && /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(name) && !KEYWORDS.has(name);
+    const isName = !!this.#type.names && this.#type.isSource(file) && this.#type.isName(name);
     openMenu(this.#root, x, y, [
       ...isName ? [
         { text: T.menu.definition(name), hint: `${ctrl}+${T.menu.click}`, action: () => this.#follow(from) },
@@ -1248,7 +1453,7 @@ export class JajaIde extends HTMLElement {
       { text: T.menu.copy, hint: ctrl + "+C", disabled: !selected, action: copy },
       { text: T.menu.paste, hint: ctrl + "+V", disabled: isFixed, action: () => this.#paste() },
       { text: T.menu.selectAll, hint: ctrl + "+A", action: () => this.#editor.selectAll() },
-      ...isJava(file) ? [null, { text: T.menu.breakpoint, hint: "F9", action: () => this.#editor.toggleBreakpoint(line) }] : [],
+      ...this.#type.hasPause && this.#type.isSource(file) ? [null, { text: T.menu.breakpoint, hint: "F9", action: () => this.#editor.toggleBreakpoint(line) }] : [],
     ]);
     return true;
   }
@@ -1323,7 +1528,7 @@ export class JajaIde extends HTMLElement {
     if (!this.#isPage || !this.#isDiagram || !this.#diagram) return;
     const T = this.#text, isObjects = this.#view === "objects", on = id => this.#$(id).checked;
     const { boxes, links } = isObjects ? objectDiagram(this.#objects ?? { objects: [] })
-      : classDiagram(this.#classes ?? [], { attributes: on("attributes"), methods: on("methods"), library: on("library") });
+      : this.#type === types.sql ? this.#tables ?? { boxes: [], links: [] } : classDiagram(this.#classes ?? [], { attributes: on("attributes"), methods: on("methods"), library: on("library") });
     if (isObjects && this.#session) {
       const alive = new Set(boxes.map(b => b.id));
       for (const id of this.#pinned.objects.keys()) if (!alive.has(id)) this.#pinned.objects.delete(id);
@@ -1360,14 +1565,24 @@ export class JajaIde extends HTMLElement {
       this.#diagram.reveal(name);
       return;
     }
-    const c = this.#classes?.find(c => c.name === id);
+    const c = this.#type === types.sql ? this.#tables?.places[id] : this.#classes?.find(c => c.name === id);
     if (c) this.showFile(c.file, c.line);
   }
 
   // ---- console
 
+  /** A line of the console to type in. */
+  #askLine(answer) {
+    this.#stageFull(false);
+    if (this.#isPage) this.panel = "console";
+    const input = askLine(this.#$("console"), this.#text.inputHere, answer);
+    // not away from another place of the page
+    if (document.activeElement === this || document.activeElement === document.body) input.focus();
+  }
+
   #print(text, kind = "out") {
-    const box = this.#$("console"), last = box.lastChild;
+    const box = this.#$("console"), asked = box.querySelector(".asked"), last = asked ? asked.previousSibling : box.lastChild;
+    text = text.slice(-MAX_OUTPUT / 2);
     this.#printed += text.length;
     if (this.#printed > MAX_OUTPUT) {
       box.replaceChildren();
@@ -1380,7 +1595,7 @@ export class JajaIde extends HTMLElement {
       const span = document.createElement("span");
       span.className = kind;
       span.append(text);
-      box.append(span);
+      asked ? asked.before(span) : box.append(span);
     }
     box.scrollTop = box.scrollHeight;
   }
@@ -1407,6 +1622,10 @@ export class JajaIde extends HTMLElement {
     }
     if (own.length > 15) this.#print(`${indent}  …\n`, "err");
     if (indent) return;
+    if (!this.#isJava) {
+      const words = this.#jaja?.explain(error);
+      return words ? this.#print(words + "\n", "note") : undefined;
+    }
     const here = this.#turn;
     import("./explain.js").then(({ explainCrash }) => {
       const words = here === this.#turn && explainCrash(error, files, { german: T.isGerman });
@@ -1425,7 +1644,7 @@ export class JajaIde extends HTMLElement {
   get state() {
     return {
       ready: !!this.#jaja, busy: this.#busy, running: !!this.#session, paused: !!this.#session?.paused, errors: this.#errors.length,
-      status: this.#$("status")?.textContent ?? "", frames: this.#$("frames")?.textContent ?? "", console: this.#$("console")?.textContent ?? "", tests: this.#report?.results ?? null,
+      status: this.#$("status")?.textContent ?? "", frames: this.#$("frames")?.textContent ?? "", console: this.#liveConsole?.text ?? this.#$("console")?.textContent ?? "", tests: this.#report?.results ?? null,
     };
   }
   /** Where the text cursor is: { file, line, text of the line }, or null. */
@@ -1445,10 +1664,10 @@ export class JajaIde extends HTMLElement {
     on("test", start);
     on("stop", running || this.#busy);
     on("pause", running && !paused);
-    this.#$("test").hidden = findTests(files).length === 0;
+    this.#$("test").hidden = this.#findTests(files).length === 0;
     if (!this.#isPage) this.#$("debugger").hidden = !paused;
     for (const b of this.#root.querySelectorAll('[data-panel="debugger"]')) b.hidden = !paused;
-    this.#$("pause").hidden = this.#isPage && !running;
+    this.#$("pause").hidden = !this.#type.hasPause || this.#isPage && !running;
     this.#sides();
     const folder = this.#tree?.folder, chosen = folder ? this.#visible().filter(p => p.startsWith(folder)) : [this.#current];
     for (const id of ["new", "upload", "rename", "remove", "open"]) this.#$(id).hidden = locked;
@@ -1458,7 +1677,7 @@ export class JajaIde extends HTMLElement {
     // one Java file stays
     on("remove", free && Object.keys(files).some(p => !chosen.includes(p) && !this.#hidden.has(p)));
     this.#$("reset").hidden = locked || !this.changes;
-    const both = this.#current !== null && hasBoth(this.#current) && !this.#data.has(this.#current);
+    const both = this.#current !== null && hasBoth(this.#current) && !(kindOf(this.#current) === "shader" && this.#isEditable(this.#current)) && !this.#data.has(this.#current);
     this.#$("toggle").hidden = !both;
     if (both) this.#$("toggle").textContent = !this.#isPreviewed(this.#current) ? this.#isEditable(this.#current) && hasTool(this.#current) ? this.#text.showEditor : this.#text.showPreview : locked || this.#isEditable(this.#current) && hasTool(this.#current) || this.#locked.has(this.#current) ? this.#text.showSource : this.#text.edit;
   }
@@ -1514,7 +1733,7 @@ export class JajaIde extends HTMLElement {
       }
       if (!isPage && isCurrent && !locked && !this.#locked.has(path)) {
         if (!this.#data.has(path)) tab.append(small("✎", T.rename, () => this.#rename(path)));
-        if (!isJava(path) || paths.filter(isJava).length > 1) tab.append(small("×", T.remove, () => this.#remove(path)));
+        if (!this.#type.isStart(path) || paths.filter(p => this.#type.isStart(p)).length > 1) tab.append(small("×", T.remove, () => this.#remove(path)));
       }
       return tab;
     }));
@@ -1546,7 +1765,7 @@ export class JajaIde extends HTMLElement {
   }
 
   #label() {
-    const T = this.#text = texts(this.getAttribute("lang") ?? this.closest("[lang]")?.lang ?? navigator.language);
+    const T = this.#text = texts(this.getAttribute("lang") ?? this.closest("[lang]")?.lang ?? navigator.language, typeOf(this.#libraries));
     const write = (id, text) => { this.#$(id).textContent = text; };
     for (const id of ["run", "test", "pause", "stop"]) {
       this.#$(id).lastElementChild.textContent = T[id];
@@ -1559,7 +1778,7 @@ export class JajaIde extends HTMLElement {
     for (const b of this.#root.querySelectorAll("button[data-show]")) b.textContent = T.arrangements[b.dataset.show];
     for (const b of this.#root.querySelectorAll("[data-panel]")) b.lastElementChild.textContent = { problems: T.problems, console: T.console, debugger: T.debugger }[b.dataset.panel];
     if (!this.#screen) this.#emptyStage();
-    const views = { stage: T.stage, designer: T.viewDesigner, classes: T.viewClasses, objects: T.viewObjects, reference: T.reference };
+    const views = { stage: T.stage, classes: T.viewClasses, objects: T.viewObjects, reference: T.reference };
     for (const b of this.#root.querySelectorAll("[data-view]")) b.textContent = views[b.dataset.view];
     this.#$("views").ariaLabel = T.views;
     if (this.#isPage) for (const id of ["attributes", "methods", "library", "live"]) this.#$(id).nextElementSibling.textContent = T[id];
@@ -1572,7 +1791,7 @@ export class JajaIde extends HTMLElement {
     write("variables-title", T.variables);
     write("no-variables", T.noVariables);
     for (const b of this.#root.querySelectorAll("[data-step]")) b.textContent = T[b.dataset.step || "resume"];
-    for (const [id, text] of Object.entries({ new: T.newFile, upload: T.upload, rename: T.rename, remove: T.remove, reset: T.reset, download: T.download, open: T.open, full: T.fullScreen, "stage-full": T.stageFull, fold: T.fold, "show-tree": T.files, bigger: T.bigger, smaller: T.smaller, picture: T.picture })) this.#$(id).title = this.#$(id).ariaLabel = text;
+    for (const [id, text] of Object.entries({ new: T.newFile, upload: T.upload, rename: T.rename, remove: T.remove, whole: T.whole, reset: T.reset, download: T.download, open: T.open, full: T.fullScreen, "stage-full": T.stageFull, fold: T.fold, "show-tree": T.files, bigger: T.bigger, smaller: T.smaller, picture: T.picture })) this.#$(id).title = this.#$(id).ariaLabel = text;
     for (const [id, text] of Object.entries({ tree: T.files, console: T.console, debugger: T.debugger, splitter: T.splitter, lower: T.splitter, arrangement: T.view })) this.#$(id).ariaLabel = text;
   }
 
@@ -1587,7 +1806,7 @@ export class JajaIde extends HTMLElement {
     for (const b of this.#root.querySelectorAll("button[data-show]")) b.onclick = () => { this.arrangement = b.dataset.show; };
     for (const b of this.#root.querySelectorAll("[data-panel]")) b.onclick = () => { this.panel = b.dataset.panel; };
     click("fold", () => { this.panel = this.#panel === null ? "console" : null; });
-    const editor = this.#$("editor"), isBlock = e => e.dataTransfer?.types.includes("text/x-jaja-block");
+    const editor = this.#$("editor"), isBlock = e => e.dataTransfer?.types.includes("text/x-codebude-block");
     editor.addEventListener("dragover", e => {
       if (!isBlock(e)) return;
       e.preventDefault();
@@ -1598,12 +1817,13 @@ export class JajaIde extends HTMLElement {
       if (!isBlock(e)) return;
       e.preventDefault();
       e.stopPropagation();
-      this.#insertBlock(e.dataTransfer.getData("text/x-jaja-block"), this.#editor.at(e.clientX, e.clientY));
+      this.#insertBlock(e.dataTransfer.getData("text/x-codebude-block"), this.#editor.at(e.clientX, e.clientY));
     }, true);
     for (const id of ["attributes", "methods", "library"]) this.#$(id).onchange = () => this.#showDiagram();
     this.#$("live").onchange = () => this.#readObjects();
     click("read", () => this.#readObjects());
     click("bigger", () => this.#diagram.zoom(1.2));
+    click("whole", () => this.#diagram.fit(true));
     click("smaller", () => this.#diagram.zoom(1 / 1.2));
     click("arrange", () => {
       this.#diagram.reset();
@@ -1707,7 +1927,7 @@ export class JajaIde extends HTMLElement {
   #checkPath(path, own = []) {
     const T = this.#text, parts = path.split("/");
     if (parts.some(p => !p || p === "." || p === ".." || /[\\:*?"<>|\x00-\x1f]/.test(p))) return T.pathInvalid;
-    if (isJava(path) && !/^[\p{L}_][\p{L}\p{N}_]*\.java$/u.test(parts.at(-1))) return T.nameInvalid;
+    if (isJava(path) && !types.java.isFileName(path)) return T.nameInvalid;
     return !own.includes(path) && this.#exists(path) ? T.nameTaken : null;
   }
 
@@ -1724,11 +1944,11 @@ export class JajaIde extends HTMLElement {
 
   /** `suggested`: a name to begin with. */
   async #newFile(suggested = "", folder = this.#chosenFolder()) {
-    const T = this.#text, full = n => /\.\w+$/.test(shortName(n)) ? n : n + ".java";
+    const T = this.#text, full = n => /\.\w+$/.test(shortName(n)) ? n : n + this.#type.ending;
     const name = await this.#ask({ label: T.fileName, value: suggested ? this.#freeName(folder + suggested) : folder, ok: T.create, check: n => this.#checkPath(full(n)) });
     if (name === null) return;
     const path = full(name), from = isJava(path) ? this.#packageOf(folderOf(path)) : "";
-    if (isText(path)) this.#editor.add(path, isJava(path) ? `${from ? `package ${from};\n\n` : ""}public class ${shortName(path).slice(0, -5)} {\n  \n}\n` : "");
+    if (isText(path)) this.#editor.add(path, isJava(path) ? `${from ? `package ${from};\n\n` : ""}public class ${shortName(path).slice(0, -5)} {\n  \n}\n` : this.#type === types.web && isPage(path) ? this.#emptyPage(path) : "");
     else this.#assets[path] = new Uint8Array(0);
     const isDrawn = this.#isPage && hasTool(path);
     if (isDrawn) {
@@ -1739,6 +1959,12 @@ export class JajaIde extends HTMLElement {
     this.#changed();
     this.showFile(path);
     if (!isDrawn) this.#editor.focus();
+  }
+
+  /** A new page looks like the others: it has their style sheet. */
+  #emptyPage(path) {
+    const css = this.#visible().find(p => p.endsWith(".css")), title = shortName(path).replace(/\.\w+$/, ""), up = "../".repeat(path.split("/").length - 1);
+    return `<!doctype html>\n<html lang="${this.#text.isGerman ? "de" : "en"}">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>${title}</title>\n${css ? `  <link rel="stylesheet" href="${up}${css}">\n` : ""}</head>\n<body>\n  <h1>${title}</h1>\n\n</body>\n</html>\n`;
   }
 
   /** Adds files from the user's computer. */
@@ -1760,7 +1986,7 @@ export class JajaIde extends HTMLElement {
   /** `from`: a file, or a folder with "/" at the end. */
   async #rename(from) {
     const T = this.#text, folder = from.endsWith("/") ? from : null, chosen = folder ? this.#visible().filter(p => p.startsWith(folder)) : [from];
-    const to = (name, p) => folder ? name.replace(/\/*$/, "/") + p.slice(folder.length) : isJava(from) && !/\.java$/.test(name) ? name + ".java" : name;
+    const to = (name, p) => folder ? name.replace(/\/*$/, "/") + p.slice(folder.length) : isJava(from) && !/\.java$/.test(name) ? name + ".java" : this.#type.isStart(from) && !/\.\w+$/.test(name) ? name + this.#type.ending : name;
     const name = await this.#ask({
       label: T.newName, value: folder ? folder.slice(0, -1) : from, ok: T.rename,
       check: n => chosen.map(p => this.#checkPath(to(n, p), chosen)).find(Boolean) ?? null,
@@ -1791,7 +2017,7 @@ export class JajaIde extends HTMLElement {
     }
     const left = this.#visible();
     if (!left.includes(this.#current)) this.#current = null;
-    const next = this.#current ?? left.find(p => isJava(p) && findMains({ [p]: this.files[p] }).length) ?? left.find(isJava) ?? left[0];
+    const next = this.#current ?? this.#first(left);
     this.#current = next;
     this.#changed();
     this.showFile(next);
@@ -1843,11 +2069,11 @@ export class JajaIde extends HTMLElement {
     } else movable(this.#$("splitter"), this.#$("columns"), this.#$("output"), "--split", false);
   }
 
-  /** For menus: "new", "new-picture", "new-sound", "new-map", "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "reset", "full", "undo", "redo", "find". */
+  /** For menus: "new", "new-picture", "new-sound", "new-map", "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "export-pdf" (Typst), "export-database" (SQL), "reset", "full", "undo", "redo", "find". */
   async command(name) {
     const run = {
       new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#upload(null), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
-      open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
+      "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), "export-pdf": () => this.#exportPdf(), "export-database": () => this.#exportDatabase(), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
       undo: () => (this.tool ?? { undo: () => this.#editor.command("undo") }).undo(), redo: () => (this.tool ?? { redo: () => this.#editor.command("redo") }).redo(), find: () => this.#editor.command("find"),
     }[name];
     if (!run) throw new Error(`There is no command "${name}"`);
@@ -1857,8 +2083,8 @@ export class JajaIde extends HTMLElement {
   /** Opens a project from a ZIP archive in place of this one. "Start over" brings back the page's. */
   async #openArchive(file) {
     const T = this.#text;
-    const found = await readProject(file);
-    if (!found) return void await this.#ask({ question: T.noArchive, ok: T.close, only: true });
+    const type = typeOf(this.#libraries), found = await readProject(file, type);
+    if (!found || typeOf(found.libraries) !== type) return void await this.#ask({ question: T.noArchive, ok: T.close, only: true });
     if (this.changes && await this.#ask({ question: T.openQuestion(file.name), ok: T.open }) === null) return;
     this.#clear();
     const files = {}, { assets } = found;
@@ -1871,12 +2097,12 @@ export class JajaIde extends HTMLElement {
     const original = this.#original;
     this.#show(difference(original, { files, assets, written: [], places: [] }));
     this.#saveSoon();
-    this.dispatchEvent(new CustomEvent("jaja-change", { bubbles: true, composed: true }));
+    this.dispatchEvent(new CustomEvent("codebude-change", { bubbles: true, composed: true }));
   }
 
   /** All visible files as a ZIP archive. */
   async #download() {
-    saveAs(zip(await this.readFiles()), (this.getAttribute("name") || "java") + ".zip");
+    saveAs(zip(await this.readFiles()), (this.getAttribute("name") || this.#type.archive) + ".zip");
   }
 
   /** All files the user sees, with what editors still hold: [[path, Uint8Array]]. */
@@ -1900,6 +2126,11 @@ export class JajaIde extends HTMLElement {
    */
   async exportGame(kind = "html") {
     await this.#flush();
+    if (!this.#isJava) {
+      // a website already is what browsers understand; the others need more than a page
+      await this.#download();
+      return { ok: true };
+    }
     const T = this.#text, files = this.#sources(false);
     this.#status(T.exporting);
     try {
@@ -1925,6 +2156,23 @@ export class JajaIde extends HTMLElement {
     }
   }
 
+  async #exportPdf() {
+    const T = this.#text;
+    this.#status(T.exporting);
+    const pdf = await this.#jaja?.pdf(await this.#contents()).catch(e => void console.error(e));
+    if (pdf) saveAs(new Blob([pdf], { type: "application/pdf" }), (this.getAttribute("name") || "document") + ".pdf");
+    else if (pdf === null) this.#ask({ question: T.nothingToExport, ok: T.close, only: true });
+    this.#status(pdf ? T.exported : T.exportFailed);
+  }
+  /** The database as every run begins with it, as a file for other programs. */
+  async #exportDatabase() {
+    const T = this.#text;
+    this.#status(T.exporting);
+    const bytes = await this.#jaja?.save().catch(e => void console.error(e));
+    if (bytes) saveAs(new Blob([bytes]), (this.getAttribute("name") || "database") + ".sqlite");
+    this.#status(bytes ? T.exported : T.exportFailed);
+  }
+
   /** The whole screen; where the browser refuses that, the whole window. */
   async #fullScreen() {
     if (document.fullscreenElement === this) return document.exitFullscreen();
@@ -1946,26 +2194,34 @@ export class JajaIde extends HTMLElement {
   }
 }
 
-/** The files in a ZIP archive, or null if there is no Java in it. */
-export async function readProject(file) {
+/** The files in a ZIP archive as a project, or null if there is no program in it. `type`: see `toProject`. */
+export async function readProject(file, type = null) {
   try {
-    return toProject(await unzip(new Uint8Array(await file.arrayBuffer())));
+    return toProject(await unzip(new Uint8Array(await file.arrayBuffer())), type);
   } catch (e) {
-    console.warn("Jaja:", e);
+    console.warn("Codebude:", e);
     return null;
   }
 }
 
-/** Files with their bytes, [[path, Uint8Array]], as a project; null if there is no Java among them. */
-export function toProject(files) {
-  const found = projectFiles(files), isPlain = ([path]) => isText(path);
-  if (!found.some(([path]) => isJava(path))) return null;
-  return { files: Object.fromEntries(found.filter(isPlain).map(([path, bytes]) => [path, toText(bytes)])), assets: Object.fromEntries(found.filter(f => !isPlain(f))) };
+/** Files with their bytes, [[path, Uint8Array]], as a project; null if there is no program among them. A project that is not Java says so with `libraries`: ["web"], ["python"], ["sql"] or ["typst"]. `type`: the type that is preferred. */
+export function toProject(files, type = null) {
+  const found = projectFiles(files), isPlain = ([path]) => isText(path), is = typeOfFiles(found.map(f => f[0]), type);
+  if (!is) return null;
+  return { ...is === "java" ? {} : { libraries: [is] }, files: Object.fromEntries(found.filter(isPlain).map(([path, bytes]) => [path, toText(bytes)])), assets: Object.fromEntries(found.filter(f => !isPlain(f))) };
 }
 
+export { typeOf as typeOfProject };
+/** Whether a project has unit tests. */
+export const hasTests = (files, libraries = null) => !!types[typeOf(libraries)].findTests?.(files).length;
+/** What the views of a full page are called for a project with these libraries: { stage, classes, objects, reference }. */
+export function viewNames(language, libraries = null) {
+  const T = texts(language, typeOf(libraries));
+  return { stage: T.stage, classes: T.viewClasses, objects: T.viewObjects, reference: T.reference };
+}
 export { fromBase64, isText, markdown, saveAs, toBase64, toText, unzip, withChanges, zip };
 
-/** The project in an archive, whether it comes from Jaja, BlueJ, Maven or a folder that was packed. */
+/** The project in an archive, whether it comes from Codebude, BlueJ, Maven or a folder that was packed. */
 function projectFiles(files) {
   files = files.filter(([path]) => !/(^|\/)(\.|__MACOSX\/|node_modules\/|target\/|build\/|bin\/)|\.(class|ctxt|bluej|iml)$/.test(path));
   const top = files[0]?.[0].split("/")[0] + "/";
@@ -1988,4 +2244,4 @@ function unindent(text) {
   return lines.map(l => l.slice(Number.isFinite(shared) ? shared : 0)).join("\n") + "\n";
 }
 
-if (!customElements.get("jaja-ide")) customElements.define("jaja-ide", JajaIde);
+if (!customElements.get("codebude-ide")) customElements.define("codebude-ide", CodebudeIde);

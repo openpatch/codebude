@@ -1,0 +1,30 @@
+body {
+  max-width: 28rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+  font-family: system-ui, sans-serif;
+}
+
+form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+input {
+  flex: 1;
+}
+
+input, button {
+  padding: 0.5rem;
+  font: inherit;
+}
+
+li {
+  padding: 0.3rem;
+  cursor: pointer;
+}
+
+.done {
+  text-decoration: line-through;
+  color: gray;
+}

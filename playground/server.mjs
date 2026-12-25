@@ -10,7 +10,7 @@ const workshop = path.resolve(jaja, "../hyperbook-informatik/quellen/spielwerkst
 const workshopFiles = path.resolve(jaja, "../hyperbook-informatik/archives/spielwerkstatt");
 const ide = path.join(jaja, "packages/ide/dist/standalone");
 
-const types = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript", wasm: "application/wasm", png: "image/png", svg: "image/svg+xml", json: "application/json", webmanifest: "application/manifest+json", txt: "text/plain; charset=utf-8" };
+const types = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript", mjs: "text/javascript", wasm: "application/wasm", png: "image/png", svg: "image/svg+xml", json: "application/json", webmanifest: "application/manifest+json", txt: "text/plain; charset=utf-8" };
 
 const list = folder => !fs.existsSync(folder) ? [] : fs.readdirSync(folder, { recursive: true, withFileTypes: true })
   .filter(f => f.isFile()).map(f => path.relative(folder, path.join(f.parentPath, f.name)).replaceAll("\\", "/")).sort();
@@ -27,7 +27,7 @@ function plainJUnit(text) {
   return "import static org.junit.jupiter.api.Assertions.*;\nimport org.junit.jupiter.api.*;\n\n" + text.replace(/^@Test\s*\n(?=(public )?class )/m, "");
 }
 
-/** Everything the page offers, as `<jaja-ide>` opens it. */
+/** Everything the page offers, as `<codebude-ide>` opens it. */
 function examples() {
   const out = {}, assets = list(demos).filter(isAsset);
   for (const f of fs.readdirSync(path.join(here, "examples")).sort()) {
@@ -61,7 +61,7 @@ const roots = { "/ide/": ide, "/app/": app, "/site/": site, "/demos/": demos, "/
 function find(address) {
   if (address === "/") return path.join(here, "index.html");
   if (address === "/play.js") return path.join(here, "play.js");
-  if (["/app/", "/site/", "/site/app/"].includes(address)) address += "index.html";
+  if (["/app/", "/site/", "/site/app/", "/app/projects/", "/site/app/projects/"].includes(address)) address += "index.html";
   for (const [prefix, root] of Object.entries(roots)) {
     if (!address.startsWith(prefix)) continue;
     const file = path.resolve(root, address.slice(prefix.length));
@@ -90,5 +90,5 @@ export function serve(port, headers = {}) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = await serve(+(process.argv[2] ?? 4180));
-  console.log(`Jaja test page: http://127.0.0.1:${server.address().port}/`);
+  console.log(`Codebude test page: http://127.0.0.1:${server.address().port}/`);
 }

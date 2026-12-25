@@ -1,4 +1,4 @@
-# Jaja for schools
+# Codebude for schools
 
 Accounts, classes, tasks and submissions for the full-page IDE, on a computer of your own. Needs Node 24 or newer and nothing
 else: no database server, no packages.
@@ -10,13 +10,13 @@ node src/main.js --data ./data reset "Name"   # a new first password, if an admi
 
 | Setting | Variable | |
 |---|---|---|
-| `--port` | `JAJA_PORT` | 8080 |
-| `--host` | `JAJA_HOST` | 127.0.0.1: only this computer. 0.0.0.0 for a network |
-| `--data` | `JAJA_DATA` | the folder for everything that is kept: `jaja.sqlite` and `backups/` |
-| `--app` | `JAJA_APP` | the folder with the app, if it is not beside `src/` |
-| `--proxy` | `JAJA_PROXY` | a web server in front does HTTPS and sets `X-Forwarded-For` and `X-Forwarded-Proto`. Only with one: otherwise anybody could claim any address |
+| `--port` | `CODEBUDE_PORT` | 8080 |
+| `--host` | `CODEBUDE_HOST` | 127.0.0.1: only this computer. 0.0.0.0 for a network |
+| `--data` | `CODEBUDE_DATA` | the folder for everything that is kept: `codebude.sqlite` and `backups/` |
+| `--app` | `CODEBUDE_APP` | the folder with the app, if it is not beside `src/` |
+| `--proxy` | `CODEBUDE_PROXY` | a web server in front does HTTPS and sets `X-Forwarded-For` and `X-Forwarded-Proto`. Only with one: otherwise anybody could claim any address |
 
-On the internet it needs HTTPS: `compose.yaml` does it with Caddy. Guide for teachers and admins: https://openpatch.github.io/jaja/server.html
+On the internet it needs HTTPS: `compose.yaml` does it with Caddy. Guide for teachers and admins: https://codebude.openpatch.org/server.html
 
 | File | What it does |
 |---|---|
@@ -27,6 +27,7 @@ On the internet it needs HTTPS: `compose.yaml` does it with Caddy. Guide for tea
 | `src/data.js` | SQLite, passwords (scrypt), packed contents, backups |
 
 The other half is in `packages/ide/app`: `school.js` (pages and panels), `server-store.js` (keeps projects here and there).
-The server never runs a student's program. Tests: `node playground/school-api-test.mjs`, `node playground/school-test.mjs`.
+The server never runs a student's program. Tests: `node playground/school-api-test.mjs`, `node playground/school-test.mjs`,
+`node playground/gallery-test.mjs`. Projects in the gallery are kept as Java and compiled by whoever runs them: JavaScript from students never gets to others.
 
-**Restoring a backup:** stop the server, put the file in place of `jaja.sqlite` in the data folder, delete `jaja.sqlite-wal` and `jaja.sqlite-shm` there, start it.
+**Restoring a backup:** stop the server, put the file in place of `codebude.sqlite` in the data folder, delete `codebude.sqlite-wal` and `codebude.sqlite-shm` there, start it.

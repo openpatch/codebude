@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { serve } from "./server.mjs";
 
-const server = await serve(0), base = `http://127.0.0.1:${server.address().port}/`, folder = fs.mkdtempSync(path.join(os.tmpdir(), "jaja-export-"));
+const server = await serve(0), base = `http://127.0.0.1:${server.address().port}/`, folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-export-"));
 const browser = await chromium.launch({ args: "--use-angle=vulkan --enable-features=Vulkan --ignore-gpu-blocklist --enable-gpu".split(" ") });
 const context = await browser.newContext({ locale: "en-US", viewport: { width: 1100, height: 700 } });
 let failed = 0;
@@ -22,7 +22,7 @@ async function check(name, job) {
   }
 }
 const save = async (p, kind) => {
-  const [download, result] = await Promise.all([p.waitForEvent("download"), p.evaluate(kind => document.querySelector("jaja-ide").exportGame(kind), kind)]), file = path.join(folder, download.suggestedFilename());
+  const [download, result] = await Promise.all([p.waitForEvent("download"), p.evaluate(kind => document.querySelector("codebude-ide").exportGame(kind), kind)]), file = path.join(folder, download.suggestedFilename());
   assert.ok(result.ok);
   await download.saveAs(file);
   return file;
@@ -30,7 +30,7 @@ const save = async (p, kind) => {
 const opened = async hash => {
   const p = await context.newPage();
   await p.goto(base + "app/?" + Math.random() + hash);
-  await p.waitForFunction(() => document.querySelector("jaja-ide")?.state.ready);
+  await p.waitForFunction(() => document.querySelector("codebude-ide")?.state.ready);
   return p;
 };
 const play = async address => {
@@ -57,7 +57,7 @@ await check("a game as one HTML file, opened by a double click", async () => {
   await q.waitForSelector("canvas");
   await q.waitForTimeout(1500);
   assert.ok(await colours(q) > 20);
-  assert.equal(await q.evaluate(() => jajaPlayer.state), "running");
+  assert.equal(await q.evaluate(() => codebudePlayer.state), "running");
   const box = await q.locator("canvas").boundingBox();
   assert.ok(Math.abs(box.height - 700) < 2 || Math.abs(box.width - 1100) < 2, JSON.stringify(box));
   if (process.argv[2]) await q.screenshot({ path: process.argv[2] });
@@ -80,14 +80,16 @@ await check("the ZIP for a website holds the same page, also inside a frame", as
 });
 await check("a program without graphics shows its text, errors and can start again", async () => {
   const p = await opened("#example=empty");
-  await p.evaluate(() => document.querySelector("jaja-ide").setFile(Object.keys(document.querySelector("jaja-ide").files).find(f => f.endsWith("Main.java")), `import java.util.*;
+  await p.evaluate(() => document.querySelector("codebude-ide").setFile(Object.keys(document.querySelector("codebude-ide").files).find(f => f.endsWith("Main.java")), `import java.util.*;
 public class Main { public static void main(String[] a) { Scanner s = new Scanner(System.in); String n = s.nextLine(); System.out.println("Hi " + n + " </script><!-- ä"); int[] x = new int[1]; x[n.length()] = 1; } }`));
   const file = await save(p, "html"), r = await context.newPage();
-  r.on("dialog", d => d.accept("Ada"));
+  r.on("dialog", d => { failed++; d.dismiss(); });
   await r.goto(pathToFileURL(file).href);
   await r.waitForSelector("html[data-ready]");
   for (let i = 0; i < 2; i++) {
     await r.click("#start");
+    await r.fill("#console .asked", "Ada");
+    await r.press("#console .asked", "Enter");
     await r.waitForSelector("#cover.crashed:not([hidden])");
     const text = await r.textContent("#console");
     assert.match(text, /Hi Ada <\/script><!-- ä/);
@@ -96,7 +98,7 @@ public class Main { public static void main(String[] a) { Scanner s = new Scanne
 });
 await check("a program with errors is not exported", async () => {
   const p = await opened("#example=empty");
-  const result = await p.evaluate(() => { const i = document.querySelector("jaja-ide"); i.setFile(Object.keys(i.files)[0], "class"); return i.exportGame("html"); });
+  const result = await p.evaluate(() => { const i = document.querySelector("codebude-ide"); i.setFile(Object.keys(i.files)[0], "class"); return i.exportGame("html"); });
   assert.equal(result.ok, false);
   assert.ok(result.errors.length);
 });

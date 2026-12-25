@@ -136,6 +136,7 @@ export interface LibraryPart {
   resumed?(): void;
   /** The program's window fills the screen now, or not any more. */
   fullScreen?(on: boolean): void;
+  toggleDebug?(): void;
   /** The program has ended. */
   end?(): void;
   /** The page does not show the program any more. */
@@ -175,6 +176,11 @@ export interface RunOptions {
   files?: Map<string, Int8Array>;
   breakpoints?: Record<string, Iterable<number>>;
   /** Answers System.in. Without it, the browser's prompt asks. */
+  /**
+   * The program wants a line of input and waits for it: call `answer` with the line, or with null if there is no more.
+   * Without this, and where a program cannot wait (inside lambdas that Java's library calls), `readLine` is asked.
+   */
+  askLine?: (answer: (line: string | null) => void) => void;
   readLine?: () => string | null;
   onOutput?(text: string, kind: "out" | "err"): void;
   /** The program may use these parts of Java, which Jaja does not have. */
@@ -214,6 +220,8 @@ export class Session {
   stop(): void;
   /** Tells the program whether its window fills the screen now. */
   set fullScreen(on: boolean);
+  /** Switches the debug mode of the program's window (hitboxes, positions …), if it has one. */
+  toggleDebug(): void;
   /** Stops, and frees the screen. */
   dispose(): void;
 
