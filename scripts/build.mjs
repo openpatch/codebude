@@ -1,0 +1,139 @@
+// node scripts/build.mjs: puts together packages/*/dist. Needs the compiler (compiler/setup.sh) and ../scratch-for-java.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import { build } from "esbuild";
+import { blocks } from "./blocks.mjs";
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const at = (...parts) => path.join(root, ...parts);
+const scratch = path.resolve(root, process.env.SCRATCH_FOR_JAVA ?? "../scratch-for-java");
+const wasm = at("compiler/build/generated/teavm/wasm-gc");
+
+function need(file, how) {
+  if (!fs.existsSync(file)) {
+    console.error(`${file} is missing: ${how}`);
+    process.exit(1);
+  }
+}
+need(path.join(wasm, "jaja-compiler.wasm"), "run compiler/setup.sh");
+need(at("compiler/build/sdk.zip"), "run compiler/setup.sh");
+need(path.join(scratch, "core"), "clone openpatch/scratch-for-java next to jaja, or set SCRATCH_FOR_JAVA");
+
+/** All files below a folder, with paths as Java and the web write them. */
+const list = folder => fs.readdirSync(folder, { recursive: true, withFileTypes: true })
+  .filter(f => f.isFile())
+  .map(f => path.relative(folder, path.join(f.parentPath, f.name)).replaceAll("\\", "/"))
+  .sort();
+
+function start(name) {
+  const dist = at("packages", name, "dist");
+  fs.rmSync(dist, { recursive: true, force: true });
+  fs.mkdirSync(dist, { recursive: true });
+  for (const f of fs.readdirSync(at("packages", name, "src"))) fs.copyFileSync(at("packages", name, "src", f), path.join(dist, f));
+  for (const f of ["LICENSE", "THIRD-PARTY.md"]) fs.copyFileSync(at(f), path.join(dist, f));
+  return dist;
+}
+
+const java = folder => Object.fromEntries(list(folder)
+  .filter(f => f.endsWith(".java") && !/(module|package)-info\.java$/.test(f))
+  .map(f => [f, fs.readFileSync(path.join(folder, f), "utf8")]));
+
+/** manifest.json, sources.json and resources.bin of a library. `hidden`: classes a program should not import. */
+function library(name, sources, { resources = [], hidden = /\/internal\// } = {}) {
+  const dist = start(name), manifest = JSON.parse(fs.readFileSync(at("packages", name, "library.json"), "utf8"));
+  manifest.classes = Object.keys(sources).filter(f => !hidden.test(f)).map(f => f.slice(0, -5).replaceAll("/", "."));
+  if (resources.length) {
+    manifest.resources = {};
+    const parts = [];
+    let end = 0;
+    for (const [file, from] of resources) {
+      const bytes = fs.readFileSync(from);
+      manifest.resources[file] = [end, end += bytes.length];
+      parts.push(bytes);
+    }
+    fs.writeFileSync(path.join(dist, "resources.bin"), Buffer.concat(parts));
+  }
+  fs.writeFileSync(path.join(dist, "sources.json"), JSON.stringify(sources));
+  fs.writeFileSync(path.join(dist, "manifest.json"), JSON.stringify(manifest));
+  return dist;
+}
+
+// ---- the runner
+{
+  const dist = start("jaja");
+  fs.renameSync(path.join(dist, "runtime.js"), path.join(dist, "runtime.txt")); // text for the compiler, not a module
+  fs.copyFileSync(path.join(wasm, "jaja-compiler.wasm"), path.join(dist, "compiler.wasm"));
+  fs.copyFileSync(path.join(wasm, "jaja-compiler.wasm-runtime.js"), path.join(dist, "compiler-loader.js"));
+  fs.writeFileSync(path.join(dist, "sdk.bin"), gzipSync(fs.readFileSync(at("compiler/build/sdk.zip")), { level: 9 }));
+}
+
+// ---- the libraries
+library("nrw", java(at("packages/nrw/java")));
+library("junit", java(at("packages/junit/java")));
+{
+  const modules = ["core", ...["tiled", "ui", "drawing", "actions", "gamepad", "save"].map(e => "extensions/" + e)];
+  const sources = Object.assign({}, ...modules.map(m => java(path.join(scratch, m, "src/main/java"))), java(at("packages/scratch/java")));
+  const assets = path.join(scratch, "core/src/main/resources");
+  const resources = list(assets).filter(f => /\.(png|xml|ttf|txt|json|wav|ogg)$/.test(f)).map(f => [f, path.join(assets, f)]);
+  const dist = library("scratch", sources, { resources, hidden: /\/internal\/|\/scratch\/play\// });
+
+  fs.writeFileSync(path.join(dist, "blocks.json"), JSON.stringify(blocks(JSON.parse(fs.readFileSync(path.join(scratch, "catalogs/api.json"), "utf8")))));
+  fs.copyFileSync(path.join(scratch, "LICENSE.md"), path.join(dist, "scratch-for-java.license.md"));
+
+  // OpenGL on WebGL: this part of Scratch for Java's browser version
+  const s4j = fs.readFileSync(path.join(scratch, "web/src/main/resources/org/openpatch/scratch/web/s4j.js"), "utf8");
+  const from = s4j.indexOf("  const objects"), to = s4j.indexOf("  // ---- window and input");
+  if (from < 0 || to < from) throw new Error("s4j.js has changed: find the part with glApi again");
+  fs.writeFileSync(path.join(dist, "gl.js"), `// From Scratch for Java (web/src/main/resources/org/openpatch/scratch/web/s4j.js)\nexport function glApi(gl) {\n${s4j.slice(from, to)}  return glApi;\n}\n`);
+}
+
+// ---- the IDE: as modules for bundlers, and in one folder for plain web pages
+{
+  const dist = start("ide"), page = path.join(dist, "standalone");
+  const names = { "@openpatch/jaja": "jaja", "@openpatch/jaja-scratch": "scratch", "@openpatch/jaja-nrw": "nrw", "@openpatch/jaja-junit": "junit" };
+  const { metafile } = await build({
+    entryPoints: [path.join(dist, "index.js")], outfile: path.join(page, "jaja-ide.js"),
+    bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none", metafile: true,
+    plugins: [{
+      name: "packages next to the IDE",
+      setup(b) { b.onResolve({ filter: /^@openpatch\// }, ({ path: p }) => ({ path: `./${names[p]}/index.js`, external: true })); },
+    }],
+  });
+  const used = new Set(Object.keys(metafile.inputs).map(f => /^.*node_modules\/(?:@[^/]+\/)?[^/]+/.exec(f)?.[0]).filter(Boolean));
+  fs.writeFileSync(path.join(page, "jaja-ide.licenses.txt"), [...used].sort().map(folder => {
+    const file = fs.readdirSync(folder).find(f => /^licen[sc]e/i.test(f));
+    if (!file) throw new Error(folder + " has no license file");
+    return `${folder.replace(/^.*node_modules\//, "")}\n\n${fs.readFileSync(path.join(folder, file), "utf8")}`;
+  }).join("\n----\n\n"));
+  for (const f of ["LICENSE", "THIRD-PARTY.md"]) fs.copyFileSync(at(f), path.join(page, f));
+  for (const name of Object.values(names)) fs.cpSync(at("packages", name, "dist"), path.join(page, name), { recursive: true, filter: f => !/\.d\.ts$/.test(f) });
+}
+
+// ---- the full-page app: dist/app, a folder that can be served as it is
+{
+  const from = at("packages/ide/app"), app = at("packages/ide/dist/app");
+  fs.mkdirSync(app);
+  for (const f of ["index.html", "app.css", "app.js", "cat.png"]) fs.copyFileSync(path.join(from, f), path.join(app, f));
+  fs.cpSync(at("packages/ide/dist/standalone"), path.join(app, "standalone"), { recursive: true });
+  const demos = path.join(scratch, "examples/src/main/java/demos");
+  const templates = JSON.parse(fs.readFileSync(path.join(from, "examples/about.json"), "utf8")).map(about => {
+    const folder = about.id === "tiled" ? path.join(demos, "tiled") : path.join(from, "examples", about.id), files = {}, assets = {};
+    for (const f of list(folder)) {
+      if (/\.(java|md|tmx|tsx|txt|json)$/.test(f)) files[f] = fs.readFileSync(path.join(folder, f), "utf8").replace(/^package demos\.tiled;\s*/, "").replaceAll("demos/tiled/", "").replaceAll("demos.tiled.", "");
+      else {
+        const copy = path.join(app, "examples", about.id, f);
+        fs.mkdirSync(path.dirname(copy), { recursive: true });
+        fs.copyFileSync(path.join(folder, f), copy);
+        assets[f] = `examples/${about.id}/${f.split("/").map(encodeURIComponent).join("/")}`;
+      }
+    }
+    return { ...about, files, assets };
+  });
+  fs.writeFileSync(path.join(app, "templates.js"), `export const templates = ${JSON.stringify(templates)};\n`);
+}
+for (const name of ["jaja", "scratch", "nrw", "junit", "ide"]) {
+  const dist = at("packages", name, "dist"), size = list(dist).reduce((sum, f) => sum + fs.statSync(path.join(dist, f)).size, 0);
+  console.log(`packages/${name}/dist  ${(size / 1e6).toFixed(1)} MB`);
+}

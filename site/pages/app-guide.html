@@ -1,0 +1,34 @@
+<!-- title: Using the full-page IDE -->
+<h1>Using the full-page IDE</h1>
+<p class="buttons"><a class="button main" href="app/">Open it</a></p>
+<img class="picture" src="app.png" alt="The full-page IDE" width="1400" height="820">
+<h2>Projects</h2>
+<p>The start page lists your projects and some examples. Everything you change is saved in this browser at once; there is no save button. Clearing the browser's data deletes the projects, so export what matters.</p>
+<ul>
+  <li><b>File → Export as ZIP</b> packs all files. <b>File → Open project (ZIP)</b> opens such an archive, and also projects from BlueJ, VS Code or Maven that were packed as ZIP.</li>
+  <li><b>File → Copy link to this project</b> puts the program into a link. It holds the text files only, no pictures or sounds, and works for small projects.</li>
+  <li><b>File → Duplicate project</b> keeps a version before a big change.</li>
+</ul>
+<h2>Files</h2>
+<ul>
+  <li>Use the buttons above the tree for new files, uploads, renaming and deleting, or drop files onto the project. A name like <code>zoo/Lion</code> creates the class in a folder, with its package.</li>
+  <li>Pictures, sounds, fonts, Markdown and <a href="https://www.mapeditor.org">Tiled</a> maps (<code>.tmx</code>, <code>.tsx</code>) have a preview. Markdown and maps can be edited as text, too.</li>
+  <li>Inside quotation marks, the editor completes paths of files: type <code>"</code> in <code>addCostume("bee", "")</code>, or press Ctrl+Space.</li>
+</ul>
+<h2>Blocks</h2>
+<p>In projects with Scratch for Java, the blocks are beside the code. Click one to insert its Java at the cursor, or drag it to a line. The value that you will probably change is selected.</p>
+<h2>Diagrams</h2>
+<ul>
+  <li><b>Classes</b> shows the class diagram while you type. Drag the boxes where you want them; the picture can be saved.</li>
+  <li><b>Objects</b> shows which objects exist while the program runs, their values, and which know each other.</li>
+  <li>A double click on an object shows its class in the class diagram. A double click on a class opens its code.</li>
+</ul>
+<h2>Debugger</h2>
+<p>Click beside a line number, or press F9, to set a breakpoint. When the program stops there, the panel below shows the calls and the variables. You can change numbers, and go on step by step. The pause button works at any time.</p>
+<h2>Keys</h2>
+<table>
+  <tr><td>F5, Ctrl+Enter</td><td>run</td></tr><tr><td>Ctrl+Space</td><td>complete</td></tr><tr><td>F9</td><td>breakpoint</td></tr>
+  <tr><td>Ctrl+Z, Ctrl+Y</td><td>undo, redo</td></tr><tr><td>Ctrl+F</td><td>find</td></tr><tr><td>Escape, then Tab</td><td>leave the editor</td></tr>
+</table>
+<h2>Links for a class</h2>
+<p><code>app/#example=game</code> opens an example (<code>empty</code>, <code>game</code>, <code>tiled</code>, <code>classes</code>, <code>tests</code>, <code>nrw</code>). For your own starting point, prepare a project and copy its link. A linked program is opened, never started by itself.</p>

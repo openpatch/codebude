@@ -1,0 +1,17 @@
+{
+  "name": "@openpatch/jaja-nrw",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The classes of the NRW Abitur (List, Stack, Queue, trees, Graph) as a library for Jaja",
+  "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ]
+}

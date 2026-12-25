@@ -35,6 +35,12 @@ public final class Browser {
     return this.result == null ? new String[0] : this.result.learnerJdkMembers().toArray(new String[0]);
   }
 
+  /** The learner's classes as JSON, or null if there are syntax errors. */
+  @JSExport
+  public String classModel() {
+    return this.compiler.classModel;
+  }
+
   /** Prints when each phase starts. */
   @JSExport
   public void trace() {

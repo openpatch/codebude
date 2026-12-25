@@ -1,0 +1,8 @@
+{
+  "packages": ["org.junit", "org.opentest4j"],
+  "entries": [],
+  "staticImports": [{
+    "class": "org.junit.jupiter.api.Assertions",
+    "methods": ["assertEquals", "assertNotEquals", "assertTrue", "assertFalse", "assertNull", "assertNotNull", "assertSame", "assertNotSame", "assertThrows", "assertArrayEquals", "assertAll", "assertDoesNotThrow", "assertIterableEquals", "assertInstanceOf", "fail"]
+  }]
+}

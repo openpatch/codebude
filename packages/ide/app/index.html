@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jaja</title>
+  <meta name="description" content="Write and run Java in the browser: with blocks, stage, class diagram and debugger. Nothing to install.">
+  <link rel="icon" href="cat.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main id="start" hidden></main>
+  <main id="work" hidden></main>
+  <dialog><form method="dialog">
+    <h1></h1><p></p>
+    <label id="name-row"><span></span><input id="name" autocomplete="off" maxlength="60"></label>
+    <fieldset id="kinds"></fieldset>
+    <div class="choices"><button type="button" id="cancel"></button><button value="ok" id="ok"></button></div>
+  </form></dialog>
+  <input id="zip" type="file" accept=".zip,application/zip" hidden>
+  <div id="toast" role="status"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
