@@ -27,11 +27,11 @@ export const talkTo = address => async (method, path, body, options = {}) => {
 };
 
 const encode = assets => Object.fromEntries(Object.entries(assets).map(([p, a]) => [p, a instanceof Uint8Array ? { data: toBase64(a) } : a]));
-export const encodeProject = ({ files, assets }) => ({ files, assets: encode(assets) });
+export const encodeProject = ({ files, assets, libraries }) => ({ files, assets: encode(assets), ...libraries ? { libraries } : {} });
 /** What <jaja-ide> opens, from what the server sent. */
-export const decodeProject = ({ files, assets, roles = {} }) => {
+export const decodeProject = ({ files, assets, libraries = null, roles = {} }) => {
   const having = role => Object.keys(roles).filter(p => role.includes(roles[p]));
-  return { files, assets: Object.fromEntries(Object.entries(assets).map(([p, a]) => [p, typeof a === "string" ? a : fromBase64(a.data)])), hidden: having(["hidden", "teacher"]), readonly: having(["readonly"]) };
+  return { libraries, files, assets: Object.fromEntries(Object.entries(assets).map(([p, a]) => [p, typeof a === "string" ? a : fromBase64(a.data)])), hidden: having(["hidden", "teacher"]), readonly: having(["readonly"]) };
 };
 
 /** `on`: { state(), replaced(project), problem(code), blocked() } */
@@ -67,13 +67,14 @@ export async function serverStore(api, user, on) {
   async function send(project, options) {
     if (!project.dirty || !projects.includes(project)) return;
     const before = edits.get(project) ?? 0, { id, name, time, changes, task } = project;
-    const answer = await call("PUT", `projects/${id}`, { name, time, changes, rev: project.rev ?? 0, ...task ? { task } : {}, ...project.rev || task ? {} : { base: encodeProject(project) } }, options);
+    const answer = await call("PUT", `projects/${id}`, { name, time, changes, rev: project.rev ?? 0, ...task ? { task } : {}, ...task || project.rev && !project.isRebased ? {} : { base: encodeProject(project) } }, options);
     if (answer.project && (edits.get(project) ?? 0) === before) {
       await take(project, answer.project);
       return on.replaced(project);
     }
     project.rev = answer.rev;
-    if ((edits.get(project) ?? 0) === before) project.dirty = false;
+    if (!task || project.base === undefined) project.base = answer.base;
+    if ((edits.get(project) ?? 0) === before) project.dirty = project.isRebased = false;
     await local.put(project);
     for (const v of (await local.versions(id)).reverse()) {
       await call("POST", `projects/${id}/versions`, { name: v.name, time: v.time, changes: v.changes });

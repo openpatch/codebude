@@ -84,6 +84,8 @@ export class JajaIde extends HTMLElement {
   showFile(path: string, line?: number, column?: number): void;
   /** Full page only: what is shown beside the code. */
   view: "stage" | "designer" | "classes" | "objects" | "reference";
+  /** Full page only: what `view` can be for the program as it is; stage, designer and reference are only there for Scratch. */
+  readonly views: JajaIde["view"][];
   /** Full page only: opens the reference of the libraries, with this search. */
   showReference(search?: string): void;
   /** Full page only: the code, the pictures beside it, or both. */

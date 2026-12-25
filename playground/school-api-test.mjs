@@ -44,7 +44,7 @@ const person = () => {
   return ask;
 };
 const admin = person(), teacher = person(), other = person(), mia = person(), tom = person(), stranger = person();
-let room, code, task, miaName, tomName;
+let room, code, task, miaName, miaCode, tomName;
 const project = { files: { "Main.java": "class Main { }", "MainTest.java": "@Test", "Solution.java": "SECRET" }, assets: { "a.png": { data: "AAAA" }, "b.png": "examples/b.png" } };
 const work = files => ({ version: 1, files, assets: {}, removed: [], written: {}, places: [] });
 
@@ -73,9 +73,11 @@ await check("teachers: the first password has to be changed before anything work
 await check("a class: joining with the code, accounts by the teacher", async () => {
   room = (await teacher.ok("POST", "classes", { name: "10a" })).id;
   code = (await teacher.ok("GET", `classes/${room}`)).code;
-  await stranger.no("code", "POST", "join", { code: "zzzzzz", name: "Eve", password: "password-e" });
+  await stranger.no("code", "POST", "join", { code: "zzzzzz" });
   // a name that is sent all the same is not kept
-  const { user } = await mia.ok("POST", "join", { code: ` ${code.toUpperCase()} `, name: "Mia Realname", password: "password-m", language: "de" });
+  const { user, code: own } = await mia.ok("POST", "join", { code: ` ${code.toUpperCase()} `, name: "Mia Realname", language: "de" });
+  assert.match(own, /^[a-z2-9]{4}-[a-z2-9]{4}$/);
+  miaCode = own;
   assert.equal(user.role, "student");
   assert.match(user.name, /^\p{L}+ \d{3}$/u);
   miaName = user.name;
@@ -84,8 +86,10 @@ await check("a class: joining with the code, accounts by the teacher", async () 
   assert.equal(new Set(list.map(s => s.name)).size, 30);
   tomName = list[0].name;
   for (const f of fs.readdirSync(path.join(folder, "data")).filter(f => f.startsWith("jaja.sqlite"))) assert.ok(!fs.readFileSync(path.join(folder, "data", f)).includes("Realname"), f);
-  await tom.ok("POST", "login", { name: tomName.toUpperCase(), password: list[0].password });
-  await tom.ok("POST", "password", { old: list[0].password, password: "password-j" });
+  await tom.ok("POST", "login", { code: ` ${list[0].code.toUpperCase().replace("-", " ")}` });
+  await stranger.no("login", "POST", "login", { name: tomName, password: list[0].code });
+  await tom.no("missing", "POST", "password", { old: list[0].code, password: "password-j" });
+  assert.equal((await teacher.ok("GET", `classes/${room}`)).students.filter(s => s.fresh).length, 29);
   await teacher.ok("PATCH", `classes/${room}`, { open: false });
   await stranger.no("code", "POST", "join", { code, name: "Eve", password: "password-e" });
   await teacher.ok("PATCH", `classes/${room}`, { open: true, code: true });
@@ -102,6 +106,18 @@ await check("a task: drafts are not visible, files for teachers never leave", as
   assert.deepEqual(value.roles, { "MainTest.java": "hidden" });
   assert.ok(!JSON.stringify(value).includes("Solution") && !JSON.stringify(value).includes("SECRET"));
   assert.deepEqual((await teacher.ok("GET", `tasks/${task}`)).files, project.files);
+});
+await check("a task that starts later is not there before", async () => {
+  const body = { ...project, title: "Later", text: "", published: true, due: Date.now() + 2e6 }, seen = async () => (await mia.ok("GET", "classes"))[0].tasks.map(t => t.title);
+  await teacher.no("times", "POST", `classes/${room}/tasks`, { ...body, start: body.due + 1 });
+  const later = (await teacher.ok("POST", `classes/${room}/tasks`, { ...body, start: Date.now() + 1e6 })).id;
+  assert.deepEqual(await seen(), ["Bees"]);
+  await mia.no("missing", "GET", `tasks/${later}`);
+  await mia.no("missing", "POST", `tasks/${later}/submissions`, { changes: null });
+  await teacher.ok("PUT", `tasks/${later}`, { ...body, start: Date.now() - 1000 });
+  assert.deepEqual((await seen()).toSorted(), ["Bees", "Later"]);
+  await mia.ok("GET", `tasks/${later}`);
+  await teacher.ok("DELETE", `tasks/${later}`);
 });
 await check("nobody gets at what belongs to others", async () => {
   await mia.ok("PUT", "projects/p1", { name: "Mine", time: 5, changes: null, base: project });
@@ -188,29 +204,35 @@ await check("other websites and strange content are refused", async () => {
   assert.match(page.headers.get("content-security-policy"), /default-src 'none'/);
   assert.equal((await fetch(base, { headers: { "if-none-match": page.headers.get("etag") } })).status, 304);
 });
-await check("cookies, logging out, a new password ends other sessions", async () => {
-  const phone = person(), { set } = await phone("POST", "login", { name: miaName, password: "password-m", stay: true });
+await check("cookies, logging out, a new code ends all sessions", async () => {
+  const phone = person(), { set } = await phone("POST", "login", { code: miaCode, stay: true });
   assert.match(set, /HttpOnly; SameSite=Strict; Max-Age=7776000/);
-  await mia.ok("POST", "password", { old: "password-m", password: "password-n" });
+  await phone.ok("POST", "logout");
   await phone.no("session", "GET", "projects");
   await mia.ok("GET", "projects");
-  const again = person();
-  await again.no("login", "POST", "login", { name: miaName, password: "password-m" });
-  await again.ok("POST", "login", { name: miaName, password: "password-n" });
-  await again.ok("POST", "logout");
-  await again.no("session", "GET", "projects");
   const { id } = (await teacher.ok("GET", `classes/${room}`)).students.find(s => s.name === miaName);
-  const { password } = await teacher.ok("POST", `classes/${room}/students/${id}/password`);
+  await other.no("missing", "POST", `classes/${room}/students/${id}/code`);
+  const { code: fresh } = await teacher.ok("POST", `classes/${room}/students/${id}/code`);
   await mia.no("session", "GET", "projects");
-  await mia.ok("POST", "login", { name: miaName, password });
-  await mia.ok("POST", "password", { old: password, password: "password-m" });
-  assert.ok(!fs.readFileSync(path.join(folder, "data/jaja.sqlite")).includes("password-m"));
+  await mia.no("loginCode", "POST", "login", { code: miaCode });
+  await mia.ok("POST", "login", { code: fresh });
+  assert.ok((await mia.ok("GET", "projects")).length > 1, "the work is still there");
+  // teachers: a new password ends the other sessions
+  const laptop = person();
+  await laptop.ok("POST", "login", { name: "Mr Smith", password: "password-t" });
+  await teacher.ok("POST", "password", { old: "password-t", password: "password-u" });
+  await laptop.no("session", "GET", "classes");
+  await teacher.ok("GET", "classes");
+  for (const f of fs.readdirSync(path.join(folder, "data")).filter(f => f.startsWith("jaja.sqlite"))) for (const secret of [fresh, fresh.replace("-", ""), "password-u"]) assert.ok(!fs.readFileSync(path.join(folder, "data", f)).includes(secret), f);
 });
-await check("guessing passwords is slowed down", async () => {
+await check("guessing is slowed down", async () => {
   const thief = person();
-  for (let i = 0; i < 10; i++) await thief.no("login", "POST", "login", { name: tomName, password: "guess" + i });
-  await thief.no("wait", "POST", "login", { name: tomName, password: "password-j" });
-  await tom.ok("GET", "projects"); // whoever is logged in goes on
+  for (let i = 0; i < 10; i++) await thief.no("login", "POST", "login", { name: "Other", password: "guess" + i });
+  await thief.no("wait", "POST", "login", { name: "Other", password: "password-o" });
+  await other.ok("GET", "projects"); // whoever is logged in goes on
+  for (const code of ["", null, 5, {}, "code."]) await thief.no("loginCode", "POST", "login", { code });
+  await Promise.all(Array.from({ length: 195 }, (_, i) => thief("POST", "login", { code: "guess" + i })));
+  await thief.no("wait", "POST", "login", { code: "guess" });
 });
 await check("a deleted task leaves the work to the students, a class goes with its accounts", async () => {
   await teacher.ok("DELETE", `tasks/${task}`);

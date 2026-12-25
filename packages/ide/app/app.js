@@ -3,6 +3,8 @@ import { isText, readProject, saveAs, toProject, toText, unzip, withChanges, zip
 import { Folder, canUseFolders, chooseFolder, newFolder } from "./folder.js";
 import { browserStore } from "./store.js";
 import { templates } from "./templates.js";
+import { showShell, symbols } from "./shell.js";
+import { testFor, testable } from "./unit-test.js";
 
 const $ = id => document.getElementById(id);
 const make = (name, props = {}, ...children) => {
@@ -20,10 +22,10 @@ const words = {
     yours: "Your projects", examples: "Examples", changed: time => `Last changed ${time}`,
     file: "File", editMenu: "Edit", run: "Run", view: "View", help: "Help",
     new: "New project …", open: "Open project (ZIP, Scratch) …", all: "All projects", rename: "Rename project …", copy: "Duplicate project", export: "Export project as ZIP", gameHtml: "Export game as HTML file", gameZip: "Export game for a website (ZIP)", share: "Copy link to this project", reset: "Discard all changes …", delete: "Delete project …",
-    undo: "Undo", redo: "Redo", find: "Find", newFile: "New file …", newPicture: "New picture …", newSound: "New sound …", newMap: "New map …", insertPicture: "Insert picture into the code …", insertSound: "Insert sound into the code …", upload: "Upload files …", renameSymbol: "Rename class, method, variable …", renameFile: "Rename file …", removeFile: "Delete file …",
+    undo: "Undo", redo: "Redo", find: "Find", newFile: "New file …", newPicture: "New picture …", newSound: "New sound …", newMap: "New map …", newTest: "New unit test …", newTestText: "Jaja writes the beginning: one test for each method. You add what should come out.", testOf: "Class to test", testKinds: { java: "Java", sprite: "sprite", stage: "stage" }, noTestable: "There is no class with methods to test yet.", testExists: p => `${p} is there already.`, libraries: "Libraries …", librariesText: "What programs in this project can use. What is off is not offered and cannot be imported.", libraryNames: { scratch: ["Scratch for Java", "org.openpatch.scratch: stage, sprites, games"], nrw: ["Classes for the NRW Abitur", "nrw: List, Stack, Queue, trees, Graph"], junit: ["JUnit 5", "org.junit.jupiter.api: unit tests"] }, insertPicture: "Insert picture into the code …", insertSound: "Insert sound into the code …", upload: "Upload files …", renameSymbol: "Rename class, method, variable …", renameFile: "Rename file …", removeFile: "Delete file …",
     start: "Run", test: "Run tests", pause: "Pause", resume: "Continue", over: "Step over", into: "Step into", out: "Step out", stop: "Stop",
-    code: "Code", both: "Code and stage", visual: "Stage only", stage: "Stage", designer: "Design the stage", classes: "Class diagram", objects: "Objects", reference: "Reference", dark: "Dark theme", other: "Deutsch", stageFull: "Stage in full screen", larger: "Larger code", smaller: "Smaller code", full: "Full screen",
-    docs: "Documentation", keys: "Keyboard shortcuts", themeName: "Theme",
+    code: "Code", both: "Code and visual", visual: "Visual only", stage: "Stage", designer: "Design the stage", classes: "Class diagram", objects: "Objects", reference: "Reference", dark: "Dark theme", other: "Deutsch", stageFull: "Stage in full screen", larger: "Larger code", smaller: "Smaller code", full: "Full screen",
+    docs: "Documentation", keys: "Keyboard shortcuts", toLight: "Light theme", toDark: "Dark theme", languageName: "Language", settingsName: "Settings", menuName: "Menu", noProjects: "Nothing here yet. Make a new project, or start with one of the examples.",
     keysText: "F5 or Ctrl+Enter: run\nCtrl+Space: complete\nF9: breakpoint\nCtrl+Z, Ctrl+Y: undo, redo\nCtrl+F: find\nEscape, then Tab: leave the editor",
     cancel: "Cancel", create: "Create", name: "Name", ok: "OK", newTitle: "New project", untitled: "My project", copyOf: n => `${n} (copy)`, deleteQuestion: n => `Delete "${n}"? This cannot be undone.`,
     shared: "The link is in the clipboard. Whoever opens it gets a copy of the text files.", tooLong: "This project is too large for a link. Export it as ZIP instead.", sharedName: "Shared project", badLink: "This link is damaged.",
@@ -42,10 +44,10 @@ const words = {
     yours: "Deine Projekte", examples: "Beispiele", changed: time => `Zuletzt geändert: ${time}`,
     file: "Datei", editMenu: "Bearbeiten", run: "Ausführen", view: "Ansicht", help: "Hilfe",
     new: "Neues Projekt …", open: "Projekt öffnen (ZIP, Scratch) …", all: "Alle Projekte", rename: "Projekt umbenennen …", copy: "Projekt duplizieren", export: "Projekt als ZIP exportieren", gameHtml: "Spiel als HTML-Datei exportieren", gameZip: "Spiel für eine Website exportieren (ZIP)", share: "Link zu diesem Projekt kopieren", reset: "Alle Änderungen verwerfen …", delete: "Projekt löschen …",
-    undo: "Rückgängig", redo: "Wiederholen", find: "Suchen", newFile: "Neue Datei …", newPicture: "Neues Bild …", newSound: "Neuer Klang …", newMap: "Neue Karte …", insertPicture: "Bild in den Code einfügen …", insertSound: "Klang in den Code einfügen …", upload: "Dateien hochladen …", renameSymbol: "Klasse, Methode, Variable umbenennen …", renameFile: "Datei umbenennen …", removeFile: "Datei löschen …",
+    undo: "Rückgängig", redo: "Wiederholen", find: "Suchen", newFile: "Neue Datei …", newPicture: "Neues Bild …", newSound: "Neuer Klang …", newMap: "Neue Karte …", newTest: "Neuer Unit-Test …", newTestText: "Jaja schreibt den Anfang: einen Test für jede Methode. Du ergänzt, was herauskommen soll.", testOf: "Klasse, die geprüft wird", testKinds: { java: "Java", sprite: "Figur", stage: "Bühne" }, noTestable: "Es gibt noch keine Klasse mit Methoden zum Testen.", testExists: p => `${p} gibt es schon.`, libraries: "Bibliotheken …", librariesText: "Was Programme in diesem Projekt benutzen können. Was aus ist, wird nicht angeboten und lässt sich nicht importieren.", libraryNames: { scratch: ["Scratch for Java", "org.openpatch.scratch: Bühne, Figuren, Spiele"], nrw: ["Klassen für das NRW-Abitur", "nrw: List, Stack, Queue, Bäume, Graph"], junit: ["JUnit 5", "org.junit.jupiter.api: Unit-Tests"] }, insertPicture: "Bild in den Code einfügen …", insertSound: "Klang in den Code einfügen …", upload: "Dateien hochladen …", renameSymbol: "Klasse, Methode, Variable umbenennen …", renameFile: "Datei umbenennen …", removeFile: "Datei löschen …",
     start: "Starten", test: "Tests starten", pause: "Pause", resume: "Weiter", over: "Schritt darüber", into: "Schritt hinein", out: "Schritt heraus", stop: "Stopp",
-    code: "Code", both: "Code und Bühne", visual: "Nur Bühne", stage: "Bühne", designer: "Bühne gestalten", classes: "Klassendiagramm", objects: "Objekte", reference: "Referenz", dark: "Dunkles Design", other: "English", stageFull: "Bühne im Vollbild", larger: "Code größer", smaller: "Code kleiner", full: "Vollbild",
-    docs: "Dokumentation", keys: "Tastenkürzel", themeName: "Design",
+    code: "Code", both: "Code und Bild", visual: "Nur Bild", stage: "Bühne", designer: "Bühne gestalten", classes: "Klassendiagramm", objects: "Objekte", reference: "Referenz", dark: "Dunkles Design", other: "English", stageFull: "Bühne im Vollbild", larger: "Code größer", smaller: "Code kleiner", full: "Vollbild",
+    docs: "Dokumentation", keys: "Tastenkürzel", toLight: "Helles Design", toDark: "Dunkles Design", languageName: "Sprache", settingsName: "Einstellungen", menuName: "Menü", noProjects: "Hier ist noch nichts. Lege ein neues Projekt an oder beginne mit einem der Beispiele.",
     keysText: "F5 oder Strg+Enter: starten\nStrg+Leertaste: ergänzen\nF9: Haltepunkt\nStrg+Z, Strg+Y: rückgängig, wiederholen\nStrg+F: suchen\nEscape, dann Tab: den Editor verlassen",
     cancel: "Abbrechen", create: "Anlegen", name: "Name", ok: "OK", newTitle: "Neues Projekt", untitled: "Mein Projekt", copyOf: n => `${n} (Kopie)`, deleteQuestion: n => `„${n}“ löschen? Das lässt sich nicht rückgängig machen.`,
     shared: "Der Link ist in der Zwischenablage. Wer ihn öffnet, bekommt eine Kopie der Textdateien.", tooLong: "Dieses Projekt ist zu groß für einen Link. Exportiere es stattdessen als ZIP.", sharedName: "Geteiltes Projekt", badLink: "Dieser Link ist beschädigt.",
@@ -67,7 +69,7 @@ let projects = [], current = null, ide = null, folder = null, hiding = 0;
 const DOCS = document.querySelector('meta[name="jaja-server"]') ? "https://openpatch.github.io/jaja/" : "../";
 /** On a server for schools (packages/server), projects belong to accounts; school.js does what that brings with it. */
 const server = document.querySelector('meta[name="jaja-server"]')?.content, school = server ? new (await import("./school.js")).School(server, {
-  make, dialog, toast, settings, templates, look, openProject, showStart, projectParts, topButtons,
+  make, dialog, toast, settings, templates, look, openProject, showStart, projectParts, lookEntries, showShell, libraryChoice, newTest,
   get language() { return language; }, get ide() { return ide; }, get current() { return current; }, get projects() { return projects; },
 }) : null;
 const store = school ? await school.enter() : await browserStore(() => toast(T.blocked));
@@ -83,8 +85,8 @@ const freeName = name => {
   return free;
 };
 
-async function addProject(name, { files, assets = {}, changes = null, time = Date.now(), folder = null }, open = true) {
-  const project = { id: crypto.randomUUID(), name: freeName(name), files, assets, changes, time, versioned: Date.now(), folder };
+async function addProject(name, { files, assets = {}, changes = null, time = Date.now(), folder = null, libraries = null }, open = true) {
+  const project = { id: crypto.randomUUID(), name: freeName(name), files, assets, changes, time, versioned: Date.now(), folder, libraries };
   projects.push(project);
   navigator.storage?.persist?.().catch(() => { }); // asks the browser not to clear them away
   await store.put(project);
@@ -107,6 +109,7 @@ async function openProject(project) {
   ide = document.createElement("jaja-ide");
   ide.setAttribute("layout", "page");
   ide.setAttribute("name", project.name);
+  if (project.libraries) ide.setAttribute("libraries", project.libraries.join(" "));
   ide.storage = {
     load: () => project.changes,
     save(changes) {
@@ -129,6 +132,8 @@ async function openProject(project) {
   const assets = Object.fromEntries(Object.entries(project.assets).map(([path, from]) => [path, typeof from === "string" ? new URL(from, import.meta.url).href : from]));
   ide.open({ files: project.files, assets, hidden: project.hidden, readonly: project.readonly });
   $("work").append(ide, school?.panel(project) ?? "");
+  widths.disconnect();
+  widths.observe(ide);
   school?.drawState();
   folder = project.folder ? new Folder(project.folder.handle, project.folder.known) : null;
   if (folder) connectFolder(false);
@@ -179,6 +184,44 @@ const addExample = t => addProject(t.name[language], t);
 async function newProject() {
   const answer = await dialog({ title: T.newTitle, name: freeName(T.untitled), kinds: true, ok: T.create });
   if (answer) await addProject(answer.name || T.untitled, templates.find(t => t.id === answer.kind));
+}
+
+// ---- libraries and unit tests
+const LIBRARIES = ["scratch", "nrw", "junit"];
+/** Checkboxes; `onChange` gets the names. Without a choice, a project may use all. */
+function libraryChoice(libraries, onChange = () => { }) {
+  const chosen = new Set(libraries ?? LIBRARIES);
+  return make("div", { className: "libraries" }, ...LIBRARIES.map(name => make("label", { className: "tick" }, make("input", { type: "checkbox", value: name, checked: chosen.has(name), onchange: e => {
+    chosen[e.target.checked ? "add" : "delete"](name);
+    onChange(LIBRARIES.filter(l => chosen.has(l)));
+  } }), make("span", {}, T.libraryNames[name][0], make("small", { textContent: T.libraryNames[name][1] })))));
+}
+async function chooseLibraries() {
+  let chosen = current.libraries ?? LIBRARIES;
+  const project = current, element = ide;
+  if (!await dialog({ title: T.libraries.replace(" …", ""), text: T.librariesText, content: libraryChoice(chosen, l => { chosen = l; }) })) return;
+  project.libraries = chosen;
+  project.isRebased = true;
+  await keep(project);
+  if (ide === element) element.setAttribute("libraries", chosen.join(" "));
+}
+/** Writes a test for one of the program's classes. Returns its path, or null. */
+async function newTest() {
+  const classes = testable(ide.files), element = ide;
+  if (!classes.length) return toast(T.noTestable), null;
+  const select = make("select", {}, ...classes.map(c => make("option", { value: c.name, textContent: `${c.name} (${T.testKinds[c.kind]})` })));
+  if (!await dialog({ title: T.newTest.replace(" …", ""), text: T.newTestText, content: make("div", { className: "fields" }, make("label", {}, make("span", { textContent: T.testOf }), select)), ok: T.create }) || ide !== element) return null;
+  const { path, text } = testFor(classes.find(c => c.name === select.value), language, ide.files);
+  if (path in ide.files) return toast(T.testExists(path)), null;
+  if (current.libraries && !current.libraries.includes("junit") && !current.task) {
+    current.libraries = LIBRARIES.filter(l => l === "junit" || current.libraries.includes(l));
+    current.isRebased = true;
+    ide.setAttribute("libraries", current.libraries.join(" "));
+  }
+  ide.setFile(path, text);
+  ide.showFile(path);
+  await keep(current);
+  return path;
 }
 
 // ---- versions
@@ -404,17 +447,25 @@ const menus = () => {
       await ide.save();
       project.saved = Math.max(Date.now(), project.time); // the clock may have been changed
       await keep(project);
-    }], ...canUseFolders() && !current.isLoose && !current.task ? [["openFolder", leaving(openFolder)], [folder ? isConnected ? "unlink" : "relink" : "linkFolder", linkFolder]] : [], ["backUp", backUp], null, ["saveVersion", saveVersion, "", null, !current.isLoose], ["versions", showVersions, "", null, !current.isLoose], null, ["gameHtml", game("html")], ["gameZip", game("zip")], ["share", share], null, ["reset", command("reset")], ["delete", remove, "", null, !current.isLoose]],
-    editMenu: [["undo", command("undo"), "Ctrl+Z"], ["redo", command("redo"), "Ctrl+Y"], ["find", command("find"), "Ctrl+F"], null, ["newFile", command("new")], ["newPicture", command("new-picture")], ["newSound", command("new-sound")], ["newMap", command("new-map")], ["insertPicture", command("insert-picture")], ["insertSound", command("insert-sound")], ["upload", command("upload")], ["renameSymbol", command("rename-symbol"), "F2"], ["renameFile", command("rename")], ["removeFile", command("remove")]],
+    }], ...canUseFolders() && !current.isLoose && !current.task ? [["openFolder", leaving(openFolder)], [folder ? isConnected ? "unlink" : "relink" : "linkFolder", linkFolder]] : [], ["backUp", backUp], null, ["saveVersion", saveVersion, "", null, !current.isLoose], ["versions", showVersions, "", null, !current.isLoose], null, ["gameHtml", game("html")], ["gameZip", game("zip")], ["share", share], null, ["libraries", chooseLibraries, "", null, !current.isLoose && !current.task], ["reset", command("reset")], ["delete", remove, "", null, !current.isLoose]],
+    editMenu: [["undo", command("undo"), "Ctrl+Z"], ["redo", command("redo"), "Ctrl+Y"], ["find", command("find"), "Ctrl+F"], null, ["newFile", command("new")], ["newPicture", command("new-picture")], ["newSound", command("new-sound")], ["newMap", command("new-map")], ["newTest", newTest], ["insertPicture", command("insert-picture")], ["insertSound", command("insert-sound")], ["upload", command("upload")], ["renameSymbol", command("rename-symbol"), "F2"], ["renameFile", command("rename")], ["removeFile", command("remove")]],
     run: [["start", () => ide.run(), "F5"], ["test", () => ide.test()], ["pause", () => ide.pause()], ["resume", step(null)], ["over", step("over")], ["into", step("into")], ["out", step("out")], ["stop", () => ide.stop()]].map(m => [...m, ...m.length < 3 ? [""] : [], null, enabled[m[0]] ?? true]),
-    view: [...["code", "both", "visual"].map(a => [a, () => { ide.arrangement = a; }, "", ide.arrangement === a]), null, ...["stage", "designer", "classes", "objects", "reference"].map(v => [v, () => { ide.view = v; }, "", ide.view === v]), null,
-      ["larger", () => resize(1)], ["smaller", () => resize(-1)], ["dark", switchTheme, "", theme === "dark"], ["other", switchLanguage], ["stageFull", () => ide.command("stage-full"), "Alt+Enter"], ["full", () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()]],
+    view: [...["code", "both", "visual"].map(a => [a, () => { ide.arrangement = a; }, "", ide.arrangement === a]), null, ...ide.views.map(v => [v, () => { ide.view = v; }, "", ide.view === v]), null,
+      ["larger", () => resize(1)], ["smaller", () => resize(-1)], ["dark", switchTheme, "", theme === "dark"], ["other", switchLanguage], ...ide.views.includes("stage") ? [["stageFull", () => ide.command("stage-full"), "Alt+Enter"]] : [], ["full", () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()]],
     help: [["docs", () => open(DOCS, "_blank", "noopener")], ["keys", () => dialog({ title: T.keys, text: T.keysText, only: true })]],
   };
 };
 
+/** Below this width of the IDE, the menus become one. */
+const NARROW = 900;
+const widths = new ResizeObserver(() => {
+  const bar = document.querySelector(".menus"), isNarrow = !!ide && ide.clientWidth < NARROW;
+  if (!bar || bar.classList.contains("narrow") === isNarrow) return;
+  bar.close();
+  bar.classList.toggle("narrow", isNarrow);
+});
 function drawMenus() {
-  const bar = document.createElement("div"), logo = Object.assign(document.createElement("img"), { src: new URL("logo-small.svg", import.meta.url).href, alt: "" });
+  const bar = document.createElement("div"), logo = make("button", { type: "button", className: "home", title: T.all, ariaLabel: T.all, onclick: leaving(showStart) }, make("img", { src: new URL("logo-small.svg", import.meta.url).href, alt: "" })), names = ["file", "editMenu", "run", "view", "help"];
   bar.className = "menus";
   bar.slot = "before";
   bar.role = "menubar";
@@ -422,7 +473,19 @@ function drawMenus() {
   const show = (button, first = false) => {
     close();
     const list = button.nextElementSibling;
-    list.replaceChildren(...menus()[button.dataset.menu].map(entry => {
+    list.replaceChildren(...entries(button.dataset.menu, button));
+    list.hidden = false;
+    button.ariaExpanded = "true";
+    if (first) list.querySelector("button:enabled")?.focus();
+  };
+  /** In a narrow window there is one menu with the names of the others, which open in its place. */
+  const entries = (id, button) => {
+    if (id === "all") return names.map(name => make("button", { type: "button", role: "menuitem", className: "more", onclick: () => {
+      const list = button.nextElementSibling;
+      list.replaceChildren(make("button", { type: "button", role: "menuitem", className: "back", textContent: T[name], onclick: () => show(button, true) }), make("hr"), ...entries(name, button));
+      list.firstChild.focus();
+    } }, T[name], symbols.down()));
+    return menus()[id].map(entry => {
       if (!entry) return document.createElement("hr");
       const [name, action, keys = "", checked, enabled = true] = entry, item = document.createElement("button"), hint = document.createElement("kbd");
       item.role = checked === undefined || checked === null ? "menuitem" : "menuitemradio";
@@ -435,15 +498,16 @@ function drawMenus() {
         action();
       };
       return item;
-    }));
-    list.hidden = false;
-    button.ariaExpanded = "true";
-    if (first) list.querySelector("button:enabled")?.focus();
+    });
   };
-  bar.append(logo, ...["file", "editMenu", "run", "view", "help"].map(id => {
+  bar.append(logo, ...["all", ...names].map(id => {
     const box = document.createElement("div"), button = document.createElement("button"), list = document.createElement("div");
     box.className = "menu";
-    button.textContent = T[id];
+    if (id === "all") {
+      box.classList.add("all");
+      button.append(symbols.burger());
+      button.title = button.ariaLabel = T.menuName;
+    } else button.textContent = T[id];
     button.dataset.menu = id;
     button.role = "menuitem";
     button.ariaHasPopup = "menu";
@@ -456,7 +520,7 @@ function drawMenus() {
     return box;
   }), make("button", { className: "folder", type: "button", hidden: true, onclick: () => isConnected ? syncFolder() : linkFolder() }), school ? make("span", { className: "server", role: "status" }) : "");
   bar.onkeydown = e => {
-    const heads = [...bar.querySelectorAll("[data-menu]")], open = bar.querySelector("[aria-expanded=true]"), at = heads.indexOf(open ?? document.activeElement);
+    const heads = [...bar.querySelectorAll("[data-menu]")].filter(b => b.offsetParent), open = bar.querySelector("[aria-expanded=true]"), at = heads.indexOf(open ?? document.activeElement);
     const items = [...open?.nextElementSibling.querySelectorAll("button:enabled") ?? []], i = items.indexOf(document.activeElement);
     const next = (list, n) => list[(n + list.length) % list.length];
     if (e.key === "Escape" && open) {
@@ -473,6 +537,7 @@ function drawMenus() {
   };
   bar.addEventListener("focusout", e => { if (e.relatedTarget && !bar.contains(e.relatedTarget)) close(); });
   bar.close = close;
+  bar.classList.toggle("narrow", ide.clientWidth > 0 && ide.clientWidth < NARROW);
   return bar;
 }
 addEventListener("pointerdown", e => {
@@ -489,8 +554,8 @@ async function rename() {
   document.title = `${current.name} – Jaja`;
 }
 async function copy() {
-  const { name, files, assets } = current;
-  await addProject(T.copyOf(name), { files, assets, changes: ide.changes });
+  const { name, files, assets, libraries } = current;
+  await addProject(T.copyOf(name), { files, assets, libraries, changes: ide.changes });
 }
 async function remove() {
   if (!await dialog({ title: T.delete.replace(" …", ""), text: T.deleteQuestion(current.name) })) return;
@@ -504,27 +569,33 @@ async function remove() {
 }
 
 // ---- the start page
-function topButtons() { return [make("button", { textContent: T.themeName, onclick: switchTheme }), make("button", { textContent: T.other, onclick: switchLanguage }), make("button", { textContent: T.docs, onclick: () => { location.href = DOCS; } })]; }
+/** The entries every menu of a person ends with. */
+function lookEntries() {
+  return [
+  { text: theme === "dark" ? T.toLight : T.toDark, action: switchTheme }, { text: T.docs, action: () => { location.href = DOCS; } }, null,
+  { label: T.languageName }, ...[["en", "English"], ["de", "Deutsch"]].map(([l, text]) => ({ text, checked: l === language, action: () => { if (l !== language) switchLanguage(); } })),
+  ];
+}
 /** Making and opening projects, those that `fits` lets through, and the examples. */
 function projectParts(fits) {
   const card = (title, about, action, className = "") => make("button", { className, onclick: action }, make("b", { textContent: title }), make("small", { textContent: about }));
   const time = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }), shown = projects.filter(fits);
-  const start = make("div", { className: "cards" }, card(T.new.replace(" …", ""), T.newCard, newProject, "main"), card(T.open.replace(" …", ""), T.openCard, () => $("zip").click()), ...canUseFolders() ? [card(T.openFolder.replace(" …", ""), T.folderCard, openFolder)] : []);
+  const button = (text, title, onclick, className = "") => make("button", { type: "button", textContent: text.replace(" …", ""), title, onclick, className });
+  const actions = make("div", { className: "actions" }, button(T.new, T.newCard, newProject, "main"), button(T.open, T.openCard, () => $("zip").click()), ...canUseFolders() ? [button(T.openFolder, T.folderCard, openFolder)] : []);
   const yours = shown.length ? make("div", { className: "cards" }, ...[...shown].sort((a, b) => b.time - a.time).map(p => card(p.name, (p.folder ? `${T.inFolder(p.folder.handle.name)} · ` : "") + T.changed(time.format(p.time)), () => openProject(p)))) : null;
   return [
-    ...school ? [make("h2", { textContent: T.yours })] : [], start,
+    make("div", { className: "title" }, make(school ? "h2" : "h1", { textContent: T.yours }), actions),
     ...!school && endangered().length ? [make("p", { className: "notice" }, T.onlyHere(endangered().length) + " ", make("button", { textContent: T.backUp, onclick: backUp }))] : [],
-    ...yours ? [make("h2", { textContent: school ? "" : T.yours }), yours] : [],
+    yours ?? make("p", { className: "soft", textContent: T.noProjects }),
     make("h2", { textContent: T.examples }), make("div", { className: "cards" }, ...templates.filter(t => t.id !== "empty").map(t => card(t.name[language], t.about[language], () => addExample(t)))),
   ];
 }
 function drawStart() {
   if (school) return school.draw();
-  $("start").replaceChildren(
-    make("div", { className: "top" }, ...topButtons()),
-    make("header", {}, make("img", { src: new URL("logo.svg", import.meta.url).href, alt: "" }), make("h1", { textContent: "Jaja" }), make("p", { textContent: T.subtitle })),
-    ...projectParts(() => true),
-  );
+  const parts = projectParts(() => true);
+  // whoever is here for the first time sees what this is
+  if (!projects.length) parts.unshift(make("div", { className: "hero" }, make("img", { src: new URL("logo.svg", import.meta.url).href, alt: "" }), make("div", {}, make("b", { textContent: "Jaja" }), make("p", { textContent: T.subtitle }))));
+  showShell(make, $("start"), { name: "Jaja", home: drawStart, menuLabel: T.settingsName, entries: lookEntries }, ...parts);
 }
 
 function toast(text) {

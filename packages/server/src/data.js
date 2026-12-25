@@ -17,6 +17,9 @@ export async function hashPassword(password) {
   const salt = randomBytes(16);
   return `${salt.toString("base64url")}.${(await derive(password.normalize("NFKC"), salt, 32, COST)).toString("base64url")}`;
 }
+/** Students have only a code. It is found by its hash, so all codes of a server share one salt; `scrypt` keeps a stolen file from being guessed quickly. */
+export const hashCode = async (code, salt) => "code." + (await derive(code, Buffer.from(salt, "base64url"), 32, COST)).toString("base64url");
+export const newSalt = () => randomBytes(16).toString("base64url");
 const NOBODY = `${"A".repeat(22)}.${"A".repeat(43)}`;
 /** Takes as long for a name that does not exist, so that names cannot be guessed. */
 export async function isPassword(password, kept) {
@@ -47,6 +50,8 @@ const SCHEMA = [`
     base TEXT NOT NULL, roles TEXT NOT NULL, changes TEXT, results TEXT, checked TEXT, state TEXT NOT NULL CHECK (state IN ('new', 'returned', 'accepted')), feedback TEXT, answered INTEGER);
   CREATE INDEX submissions_task ON submissions (task, user, time);
   CREATE INDEX submissions_user ON submissions (user);
+`, `
+  ALTER TABLE tasks ADD COLUMN start INTEGER;
 `];
 
 export class Data {
