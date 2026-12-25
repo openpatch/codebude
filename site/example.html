@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Jaja</title>
+<!-- needs a web server, for example: npx serve -->
+<script type="module" src="ide/jaja-ide.js"></script>
+<h1>My first page with Jaja</h1>
+<jaja-ide storage-key="first" style="height: 500px">
+  <script type="text/x-java" data-file="Main.java">
+    public class Main {
+      public static void main(String[] args) {
+        System.out.println("Hello");
+      }
+    }
+  </script>
+</jaja-ide>
+</html>

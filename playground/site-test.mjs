@@ -1,0 +1,39 @@
+// node playground/site-test.mjs [address]: a program in each variant on the website (site/dist, or the published one).
+import { chromium } from "playwright-core";
+import { serve } from "./server.mjs";
+const address = process.argv[2] ?? `http://127.0.0.1:${(await serve(0)).address().port}/site/`;
+const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] }), problems = [];
+async function visit(page, f) {
+  const p = await browser.newPage({ locale: "en-US", viewport: { width: 1280, height: 860 } });
+  p.setDefaultTimeout(50000);
+  p.on("pageerror", e => problems.push(`${page}: ${e.message}`));
+  p.on("response", r => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
+  try {
+    await p.goto(address + page);
+    console.log(page || "start", await f(p));
+  } catch (e) { problems.push(`${page || "start"}: ${e.message}`); }
+}
+const ready = p => p.waitForFunction(() => document.querySelector("jaja-ide")?.state?.ready);
+await Promise.all([
+  visit("", async p => {
+    await ready(p);
+    await p.click("#run");
+    await p.waitForFunction(() => document.querySelector("jaja-ide").state.console.includes("Balance: -30"));
+    await p.click("#test");
+    await p.waitForFunction(() => document.querySelector("jaja-ide").state.tests?.filter(t => t.state === "failed").length === 2);
+    return "ran, 2 of 4 tests failed as they should";
+  }),
+  visit("app/#example=game", async p => {
+    await ready(p);
+    await p.click("#run");
+    await p.waitForFunction(() => /[1-9]/.test(document.querySelector("jaja-ide").state.frames));
+    return p.evaluate(() => document.querySelector("jaja-ide").state.frames);
+  }),
+  visit("runner.html", async p => {
+    await p.click("#go");
+    await p.waitForFunction(() => document.getElementById("out").textContent.includes("5 * 5 = 25"));
+    return "ran";
+  }),
+]);
+for (const p of problems) console.log("PROBLEM", p);
+process.exit(problems.length ? 1 : 0);

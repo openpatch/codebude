@@ -1,7 +1,7 @@
 // Compiles Scratch, the extensions and the test programs in the browser; the result must equal build/jvm.mjs.
 import http from "node:http"; import fs from "node:fs"; import os from "node:os"; import { spawn } from "node:child_process"; import path from "node:path"; import { createRequire } from "node:module";
 process.chdir(new URL("..", import.meta.url).pathname); const pw = createRequire(new URL("../../../online-ide/package.json", import.meta.url))("playwright-core");
-const map = u => ({ "/": "test/page.html", "/sdk.zip": "build/sdk.zip", "/runtime.js": "../spike/runtime/runtime.js" })[u] ?? (/^\/w\/[\w.-]+$/.test(u) ? "build/generated/teavm/wasm-gc/" + u.slice(3) : null);
+const map = u => ({ "/": "test/page.html", "/sdk.zip": "build/sdk.zip", "/runtime.js": "../packages/jaja/src/runtime.js" })[u] ?? (/^\/w\/[\w.-]+$/.test(u) ? "build/generated/teavm/wasm-gc/" + u.slice(3) : null);
 const type = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm" };
 let job, done; const s = http.createServer(async (q, r) => { if (q.url === "/job") return r.end(JSON.stringify(job)); if (q.url === "/done") { let t = ""; for await (const c of q) t += c; r.end(); return done(JSON.parse(t)); } const f = map(q.url.split("?")[0]); if (!f || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": type[path.extname(f)] ?? "application/octet-stream" }); fs.createReadStream(f).pipe(r); }); await new Promise(f => s.listen(0, "127.0.0.1", f));
 const S = "../../scratch-for-java/", X = "org.openpatch.scratch.", files = {};

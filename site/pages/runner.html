@@ -1,0 +1,60 @@
+<!-- title: The runner -->
+<h1>The runner</h1>
+<p><code>@openpatch/jaja</code> compiles and runs Java without any user interface. Use it for your own editor, for tasks that check themselves, or for animations. It is not on npm yet; the files are in the folder <code>ide</code> of <a href="jaja-ide.zip">jaja-ide.zip</a>.</p>
+<pre><code>import { Jaja } from "https://openpatch.github.io/jaja/ide/jaja/index.js";
+import nrw from "https://openpatch.github.io/jaja/ide/nrw/index.js";
+
+const jaja = new Jaja({ libraries: [nrw] });
+const program = await jaja.compile({ "Main.java": source });
+
+if (program.ok) {
+  const session = await jaja.run(program, {
+    onOutput: text =&gt; output.append(text),
+    onEnd: (state, error) =&gt; console.log(state, error?.message),
+  });
+} else {
+  for (const m of program.messages) console.log(`${m.file}:${m.line} ${m.text}`);
+}</code></pre>
+<h2>Try it</h2>
+<textarea id="source" rows="9" spellcheck="false" aria-label="Java program">public class Main {
+  public static void main(String[] args) {
+    for (int i = 1; i &lt;= 5; i++) {
+      System.out.println(i + " * " + i + " = " + i * i);
+    }
+  }
+}</textarea>
+<p><button id="go" class="button main">Compile and run</button></p>
+<pre id="out" aria-live="polite"></pre>
+<script type="module">
+  import { Jaja } from "./ide/jaja/index.js";
+  const out = document.getElementById("out"), go = document.getElementById("go");
+  let jaja = null;
+  go.onclick = async () => {
+    go.disabled = true;
+    out.textContent = "Compiling …\n";
+    try {
+      jaja ??= new Jaja();
+      const program = await jaja.compile({ "Main.java": document.getElementById("source").value });
+      out.textContent = "";
+      if (!program.ok) for (const m of program.messages) out.append(`${m.file}:${m.line} ${m.text}\n`);
+      else await new Promise(end => jaja.run(program, { onOutput: t => out.append(t), onEnd: (state, error) => { if (error) out.append(error.message); end(); } }));
+    } catch (e) { out.append(e.message); }
+    go.disabled = false;
+  };
+</script>
+<h2>A running program</h2>
+<p><code>run</code> returns a session: <code>stop()</code>, <code>pause()</code>, <code>resume("over" | "into" | "out")</code>, <code>setBreakpoints({ "Main.java": [12] })</code>, <code>stack</code>, <code>variables(call)</code> and <code>objects()</code>. A program with a stage hands its canvas to <code>onScreen</code>. With <code>tests: true</code> the JUnit tests run instead of <code>main</code>, and <code>onTest</code> reports each. The types are in <a href="https://github.com/openpatch/jaja/blob/main/packages/jaja/src/index.d.ts">index.d.ts</a>.</p>
+<p>The compiler runs in a worker, so the page stays responsive. The program itself runs on the page and takes turns with it, even in an endless loop.</p>
+<h2 id="library">A library of your own</h2>
+<p>A library is an object with addresses of a description and of its Java source:</p>
+<pre><code>// zoo/index.js
+export default {
+  name: "zoo",
+  manifest: new URL("./manifest.json", import.meta.url),
+  sources: new URL("./sources.json", import.meta.url),
+};</code></pre>
+<pre><code>// zoo/manifest.json
+{ "packages": ["zoo"], "entries": [], "classes": ["zoo.Animal"] }</code></pre>
+<pre><code>// zoo/sources.json
+{ "zoo/Animal.java": "package zoo;\npublic class Animal { … }" }</code></pre>
+<p>With <code>create(session)</code> it can also have a part in JavaScript, for <code>native</code> methods. <a href="https://github.com/openpatch/jaja/tree/main/packages/nrw">packages/nrw</a> is the smallest example, <a href="https://github.com/openpatch/jaja/tree/main/packages/scratch">packages/scratch</a> the largest.</p>

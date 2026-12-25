@@ -4,6 +4,7 @@ import com.sun.tools.javac.code.Symtab;
 import com.sun.tools.javac.code.Types;
 import com.sun.tools.javac.comp.CompileStates.CompileState;
 import com.sun.tools.javac.main.JavaCompiler;
+import com.sun.tools.javac.tree.JCTree.JCCompilationUnit;
 import com.sun.tools.javac.util.Context;
 import com.sun.tools.javac.util.Options;
 import java.io.ByteArrayInputStream;
@@ -14,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.zip.ZipInputStream;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticListener;
@@ -26,6 +28,8 @@ public final class JavaToJs {
 
   private final Map<String, FileData> sources = new LinkedHashMap<>(), classes = new LinkedHashMap<>(), sdk = new LinkedHashMap<>();
   public final List<Message> messages = new ArrayList<>();
+  /** The learner's classes, see {@link ClassModel}; null if the last run found syntax errors. */
+  public String classModel;
   /** How long the parts of the last run took, in ms. */
   public final Map<String, Double> times = new LinkedHashMap<>();
 
@@ -64,6 +68,7 @@ public final class JavaToJs {
   public ToJs.Result compile(String runtime, String learnerPrefix, boolean allPausable, String[] entries) {
     this.messages.clear();
     this.times.clear();
+    this.classModel = null;
     var context = new Context();
     context.put(DiagnosticListener.class, (DiagnosticListener<JavaFileObject>) this::report);
     context.put(JavaFileManager.class, new FileManagerImpl(this.sources, this.classes, this.sdk, new LinkedHashMap<>()));
@@ -72,7 +77,7 @@ public final class JavaToJs {
     var javac = new Javac(context);
     javac.prepare();
     t = this.lap("prepare", t);
-    var desugared = javac.run(this.sources.values());
+    var desugared = javac.run(this.sources.values(), units -> this.classModel = ClassModel.of(units, name -> ToJs.isLearner(name, learnerPrefix)));
     t = this.lap("javac", t);
     if (javac.errorCount() > 0) {
       return null;
@@ -109,13 +114,17 @@ public final class JavaToJs {
     }
 
     java.util.Queue<com.sun.tools.javac.util.Pair<com.sun.tools.javac.comp.Env<com.sun.tools.javac.comp.AttrContext>, com.sun.tools.javac.tree.JCTree.JCClassDecl>>
-        run(Iterable<FileData> sources) {
+        run(Iterable<FileData> sources, Consumer<Iterable<JCCompilationUnit>> parsed) {
       var files = com.sun.tools.javac.util.List.<JavaFileObject>nil();
       for (var f : sources) {
         files = files.append(f);
       }
       ToJs.trace.accept("parse");
-      var units = this.stopIfError(CompileState.ENTER, this.parseFiles(files));
+      var trees = this.parseFiles(files);
+      if (this.errorCount() == 0) {
+        parsed.accept(trees);
+      }
+      var units = this.stopIfError(CompileState.ENTER, trees);
       ToJs.trace.accept("enter");
       this.enterTrees(this.stopIfError(CompileState.ENTER, this.initModules(units)));
       ToJs.trace.accept("attribute");

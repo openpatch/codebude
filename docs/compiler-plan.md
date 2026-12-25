@@ -102,8 +102,8 @@ Not checked: Edge itself (same engine as Chromium), Windows, a slow computer, me
 
 ## Where it stands (2026-12-25)
 
-- Step 3 is done for typical school programs, step 4 in the test page (`playground/`), not yet as a package with an API.
-- Step 5: `libraries/nrw` behaves like the official classes in random tests; no DatabaseConnector.
+- Step 3 is done for typical school programs, step 4 is `packages/jaja` (API) and `packages/ide` (`<jaja-ide>`).
+- Step 5: `packages/nrw` behaves like the official classes in random tests; no DatabaseConnector.
 - Step 6: sound, saving, gamepads and compressed Tiled layers work in the test page; every bundled example was run.
 - Step 2 is the next one: Scratch is still compiled with every run (about 1.4 s).
 - Decided: standard Java, imports are required. A missing one is an error that names the import.
@@ -120,12 +120,10 @@ If step 1 fails (ToJs does not get through TeaVM, or it is too large or slow), i
 
 ## Open
 
-- **Licence.** The compiler module contains javac (GPLv2 with Classpath Exception), so its sources must be offered.
-  Runtime, API and libraries stay separate and can be MIT. ToJs links to javac's internals: check before release.
-  The teavm-javac repository has Apache 2.0 file headers but no licence file: ask its author.
+- **teavm-javac** has Apache 2.0 file headers but no licence file: ask its author.
 - **npm name.** `jaja` is taken (one release, by someone else). `@openpatch/jaja` was not found on npm.
 
 ## Decided
 
-- GPL for the compiler module is fine.
+- Licence: GPLv2 with Classpath Exception for the whole project.
 - Target browsers: newest Firefox and Edge on Windows 11. Both have WebAssembly GC. Test in both engines.

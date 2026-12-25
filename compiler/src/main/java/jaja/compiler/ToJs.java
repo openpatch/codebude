@@ -92,8 +92,9 @@ public class ToJs {
       return "_" + v.name;
     });
   }
-  /** The prefix names the learner's packages, or with "!" the packages which are not the learner's. */
-  static boolean isLearner(Symbol c) { String n = c.flatName().toString(); return learner.startsWith("!") ? !n.startsWith(learner.substring(1)) : n.startsWith(learner); }
+  /** The prefix names the learner's packages, or with "!" the packages which are not the learner's ("!a.,b."). */
+  static boolean isLearner(Symbol c) { return isLearner(c.flatName().toString(), learner); }
+  static boolean isLearner(String n, String prefix) { if (!prefix.startsWith("!")) return n.startsWith(prefix); for (String p : prefix.substring(1).split(",")) if (n.startsWith(p)) return false; return true; }
   static Set<String> entryNames = Set.of();
   /** JDK methods the runtime can pause in. */
   static boolean sleeps(MethodSymbol m) { return m.owner.flatName().contentEquals("java.lang.Thread") && m.name.contentEquals("sleep"); }
@@ -407,7 +408,7 @@ public class ToJs {
     final ClassSymbol cls; final JCMethodDecl m; final boolean g; final boolean user; final boolean dbg;
     final StringBuilder b = new StringBuilder();
     final Map<Symbol, String> names = new HashMap<>(); final Set<String> used = new LinkedHashSet<>(); final List<String> locals = new ArrayList<>();
-    final Map<String, String> shown = new LinkedHashMap<>();
+    final Map<String, String> shown = new LinkedHashMap<>(); final Map<String, String> shownTypes = new HashMap<>();
     int tmp; int fnDepth;
     Gen(ClassSymbol cls, JCMethodDecl m, boolean g) { this.cls = cls; this.m = m; this.g = g; this.user = isLearner(cls); this.dbg = g && user; }
     void line(String s) { b.append(s).append('\n'); }
@@ -419,7 +420,7 @@ public class ToJs {
         n = v.name.toString(); if (n.isEmpty()) n = "_u"; if (RESERVED.contains(n) || n.startsWith("$") || Character.isUpperCase(n.charAt(0))) n = n + "_";
         String base = n; for (int i = 1; !used.add(n); i++) n = base + "$" + i;
         names.put(v, n); if (declare) locals.add(n);
-        if ((v.flags() & Flags.SYNTHETIC) == 0 && !v.name.toString().contains("$")) shown.put(n, v.name.toString());
+        if ((v.flags() & Flags.SYNTHETIC) == 0 && !v.name.toString().contains("$")) { shown.put(n, v.name.toString()); if (v.type.isPrimitive()) shownTypes.put(n, ",\"" + v.type + "\""); }
       }
       return n;
     }
@@ -437,7 +438,7 @@ public class ToJs {
       out.append(decls());
       if (dbg) {
         StringBuilder sc = new StringBuilder();
-        for (var e : shown.entrySet()) sc.append(sc.length() > 0 ? "," : "").append(str(e.getValue())).append(":[()=>").append(e.getKey()).append(",v=>").append(e.getKey()).append("=v]");
+        for (var e : shown.entrySet()) sc.append(sc.length() > 0 ? "," : "").append(str(e.getValue())).append(":[()=>").append(e.getKey()).append(",v=>").append(e.getKey()).append("=v").append(shownTypes.getOrDefault(e.getKey(), "")).append("]");
         String name = m.name.toString();
         out.append("const $f=$D.enter(" + str(cls.className().toString() + "." + (m.sym.isConstructor() ? "<init>" : name)) + "," + str(fileName(units.get(cls).sourcefile.getName())) + "," + (m.sym.isStatic() ? "null" : "this") + ",()=>({" + sc + "}));" + (m.sym.isConstructor() && lineNo(m) > 0 ? "$f.line=" + lineNo(m) + ";" : "") + "try{\n");
       }

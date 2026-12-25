@@ -1,0 +1,93 @@
+name: Build and publish
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: jaja
+      - uses: actions/checkout@v4
+        with:
+          repository: openpatch/scratch-for-java
+          path: scratch-for-java
+          ref: 38c4e2bc4471da08afaef50c49d46370e0f6b5ee # 7.4.0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Reuse the compiler if its source is the same
+        id: compiler
+        uses: actions/cache@v4
+        with:
+          path: |
+            jaja/compiler/build/sdk.zip
+            jaja/compiler/build/generated/teavm/wasm-gc
+          key: compiler-${{ hashFiles('jaja/compiler/**', 'jaja/packages/jaja/src/runtime.js') }}
+      - name: Build the compiler
+        if: steps.compiler.outputs.cache-hit != 'true'
+        run: jaja/compiler/setup.sh
+      - name: Build the packages and the website
+        working-directory: jaja
+        run: |
+          npm ci
+          npm run build
+          node scripts/site.mjs
+          cd site/dist/ide && zip -qr "$GITHUB_WORKSPACE/dist-embedded.zip" .
+      - name: Run a program in both variants
+        working-directory: jaja
+        run: |
+          npx playwright-core install --with-deps chromium
+          node playground/site-test.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: jaja/site/dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-embedded
+          path: dist-embedded.zip
+
+  pages:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-embedded
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist-embedded.zip --repo "$GITHUB_REPOSITORY" --generate-notes

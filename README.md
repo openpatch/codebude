@@ -1,25 +1,43 @@
 # Jaja
 
-A Java runner in JavaScript, without an IDE. Learner programs are standard Java with the usual imports.
+**https://openpatch.github.io/jaja/** · [full-page IDE](https://openpatch.github.io/jaja/app/) · [embedded IDE](https://openpatch.github.io/jaja/#embedded)
+
+A Java runner in JavaScript. Learner programs are standard Java with the usual imports.
 javac itself (as WebAssembly) checks them, so errors are Java's own messages; our generator writes the JavaScript.
 Scratch for Java is not ported: its own Java source is compiled along with the program.
 
+## Packages
+
+| Package | |
+|---|---|
+| [`packages/jaja`](packages/jaja) | `@openpatch/jaja`: compiles, runs and debugs programs; no user interface, no libraries |
+| [`packages/ide`](packages/ide) | `@openpatch/jaja-ide`: `<jaja-ide>`, an IDE to put into any web page; `app/` is the full-page app around it |
+| `packages/scratch` | `@openpatch/jaja-scratch`: Scratch for Java |
+| `packages/nrw` | `@openpatch/jaja-nrw`: `import nrw.*;` List, Stack, Queue, BinaryTree, BinarySearchTree, Graph; no DatabaseConnector |
+| `packages/junit` | `@openpatch/jaja-junit`: a subset of JUnit 5 |
+
+A library is loaded only when a program uses it. None of the packages is on npm yet.
+
 ## Try it
 
-    node playground/server.mjs                 # http://127.0.0.1:4180/
+    npm install
+    npm start                                  # builds packages/*/dist, then http://127.0.0.1:4180/
 
-The page has an editor, the examples, Scratch for Java's demos and reference, the Spielwerkstatt, breakpoints,
-single steps, and JUnit tests. It needs `../scratch-for-java` and, for the Spielwerkstatt, `../hyperbook-informatik`.
-Build the compiler first if `compiler/build` is missing: `compiler/setup.sh`, then `./gradlew classes buildWasmGC` in `compiler/`.
+The page is `<jaja-ide>` with examples: Scratch for Java's demos and reference, and the Spielwerkstatt.
+Building needs `../scratch-for-java`; the Spielwerkstatt needs `../hyperbook-informatik`.
+Build the compiler first if `compiler/build` is missing: `compiler/setup.sh` (JDK 25).
+The server also has the app at `/app/` and, after `node scripts/site.mjs`, the website at `/site/`.
 
 ## Parts
 
 - `compiler/`: javac and our generator (`ToJs.java`) as WebAssembly. It started from
   [teavm-javac](https://github.com/konsoletyper/teavm-javac) (Apache 2.0 file headers). Design: [docs/compiler-plan.md](docs/compiler-plan.md).
-- `spike/runtime/runtime.js`: the part of Java's library that programs may use, and the debugger hooks.
-- `libraries/`: Java source packages. `junit` (a subset of JUnit 5) and `nrw` (`import nrw.*;`: List, Stack, Queue,
-  BinaryTree, BinarySearchTree, Graph; no DatabaseConnector). Both are written for Jaja.
-- `playground/`: the test page. Files that programs write stay in the browser (localStorage).
+- `packages/jaja/src/runtime.js`: the part of Java's library that programs may use, and the debugger hooks.
+- `packages/*/java`: the Java sources of the libraries; NRW and JUnit are written for Jaja.
+- `scripts/build.mjs`: puts the packages together.
+- `site/` and `scripts/site.mjs`: the website. `.github/workflows/pages.yml` publishes it with every push to `main`;
+  a tag `v…` makes a release with `dist-embedded.zip`, the IDE's folder.
+- `playground/`: the test page and scripts that use it.
 
 ## Checks
 
@@ -28,6 +46,9 @@ Build the compiler first if `compiler/build` is missing: `compiler/setup.sh`, th
 | `compiler/check.sh` | the compiler in Chromium and Firefox with the one on the JVM |
 | `compiler/school.sh`, `language.sh` | output of typical programs with the JVM's |
 | `compiler/nrw.sh` | random calls on the NRW classes with the JVM and with the official classes |
+| `playground/ide-test.mjs` | the IDE element: files, errors, imports, saving, embedding |
+| `playground/webkit.mjs` | both layouts in WebKit, Safari's engine (`xvfb-run -a`) |
+| `playground/firefox-mouse.mjs` | a real mouse in Firefox: double clicks in the diagrams, dragging blocks |
 | `playground/test.mjs`, `firefox.mjs` | the page, used like a person does |
 | `playground/sweep.mjs [part] [parts]` | runs all examples briefly and lists those that stop (`ONLY=`, `FROM=`) |
 | `playground/try.mjs <example or file> [ms] [picture.png]` | one program |
@@ -38,8 +59,13 @@ Build the compiler first if `compiler/build` is missing: `compiler/setup.sh`, th
 - Scratch is compiled with every run: about 1.4 s. Compiling libraries ahead of time is the next step.
 - Learner code called from Java's own library, e.g. a lambda in `list.forEach`, cannot be paused.
 - `Thread` works by taking turns; only the common classes of `java.util`, `java.io`, `java.nio.file` and `java.time` are there.
-  The page names missing ones before the program starts.
+  The IDE names missing ones before the program starts.
 - Not working: the recorder extension, writing PNG files, own mouse cursors, full screen, `DatabaseConnector`.
+
+## License
+
+GPLv2 with the Classpath Exception, see [LICENSE](LICENSE): programs that Jaja compiles, and pages that embed it, may have any license.
+Parts by others: [THIRD-PARTY.md](THIRD-PARTY.md).
 
 # The experiment this started from
 

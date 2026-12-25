@@ -4,11 +4,11 @@ const inner = await serve(0), base = `http://127.0.0.1:${inner.address().port}`;
 const drive = async () => {
   const out = [], wait = ms => new Promise(r => setTimeout(r, ms)), tell = () => fetch("/report", { method: "POST", body: out.join("\n") });
   try {
-    out.push(navigator.userAgent); for (let i = 0; !window.play?.state.ready; i++) { if (i > 200) throw new Error("never ready: " + document.getElementById("status")?.textContent); await wait(100); }
+    out.push(navigator.userAgent); for (let i = 0; !window.play?.state.ready; i++) { if (i > 200) throw new Error("never ready: " + window.play?.$("status")?.textContent); await wait(100); }
     for (const [n, ms] of [["First steps/Hello", 300], ["Scratch demos/saving", 600], ["Scratch demos/tiled", 3000], ["Scratch demos/donutIO", 3000], ["Scratch demos/shader", 2500], ["Scratch demos/ui", 2500], ["Scratch demos/shakespeare", 5000], ["Spielwerkstatt/q-07-testen", 2500]]) {
-      play.open(n); await play.run(); const compiled = play.state.status; await wait(ms); const s = play.state, c = document.querySelector("canvas"); let colours = "";
+      play.open(n); await play.run(); await wait(ms); const s = play.state, c = play.$("stage").querySelector("canvas"); let colours = "";
       if (c) { const d = document.createElement("canvas"); d.width = d.height = 40; const x = d.getContext("2d"); x.drawImage(c, 0, 0, 40, 40); const p = new Uint32Array(x.getImageData(0, 0, 40, 40).data.buffer); colours = new Set(p).size + " colours"; }
-      out.push(`${n}: ${s.status} | ${/\d+ ms/.exec(compiled)?.[0] ?? ""} ${colours} | ${s.console.trim().split("\n").slice(0, 2).join(" / ").slice(0, 160)}`); play.stop();
+      out.push(`${n}: ${s.status} ${s.frames} | ${colours} | ${s.console.trim().split("\n").slice(0, 2).join(" / ").slice(0, 160)}`); play.stop();
     }
     play.open("Spielwerkstatt/q-07-testen"); await play.test(); await wait(800); out.push("tests: " + play.state.console.trim().split("\n").at(-1));
   } catch (e) { out.push(String(e.stack ?? e)); } tell();

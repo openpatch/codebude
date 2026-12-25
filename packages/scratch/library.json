@@ -1,0 +1,21 @@
+{
+  "packages": ["org.openpatch.scratch"],
+  "entries": [
+    "org.openpatch.scratch.internal.window.WindowHost",
+    "org.openpatch.scratch.play.PlayPlatform",
+    "org.openpatch.scratch.tiled.TiledExtension",
+    "org.openpatch.scratch.ui.UiExtension",
+    "org.openpatch.scratch.drawing.DrawingExtension",
+    "org.openpatch.scratch.actions.ActionsExtension",
+    "org.openpatch.scratch.gamepad.GamepadExtension"
+  ],
+  "services": {
+    "org.openpatch.scratch.extension.Extension": [
+      "org.openpatch.scratch.tiled.TiledExtension",
+      "org.openpatch.scratch.ui.UiExtension",
+      "org.openpatch.scratch.drawing.DrawingExtension",
+      "org.openpatch.scratch.actions.ActionsExtension",
+      "org.openpatch.scratch.gamepad.GamepadExtension"
+    ]
+  }
+}

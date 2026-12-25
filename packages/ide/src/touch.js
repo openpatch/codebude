@@ -1,0 +1,46 @@
+// Keys on the screen for games, on devices that are used with fingers: only those the program asks for.
+const LABELS = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Space: "␣", Enter: "⏎", Escape: "Esc" };
+const ORDER = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+
+/** The key codes that Java programs name: `KeyCode.LEFT` is "ArrowLeft". */
+export function keysOf(files) {
+  const found = new Set();
+  for (const text of Object.values(files)) {
+    for (const [, name] of text.matchAll(/\bKeyCode\.([A-Z][A-Z_0-9]*)\b/g)) {
+      if (/^(LEFT|RIGHT|UP|DOWN)$/.test(name)) found.add("Arrow" + name[0] + name.slice(1).toLowerCase());
+      else if (/^[A-Z]$/.test(name)) found.add("Key" + name);
+      else if (/^(SPACE|ENTER|ESCAPE)$/.test(name)) found.add(name[0] + name.slice(1).toLowerCase());
+    }
+  }
+  const place = c => ORDER.includes(c) ? ORDER.indexOf(c) : 9;
+  return [...found].sort((a, b) => place(a) - place(b)).slice(0, 14);
+}
+
+export const isTouch = () => matchMedia("(any-pointer: coarse)").matches;
+
+/** Buttons that press keys on `canvas`. */
+export function keyPad(codes, canvas) {
+  const pad = document.createElement("div");
+  pad.className = "keypad";
+  for (const code of codes) {
+    const button = document.createElement("button"), key = code.startsWith("Key") ? code[3].toLowerCase() : code === "Space" ? " " : code;
+    button.textContent = LABELS[code] ?? code[3];
+    button.ariaLabel = code.replace(/^Key/, "");
+    const send = type => canvas.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: false }));
+    let down = false;
+    const up = () => {
+      if (down) send("keyup");
+      down = false;
+    };
+    button.onpointerdown = e => {
+      e.preventDefault(); // the game keeps the focus
+      button.setPointerCapture(e.pointerId);
+      if (!down) send("keydown");
+      down = true;
+    };
+    button.onpointerup = button.onpointercancel = button.onlostpointercapture = up;
+    button.oncontextmenu = e => e.preventDefault();
+    pad.append(button);
+  }
+  return pad;
+}
