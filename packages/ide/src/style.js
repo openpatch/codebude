@@ -1,4 +1,4 @@
-// The look. Every value is a CSS variable that a page can set on the element or anywhere above it: `--jaja-accent` and so on
+// The look. Every value is a CSS variable that a page can set on the element or anywhere above it: `--codebude-accent` and so on
 // (README.md lists them). Inside, the names are without the prefix.
 const light = {
   background: "#ffffff", panel: "#f5f5f5", text: "#000000", soft: "#57606a", line: "#a4a4a4", hover: "#dcdcdc",
@@ -29,15 +29,33 @@ const always = {
   font: "system-ui, sans-serif", "code-font": 'ui-monospace, "Cascadia Code", Consolas, monospace', "code-size": "14px",
   radius: "8px", gap: "8px", "bar-height": "36px", "output-width": "50%",
 };
-const variables = values => Object.entries(values).map(([name, value]) => `--${name}: var(--jaja-${name}, ${value});`).join(" ");
+const variables = values => Object.entries(values).map(([name, value]) => `--${name}: var(--codebude-${name}, ${value});`).join(" ");
 
 export const style = `
-:host { ${variables({ ...always, ...light })} color-scheme: light; display: block; height: 600px; min-height: 280px; container: jaja / inline-size; font-family: var(--font); font-size: 16px; line-height: 1.4; color: var(--text); text-align: start; }
+:host { ${variables({ ...always, ...light })} color-scheme: light; display: block; height: 600px; min-height: 280px; container: codebude / inline-size; font-family: var(--font); font-size: 16px; line-height: 1.4; color: var(--text); text-align: start; }
 :host([theme="dark"]) { ${variables(dark)} color-scheme: dark; }
 @media (prefers-color-scheme: dark) { :host([theme="auto"]) { ${variables(dark)} color-scheme: dark; } }
 :host([layout="page"]) { ${variables(pageLight)} }
 :host([layout="page"][theme="dark"]) { ${variables(pageDark)} }
 @media (prefers-color-scheme: dark) { :host([layout="page"][theme="auto"]) { ${variables(pageDark)} } }
+/* only the program */
+:host([layout="player"]) { ${variables(pageLight)} height: auto; min-height: 0; }
+:host([layout="player"][theme="dark"]) { ${variables(pageDark)} }
+@media (prefers-color-scheme: dark) { :host([layout="player"][theme="auto"]) { ${variables(pageDark)} } }
+:host([layout="player"]) #output { flex: none; }
+:host([layout="player"]) #head { min-height: 48px; padding: 6px; }
+:host([layout="player"]) #head button { border-radius: 6px; min-height: 36px; }
+:host([layout="player"]) #status { flex: 1; color: var(--soft); }
+:host([layout="player"]) #run { padding: 0 20px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+:host([layout="player"]) #run:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--background)); }
+:host([layout="player"]) :is(#run, #stop):disabled { display: none; }
+:host([layout="player"]) #poster { display: grid; min-height: 240px; place-items: center; }
+:host([layout="player"]) #stage { padding-block: 0; border: 0; }
+:host([layout="player"]) #stage canvas { width: min(100%, 65vh * var(--ratio)); height: auto !important; }
+:host([layout="player"]) #console { min-height: 0; max-height: 60vh; overflow: auto; }
+:host([layout="player"]) #poster:not([hidden]) ~ #console, :host([layout="player"]) #stage:not(:empty) + #report + #console:empty { display: none; }
+:host([layout="player"]) #poster[hidden] ~ #console { min-height: 240px; }
+:host([layout="player"]) #stage:not(:empty) ~ #console { min-height: 0; max-height: 25vh; }
 :host([hidden]) { display: none; }
 :host(:fullscreen) { height: 100% !important; padding: 12px; box-sizing: border-box; background: var(--background); }
 :host([data-full]) { position: fixed; inset: 0; z-index: 2147483000; width: auto !important; height: auto !important; padding: 12px; background: var(--background); }
@@ -132,8 +150,8 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 #editor .cm-breakpoints .cm-gutterElement:hover::before { content: ""; width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--error); position: absolute; }
 #editor .breakpoint { width: 11px; height: 11px; border-radius: 50%; background: var(--error); }
 #editor .cm-line.here { background: var(--here); }
-#editor .cm-panels, #editor .cm-tooltip { background: var(--panel); color: var(--text); border-color: var(--line); }
-#editor .cm-tooltip-autocomplete ul li[aria-selected] { background: var(--accent); color: var(--on-accent); }
+#editor .cm-panels, :is(#editor, .prompt) .cm-tooltip { background: var(--panel); color: var(--text); border-color: var(--line); }
+:is(#editor, .prompt) .cm-tooltip-autocomplete ul li[aria-selected] { background: var(--accent); color: var(--on-accent); }
 #editor .cm-diagnostic { white-space: pre-wrap; font-family: var(--font); }
 #editor .cm-diagnosticAction { background: var(--accent); color: var(--on-accent); padding: 3px 9px; }
 .thumbnail { display: block; max-width: 160px; max-height: 120px; min-width: 32px; object-fit: contain; image-rendering: pixelated; }
@@ -173,7 +191,8 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 #options .icon { width: 15px; height: 15px; }
 #options label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
 input[type="checkbox"] { accent-color: var(--accent); }
-#diagram { flex: 1; min-height: 0; overflow: auto; background: var(--background); }
+#diagram { flex: 1; min-height: 0; overflow: auto; background: var(--background); cursor: grab; scrollbar-width: none; }
+#diagram.moving, #diagram.moving * { cursor: grabbing; }
 #diagrams .soft { margin: 0; padding: 6px 10px; }
 #message { margin: 0; padding: 20px; font-size: 15px; }
 .diagram { display: block; overflow: visible; font: 13px system-ui, sans-serif; }
@@ -235,8 +254,90 @@ td input { width: 100%; background: var(--background); border: 1px solid var(--l
 #stage canvas { touch-action: none; -webkit-user-select: none; user-select: none; }
 #stage canvas:focus { outline: 2px solid var(--accent); }
 #stage .soft { text-align: center; }
+/* a web project: the page fills its place */
+#stage:has(.web, .sql, .typst) { padding: 0; }
+.web { display: flex; flex-direction: column; width: 100%; height: 420px; overflow: hidden; }
+.web .view { position: relative; flex: 1; min-height: 0; background: #fff; }
+.browser { flex: none; background: var(--panel); border-bottom: 1px solid var(--line); }
+.browser-tab { width: fit-content; max-width: min(260px, 80%); margin: 6px 0 0 8px; padding: 4px 14px; border-radius: 8px 8px 0 0; background: var(--background); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browser-tab span:empty::before { content: "…"; }
+.browser-bar { display: flex; align-items: center; gap: 2px; margin: 0; padding: 4px 8px; background: var(--background); }
+.browser-bar button { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.browser-bar button:hover:not(:disabled) { background: var(--hover); }
+.browser-bar button:disabled { opacity: .35; cursor: default; }
+/* where the IDE has a button for this already, or the way back */
+.browser-bar [data-go="full"] { display: none; }
+#visual #stage:not(:fullscreen) .browser-bar [data-go="full"] { display: grid; margin-left: 4px; }
+:host([data-full-stage]) #visual #stage .browser-bar [data-go="full"] { display: none; }
+#stage:fullscreen .browser-bar, :host([data-full-stage]) #stage .browser-bar { padding-inline-end: 60px; }
+#visual > .bar[hidden] { display: none; }
+.address { position: relative; flex: 1; min-width: 0; display: flex; margin-left: 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.address:focus-within { border-color: var(--accent); background: var(--background); }
+.address input { flex: 1; min-width: 0; height: 30px; padding: 0 4px 0 14px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; outline: 0; }
+.pages { position: relative; display: grid; place-items: center; width: 34px; border-radius: 0 16px 16px 0; }
+.pages[hidden] { display: none; }
+.pages:hover, .pages:focus-within { background: var(--hover); }
+.pages select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+@media (pointer: coarse) { .browser-bar button { width: 40px; height: 40px; } .address input { height: 38px; font-size: 16px; } .address { border-radius: 20px; } .pages { width: 42px; } }
+.web iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; color-scheme: light; }
+.web iframe.coming { position: absolute; inset: 0; visibility: hidden; }
+#visual #stage .web { flex: 1; height: auto; min-height: 0; }
+#stage#stage:fullscreen .web, :host([data-full-stage]) #stage#stage .web { grid-area: 1 / 1; width: 100cqw; height: 100cqh; }
+:host([layout="player"]) .web { height: 65vh; }
 #console { margin: 0; flex: 1 0 auto; min-height: 90px; padding: 12px 16px; font: var(--code-size)/1.5 var(--code-font); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+#console .asked { width: min(100%, 24em); padding: 2px 8px; border: 1px solid var(--accent); border-radius: 5px; background: var(--background); font: inherit; }
 #console .err { color: var(--error); }
+/* the console of websites and SQL: a row for each message */
+#console:has(.live-console) { padding: 0; display: flex; flex-direction: column; }
+.live-console { flex: 1; display: flex; flex-direction: column; line-height: 1.45; }
+.live-console .rows { flex: none; }
+.live-console .row { position: relative; padding: 3px 12px 3px 30px; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); overflow: hidden; }
+#console .live-console .row.err { color: var(--error); }
+.live-console .row.err { background: color-mix(in srgb, var(--error) 9%, var(--background)); }
+.live-console .row.warn { background: color-mix(in srgb, #e0a100 13%, var(--background)); color: var(--text); }
+.live-console .row::before { position: absolute; left: 10px; top: 3px; width: 14px; text-align: center; font-weight: 700; }
+.live-console .row.err::before { content: "×"; }
+.live-console .row.warn::before { content: "!"; color: #b27a00; }
+.live-console .typed::before { content: "›"; color: var(--accent); }
+.live-console .result::before { content: "‹"; color: var(--soft); }
+.live-console .typed, .live-console .result { color: var(--text); }
+.live-console .row[data-times]::after { content: "×" attr(data-times); display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 11px; line-height: 17px; text-align: center; }
+#console .live-console .place { float: right; margin-left: 16px; padding: 0; border: 0; background: none; color: var(--soft); font: inherit; font-size: .9em; text-decoration: underline; text-decoration-color: transparent; }
+.live-console button.place { cursor: pointer; }
+#console .live-console button.place:hover, #console .live-console button.place:focus-visible { color: var(--accent); text-decoration-color: currentColor; }
+.live-console .words { margin-top: 2px; color: var(--text); font-family: var(--font); white-space: normal; }
+.live-console .string { color: var(--string); }
+.live-console .number, .live-console .word { color: var(--number); }
+.live-console .key { color: var(--type); }
+.live-console .arrow { display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 0 1px 0 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--soft); vertical-align: middle; cursor: pointer; }
+.live-console .arrow .icon { width: 13px; height: 13px; transition: transform .1s; }
+.live-console .arrow[aria-expanded="false"] .icon { transform: rotate(-90deg); }
+.live-console .head { cursor: pointer; }
+.live-console .head:hover .arrow { background: var(--hover); color: var(--text); }
+.live-console .tree .inside { margin-left: 8px; padding-left: 10px; border-left: 1px solid var(--line); }
+.live-console .rows .inside[hidden] { display: none; }
+.live-console .rows > .inside, .live-console .inside > .inside:not(.tree *) { margin-left: 20px; border-left: 1px solid var(--line); }
+.live-console .group { font-weight: 700; cursor: pointer; }
+.live-console .group > .arrow { margin-left: -20px; }
+.live-console .table { max-height: 320px; overflow: auto; }
+.live-console table { width: auto; border-collapse: collapse; margin: 3px 0; white-space: pre; }
+.live-console :is(th, td) { width: auto; padding: 2px 10px; border: 1px solid var(--line); text-align: start; vertical-align: top; font-weight: 400; }
+.live-console .right { text-align: end; }
+.live-console thead th { position: sticky; top: 0; background: var(--panel); font-weight: 700; }
+.live-console tbody th { color: var(--soft); }
+.live-console .gap { position: absolute; opacity: 0; font-size: 0; }
+.prompt { position: sticky; bottom: 0; z-index: 1; flex: 1 0 auto; display: flex; align-items: flex-start; gap: 4px; min-height: 34px; padding: 3px 6px 3px 10px; background: var(--background); cursor: text; }
+.prompt .mark::before { content: "›"; display: inline-block; width: 16px; color: var(--accent); font-weight: 700; line-height: 28px; text-align: center; }
+.prompt .line { flex: 1; min-width: 0; }
+.prompt .cm-editor { height: auto; background: none; color: var(--text); }
+.prompt .cm-editor.cm-focused { outline: none; }
+.prompt .cm-cursor { border-left-color: var(--text); }
+.prompt .cm-scroller { max-height: 160px; font: inherit; line-height: inherit; }
+.prompt .cm-content { padding: 4px 0; }
+.prompt .cm-line { padding: 0 2px; }
+.prompt .icon-button { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--soft); cursor: pointer; }
+.prompt .icon-button:hover { background: var(--hover); color: var(--text); }
+@media (pointer: coarse) { .prompt .icon-button { width: 40px; height: 40px; } .prompt .cm-content { font-size: 16px; } .live-console .arrow { width: 28px; height: 28px; } }
 #console .good { color: var(--good); }
 #console .note { color: var(--soft); }
 button.place { all: unset; cursor: pointer; text-decoration: underline; color: var(--error); }
@@ -379,6 +480,7 @@ dialog button.main { background: var(--accent); border-color: var(--accent); col
 @container views (max-width: 610px) { #visual #frames { display: none; } }
 @container views (max-width: 440px) { #views button { padding-inline: 8px; font-size: 13px; } }
 #visual #stage { flex: 1; min-height: 0; overflow: auto; border: 0; padding: 12px; background: var(--canvas); display: flex; flex-direction: column; }
+#visual #stage:has(.web, .sql, .typst) { padding: 0; }
 #visual #stage canvas { margin: auto auto 0; }
 #visual #stage .soft { margin-bottom: auto; }
 #stage .empty { margin: auto; max-width: 26em; text-align: center; color: var(--soft); }
@@ -410,13 +512,13 @@ dialog button.main { background: var(--accent); border-color: var(--accent); col
 .block .square { border-radius: 3px; }
 .block .pointed { background: rgb(0 0 0 / .25); padding: 1px 12px; }
 
-@container jaja (max-width: 960px) {
+@container codebude (max-width: 960px) {
   #header { grid-template-columns: auto minmax(0, 1fr) auto; }
   #title { text-align: center; }
   #foot #keys { display: none; }
   #files { flex-basis: 180px; }
 }
-@container jaja (max-width: 760px) {
+@container codebude (max-width: 760px) {
   #ide { overflow: auto; }
   #columns { flex: 1 0 auto; flex-direction: column; }
   #output { flex: 1 1 0; min-height: 200px; }
@@ -436,13 +538,13 @@ dialog button.main { background: var(--accent); border-color: var(--accent); col
   #palette:not(.open) { display: none; }
   #side { width: auto; max-width: none; height: 130px; resize: none; border-inline-end: 0; border-bottom: 1px solid var(--line); }
 }
-@container jaja (max-width: 560px) {
+@container codebude (max-width: 560px) {
   #title { display: none; }
   #header #actions button { padding: 0 10px; }
 }
 /* fingers: larger targets, and no text below 16 px, because Safari zooms into those when they get the focus */
 @media (pointer: coarse) {
-  :host { --code-size: var(--jaja-code-size, 16px); }
+  :host { --code-size: var(--codebude-code-size, 16px); }
   input { font-size: 16px !important; }
   .splitter::before { inset: 0 -12px; }
   #lower::before { inset: -10px 0; }

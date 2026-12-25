@@ -42,7 +42,7 @@ function closing(text, open) {
 export class Palette {
   #box; #list; #rail; #search; #blocks = []; #text = null; #kind = null; #onInsert; #isOpen = true;
 
-  /** `onInsert(code)`: a block was clicked. A dragged block carries its code as `text/x-jaja-block`. */
+  /** `onInsert(code)`: a block was clicked. A dragged block carries its code as `text/x-codebude-block`. */
   constructor(box, onInsert) {
     this.#box = box;
     this.#onInsert = onInsert;
@@ -125,7 +125,7 @@ export class Palette {
       };
       button.draggable = true;
       button.ondragstart = e => {
-        e.dataTransfer.setData("text/x-jaja-block", b.code);
+        e.dataTransfer.setData("text/x-codebude-block", b.code);
         e.dataTransfer.effectAllowed = "copy";
       };
       button.onclick = () => this.#onInsert(b.code);

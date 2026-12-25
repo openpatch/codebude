@@ -1,10 +1,12 @@
-// The full-page app: a start page, menus, and several projects in this browser's IndexedDB. The IDE itself is <jaja-ide layout="page">.
-import { isText, readProject, saveAs, toProject, toText, unzip, withChanges, zip } from "./standalone/jaja-ide.js";
+// The full-page app: a start page, menus, and several projects in this browser's IndexedDB. The IDE itself is <codebude-ide layout="page">.
+import { isText, readProject, saveAs, toProject, toText, typeOfProject, unzip, viewNames, withChanges, zip } from "./standalone/codebude-ide.js";
 import { Folder, canUseFolders, chooseFolder, newFolder } from "./folder.js";
 import { browserStore } from "./store.js";
 import { templates } from "./templates.js";
 import { showShell, symbols } from "./shell.js";
-import { testFor, testable } from "./unit-test.js";
+import { TYPES, hasEntry, typeIcon } from "./types.js";
+import { pythonTestFor, testFor, testable, testableInPython } from "./unit-test.js";
+import { addressOf, routeOf } from "./routes.js";
 
 const $ = id => document.getElementById(id);
 const make = (name, props = {}, ...children) => {
@@ -13,18 +15,20 @@ const make = (name, props = {}, ...children) => {
   return node;
 };
 const settings = {
-  get: (name, otherwise) => { try { return localStorage["jaja-app/" + name] ?? otherwise; } catch { return otherwise; } },
-  set: (name, value) => { try { localStorage["jaja-app/" + name] = value; } catch { } },
+  get: (name, otherwise) => { try { return localStorage["codebude-app/" + name] ?? otherwise; } catch { return otherwise; } },
+  set: (name, value) => { try { localStorage["codebude-app/" + name] = value; } catch { } },
 };
 const words = {
   en: {
-    subtitle: "Java in your browser: games, diagrams and tests. Nothing to install.", newCard: "Start from an example or an empty project", openCard: "ZIP from Jaja, BlueJ, VS Code or any folder, or .sb3 from Scratch",
+    types: { java: ["Java", "Programs, and games with Scratch for Java"], python: ["Python", "Programs, turtle, pygame, diagrams"], web: ["Website", "HTML, CSS and JavaScript"], sql: ["SQL", "Tables and queries"], typst: ["Typst", "Reports and worksheets as PDF"] },
+    make: "What do you want to make?", newOf: t => `New project: ${t}`, everything: "All", searchProjects: "Search projects", nothingFound: "Nothing found.",
+    subtitle: "Programs, websites, databases and documents, in your browser. Nothing to install.", openCard: "ZIP from Codebude, BlueJ, VS Code or any folder, or .sb3 from Scratch",
     yours: "Your projects", examples: "Examples", changed: time => `Last changed ${time}`,
     file: "File", editMenu: "Edit", run: "Run", view: "View", help: "Help",
-    new: "New project …", open: "Open project (ZIP, Scratch) …", all: "All projects", rename: "Rename project …", copy: "Duplicate project", export: "Export project as ZIP", gameHtml: "Export game as HTML file", gameZip: "Export game for a website (ZIP)", share: "Copy link to this project", reset: "Discard all changes …", delete: "Delete project …",
-    undo: "Undo", redo: "Redo", find: "Find", newFile: "New file …", newPicture: "New picture …", newSound: "New sound …", newMap: "New map …", newTest: "New unit test …", newTestText: "Jaja writes the beginning: one test for each method. You add what should come out.", testOf: "Class to test", testKinds: { java: "Java", sprite: "sprite", stage: "stage" }, noTestable: "There is no class with methods to test yet.", testExists: p => `${p} is there already.`, libraries: "Libraries …", librariesText: "What programs in this project can use. What is off is not offered and cannot be imported.", libraryNames: { scratch: ["Scratch for Java", "org.openpatch.scratch: stage, sprites, games"], nrw: ["Classes for the NRW Abitur", "nrw: List, Stack, Queue, trees, Graph"], junit: ["JUnit 5", "org.junit.jupiter.api: unit tests"] }, insertPicture: "Insert picture into the code …", insertSound: "Insert sound into the code …", upload: "Upload files …", renameSymbol: "Rename class, method, variable …", renameFile: "Rename file …", removeFile: "Delete file …",
-    start: "Run", test: "Run tests", pause: "Pause", resume: "Continue", over: "Step over", into: "Step into", out: "Step out", stop: "Stop",
-    code: "Code", both: "Code and visual", visual: "Visual only", stage: "Stage", designer: "Design the stage", classes: "Class diagram", objects: "Objects", reference: "Reference", dark: "Dark theme", other: "Deutsch", stageFull: "Stage in full screen", larger: "Larger code", smaller: "Smaller code", full: "Full screen",
+    new: "New project …", open: "Open project (ZIP, Scratch) …", all: "All projects", rename: "Rename project …", copy: "Duplicate project", export: "Export project as ZIP", pdf: "Export as PDF", database: "Export the database", gameHtml: "Export game as HTML file", gameZip: "Export game for a website (ZIP)", share: "Copy link to this project", reset: "Discard all changes …", delete: "Delete project …",
+    gallery: "Show in the gallery …", undo: "Undo", redo: "Redo", find: "Find", newFile: "New file …", newPicture: "New picture …", newSound: "New sound …", newMap: "New map …", newTest: "New unit test …", newTestText: "Codebude writes the beginning: one test for each method. You add what should come out.", testOf: "Class to test", testKinds: { java: "Java", sprite: "sprite", stage: "stage" }, noTestable: "There is no class with methods to test yet.", noFunctions: "There is no function to test yet.", functionsOf: "Functions of", testExists: p => `${p} is there already.`, libraries: "Libraries …", librariesText: "What programs in this project can use. What is off is not offered and cannot be imported.", libraryNames: { scratch: ["Scratch for Java", "org.openpatch.scratch: stage, sprites, games"], nrw: ["Classes for the NRW Abitur", "nrw: List, Stack, Queue, trees, Graph"], junit: ["JUnit 5", "org.junit.jupiter.api: unit tests"] }, insertPicture: "Insert picture into the code …", insertSound: "Insert sound into the code …", upload: "Upload files …", renameSymbol: "Rename class, method, variable …", renameFile: "Rename file …", removeFile: "Delete file …",
+    debugMode: "Debug mode of the stage", start: "Run", test: "Run tests", pause: "Pause", resume: "Continue", over: "Step over", into: "Step into", out: "Step out", stop: "Stop",
+    code: "Code", both: "Code and visual", visual: "Visual only", stage: "Stage", classes: "Class diagram", objects: "Objects", reference: "Reference", dark: "Dark theme", other: "Deutsch", stageFull: "Stage in full screen", larger: "Larger code", smaller: "Smaller code", full: "Full screen",
     docs: "Documentation", keys: "Keyboard shortcuts", toLight: "Light theme", toDark: "Dark theme", languageName: "Language", settingsName: "Settings", menuName: "Menu", noProjects: "Nothing here yet. Make a new project, or start with one of the examples.",
     keysText: "F5 or Ctrl+Enter: run\nCtrl+Space: complete\nF9: breakpoint\nCtrl+Z, Ctrl+Y: undo, redo\nCtrl+F: find\nEscape, then Tab: leave the editor",
     cancel: "Cancel", create: "Create", name: "Name", ok: "OK", newTitle: "New project", untitled: "My project", copyOf: n => `${n} (copy)`, deleteQuestion: n => `Delete "${n}"? This cannot be undone.`,
@@ -32,21 +36,23 @@ const words = {
     exporting: "The game is being packed …", exportedHtml: "The game is in your downloads. A double click on the file starts it, on any computer.", exportedZip: "The ZIP is in your downloads. Upload it to itch.io or unpack it on a website.", exportErrors: "The program has errors. Correct them first.", exportFailed: "The export did not work.",
     openFolder: "Open folder …", linkFolder: "Save in a folder …", relink: "Reconnect to the folder …", unlink: "Disconnect from the folder", backUp: "Back up all projects", saveVersion: "Save version …", versions: "Versions …",
     folderCard: "Works directly with the files on this computer", inFolder: n => `Folder "${n}"`, linked: n => `The project is also in the folder "${n}". Changes on both sides are carried over.`, reconnect: n => `Reconnect "${n}"`, reconnectText: "The browser asks again for access to the folder.", unlinkText: n => `The files stay in "${n}", but changes are not carried over any more.`,
-    folderLost: "The folder cannot be used. The project is still in this browser.", fromFolder: p => `Changed in the folder: ${p.slice(0, 3).join(", ")}${p.length > 3 ? " …" : ""}`, noJavaFolder: "There are no Java files in this folder.",
+    folderLost: "The folder cannot be used. The project is still in this browser.", fromFolder: p => `Changed in the folder: ${p.slice(0, 3).join(", ")}${p.length > 3 ? " …" : ""}`, noJavaFolder: "There is no program, website or document in this folder.",
     onlyHere: n => n === 1 ? "One project is only in this browser. If its data is cleared, the project is gone." : `${n} projects are only in this browser. If its data is cleared, they are gone.`, backedUp: n => `${n === 1 ? "One project is" : `${n} projects are`} in the ZIP in your downloads. "Open project" brings everything back.`, restored: n => `${n === 1 ? "One project was" : `${n} projects were`} added.`,
-    versionText: "You can go back to this version later. What is it called?", saveIt: "Save", unnamed: "Version", versionSaved: "The version is saved.", versionsText: "Going back keeps the current state as a version, too.", noVersions: "There are no versions yet. Jaja keeps one every ten minutes while you work, or choose \"Save version\".", automatic: "Automatic", goBack: "Go back", same: "as it is now", different: p => `different: ${p.slice(0, 3).join(", ")}${p.length > 3 ? ` and ${p.length - 3} more` : ""}`, deleteVersion: "Delete version", wentBack: "The project is as it was. The state before is among the versions.",
-    blocked: "Please close Jaja in the other tabs, it was updated.",
+    versionText: "You can go back to this version later. What is it called?", saveIt: "Save", unnamed: "Version", versionSaved: "The version is saved.", versionsText: "Going back keeps the current state as a version, too.", noVersions: "There are no versions yet. Codebude keeps one every ten minutes while you work, or choose \"Save version\".", automatic: "Automatic", goBack: "Go back", same: "as it is now", different: p => `different: ${p.slice(0, 3).join(", ")}${p.length > 3 ? ` and ${p.length - 3} more` : ""}`, deleteVersion: "Delete version", wentBack: "The project is as it was. The state before is among the versions.",
+    blocked: "Please close Codebude in the other tabs, it was updated.",
     importing: "The Scratch project is being translated to Java …", noScratch: "This is not a project of Scratch 3.", imported: (n, t) => `${n === 1 ? "One script is" : `${n} scripts are`} Java now.${t ? ` ${t === 1 ? "One place needs" : `${t} places need`} your help: look for "TODO Scratch".` : ""}`,
-    noArchive: "This is not a ZIP archive with Java files.", saved: "Your projects are saved in this browser by themselves.", notHere: "This project is on the server, and there is no connection.", notDeleted: "This needs a connection to the server.", noStore: "This browser does not keep projects. Export yours before you close the page.",
+    noArchive: "There is no project in this file.", saved: "Your projects are saved in this browser by themselves.", noProject: "This project is not in this browser, or it was deleted.", notHere: "This project is on the server, and there is no connection.", notDeleted: "This needs a connection to the server.", noStore: "This browser does not keep projects. Export yours before you close the page.",
   },
   de: {
-    subtitle: "Java in deinem Browser: Spiele, Diagramme und Tests. Nichts zu installieren.", newCard: "Mit einem Beispiel oder leer beginnen", openCard: "ZIP aus Jaja, BlueJ, VS Code oder von einem Ordner, oder .sb3 aus Scratch",
+    types: { java: ["Java", "Programme und Spiele mit Scratch for Java"], python: ["Python", "Programme, Turtle, pygame, Diagramme"], web: ["Website", "HTML, CSS und JavaScript"], sql: ["SQL", "Tabellen und Abfragen"], typst: ["Typst", "Berichte und Arbeitsblätter als PDF"] },
+    make: "Was möchtest du machen?", newOf: t => `Neues Projekt: ${t}`, everything: "Alle", searchProjects: "Projekte suchen", nothingFound: "Nichts gefunden.",
+    subtitle: "Programme, Websites, Datenbanken und Dokumente, in deinem Browser. Nichts zu installieren.", openCard: "ZIP aus Codebude, BlueJ, VS Code oder von einem Ordner, oder .sb3 aus Scratch",
     yours: "Deine Projekte", examples: "Beispiele", changed: time => `Zuletzt geändert: ${time}`,
     file: "Datei", editMenu: "Bearbeiten", run: "Ausführen", view: "Ansicht", help: "Hilfe",
-    new: "Neues Projekt …", open: "Projekt öffnen (ZIP, Scratch) …", all: "Alle Projekte", rename: "Projekt umbenennen …", copy: "Projekt duplizieren", export: "Projekt als ZIP exportieren", gameHtml: "Spiel als HTML-Datei exportieren", gameZip: "Spiel für eine Website exportieren (ZIP)", share: "Link zu diesem Projekt kopieren", reset: "Alle Änderungen verwerfen …", delete: "Projekt löschen …",
-    undo: "Rückgängig", redo: "Wiederholen", find: "Suchen", newFile: "Neue Datei …", newPicture: "Neues Bild …", newSound: "Neuer Klang …", newMap: "Neue Karte …", newTest: "Neuer Unit-Test …", newTestText: "Jaja schreibt den Anfang: einen Test für jede Methode. Du ergänzt, was herauskommen soll.", testOf: "Klasse, die geprüft wird", testKinds: { java: "Java", sprite: "Figur", stage: "Bühne" }, noTestable: "Es gibt noch keine Klasse mit Methoden zum Testen.", testExists: p => `${p} gibt es schon.`, libraries: "Bibliotheken …", librariesText: "Was Programme in diesem Projekt benutzen können. Was aus ist, wird nicht angeboten und lässt sich nicht importieren.", libraryNames: { scratch: ["Scratch for Java", "org.openpatch.scratch: Bühne, Figuren, Spiele"], nrw: ["Klassen für das NRW-Abitur", "nrw: List, Stack, Queue, Bäume, Graph"], junit: ["JUnit 5", "org.junit.jupiter.api: Unit-Tests"] }, insertPicture: "Bild in den Code einfügen …", insertSound: "Klang in den Code einfügen …", upload: "Dateien hochladen …", renameSymbol: "Klasse, Methode, Variable umbenennen …", renameFile: "Datei umbenennen …", removeFile: "Datei löschen …",
-    start: "Starten", test: "Tests starten", pause: "Pause", resume: "Weiter", over: "Schritt darüber", into: "Schritt hinein", out: "Schritt heraus", stop: "Stopp",
-    code: "Code", both: "Code und Bild", visual: "Nur Bild", stage: "Bühne", designer: "Bühne gestalten", classes: "Klassendiagramm", objects: "Objekte", reference: "Referenz", dark: "Dunkles Design", other: "English", stageFull: "Bühne im Vollbild", larger: "Code größer", smaller: "Code kleiner", full: "Vollbild",
+    new: "Neues Projekt …", open: "Projekt öffnen (ZIP, Scratch) …", all: "Alle Projekte", rename: "Projekt umbenennen …", copy: "Projekt duplizieren", export: "Projekt als ZIP exportieren", pdf: "Als PDF exportieren", database: "Datenbank exportieren", gameHtml: "Spiel als HTML-Datei exportieren", gameZip: "Spiel für eine Website exportieren (ZIP)", share: "Link zu diesem Projekt kopieren", reset: "Alle Änderungen verwerfen …", delete: "Projekt löschen …",
+    gallery: "In der Galerie zeigen …", undo: "Rückgängig", redo: "Wiederholen", find: "Suchen", newFile: "Neue Datei …", newPicture: "Neues Bild …", newSound: "Neuer Klang …", newMap: "Neue Karte …", newTest: "Neuer Unit-Test …", newTestText: "Codebude schreibt den Anfang: einen Test für jede Methode. Du ergänzt, was herauskommen soll.", testOf: "Klasse, die geprüft wird", testKinds: { java: "Java", sprite: "Figur", stage: "Bühne" }, noTestable: "Es gibt noch keine Klasse mit Methoden zum Testen.", noFunctions: "Es gibt noch keine Funktion zum Testen.", functionsOf: "Funktionen aus", testExists: p => `${p} gibt es schon.`, libraries: "Bibliotheken …", librariesText: "Was Programme in diesem Projekt benutzen können. Was aus ist, wird nicht angeboten und lässt sich nicht importieren.", libraryNames: { scratch: ["Scratch for Java", "org.openpatch.scratch: Bühne, Figuren, Spiele"], nrw: ["Klassen für das NRW-Abitur", "nrw: List, Stack, Queue, Bäume, Graph"], junit: ["JUnit 5", "org.junit.jupiter.api: Unit-Tests"] }, insertPicture: "Bild in den Code einfügen …", insertSound: "Klang in den Code einfügen …", upload: "Dateien hochladen …", renameSymbol: "Klasse, Methode, Variable umbenennen …", renameFile: "Datei umbenennen …", removeFile: "Datei löschen …",
+    debugMode: "Debug-Modus der Bühne", start: "Starten", test: "Tests starten", pause: "Pause", resume: "Weiter", over: "Schritt darüber", into: "Schritt hinein", out: "Schritt heraus", stop: "Stopp",
+    code: "Code", both: "Code und Bild", visual: "Nur Bild", stage: "Bühne", classes: "Klassendiagramm", objects: "Objekte", reference: "Referenz", dark: "Dunkles Design", other: "English", stageFull: "Bühne im Vollbild", larger: "Code größer", smaller: "Code kleiner", full: "Vollbild",
     docs: "Dokumentation", keys: "Tastenkürzel", toLight: "Helles Design", toDark: "Dunkles Design", languageName: "Sprache", settingsName: "Einstellungen", menuName: "Menü", noProjects: "Hier ist noch nichts. Lege ein neues Projekt an oder beginne mit einem der Beispiele.",
     keysText: "F5 oder Strg+Enter: starten\nStrg+Leertaste: ergänzen\nF9: Haltepunkt\nStrg+Z, Strg+Y: rückgängig, wiederholen\nStrg+F: suchen\nEscape, dann Tab: den Editor verlassen",
     cancel: "Abbrechen", create: "Anlegen", name: "Name", ok: "OK", newTitle: "Neues Projekt", untitled: "Mein Projekt", copyOf: n => `${n} (Kopie)`, deleteQuestion: n => `„${n}“ löschen? Das lässt sich nicht rückgängig machen.`,
@@ -54,26 +60,68 @@ const words = {
     exporting: "Das Spiel wird gepackt …", exportedHtml: "Das Spiel liegt in deinen Downloads. Ein Doppelklick auf die Datei startet es, auf jedem Computer.", exportedZip: "Das ZIP liegt in deinen Downloads. Lade es bei itch.io hoch oder entpacke es auf einer Website.", exportErrors: "Das Programm hat Fehler. Verbessere sie zuerst.", exportFailed: "Der Export hat nicht geklappt.",
     openFolder: "Ordner öffnen …", linkFolder: "In einem Ordner speichern …", relink: "Wieder mit dem Ordner verbinden …", unlink: "Vom Ordner trennen", backUp: "Alle Projekte sichern", saveVersion: "Version speichern …", versions: "Versionen …",
     folderCard: "Arbeitet direkt mit den Dateien auf diesem Computer", inFolder: n => `Ordner „${n}“`, linked: n => `Das Projekt liegt auch im Ordner „${n}“. Änderungen auf beiden Seiten werden übernommen.`, reconnect: n => `„${n}“ wieder verbinden`, reconnectText: "Der Browser fragt erneut nach dem Zugriff auf den Ordner.", unlinkText: n => `Die Dateien bleiben in „${n}“, aber Änderungen werden nicht mehr übernommen.`,
-    folderLost: "Der Ordner lässt sich nicht benutzen. Das Projekt ist weiterhin in diesem Browser.", fromFolder: p => `Im Ordner geändert: ${p.slice(0, 3).join(", ")}${p.length > 3 ? " …" : ""}`, noJavaFolder: "In diesem Ordner sind keine Java-Dateien.",
+    folderLost: "Der Ordner lässt sich nicht benutzen. Das Projekt ist weiterhin in diesem Browser.", fromFolder: p => `Im Ordner geändert: ${p.slice(0, 3).join(", ")}${p.length > 3 ? " …" : ""}`, noJavaFolder: "In diesem Ordner ist kein Programm, keine Website und kein Dokument.",
     onlyHere: n => n === 1 ? "Ein Projekt gibt es nur in diesem Browser. Werden dessen Daten gelöscht, ist es weg." : `${n} Projekte gibt es nur in diesem Browser. Werden dessen Daten gelöscht, sind sie weg.`, backedUp: n => `${n === 1 ? "Ein Projekt liegt" : `${n} Projekte liegen`} als ZIP in deinen Downloads. „Projekt öffnen“ holt alles zurück.`, restored: n => `${n === 1 ? "Ein Projekt wurde" : `${n} Projekte wurden`} hinzugefügt.`,
-    versionText: "Zu dieser Version kannst du später zurückkehren. Wie heißt sie?", saveIt: "Speichern", unnamed: "Version", versionSaved: "Die Version ist gespeichert.", versionsText: "Beim Zurückgehen bleibt auch der jetzige Stand als Version erhalten.", noVersions: "Es gibt noch keine Versionen. Jaja behält alle zehn Minuten eine, während du arbeitest, oder wähle „Version speichern“.", automatic: "Automatisch", goBack: "Zurückgehen", same: "wie jetzt", different: p => `anders: ${p.slice(0, 3).join(", ")}${p.length > 3 ? ` und ${p.length - 3} weitere` : ""}`, deleteVersion: "Version löschen", wentBack: "Das Projekt ist wieder wie damals. Der Stand davor ist bei den Versionen.",
-    blocked: "Bitte schließe Jaja in den anderen Tabs, es wurde aktualisiert.",
+    versionText: "Zu dieser Version kannst du später zurückkehren. Wie heißt sie?", saveIt: "Speichern", unnamed: "Version", versionSaved: "Die Version ist gespeichert.", versionsText: "Beim Zurückgehen bleibt auch der jetzige Stand als Version erhalten.", noVersions: "Es gibt noch keine Versionen. Codebude behält alle zehn Minuten eine, während du arbeitest, oder wähle „Version speichern“.", automatic: "Automatisch", goBack: "Zurückgehen", same: "wie jetzt", different: p => `anders: ${p.slice(0, 3).join(", ")}${p.length > 3 ? ` und ${p.length - 3} weitere` : ""}`, deleteVersion: "Version löschen", wentBack: "Das Projekt ist wieder wie damals. Der Stand davor ist bei den Versionen.",
+    blocked: "Bitte schließe Codebude in den anderen Tabs, es wurde aktualisiert.",
     importing: "Das Scratch-Projekt wird in Java übersetzt …", noScratch: "Das ist kein Projekt von Scratch 3.", imported: (n, t) => `${n === 1 ? "Ein Skript ist" : `${n} Skripte sind`} jetzt Java.${t ? ` ${t === 1 ? "Eine Stelle braucht" : `${t} Stellen brauchen`} deine Hilfe: Suche nach "TODO Scratch".` : ""}`,
-    noArchive: "Das ist kein ZIP-Archiv mit Java-Dateien.", saved: "Deine Projekte werden in diesem Browser von selbst gespeichert.", notHere: "Dieses Projekt liegt auf dem Server, und es gibt keine Verbindung.", notDeleted: "Dafür ist eine Verbindung zum Server nötig.", noStore: "Dieser Browser bewahrt keine Projekte auf. Exportiere dein Projekt, bevor du die Seite schließt.",
+    noArchive: "In dieser Datei ist kein Projekt.", saved: "Deine Projekte werden in diesem Browser von selbst gespeichert.", noProject: "Dieses Projekt gibt es in diesem Browser nicht, oder es wurde gelöscht.", notHere: "Dieses Projekt liegt auf dem Server, und es gibt keine Verbindung.", notDeleted: "Dafür ist eine Verbindung zum Server nötig.", noStore: "Dieser Browser bewahrt keine Projekte auf. Exportiere dein Projekt, bevor du die Seite schließt.",
   },
 };
 let language = settings.get("language", /^de\b/i.test(navigator.language) ? "de" : "en"), theme = settings.get("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"), size = Number(settings.get("size", matchMedia("(pointer: coarse)").matches ? 16 : 14)), T = words[language];
 
 // ---- projects, see store.js
 let projects = [], current = null, ide = null, folder = null, hiding = 0;
-const DOCS = document.querySelector('meta[name="jaja-server"]') ? "https://openpatch.github.io/jaja/" : "../";
+/** `isLeaving`: another page is on its way. `lost`: why this is not the page that was asked for. */
+let isLeaving = false, lost = "";
+const DOCS = document.querySelector('meta[name="codebude-server"]') ? "https://codebude.openpatch.org/" : new URL("../", import.meta.url).href;
 /** On a server for schools (packages/server), projects belong to accounts; school.js does what that brings with it. */
-const server = document.querySelector('meta[name="jaja-server"]')?.content, school = server ? new (await import("./school.js")).School(server, {
-  make, dialog, toast, settings, templates, look, openProject, showStart, projectParts, lookEntries, showShell, libraryChoice, newTest,
-  get language() { return language; }, get ide() { return ide; }, get current() { return current; }, get projects() { return projects; },
+const server = document.querySelector('meta[name="codebude-server"]')?.content, school = server ? new (await import("./school.js")).School(server, {
+  make, dialog, toast, settings, templates, look, go, openProject, showStart, showLost, projectParts, typeOf, typeName: type => T.types[type][0], lookEntries, showShell, libraryChoice, newTest,
+  get language() { return language; }, get ide() { return ide; }, get current() { return current; }, get projects() { return projects; }, get theme() { return theme; }, get lost() { return lost; },
 }) : null;
 const store = school ? await school.enter() : await browserStore(() => toast(T.blocked));
 projects = await store.projects();
+const pageOf = project => school?.isStudent && project.task ? addressOf("tasks", project.task) : addressOf("projects", project.id);
+
+// ---- from page to page, see routes.js
+/** Leaves for another page of the app when everything is saved. */
+async function go(address, isInstead = false) {
+  if (isLeaving || school && !await school.mayLeave()) return;
+  // without a place to keep projects, another page would have none of them
+  if (!store.isLasting) return show(routeOf(address));
+  isLeaving = true;
+  // if the browser asks and the answer is to stay
+  setTimeout(() => { isLeaving = false; }, 5000);
+  try {
+    await ide?.save();
+    await school?.settle();
+  } catch (e) { console.warn("Codebude:", e); }
+  location[isInstead ? "replace" : "assign"](address);
+}
+/** Shows what an address stands for. */
+async function show({ name, id, query }) {
+  if (name === "projects") {
+    const project = projects.find(p => p.id === id);
+    return project ? openProject(project) : showLost(T.noProject);
+  }
+  if (school) return school.open({ name, id, query });
+  showStart();
+}
+/** The start page, which says why it is here instead of what was wanted. */
+function showLost(text) {
+  lost = text;
+  showStart();
+}
+document.addEventListener("click", e => {
+  const link = e.target.closest?.("a[href]");
+  if (!link || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || link.target || link.hasAttribute("download") || !routeOf(link.href)) return;
+  e.preventDefault();
+  go(link.href);
+});
+// a page that the browser had put aside knows nothing of what has happened since
+addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+
 /** `isLoose`: opened for a look only, such as what a student has handed in. */
 const keep = async project => { if (!project.isLoose) await store.put(project); };
 /** After this time, the state before the next change becomes a version by itself. */
@@ -85,28 +133,28 @@ const freeName = name => {
   return free;
 };
 
-async function addProject(name, { files, assets = {}, changes = null, time = Date.now(), folder = null, libraries = null }, open = true) {
+async function addProject(name, { files, assets = {}, changes = null, time = Date.now(), folder = null, libraries = null }, open = true, isInstead = false) {
   const project = { id: crypto.randomUUID(), name: freeName(name), files, assets, changes, time, versioned: Date.now(), folder, libraries };
   projects.push(project);
   navigator.storage?.persist?.().catch(() => { }); // asks the browser not to clear them away
   await store.put(project);
-  if (open) openProject(project);
+  if (open) await go(pageOf(project), isInstead);
 }
 
 let opening = 0;
+/** Shows it on this page. */
 async function openProject(project) {
   const mine = ++opening;
   if (project.stub) {
     try { await store.load(project); } catch (e) {
       console.warn(e);
-      return toast(T.notHere);
+      return current ? toast(T.notHere) : showLost(T.notHere);
     }
     if (mine !== opening) return;
   }
   closeProject();
   current = project;
-  if (!project.isLoose) settings.set("project", project.id);
-  ide = document.createElement("jaja-ide");
+  ide = document.createElement("codebude-ide");
   ide.setAttribute("layout", "page");
   ide.setAttribute("name", project.name);
   if (project.libraries) ide.setAttribute("libraries", project.libraries.join(" "));
@@ -117,7 +165,7 @@ async function openProject(project) {
       const before = project.changes ?? null, now = Date.now();
       if (!(now - project.versioned < VERSION_EVERY)) {
         project.versioned = now;
-        store.addVersion(project.id, before).catch(e => console.warn("Jaja: no version was kept", e));
+        store.addVersion(project.id, before).catch(e => console.warn("Codebude: no version was kept", e));
       }
       project.changes = changes;
       project.time = now;
@@ -149,7 +197,6 @@ function closeProject() {
 
 function showStart() {
   closeProject();
-  settings.set("project", "");
   $("work").hidden = true;
   $("start").hidden = false;
   look();
@@ -179,11 +226,14 @@ async function openArchive(file) {
   await addProject(file.name.replace(/\.zip$/i, "") || T.untitled, found);
 }
 
-const addExample = t => addProject(t.name[language], t);
+const addExample = (t, isInstead) => addProject(t.name[language], t, true, isInstead);
 
-async function newProject() {
-  const answer = await dialog({ title: T.newTitle, name: freeName(T.untitled), kinds: true, ok: T.create });
-  if (answer) await addProject(answer.name || T.untitled, templates.find(t => t.id === answer.kind));
+/** The type of a project is chosen first, and stays. It is kept as a library, see types.js of the IDE. */
+function typeOf(project) { return typeOfProject(project.libraries); }
+/** `type`: already chosen. */
+async function newProject(type = null) {
+  const answer = await dialog({ title: type ? T.newOf(T.types[type][0]) : T.newTitle, name: freeName(T.untitled), kinds: type ?? true, ok: T.create });
+  if (answer?.kind) await addProject(answer.name || T.untitled, templates.find(t => t.id === answer.kind));
 }
 
 // ---- libraries and unit tests
@@ -207,6 +257,7 @@ async function chooseLibraries() {
 }
 /** Writes a test for one of the program's classes. Returns its path, or null. */
 async function newTest() {
+  if (typeOf(current) === "python") return newPythonTest();
   const classes = testable(ide.files), element = ide;
   if (!classes.length) return toast(T.noTestable), null;
   const select = make("select", {}, ...classes.map(c => make("option", { value: c.name, textContent: `${c.name} (${T.testKinds[c.kind]})` })));
@@ -218,6 +269,19 @@ async function newTest() {
     current.isRebased = true;
     ide.setAttribute("libraries", current.libraries.join(" "));
   }
+  ide.setFile(path, text);
+  ide.showFile(path);
+  await keep(current);
+  return path;
+}
+
+async function newPythonTest() {
+  const found = testableInPython(ide.files), element = ide;
+  if (!found.length) return toast(T.noFunctions), null;
+  const select = make("select", {}, ...found.map(f => make("option", { value: f.file, textContent: `${f.file} (${f.functions.map(x => x.name).join(", ")})` })));
+  if (!await dialog({ title: T.newTest.replace(" …", ""), text: T.newTestText, content: make("div", { className: "fields" }, make("label", {}, make("span", { textContent: T.functionsOf }), select)), ok: T.create }) || ide !== element) return null;
+  const { path, text } = pythonTestFor(found.find(f => f.file === select.value), language);
+  if (path in ide.files) return toast(T.testExists(path)), null;
   ide.setFile(path, text);
   ide.showFile(path);
   await keep(current);
@@ -291,7 +355,7 @@ async function syncFolder() {
     project.folder = { handle: mine.handle, known: mine.known };
     await store.put(project);
   } catch (e) {
-    console.warn("Jaja: the folder", e);
+    console.warn("Codebude: the folder", e);
     if (current !== project) return;
     isConnected = false;
     drawFolder();
@@ -327,7 +391,7 @@ async function openFolder() {
     if (!project) return toast(T.noJavaFolder);
     // the same paths as on the disk: nothing is taken off
     const plain = { files: Object.fromEntries(found.filter(f => isText(f[0])).map(([p, b]) => [p, toText(b)])), assets: Object.fromEntries(found.filter(f => !isText(f[0]))) };
-    await addProject(chosen.name, { ...plain, folder: { handle: chosen.handle, known: chosen.known } });
+    await addProject(chosen.name, { ...plain, libraries: project.libraries, folder: { handle: chosen.handle, known: chosen.known } });
   } catch (e) {
     if (e.name === "AbortError") return;
     console.warn(e);
@@ -346,7 +410,7 @@ function drawFolder() {
 addEventListener("focus", () => syncSoon());
 
 // ---- a copy of everything
-const BACKUP = "jaja-backup.json";
+const BACKUP = "codebude-backup.json";
 async function backUp() {
   await ide?.save();
   const files = [], about = [], folders = new Set();
@@ -355,7 +419,7 @@ async function backUp() {
     let name = p.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "project";
     for (let i = 2; folders.has(name); i++) name = name.replace(/ \(\d+\)$/, "") + ` (${i})`;
     folders.add(name);
-    about.push({ name: p.name, folder: name, time: p.time });
+    about.push({ name: p.name, folder: name, time: p.time, ...p.libraries ? { libraries: p.libraries } : {} });
     const { files: texts, assets, written } = withChanges(p, p.changes);
     for (const [path, text] of Object.entries(texts)) files.push([`${name}/${path}`, new TextEncoder().encode(text)]);
     for (const [path, from] of [...Object.entries(assets), ...written]) {
@@ -367,7 +431,7 @@ async function backUp() {
     }
   }
   files.unshift([BACKUP, new TextEncoder().encode(JSON.stringify({ version: 1, projects: about }))]);
-  saveAs(zip(files), `Jaja ${new Date().toISOString().slice(0, 10)}.zip`);
+  saveAs(zip(files), `Codebude ${new Date().toISOString().slice(0, 10)}.zip`);
   for (const p of projects) {
     p.saved = Math.max(Date.now(), p.time);
     await store.put(p);
@@ -376,11 +440,12 @@ async function backUp() {
   toast(T.backedUp(about.length));
 }
 async function openBackup(all, { projects: list }) {
-  for (const { name, folder, time } of list) {
+  for (const { name, folder, time, libraries } of list) {
     const files = all.filter(([path]) => path.startsWith(folder + "/")).map(([path, bytes]) => [path.slice(folder.length + 1), bytes]);
-    await addProject(String(name), { files: Object.fromEntries(files.filter(f => isText(f[0])).map(([p, b]) => [p, toText(b)])), assets: Object.fromEntries(files.filter(f => !isText(f[0]))), time }, false);
+    await addProject(String(name), { files: Object.fromEntries(files.filter(f => isText(f[0])).map(([p, b]) => [p, toText(b)])), assets: Object.fromEntries(files.filter(f => !isText(f[0]))), time, libraries: Array.isArray(libraries) ? libraries.map(String) : null }, false);
   }
-  showStart();
+  if (current) await go(addressOf("home"));
+  else look();
   toast(T.restored(list.length));
 }
 /** Projects that would be lost with this browser's data. */
@@ -396,7 +461,7 @@ const pack = async text => {
 const unpack = async text => new Response(new Blob([Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
 
 async function share() {
-  const link = new URL("#p=" + await pack(JSON.stringify({ n: current.name, f: ide.files })), location.href).href;
+  const link = new URL("#p=" + await pack(JSON.stringify({ n: current.name, f: ide.files, ...typeOf(current) === "java" ? {} : { l: typeOf(current) } })), addressOf("home")).href;
   if (link.length > 30000) return toast(T.tooLong);
   try {
     await navigator.clipboard.writeText(link);
@@ -411,13 +476,13 @@ async function openLink() {
   history.replaceState(null, "", location.pathname + location.search);
   if (kind === "example") {
     const example = templates.find(t => t.id === value);
-    if (example) await addExample(example);
+    if (example) await addExample(example, true);
     return !!example;
   }
   try {
-    const { n, f } = JSON.parse(await unpack(value));
+    const { n, f, l } = JSON.parse(await unpack(value));
     if (!f || typeof f !== "object" || !Object.keys(f).length || Object.entries(f).some(([p, t]) => typeof t !== "string" || p.split("/").some(x => !x || x === ".."))) throw new Error("no project");
-    await addProject(String(n || T.sharedName).slice(0, 60), { files: f });
+    await addProject(String(n || T.sharedName).slice(0, 60), { files: f, libraries: l !== "java" && Object.hasOwn(TYPES, l) ? [l] : null }, true, true);
     return true;
   } catch (e) {
     console.warn(e);
@@ -440,19 +505,20 @@ const leaving = job => async () => { if (!school || await school.mayLeave()) awa
 const menus = () => {
   const { running, paused, busy } = ide.state, step = kind => () => ide.resume(kind), has = [["start", !busy], ["pause", running && !paused], ["resume", paused], ["over", paused], ["into", paused], ["out", paused], ["stop", running || busy]];
   const command = name => () => ide.command(name), enabled = Object.fromEntries(has);
+  const type = typeOf(current), forType = list => list.filter(e => !e || hasEntry(type, e[0])).filter((e, i, all) => e || i && all[i - 1] && i < all.length - 1), names = viewNames(language, current.libraries);
   return {
-    file: [["new", leaving(newProject)], ["open", leaving(() => $("zip").click())], ["all", leaving(showStart)], null, ["rename", rename, "", null, !current.isLoose && !current.task], ["copy", leaving(copy)], ["export", async () => {
+    file: forType([["new", leaving(() => newProject())], ["open", leaving(() => $("zip").click())], ["all", () => go(addressOf("home"))], null, ["rename", rename, "", null, !current.isLoose && !current.task], ["copy", leaving(copy)], ["export", async () => {
       const project = current;
       await ide.command("export");
       await ide.save();
       project.saved = Math.max(Date.now(), project.time); // the clock may have been changed
       await keep(project);
-    }], ...canUseFolders() && !current.isLoose && !current.task ? [["openFolder", leaving(openFolder)], [folder ? isConnected ? "unlink" : "relink" : "linkFolder", linkFolder]] : [], ["backUp", backUp], null, ["saveVersion", saveVersion, "", null, !current.isLoose], ["versions", showVersions, "", null, !current.isLoose], null, ["gameHtml", game("html")], ["gameZip", game("zip")], ["share", share], null, ["libraries", chooseLibraries, "", null, !current.isLoose && !current.task], ["reset", command("reset")], ["delete", remove, "", null, !current.isLoose]],
-    editMenu: [["undo", command("undo"), "Ctrl+Z"], ["redo", command("redo"), "Ctrl+Y"], ["find", command("find"), "Ctrl+F"], null, ["newFile", command("new")], ["newPicture", command("new-picture")], ["newSound", command("new-sound")], ["newMap", command("new-map")], ["newTest", newTest], ["insertPicture", command("insert-picture")], ["insertSound", command("insert-sound")], ["upload", command("upload")], ["renameSymbol", command("rename-symbol"), "F2"], ["renameFile", command("rename")], ["removeFile", command("remove")]],
-    run: [["start", () => ide.run(), "F5"], ["test", () => ide.test()], ["pause", () => ide.pause()], ["resume", step(null)], ["over", step("over")], ["into", step("into")], ["out", step("out")], ["stop", () => ide.stop()]].map(m => [...m, ...m.length < 3 ? [""] : [], null, enabled[m[0]] ?? true]),
-    view: [...["code", "both", "visual"].map(a => [a, () => { ide.arrangement = a; }, "", ide.arrangement === a]), null, ...ide.views.map(v => [v, () => { ide.view = v; }, "", ide.view === v]), null,
+    }], ...canUseFolders() && !current.isLoose && !current.task ? [["openFolder", leaving(openFolder)], [folder ? isConnected ? "unlink" : "relink" : "linkFolder", linkFolder]] : [], ["backUp", backUp], null, ["saveVersion", saveVersion, "", null, !current.isLoose], ["versions", showVersions, "", null, !current.isLoose], null, ["pdf", command("export-pdf")], ["database", command("export-database")], ["gameHtml", game("html")], ["gameZip", game("zip")], ["share", share], ...school && !current.isLoose ? [["gallery", () => school.askGallery(current)]] : [], null, ["libraries", chooseLibraries, "", null, !current.isLoose && !current.task], ["reset", command("reset")], ["delete", remove, "", null, !current.isLoose]]),
+    editMenu: forType([["undo", command("undo"), "Ctrl+Z"], ["redo", command("redo"), "Ctrl+Y"], ["find", command("find"), "Ctrl+F"], null, ["newFile", command("new")], ["newPicture", command("new-picture")], ["newSound", command("new-sound")], ["newMap", command("new-map")], ["newTest", newTest], ["insertPicture", command("insert-picture")], ["insertSound", command("insert-sound")], ["upload", command("upload")], ["renameSymbol", command("rename-symbol"), "F2"], ["renameFile", command("rename")], ["removeFile", command("remove")]]),
+    run: forType([["start", () => ide.run(), "F5"], ["test", () => ide.test()], ...hasEntry(type, "pause") ? [["pause", () => ide.pause()], ["resume", step(null)], ["over", step("over")], ["into", step("into")], ["out", step("out")]] : [], ["stop", () => ide.stop()]].map(m => [...m, ...m.length < 3 ? [""] : [], null, enabled[m[0]] ?? true]).concat(ide.views.includes("stage") ? [null, ["debugMode", command("debug-mode"), "F12", null, running && !paused]] : [])),
+    view: [...["code", "both", "visual"].map(a => [a, () => { ide.arrangement = a; }, "", ide.arrangement === a]), null, ...ide.views.map(v => [v, () => { ide.view = v; }, "", ide.view === v, true, names[v]]), null,
       ["larger", () => resize(1)], ["smaller", () => resize(-1)], ["dark", switchTheme, "", theme === "dark"], ["other", switchLanguage], ...ide.views.includes("stage") ? [["stageFull", () => ide.command("stage-full"), "Alt+Enter"]] : [], ["full", () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()]],
-    help: [["docs", () => open(DOCS, "_blank", "noopener")], ["keys", () => dialog({ title: T.keys, text: T.keysText, only: true })]],
+    help: [["docs", () => open(DOCS, "_blank", "noopener")], ["keys", () => dialog({ title: T.keys, text: hasEntry(type, "pause") ? T.keysText : T.keysText.replace(/\nF9.*/, ""), only: true })]],
   };
 };
 
@@ -465,7 +531,7 @@ const widths = new ResizeObserver(() => {
   bar.classList.toggle("narrow", isNarrow);
 });
 function drawMenus() {
-  const bar = document.createElement("div"), logo = make("button", { type: "button", className: "home", title: T.all, ariaLabel: T.all, onclick: leaving(showStart) }, make("img", { src: new URL("logo-small.svg", import.meta.url).href, alt: "" })), names = ["file", "editMenu", "run", "view", "help"];
+  const bar = document.createElement("div"), logo = make("a", { className: "home", title: T.all, ariaLabel: T.all, href: addressOf("home") }, make("img", { src: new URL("logo-small.svg", import.meta.url).href, alt: "" })), names = ["file", "editMenu", "run", "view", "help"];
   bar.className = "menus";
   bar.slot = "before";
   bar.role = "menubar";
@@ -487,12 +553,12 @@ function drawMenus() {
     } }, T[name], symbols.down()));
     return menus()[id].map(entry => {
       if (!entry) return document.createElement("hr");
-      const [name, action, keys = "", checked, enabled = true] = entry, item = document.createElement("button"), hint = document.createElement("kbd");
+      const [name, action, keys = "", checked, enabled = true, text = T[name]] = entry, item = document.createElement("button"), hint = document.createElement("kbd");
       item.role = checked === undefined || checked === null ? "menuitem" : "menuitemradio";
       if (item.role === "menuitemradio") item.ariaChecked = String(checked);
       item.disabled = !enabled;
       hint.textContent = keys;
-      item.append(T[name], hint);
+      item.append(text, hint);
       item.onclick = () => {
         close();
         action();
@@ -551,7 +617,7 @@ async function rename() {
   current.name = freeName(answer.name);
   await keep(current);
   ide.setAttribute("name", current.name);
-  document.title = `${current.name} – Jaja`;
+  document.title = `${current.name} – Codebude`;
 }
 async function copy() {
   const { name, files, assets, libraries } = current;
@@ -565,7 +631,7 @@ async function remove() {
     return toast(T.notDeleted);
   }
   projects.splice(projects.indexOf(current), 1);
-  showStart();
+  await go(addressOf("home"));
 }
 
 // ---- the start page
@@ -578,27 +644,54 @@ function lookEntries() {
 }
 /** Making and opening projects, those that `fits` lets through, and the examples. */
 function projectParts(fits) {
-  const card = (title, about, action, className = "") => make("button", { className, onclick: action }, make("b", { textContent: title }), make("small", { textContent: about }));
-  const time = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }), shown = projects.filter(fits);
-  const button = (text, title, onclick, className = "") => make("button", { type: "button", textContent: text.replace(" …", ""), title, onclick, className });
-  const actions = make("div", { className: "actions" }, button(T.new, T.newCard, newProject, "main"), button(T.open, T.openCard, () => $("zip").click()), ...canUseFolders() ? [button(T.openFolder, T.folderCard, openFolder)] : []);
-  const yours = shown.length ? make("div", { className: "cards" }, ...[...shown].sort((a, b) => b.time - a.time).map(p => card(p.name, (p.folder ? `${T.inFolder(p.folder.handle.name)} · ` : "") + T.changed(time.format(p.time)), () => openProject(p)))) : null;
+  const time = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }), shown = projects.filter(fits).sort((a, b) => b.time - a.time), Title = school ? "h2" : "h1";
+  /** `action`: a function or an address. */
+  const card = (type, title, about, action) => make(typeof action === "string" ? "a" : "button", { className: "with-icon", ...typeof action === "string" ? { href: action } : { type: "button", onclick: action } }, typeIcon(type), make("span", {}, make("b", { textContent: title }), make("small", { textContent: about })));
+  const button = (text, title, onclick) => make("button", { type: "button", textContent: text, title, onclick });
+  const tiles = make("div", { className: "tiles" }, ...Object.keys(TYPES).map(type => {
+    const tile = make("button", { type: "button", onclick: () => newProject(type) }, typeIcon(type), make("b", { textContent: T.types[type][0] }), make("small", { textContent: T.types[type][1] }));
+    tile.dataset.type = type;
+    return tile;
+  }));
+  const yours = make("div", { className: "cards yours" }), none = make("p", { className: "soft", textContent: T.noProjects });
+  const drawYours = (wanted = "") => {
+    const found = shown.filter(p => p.name.toLowerCase().includes(wanted.trim().toLowerCase()));
+    yours.replaceChildren(...found.map(p => card(typeOf(p), p.name, (p.folder ? `${T.inFolder(p.folder.handle.name)} · ` : "") + T.changed(time.format(p.time)), pageOf(p))));
+    none.hidden = !!found.length;
+    if (shown.length) none.textContent = T.nothingFound;
+  };
+  drawYours();
+  const examples = make("div", { className: "cards examples" }), chips = make("div", { className: "chips", role: "group", ariaLabel: T.examples }), drawExamples = () => {
+    const wanted = settings.get("examples", ""), chosen = Object.hasOwn(TYPES, wanted) ? wanted : "";
+    chips.replaceChildren(...["", ...Object.keys(TYPES)].map(type => make("button", { type: "button", ariaPressed: String(type === chosen), textContent: type ? T.types[type][0] : T.everything, onclick: () => {
+      settings.set("examples", type);
+      drawExamples();
+      chips.querySelector("[aria-pressed=true]").focus();
+    } })));
+    const order = Object.keys(TYPES);
+    examples.replaceChildren(...templates.filter(t => !t.isEmpty && (!chosen || typeOf(t) === chosen)).sort((a, b) => order.indexOf(typeOf(a)) - order.indexOf(typeOf(b))).map(t => card(typeOf(t), t.name[language], t.about[language], () => addExample(t))));
+  };
+  drawExamples();
   return [
-    make("div", { className: "title" }, make(school ? "h2" : "h1", { textContent: T.yours }), actions),
+    make("section", { className: "making" }, make(Title, { textContent: T.make }), ...school ? [] : [make("p", { className: "soft", textContent: T.subtitle })], tiles),
     ...!school && endangered().length ? [make("p", { className: "notice" }, T.onlyHere(endangered().length) + " ", make("button", { textContent: T.backUp, onclick: backUp }))] : [],
-    yours ?? make("p", { className: "soft", textContent: T.noProjects }),
-    make("h2", { textContent: T.examples }), make("div", { className: "cards" }, ...templates.filter(t => t.id !== "empty").map(t => card(t.name[language], t.about[language], () => addExample(t)))),
+    make("div", { className: "title" }, make("h2", { textContent: T.yours }), make("div", { className: "actions" },
+      ...shown.length > 8 ? [make("input", { type: "search", className: "search", placeholder: T.searchProjects, ariaLabel: T.searchProjects, oninput: e => drawYours(e.target.value) })] : [],
+      button(T.open.replace(/ \(.*/, ""), T.openCard, () => $("zip").click()), ...canUseFolders() ? [button(T.openFolder.replace(" …", ""), T.folderCard, openFolder)] : [])),
+    yours, none,
+    make("div", { className: "title" }, make("h2", { textContent: T.examples }), chips), examples,
   ];
 }
 function drawStart() {
   if (school) return school.draw();
   const parts = projectParts(() => true);
-  // whoever is here for the first time sees what this is
-  if (!projects.length) parts.unshift(make("div", { className: "hero" }, make("img", { src: new URL("logo.svg", import.meta.url).href, alt: "" }), make("div", {}, make("b", { textContent: "Jaja" }), make("p", { textContent: T.subtitle }))));
-  showShell(make, $("start"), { name: "Jaja", home: drawStart, menuLabel: T.settingsName, entries: lookEntries }, ...parts);
+  if (lost) parts.unshift(make("p", { className: "notice", textContent: lost }));
+  showShell(make, $("start"), { name: "Codebude", home: addressOf("home"), menuLabel: T.settingsName, entries: lookEntries }, ...parts);
 }
 
 function toast(text) {
+  // the next page says it
+  if (isLeaving) return void settings.set("toast", text);
   $("toast").textContent = text;
   $("toast").classList.add("shown");
   clearTimeout(hiding);
@@ -615,14 +708,30 @@ function dialog({ title, text = "", name = null, kinds = false, ok = T.ok, only 
   $("name-row").firstElementChild.textContent = T.name;
   let typed = false;
   $("name").oninput = () => { typed = true; };
-  $("kinds").hidden = !kinds;
-  $("kinds").replaceChildren(...!kinds ? [] : templates.map((t, i) => {
+  $("kinds").hidden = true;
+  /** The type comes first, unless it is known. */
+  const asksType = kinds === true;
+  $("types").hidden = !asksType;
+  $("ok").disabled = asksType;
+  if (asksType) $("name-row").hidden = true;
+  $("types").replaceChildren(...!asksType ? [] : Object.keys(TYPES).map(type => make("label", {}, typeIcon(type), make("input", { type: "radio", name: "type", value: type, onchange: () => {
+    // then the rest, which depends on it
+    $("name-row").hidden = $("kinds").hidden = $("ok").disabled = false;
+    showKinds(type);
+    $("name").select();
+  } }), make("b", { textContent: T.types[type][0] }), make("small", { textContent: T.types[type][1] }))));
+  $("kinds").replaceChildren();
+  const showKinds = type => $("kinds").replaceChildren(...templates.filter(t => typeOf(t) === type).map((t, i) => {
     const label = document.createElement("label"), input = Object.assign(document.createElement("input"), { type: "radio", name: "kind", value: t.id, checked: i === 0 }), info = document.createElement("small");
     info.textContent = t.about[language];
     input.onchange = () => { if (!typed) $("name").value = freeName(i ? t.name[language] : T.untitled); };
     label.append(input, t.name[language], info);
     return label;
   }));
+  if (kinds && !asksType) {
+    $("kinds").hidden = false;
+    showKinds(kinds);
+  }
   $("cancel").textContent = T.cancel;
   $("cancel").hidden = only;
   $("cancel").onclick = () => box.close("");
@@ -631,10 +740,11 @@ function dialog({ title, text = "", name = null, kinds = false, ok = T.ok, only 
   return new Promise(resolve => {
     box.onclose = () => {
       $("content").replaceChildren();
-      resolve(box.returnValue === "ok" ? { name: $("name").value.trim(), kind: box.querySelector(":checked")?.value } : null);
+      resolve(box.returnValue === "ok" ? { name: $("name").value.trim(), kind: $("kinds").querySelector(":checked")?.value } : null);
     };
     box.showModal();
-    if (name !== null) $("name").select();
+    if (asksType) $("types").querySelector("input").focus();
+    else if (name !== null) $("name").select();
     else (only ? $("ok") : $("cancel")).focus();
   });
 }
@@ -644,11 +754,11 @@ function look() {
   T = words[language];
   document.documentElement.lang = language;
   document.documentElement.dataset.theme = theme;
-  document.title = current ? `${current.name} – Jaja` : "Jaja";
+  document.title = current ? `${current.name} – Codebude` : "Codebude";
   if (!ide) return drawStart();
   ide.setAttribute("lang", language);
   ide.setAttribute("theme", theme);
-  ide.style.setProperty("--jaja-code-size", size + "px");
+  ide.style.setProperty("--codebude-code-size", size + "px");
   ide.querySelector(".menus")?.remove();
   ide.append(drawMenus());
   drawFolder();
@@ -685,15 +795,18 @@ addEventListener("keydown", e => {
 addEventListener("hashchange", openLink);
 
 if (!await openLink()) {
-  const last = projects.find(p => p.id === settings.get("project"));
-  if (last) openProject(last);
-  else showStart();
+  await show(routeOf(location.href) ?? { name: "home" });
 }
-if (!store.isLasting) toast(T.noStore);
+if (!isLeaving) {
+  const text = settings.get("toast");
+  settings.set("toast", "");
+  if (text) toast(text);
+  if (!store.isLasting) toast(T.noStore);
+}
 document.documentElement.dataset.ready = "";
 
 // without a connection: see scripts/offline.mjs. Not on localhost, where files change all the time.
 if ("serviceWorker" in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]offline\b/.test(location.search))) {
   // the page comes first, then the rest is loaded for later
-  setTimeout(() => navigator.serviceWorker.register(new URL("./sw.js", import.meta.url)).catch(e => console.warn("Jaja: not available offline", e)), 4000);
+  setTimeout(() => navigator.serviceWorker.register(new URL("./sw.js", import.meta.url)).catch(e => console.warn("Codebude: not available offline", e)), 4000);
 }

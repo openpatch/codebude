@@ -1,5 +1,5 @@
 // The editor for sounds: record, cut, effects.
-import { History, askFields, button, copyCode, gap, isTyping, javaString, make, stem } from "./edit-parts.js";
+import { History, askFields, button, copyCode, foot, gap, isTyping, javaString, make, stem } from "./edit-parts.js";
 import { echo, fadeIn, fadeOut, faster, lengthOf, louder, normalize, part, readWav, replace, reverse, robot, secondsOf, silence, writeWav } from "./sound.js";
 
 let clipboard = null, audio = null;
@@ -18,7 +18,7 @@ const time = (s, digits = 2) => `${s >= 60 ? Math.floor(s / 60) + ":" : ""}${(s 
 export class SoundEditor {
   #T; #options; #history; #canvas; #watch; #from = 0; #to = 0; #start = 0; #span = 1; #timer = 0; #isDirty = false; #anchor = null;
   #player = null; #recording = null; #level = []; #frame = 0; #isLooping = false; #needRange = []; #needSound = []; #isDestroyed = false;
-  #play; #record; #undo; #redo; #paste; #status; #scope; #loop; #message = "";
+  #play; #record; #undo; #redo; #paste; #status; #scope; #loop; #message = ""; #microphone;
 
   static async open(bytes, options) { return new SoundEditor(await soundOf(bytes), options); }
 
@@ -31,6 +31,9 @@ export class SoundEditor {
     this.#record = button("record", T.record, () => this.#toggleRecording(), { text: true });
     this.#play.classList.add("go");
     this.#record.classList.add("red");
+    // only shown when there is a choice
+    this.#microphone = make("select", { title: T.microphone, ariaLabel: T.microphone, hidden: true });
+    this.#listMicrophones();
     this.#undo = button("undo", T.undo, () => this.undo());
     this.#redo = button("redo", T.redo, () => this.redo());
     this.#loop = button("loop", T.loop, () => {
@@ -55,14 +58,14 @@ export class SoundEditor {
     this.#status = make("span", { role: "status" });
     this.#scope = make("p", { className: "scope" });
     this.element = make("section", { className: "tool sound-editor", onkeydown: e => this.#key(e) },
-      make("div", { className: "tool-bar" }, button("start", T.toStart, () => this.#toStart()), this.#play, this.#loop, this.#record, gap(), this.#undo, this.#redo, gap(),
-        button("smaller", T.smaller, () => this.#zoom(1 / 1.6)), button("bigger", T.bigger, () => this.#zoom(1.6)), button("fit", T.fit, () => this.#fit()), make("span", { className: "space" }), button("code", T.copyCode, () => copyCode(`this.addSound(${javaString(stem(options.codePath))}, ${javaString(options.codePath)});`, text => this.#say(text), T), { text: true })),
+      make("div", { className: "tool-bar" }, this.#undo, this.#redo, gap(), button("start", T.toStart, () => this.#toStart()), this.#play, this.#loop, gap(), this.#record, this.#microphone),
       this.#canvas,
       make("div", { className: "effects" }, this.#scope,
         group(T.edit, plain(T.cut, () => this.#cut(), this.#needRange), plain(T.copy, () => this.#copy(), this.#needRange), this.#paste, plain(T.delete, () => this.#delete(), this.#needRange), plain(T.trim, () => this.#set(part(this.sound, this.#from, this.#to)), this.#needRange), plain(T.silence, () => this.#addSilence())),
         group(T.volume, effect(T.louder, (s, a, b) => louder(s, a, b, 1.25)), effect(T.softer, (s, a, b) => louder(s, a, b, 0.8)), effect(T.fadeIn, fadeIn), effect(T.fadeOut, fadeOut), effect(T.normalize, normalize)),
+        ...options.hasScratch ? [group(T.inCode, plain(T.copyCode, () => copyCode(`this.addSound(${javaString(stem(options.codePath))}, ${javaString(options.codePath)});`, text => this.#say(text), T)))] : [],
         group(T.effects, effect(T.faster, (s, a, b) => faster(s, a, b, 1.25)), effect(T.slower, (s, a, b) => faster(s, a, b, 0.8)), effect(T.reverse, reverse), effect(T.echo, echo), effect(T.robot, robot))),
-      make("div", { className: "tool-status" }, this.#status));
+      foot(T, this.#status, { smaller: () => this.#zoom(1 / 1.6), bigger: () => this.#zoom(1.6), fit: () => this.#fit() }));
     this.#listen();
     this.#fit();
     this.#buttons();
@@ -211,6 +214,12 @@ export class SoundEditor {
 
   // ---- recording
 
+  async #listMicrophones() {
+    const all = (await navigator.mediaDevices?.enumerateDevices().catch(() => []) ?? []).filter(d => d.kind === "audioinput" && d.deviceId && !["default", "communications"].includes(d.deviceId)), chosen = this.#microphone.value;
+    this.#microphone.replaceChildren(make("option", { value: "" }, this.#T.defaultMicrophone), ...all.map((d, i) => make("option", { value: d.deviceId }, d.label || `${this.#T.microphone} ${i + 1}`)));
+    this.#microphone.value = all.some(d => d.deviceId === chosen) ? chosen : "";
+    this.#microphone.hidden = all.length < 2;
+  }
   async #toggleRecording() {
     if (this.#recording) return this.#recording.recorder?.stop();
     this.#stopPlaying(false);
@@ -218,7 +227,9 @@ export class SoundEditor {
     this.#level = [];
     this.#buttons();
     try {
-      const stream = mine.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = mine.stream = await navigator.mediaDevices.getUserMedia({ audio: this.#microphone.value ? { deviceId: { ideal: this.#microphone.value } } : true });
+      // their names are only told once the microphone is allowed
+      this.#listMicrophones();
       if (this.#recording !== mine) return stream.getTracks().forEach(t => t.stop());
       const c = context(), analyser = c.createAnalyser(), recorder = mine.recorder = new MediaRecorder(stream), parts = [];
       c.resume();
@@ -236,7 +247,7 @@ export class SoundEditor {
       recorder.start();
       this.#redraw();
     } catch (e) {
-      console.warn("Jaja:", e);
+      console.warn("Codebude:", e);
       this.#endRecording();
       this.#say(this.#T.noMicrophone);
     }

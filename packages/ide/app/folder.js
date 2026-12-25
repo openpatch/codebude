@@ -92,10 +92,10 @@ export class Folder {
 
 /** Asks for a place and makes a new, empty folder for a project in it. */
 export async function newFolder(name) {
-  const place = await showDirectoryPicker({ mode: "readwrite", id: "jaja" }), plain = name.replace(/[\\/:*?"<>|]+|^\.+|[. ]+$/g, " ").trim() || "project";
+  const place = await showDirectoryPicker({ mode: "readwrite", id: "codebude" }), plain = name.replace(/[\\/:*?"<>|]+|^\.+|[. ]+$/g, " ").trim() || "project";
   for (let i = 1; ; i++) {
     const handle = await place.getDirectoryHandle(i === 1 ? plain : `${plain} ${i}`, { create: true });
     if ((await handle.keys().next()).done) return new Folder(handle);
   }
 }
-export const chooseFolder = async () => new Folder(await showDirectoryPicker({ mode: "readwrite", id: "jaja" }));
+export const chooseFolder = async () => new Folder(await showDirectoryPicker({ mode: "readwrite", id: "codebude" }));

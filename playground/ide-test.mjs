@@ -7,7 +7,7 @@ import { serve } from "./server.mjs";
 const page = body => `<!doctype html><html lang="en"><meta charset="utf-8"><title>x</title>${body}</html>`;
 // the IDE comes from another origin than the page, as from a CDN
 const files = await serve(0, { "access-control-allow-origin": "*" });
-const ide = `<script type="module" src="http://127.0.0.1:${files.address().port}/ide/jaja-ide.js"></script>`;
+const ide = `<script type="module" src="http://127.0.0.1:${files.address().port}/ide/codebude-ide.js"></script>`;
 const hello = `<script type="text/x-java" data-file="Main.java">
       public class Main {
         public static void main(String[] args) {
@@ -16,10 +16,10 @@ const hello = `<script type="text/x-java" data-file="Main.java">
       }
     </script>`;
 const pages = {
-  "/one": page(`${ide}<jaja-ide lang="en" storage-key="one">${hello}</jaja-ide>`),
-  "/two": page(`${ide}<jaja-ide id="a" lang="de" libraries="" style="height:300px">${hello}</jaja-ide><jaja-ide id="b" lang="en" theme="dark" readonly style="height:300px"></jaja-ide>`),
-  "/plain": page(`${ide}<jaja-ide lang="en"></jaja-ide>`),
-  "/three": page(`${ide}<style>jaja-ide { height: 100vh }</style><jaja-ide lang="en" layout="page" name="Zoo"></jaja-ide>`),
+  "/one": page(`${ide}<codebude-ide lang="en" storage-key="one">${hello}</codebude-ide>`),
+  "/two": page(`${ide}<codebude-ide id="a" lang="de" libraries="" style="height:300px">${hello}</codebude-ide><codebude-ide id="b" lang="en" theme="dark" readonly style="height:300px"></codebude-ide>`),
+  "/plain": page(`${ide}<codebude-ide lang="en"></codebude-ide>`),
+  "/three": page(`${ide}<style>codebude-ide { height: 100vh }</style><codebude-ide lang="en" layout="page" name="Zoo"></codebude-ide>`),
 };
 const outer = http.createServer((q, r) => { r.writeHead(pages[q.url] ? 200 : 404, { "content-type": "text/html" }); r.end(pages[q.url]); });
 await new Promise(r => outer.listen(0, "127.0.0.1", r));
@@ -43,13 +43,13 @@ async function check(name, job) {
     await p.screenshot({ path: `playground/build-failed-${failed}.png` }).catch(() => { });
   }
 }
-const state = (id = "jaja-ide") => p.evaluate(id => document.querySelector(id).state, id);
+const state = (id = "codebude-ide") => p.evaluate(id => document.querySelector(id).state, id);
 const until = (f, arg) => p.waitForFunction(f, arg);
-const ready = (id = "jaja-ide") => until(id => document.querySelector(id)?.state?.ready, id);
-const ended = (id = "jaja-ide") => until(id => { const s = document.querySelector(id).state; return !s.busy && !s.running; }, id);
-const source = (path = "Main.java") => p.evaluate(path => document.querySelector("jaja-ide").files[path], path);
-const set = (text, path = "Main.java") => p.evaluate(([path, text]) => document.querySelector("jaja-ide").setFile(path, text), [path, text]);
-const exists = (path, is = true) => until(([path, is]) => path in document.querySelector("jaja-ide").files === is, [path, is]);
+const ready = (id = "codebude-ide") => until(id => document.querySelector(id)?.state?.ready, id);
+const ended = (id = "codebude-ide") => until(id => { const s = document.querySelector(id).state; return !s.busy && !s.running; }, id);
+const source = (path = "Main.java") => p.evaluate(path => document.querySelector("codebude-ide").files[path], path);
+const set = (text, path = "Main.java") => p.evaluate(([path, text]) => document.querySelector("codebude-ide").setFile(path, text), [path, text]);
+const exists = (path, is = true) => until(([path, is]) => path in document.querySelector("codebude-ide").files === is, [path, is]);
 const tabs = () => p.$$eval("#open-files [role=tab]", t => t.map(x => x.textContent));
 const main = body => `public class Main {\n  public static void main(String[] args) {\n    ${body}\n  }\n}\n`;
 
@@ -69,7 +69,7 @@ await check("shows errors while typing and adds a missing import", async () => {
   assert.equal((await state()).errors, 2);
   await p.locator(".cm-lintRange-error").first().hover();
   await p.click('.cm-diagnosticAction:has-text("import java.util.List;")');
-  await until(() => document.querySelector("jaja-ide").state.errors === 1);
+  await until(() => document.querySelector("codebude-ide").state.errors === 1);
   await p.locator(".cm-lintRange-error").first().hover();
   await p.click('.cm-diagnosticAction:has-text("import java.util.ArrayList;")');
   assert.match(await source(), /^import java\.util\.List;\nimport java\.util\.ArrayList;\n\npublic class/);
@@ -86,7 +86,7 @@ await check("typing works, Ctrl+Enter runs", async () => {
   await p.keyboard.press("End");
   await p.keyboard.type('System.out.println("typed");');
   await p.keyboard.press("Control+Enter");
-  await until(() => /typed/.test(document.querySelector("jaja-ide").state.console));
+  await until(() => /typed/.test(document.querySelector("codebude-ide").state.console));
 });
 await check("new class, rename, delete", async () => {
   await p.click("#new");
@@ -126,47 +126,47 @@ await check("changes survive a reload, starting over removes them", async () => 
   assert.equal((await state()).console, "[one, two]\n");
   await p.click("#reset");
   await p.click("#ok");
-  await until(() => document.querySelector("jaja-ide").shadowRoot.querySelectorAll("#open-files [role=tab]").length === 1);
+  await until(() => document.querySelector("codebude-ide").shadowRoot.querySelectorAll("#open-files [role=tab]").length === 1);
   assert.match(await source(), /"Hello"/);
   assert.equal(await p.evaluate(() => Object.keys(localStorage).length), 0);
 });
 await check("breakpoint by click moves with the text; stepping, variables, changing one", async () => {
   await set(main("int a = 1;\n    int b = a + 1;\n    System.out.println(a + b);"));
   await p.locator(".cm-breakpoints .cm-gutterElement").nth(4).click(); // the first one only gives the gutter its width
-  assert.deepEqual(await p.evaluate(() => document.querySelector("jaja-ide").breakpoints), { "Main.java": [4] });
+  assert.deepEqual(await p.evaluate(() => document.querySelector("codebude-ide").breakpoints), { "Main.java": [4] });
   await p.click(".cm-content");
   await p.keyboard.press("Control+Home");
   await p.keyboard.press("Enter");
-  assert.deepEqual(await p.evaluate(() => document.querySelector("jaja-ide").breakpoints), { "Main.java": [5] });
+  assert.deepEqual(await p.evaluate(() => document.querySelector("codebude-ide").breakpoints), { "Main.java": [5] });
   await p.click("#run");
-  await until(() => document.querySelector("jaja-ide").state.paused);
+  await until(() => document.querySelector("codebude-ide").state.paused);
   assert.equal((await state()).status, "Paused in Main.main, line 5");
   assert.match(await p.textContent(".cm-line.here"), /int b/);
   await p.locator('#variables input[aria-label="a"]').fill("20");
   await p.keyboard.press("Enter");
   await p.click("[data-step=over]");
-  await until(() => /line 6/.test(document.querySelector("jaja-ide").state.status));
+  await until(() => /line 6/.test(document.querySelector("codebude-ide").state.status));
   assert.equal(await p.locator('#variables input[aria-label="b"]').inputValue(), "21");
   await p.click('[data-step=""]');
   await ended();
   assert.equal((await state()).console, "41\n");
-  await p.evaluate(() => document.querySelector("jaja-ide").setBreakpoints({}));
+  await p.evaluate(() => document.querySelector("codebude-ide").setBreakpoints({}));
 });
 await check("tests with a failure", async () => {
   await set("import static org.junit.jupiter.api.Assertions.*;\nimport org.junit.jupiter.api.Test;\n\nclass Main {\n  @Test void good() { assertEquals(2, 1 + 1); }\n  @Test void bad() { assertEquals(3, 1 + 1); }\n}\n");
   await p.click("#test");
-  await until(() => document.querySelector("jaja-ide").state.tests?.every(t => ["passed", "failed"].includes(t.state)));
+  await until(() => document.querySelector("codebude-ide").state.tests?.every(t => ["passed", "failed"].includes(t.state)));
   assert.deepEqual((await state()).tests.map(t => [t.name, t.state, t.message]), [["good", "passed", null], ["bad", "failed", "expected: <3> but was: <2>"]]);
   assert.equal(await p.textContent("#report .title"), "1 of 2 tests passed");
   await p.click('#report button:has-text("Main.java:6")');
 });
 await check("starting again at once, stopping at once, stopping an endless loop", async () => {
   await set(main("int i = 0; while (true) { i++; }"));
-  await p.evaluate(() => { const ide = document.querySelector("jaja-ide"); ide.run(); ide.stop(); });
+  await p.evaluate(() => { const ide = document.querySelector("codebude-ide"); ide.run(); ide.stop(); });
   await p.waitForTimeout(300);
   assert.deepEqual([(await state()).running, (await state()).status], [false, "Stopped"]);
   await p.click("#run");
-  await until(() => document.querySelector("jaja-ide").state.running);
+  await until(() => document.querySelector("codebude-ide").state.running);
   await p.click("#run");
   await p.waitForTimeout(400);
   assert.equal((await state()).running, true);
@@ -175,9 +175,9 @@ await check("starting again at once, stopping at once, stopping an endless loop"
 });
 await check("removing the element ends its program", async () => {
   await p.click("#run");
-  await until(() => document.querySelector("jaja-ide").state.running);
+  await until(() => document.querySelector("codebude-ide").state.running);
   assert.equal(await p.evaluate(async () => {
-    const ide = document.querySelector("jaja-ide"), { session } = ide;
+    const ide = document.querySelector("codebude-ide"), { session } = ide;
     ide.remove();
     await new Promise(r => setTimeout(r, 50));
     return session.state;
@@ -189,12 +189,12 @@ const hiddenTest = `import static org.junit.jupiter.api.Assertions.*;\nimport or
 await p.goto(base + "/plain");
 await check("hidden tests: not shown, reported, and no obstacle when they do not fit", async () => {
   await ready();
-  const open = files => p.evaluate(files => document.querySelector("jaja-ide").open({ files, hidden: ["AccountTest.java", "Fits.java"] }), files);
+  const open = files => p.evaluate(files => document.querySelector("codebude-ide").open({ files, hidden: ["AccountTest.java", "Fits.java"] }), files);
   const files = { "Account.java": Account, "Main.java": main('System.out.println("runs");'), "AccountTest.java": hiddenTest };
   await open(files);
   assert.deepEqual(await tabs(), ["Account.java", "Main.java"]);
   await p.click("#test");
-  await until(() => document.querySelector("jaja-ide").state.tests?.[0].state === "passed");
+  await until(() => document.querySelector("codebude-ide").state.tests?.[0].state === "passed");
   assert.equal(await p.textContent("#report .title"), "The test passed");
   assert.match(await p.textContent("#report .test"), /adding \(once\) works.*Passed.*I print/);
   await open({ ...files, "Account.java": "public class Account { }\n", "Fits.java": hiddenTest.replace("AccountTest", "Fits").replace(/Account a = .*;(?= })/, "") });
@@ -203,7 +203,7 @@ await check("hidden tests: not shown, reported, and no obstacle when they do not
   await p.click("#run");
   await ended();
   assert.equal((await state()).console, "runs\n");
-  const detail = p.evaluate(() => new Promise(r => document.querySelector("jaja-ide").addEventListener("jaja-tests", e => r(e.detail), { once: true })));
+  const detail = p.evaluate(() => new Promise(r => document.querySelector("codebude-ide").addEventListener("codebude-tests", e => r(e.detail), { once: true })));
   await p.click("#test");
   const { passed, failed: wrong, tests } = await detail;
   assert.deepEqual([passed, wrong, tests.map(t => t.state)], [1, 1, ["error", "passed"]]);
@@ -216,7 +216,7 @@ await check("folders, pictures, Markdown and maps in the compact layout; paths a
     g.fillStyle = "red";
     g.fillRect(0, 0, 16, 16);
     const png = new Uint8Array(await (await new Promise(r => canvas.toBlob(r))).arrayBuffer());
-    document.querySelector("jaja-ide").open({
+    document.querySelector("codebude-ide").open({
       files: { "Main.java": Main, "maps/one.tmx": map, "notes.md": "# Notes\n\n- [x] done\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n![red](pictures/red.png)\n\n<b onclick=x>html</b>" }, assets: { "pictures/red.png": png, "broken.wav": new Uint8Array(4) }, readonly: ["notes.md"],
     });
   }, [main("String file = ;"), map]);
@@ -225,10 +225,10 @@ await check("folders, pictures, Markdown and maps in the compact layout; paths a
   await p.locator("#preview h1").waitFor();
   assert.equal(await p.textContent("#preview td"), "1");
   assert.equal(await p.locator("#preview b").count(), 0); // HTML in Markdown stays text
-  await until(() => document.querySelector("jaja-ide").shadowRoot.querySelector("#preview img")?.naturalWidth === 16);
+  await until(() => document.querySelector("codebude-ide").shadowRoot.querySelector("#preview img")?.naturalWidth === 16);
   await p.click('#open-files button:has-text("one.tmx")');
   await until(() => {
-    const canvas = document.querySelector("jaja-ide").shadowRoot.querySelector("#preview canvas");
+    const canvas = document.querySelector("codebude-ide").shadowRoot.querySelector("#preview canvas");
     return canvas && canvas.getContext("2d").getImageData(Math.floor(canvas.width * .75), Math.floor(canvas.height / 2), 1, 1).data[0] === 255;
   });
   assert.match(await p.textContent("#preview"), /ground.*things.*door.*Warp/s);
@@ -263,7 +263,7 @@ await check("files in folders: new, rename and delete a folder", async () => {
   await exists("levels/one.tmx", false);
 });
 await check("export as ZIP, start over, open it again", async () => {
-  const before = await p.evaluate(() => { const { files, assets } = document.querySelector("jaja-ide"); return [files, Object.keys(assets)]; });
+  const before = await p.evaluate(() => { const { files, assets } = document.querySelector("codebude-ide"); return [files, Object.keys(assets)]; });
   const [download] = await Promise.all([p.waitForEvent("download"), p.click("#download")]);
   assert.equal(download.suggestedFilename(), "java.zip");
   const zip = await download.path();
@@ -271,17 +271,17 @@ await check("export as ZIP, start over, open it again", async () => {
   await p.click("#ok");
   await exists("zoo/Lion.java", false);
   await p.locator("#archive").setInputFiles({ name: "java.zip", mimeType: "application/zip", buffer: (await import("node:fs")).readFileSync(zip) });
-  await until(() => document.querySelector("jaja-ide").files["zoo/Lion.java"]);
-  const after = await p.evaluate(() => { const { files, assets } = document.querySelector("jaja-ide"); return [files, Object.keys(assets)]; });
+  await until(() => document.querySelector("codebude-ide").files["zoo/Lion.java"]);
+  const after = await p.evaluate(() => { const { files, assets } = document.querySelector("codebude-ide"); return [files, Object.keys(assets)]; });
   const sorted = ([files, names]) => [Object.entries(files).sort(), names.sort()];
   assert.deepEqual(sorted(after), sorted(before));
   await p.locator("#archive").setInputFiles({ name: "x.zip", mimeType: "application/zip", buffer: Buffer.from("no archive") });
-  await until(() => /not a ZIP/.test(document.querySelector("jaja-ide").shadowRoot.querySelector("dialog[open] p")?.textContent));
+  await until(() => /not a ZIP/.test(document.querySelector("codebude-ide").shadowRoot.querySelector("dialog[open] p")?.textContent));
   await p.click("#ok");
 });
 await check("a storage of the page that answers later", async () => {
   await p.evaluate(Main => {
-    const old = document.querySelector("jaja-ide"), ide = document.createElement("jaja-ide");
+    const old = document.querySelector("codebude-ide"), ide = document.createElement("codebude-ide");
     window.kept = { version: 1, files: { "Main.java": Main }, assets: {}, removed: [], written: {}, places: [] };
     ide.storage = { load: () => new Promise(r => setTimeout(() => r(window.kept), 200)), save: async c => { window.kept = c; } };
     ide.lang = "en";
@@ -289,35 +289,35 @@ await check("a storage of the page that answers later", async () => {
     old.replaceWith(ide);
   }, main('System.out.println("kept");'));
   await ready();
-  await until(() => /kept/.test(document.querySelector("jaja-ide").files["Main.java"]));
+  await until(() => /kept/.test(document.querySelector("codebude-ide").files["Main.java"]));
   await set(main('System.out.println("newer");'));
   await until(() => /newer/.test(window.kept.files["Main.java"]));
-  await p.evaluate(() => document.querySelector("jaja-ide").open({ files: { "Main.java": "public class Main { }\n" } }));
-  await until(() => /newer/.test(document.querySelector("jaja-ide").files["Main.java"] ?? ""));
+  await p.evaluate(() => document.querySelector("codebude-ide").open({ files: { "Main.java": "public class Main { }\n" } }));
+  await until(() => /newer/.test(document.querySelector("codebude-ide").files["Main.java"] ?? ""));
 });
 await check("the look follows the page's CSS", async () => {
-  const colour = () => p.evaluate(() => getComputedStyle(document.querySelector("jaja-ide").shadowRoot.getElementById("work")).backgroundColor);
-  await p.evaluate(() => document.body.style.setProperty("--jaja-background", "rgb(1, 2, 3)"));
+  const colour = () => p.evaluate(() => getComputedStyle(document.querySelector("codebude-ide").shadowRoot.getElementById("work")).backgroundColor);
+  await p.evaluate(() => document.body.style.setProperty("--codebude-background", "rgb(1, 2, 3)"));
   assert.equal(await colour(), "rgb(1, 2, 3)");
-  await p.addStyleTag({ content: "jaja-ide::part(run) { background: rgb(9, 9, 9) }" });
-  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector("jaja-ide").shadowRoot.getElementById("run")).backgroundColor), "rgb(9, 9, 9)");
+  await p.addStyleTag({ content: "codebude-ide::part(run) { background: rgb(9, 9, 9) }" });
+  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector("codebude-ide").shadowRoot.getElementById("run")).backgroundColor), "rgb(9, 9, 9)");
   assert.equal(await p.locator("#views").count(), 0); // no diagrams here
 });
 
 await p.goto(base + "/three");
 await check("full page: from an object to its class to its code", async () => {
   await ready();
-  await p.evaluate(() => document.querySelector("jaja-ide").open({ files: {
+  await p.evaluate(() => document.querySelector("codebude-ide").open({ files: {
     "Animal.java": "public abstract class Animal {\n  String name = \"x\";\n}\n", "Lion.java": "public class Lion extends Animal {\n}\n",
     "Main.java": "public class Main {\n  public static void main(String[] args) {\n    Animal a = new Lion();\n    System.out.println(a.name);\n  }\n}\n",
   } }));
   assert.equal(await p.textContent("#title"), "Zoo");
   await p.click("[data-view=objects]");
-  await p.evaluate(() => { const ide = document.querySelector("jaja-ide"); ide.setBreakpoints({ "Main.java": [4] }); return ide.run(); });
-  await until(() => document.querySelector("jaja-ide").state.paused);
-  assert.equal(await p.evaluate(() => document.querySelector("jaja-ide").panel), "debugger");
+  await p.evaluate(() => { const ide = document.querySelector("codebude-ide"); ide.setBreakpoints({ "Main.java": [4] }); return ide.run(); });
+  await until(() => document.querySelector("codebude-ide").state.paused);
+  assert.equal(await p.evaluate(() => document.querySelector("codebude-ide").panel), "debugger");
   await p.locator('.diagram .object:has-text("Lion")').dblclick();
-  assert.equal(await p.evaluate(() => document.querySelector("jaja-ide").view), "classes");
+  assert.equal(await p.evaluate(() => document.querySelector("codebude-ide").view), "classes");
   await p.locator('.diagram .box.chosen:has-text("Lion")').dblclick();
   await p.locator('#open-files .current:has-text("Lion.java")').waitFor();
   await p.click("#stop");
@@ -340,7 +340,7 @@ await check("full page: problems, panels, arrangement, closing tabs", async () =
   assert.match(await source("Animal.java"), /abstract/);
 });
 await check("full page: blocks go into the code by click and by dragging", async () => {
-  await p.evaluate(() => document.querySelector("jaja-ide").open({ files: { "Bee.java": "import org.openpatch.scratch.*;\n\npublic class Bee extends Sprite {\n  public void run() {\n  }\n}\n" } }));
+  await p.evaluate(() => document.querySelector("codebude-ide").open({ files: { "Bee.java": "import org.openpatch.scratch.*;\n\npublic class Bee extends Sprite {\n  public void run() {\n  }\n}\n" } }));
   await p.locator("#palette").waitFor();
   await p.locator(".cm-line").nth(3).click();
   await p.click('#palette .rail [data-category="motion"]');
@@ -355,12 +355,12 @@ await check("full page: blocks go into the code by click and by dragging", async
   await p.click('#palette .rail [data-category="motion"]');
   await p.locator('#palette .entry:has-text("this.turnLeft(10);")').dragTo(p.locator(".cm-line").nth(4));
   assert.match(await source("Bee.java"), /this\.move\(4\);\n    this\.turnLeft\(10\);/);
-  await until(() => document.querySelector("jaja-ide").state.errors === 0);
+  await until(() => document.querySelector("codebude-ide").state.errors === 0);
   assert.equal(await p.locator('#palette .entry:has-text("nextBackdrop")').count(), 0); // that is a stage's
 });
 
 await check("full page: the stage in full screen, by button, key and program, and where the browser refuses", async () => {
-  await p.evaluate(() => document.querySelector("jaja-ide").open({ files: { "Main.java": `import org.openpatch.scratch.*;
+  await p.evaluate(() => document.querySelector("codebude-ide").open({ files: { "Main.java": `import org.openpatch.scratch.*;
 public class Main extends Stage {
   public static void main(String[] args) { new Window(480, 360).setStage(new Main()); }
   public void whenKeyPressed(KeyCode k) {
@@ -371,11 +371,11 @@ public class Main extends Stage {
   }
   public void whenMouseClicked(MouseCode c) { System.out.println(Math.round(getMouseX()) + " " + Math.round(getMouseY())); }
 }` } }));
-  const full = on => p.waitForFunction(on => { const i = document.querySelector("jaja-ide"); return (i.shadowRoot.fullscreenElement?.id === "stage" || i.dataset.fullStage !== undefined) === on; }, on);
-  const said = text => p.waitForFunction(text => document.querySelector("jaja-ide").state.console.endsWith(text), text);
+  const full = on => p.waitForFunction(on => { const i = document.querySelector("codebude-ide"); return (i.shadowRoot.fullscreenElement?.id === "stage" || i.dataset.fullStage !== undefined) === on; }, on);
+  const said = text => p.waitForFunction(text => document.querySelector("codebude-ide").state.console.endsWith(text), text);
   const start = async () => {
-    await p.evaluate(() => document.querySelector("jaja-ide").run());
-    await until(() => /[1-9]/.test(document.querySelector("jaja-ide").state.frames));
+    await p.evaluate(() => document.querySelector("codebude-ide").run());
+    await until(() => /[1-9]/.test(document.querySelector("codebude-ide").state.frames));
     await p.locator("#stage canvas").focus();
   };
   const fills = async () => {
@@ -413,7 +413,7 @@ public class Main extends Stage {
   await full(true);
   await p.keyboard.press("x"); // an error ends the program: its message must be visible
   await full(false);
-  await p.evaluate(() => document.querySelector("jaja-ide").stop());
+  await p.evaluate(() => document.querySelector("codebude-ide").stop());
   assert.equal(await p.locator("#stage-full").isVisible(), false);
 });
 

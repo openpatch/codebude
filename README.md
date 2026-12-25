@@ -1,12 +1,15 @@
 <img src="packages/ide/app/logo.svg" alt="" width="96">
 
-# Jaja
+# Codebude
 
-**Ja**va in **Ja**vaScript, with Scratch for Java as its main library.
+The programming environment for schools in the browser: Java with Scratch for Java, Python, websites, SQL and Typst.
 
-**https://openpatch.github.io/jaja/** · [full-page IDE](https://openpatch.github.io/jaja/app/) · [embedded IDE](https://openpatch.github.io/jaja/#embedded)
+**https://codebude.openpatch.org/** · [full-page IDE](https://codebude.openpatch.org/app/) · [embedded IDE](https://codebude.openpatch.org/#embedded)
 
-A Java runner in JavaScript. Learner programs are standard Java with the usual imports.
+This repository holds two things: **Codebude**, the IDE with its app and the server for schools, and **Jaja**
+(**Ja**va in **Ja**vaScript), which runs Java for it and works alone, too, with its libraries `jaja-scratch`, `jaja-nrw` and `jaja-junit`.
+
+Learner programs are standard Java with the usual imports.
 javac itself (as WebAssembly) checks them, so errors are Java's own messages; our generator writes the JavaScript.
 Scratch for Java is not ported: its own Java source is compiled along with the program.
 
@@ -15,10 +18,13 @@ Scratch for Java is not ported: its own Java source is compiled along with the p
 | Package | |
 |---|---|
 | [`packages/jaja`](packages/jaja) | `@openpatch/jaja`: compiles, runs and debugs programs; no user interface, no libraries |
-| [`packages/ide`](packages/ide) | `@openpatch/jaja-ide`: `<jaja-ide>`, an IDE to put into any web page; `app/` is the full-page app around it |
+| [`packages/ide`](packages/ide) | `@openpatch/codebude-ide`: `<codebude-ide>`, an IDE to put into any web page; `app/` is the full-page app around it |
 | `packages/scratch` | `@openpatch/jaja-scratch`: Scratch for Java |
 | `packages/nrw` | `@openpatch/jaja-nrw`: `import nrw.*;` List, Stack, Queue, BinaryTree, BinarySearchTree, Graph; no DatabaseConnector |
 | `packages/junit` | `@openpatch/jaja-junit`: a subset of JUnit 5 |
+| `packages/python` | Python for the IDE: [Pyodide](https://pyodide.org) in a worker, with input, turtle, pygame, matplotlib, tests and a debugger |
+| `packages/sql` | SQL for the IDE: SQLite ([sql.js](https://sql.js.org)) |
+| `packages/typst` | Typst for the IDE ([typst.ts](https://github.com/Myriad-Dreamin/typst.ts)), with PDF |
 | [`packages/server`](packages/server) | a server for schools: accounts, classes, tasks, submissions; needs only Node |
 
 A library is loaded only when a program uses it. None of the packages is on npm yet.
@@ -28,7 +34,8 @@ A library is loaded only when a program uses it. None of the packages is on npm 
     npm install
     npm start                                  # builds packages/*/dist, then http://127.0.0.1:4180/
 
-The page is `<jaja-ide>` with examples: Scratch for Java's demos and reference, and the Spielwerkstatt.
+The page is `<codebude-ide>` with examples: Scratch for Java's demos and reference, and the Spielwerkstatt.
+The first build downloads Python's libraries and Typst's fonts (about 60 MB, `scripts/downloads.mjs`, checked by their SHA-256).
 Building needs `../scratch-for-java`; the Spielwerkstatt needs `../hyperbook-informatik`.
 Build the compiler first if `compiler/build` is missing: `compiler/setup.sh` (JDK 25).
 The server also has the app at `/app/` and, after `node scripts/site.mjs`, the website at `/site/`.
@@ -53,11 +60,18 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `compiler/school.sh`, `language.sh` | output of typical programs with the JVM's |
 | `compiler/nrw.sh` | random calls on the NRW classes with the JVM and with the official classes |
 | `playground/ide-test.mjs` | the IDE element: files, errors, imports, saving, embedding |
-| `playground/designer-test.mjs [folder]`, `playground/stage-code-test.mjs` | the stage designer: with the mouse; how it reads and changes Java |
+| `playground/types-test.mjs [folder] [part]` | the app with all types of projects: start page, menus, every example, links, archives |
+| `playground/python-test.mjs`, `sql-test.mjs`, `typst-test.mjs`, `web-test.mjs` `[folder or -] [part]` | each type by itself: running, errors, completion, debugger, what programs must not reach |
+| `playground/types-browsers.mjs firefox \| webkit` | all types in Firefox and in WebKit (`xvfb-run -a`) |
+| `playground/school-types-test.mjs [folder]` | all types on the server for schools: security rules, gallery, a task in Python |
+| `playground/projects-test.mjs`, `site-test.mjs`, `export-test.mjs`, `unit-test-test.mjs`, `context-test.mjs`, `help-test.mjs` | versions, folders, working offline; the website; exported games; written tests; menus of files; completion and explanations |
+| `playground/designer-test.mjs [figures \| stage \| program] [folder]`, `playground/stage-code-test.mjs` | the stage designer: with the mouse; how it reads and changes Java |
 | `playground/rename-test.mjs` | renaming classes, methods and variables everywhere |
 | `playground/school-api-test.mjs`, `playground/school-test.mjs` | the server for schools: its rules, and the app with a teacher and a student |
+| `playground/gallery-test.mjs [folder]` | the gallery: asking, accepting, studios, playing |
+| `playground/input-test.mjs [webkit]` | programs that wait for typed input |
 | `playground/sb3-test.mjs [file.sb3 …]` | the import from Scratch, or these projects |
-| `playground/edit-test.mjs [picture, sound or map]` | the editors, used with mouse and keys |
+| `playground/edit-test.mjs [picture \| layers \| sound \| map \| more] [folder]` | the editors, used with mouse and keys |
 | `playground/webkit.mjs` | both layouts in WebKit, Safari's engine (`xvfb-run -a`) |
 | `playground/firefox-mouse.mjs` | a real mouse in Firefox: double clicks in the diagrams, dragging blocks |
 | `playground/test.mjs`, `firefox.mjs` | the page, used like a person does |
@@ -75,7 +89,7 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 
 ## License
 
-GPLv2 with the Classpath Exception, see [LICENSE](LICENSE): programs that Jaja compiles, and pages that embed it, may have any license.
+GPLv2 with the Classpath Exception, see [LICENSE](LICENSE): programs that Codebude compiles, and pages that embed it, may have any license.
 Parts by others: [THIRD-PARTY.md](THIRD-PARTY.md).
 
 # The experiment this started from

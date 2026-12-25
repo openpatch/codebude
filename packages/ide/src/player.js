@@ -2,12 +2,13 @@
 import { loadAsset, each } from "../../jaja/src/assets.js";
 import { Session } from "../../jaja/src/session.js";
 import { StoredFiles } from "../../jaja/src/storage.js";
+import { askLine } from "./ask-line.js";
 import { isTouch, keyPad } from "./touch.js";
 
 const german = /^de\b/i.test(navigator.language);
 const T = german
-  ? { start: "Starten", again: "Noch einmal", full: "Vollbild", loading: "Wird geladen …", error: "Das Programm ist abgestürzt.", old: "Dieser Browser ist zu alt für dieses Programm. Nimm den neuesten Firefox, Edge, Chrome oder Safari.", ended: "Programm beendet" }
-  : { start: "Start", again: "Again", full: "Full screen", loading: "Loading …", error: "The program has crashed.", old: "This browser is too old for this program. Use the newest Firefox, Edge, Chrome or Safari.", ended: "The program has ended" };
+  ? { inputHere: "Hier eingeben, dann Enter", start: "Starten", again: "Noch einmal", full: "Vollbild", loading: "Wird geladen …", error: "Das Programm ist abgestürzt.", old: "Dieser Browser ist zu alt für dieses Programm. Nimm den neuesten Firefox, Edge, Chrome oder Safari.", ended: "Programm beendet" }
+  : { inputHere: "Type here, then Enter", start: "Start", again: "Again", full: "Full screen", loading: "Loading …", error: "The program has crashed.", old: "This browser is too old for this program. Use the newest Firefox, Edge, Chrome or Safari.", ended: "The program has ended" };
 
 const $ = id => document.getElementById(id);
 const importText = async text => {
@@ -36,7 +37,8 @@ const print = (text, kind) => {
   const span = document.createElement("span");
   span.className = kind;
   span.textContent = text;
-  $("console").append(span);
+  const asked = $("console").querySelector(".asked");
+  asked ? asked.before(span) : $("console").append(span);
   while ($("console").childNodes.length > 2000) $("console").firstChild.remove();
   $("console").scrollTop = 1e9;
 };
@@ -61,8 +63,18 @@ async function start() {
     $("cover").classList.toggle("crashed", kind === "error");
   };
   session = new Session({ js, jdk, files: program.sources, mains: [main], tests: [], classes: null }, {
-    main, folder, files: new StoredFiles("jaja-game/" + program.id),
+    main, folder, files: new StoredFiles("codebude-game/" + program.id),
     onOutput: print,
+    askLine(answer) {
+      const isHidden = $("console").hidden;
+      $("console").hidden = false;
+      askLine($("console"), T.inputHere, line => {
+        // the game goes on
+        $("console").hidden = isHidden;
+        if (isHidden) $("stage").querySelector("canvas")?.focus();
+        answer(line);
+      }).focus();
+    },
     onScreen(canvas, { width, height }) {
       document.body.classList.add("graphics");
       $("console").hidden = true;
@@ -72,6 +84,7 @@ async function start() {
     },
     onFullScreen: on => fullScreen(on),
     onEnd(state, error) {
+      $("console").querySelector(".asked")?.remove();
       if (state === "error") {
         $("console").hidden = false;
         print(`${error.missing ?? error.message}\n${error.stack.map(s => `  ${s.name} (${s.file}:${s.line})\n`).join("")}`, "err");
@@ -111,4 +124,4 @@ try {
 }
 document.documentElement.dataset.ready = "";
 /** For tests. */
-globalThis.jajaPlayer = { get state() { return session?.state ?? null; } };
+globalThis.codebudePlayer = { get state() { return session?.state ?? null; } };

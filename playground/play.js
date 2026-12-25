@@ -1,7 +1,7 @@
 // The test page: the IDE with examples to choose from.
-import "/ide/jaja-ide.js";
+import "/ide/codebude-ide.js";
 
-const ide = document.querySelector("jaja-ide"), select = document.getElementById("examples");
+const ide = document.querySelector("codebude-ide"), select = document.getElementById("examples");
 const examples = await (await fetch("/examples.json")).json();
 
 const groups = Map.groupBy(Object.keys(examples), name => name.split("/")[0]);

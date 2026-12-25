@@ -1,9 +1,9 @@
 <!-- title: Embedding the IDE -->
 <h1>Embedding the IDE</h1>
 <p>One script and one element. The program stands in the page:</p>
-<pre><code>&lt;script type="module" src="https://openpatch.github.io/jaja/ide/jaja-ide.js"&gt;&lt;/script&gt;
+<pre><code>&lt;script type="module" src="https://codebude.openpatch.org/ide/codebude-ide.js"&gt;&lt;/script&gt;
 
-&lt;jaja-ide lang="en" storage-key="lesson-3" style="height: 500px"&gt;
+&lt;codebude-ide lang="en" storage-key="lesson-3" style="height: 500px"&gt;
   &lt;script type="text/x-java" data-file="Main.java"&gt;
     public class Main {
       public static void main(String[] args) {
@@ -11,8 +11,8 @@
       }
     }
   &lt;/script&gt;
-&lt;/jaja-ide&gt;</code></pre>
-<p>The address above always has the newest version. To keep one version, or to work without other servers, put the folder <code>ide</code> on your own: download <a href="jaja-ide.zip">jaja-ide.zip</a> and unpack it. The page must come from a web server, not from <code>file:</code>. A visitor downloads the compiler once, when a page with the element is opened.</p>
+&lt;/codebude-ide&gt;</code></pre>
+<p>The address above always has the newest version. To keep one version, or to work without other servers, put the folder <code>ide</code> on your own: download <a href="codebude-ide.zip">codebude-ide.zip</a> and unpack it. The page must come from a web server, not from <code>file:</code>. A visitor downloads the compiler once, when a page with the element is opened.</p>
 
 <h2>Files</h2>
 <pre><code>&lt;script type="text/x-java" data-file="Bee.java"&gt;…&lt;/script&gt;          Java
@@ -46,10 +46,11 @@
   <tr><td><code>readonly</code></td><td>The program can be run, but not changed.</td></tr>
   <tr><td><code>name</code></td><td>Name of the exported ZIP, and the title of the full page.</td></tr>
   <tr><td><code>layout="page"</code></td><td>The full-page layout, for an app that fills the window. Set it before the element is on the page.</td></tr>
+  <tr><td><code>layout="player"</code></td><td>Only a Run button and what the program shows, without code. An element with <code>slot="poster"</code> is seen before the first start.</td></tr>
 </table>
 
 <h2>From JavaScript</h2>
-<pre><code>const ide = document.querySelector("jaja-ide");
+<pre><code>const ide = document.querySelector("codebude-ide");
 
 ide.open({
   files: { "Main.java": "…", "Task.md": "# …", "MainTest.java": "…" },
@@ -58,14 +59,32 @@ ide.open({
   readonly: ["Task.md"],
 });
 await ide.run();
-ide.addEventListener("jaja-tests", e =&gt; {
+ide.addEventListener("codebude-tests", e =&gt; {
   console.log(e.detail.passed, e.detail.failed, e.detail.tests);
 });</code></pre>
-<p>There are also <code>test()</code>, <code>stop()</code>, <code>pause()</code>, <code>resume(step)</code>, <code>files</code>, <code>setFile(path, text)</code>, <code>showFile(path, line)</code>, <code>setBreakpoints(lines)</code>, <code>state</code>, <code>command(name)</code>, and the events <code>jaja-ready</code>, <code>jaja-change</code>, <code>jaja-run</code>, <code>jaja-end</code>. On a full page, <code>view</code>, <code>arrangement</code> and <code>panel</code> choose what is visible. All of it is described in <a href="https://github.com/openpatch/jaja/blob/main/packages/ide/src/index.d.ts">index.d.ts</a>.</p>
+<p>There are also <code>test()</code>, <code>stop()</code>, <code>pause()</code>, <code>resume(step)</code>, <code>files</code>, <code>setFile(path, text)</code>, <code>showFile(path, line)</code>, <code>setBreakpoints(lines)</code>, <code>state</code>, <code>command(name)</code>, and the events <code>codebude-ready</code>, <code>codebude-change</code>, <code>codebude-run</code>, <code>codebude-end</code>. On a full page, <code>view</code>, <code>arrangement</code> and <code>panel</code> choose what is visible. All of it is described in <a href="https://github.com/openpatch/codebude/blob/main/packages/ide/src/index.d.ts">index.d.ts</a>.</p>
+
+<h3 id="types">Python, websites, SQL and Typst</h3>
+<p>The attribute <code>libraries</code> also says what kind of project it is: <code>python</code>, <code>web</code>, <code>sql</code> or <code>typst</code>. Anything else is Java. What such a project needs is loaded only then.</p>
+<codebude-ide lang="en" theme="auto" libraries="python" name="spiral" style="height: 460px">
+  <script type="text/plain" data-file="main.py">
+    import turtle
+
+    turtle.speed(0)
+    for i in range(60):
+        turtle.forward(i * 3)
+        turtle.left(91)
+  </script>
+</codebude-ide>
+<pre><code>&lt;codebude-ide libraries="python"&gt;
+  &lt;script type="text/plain" data-file="main.py"&gt;…&lt;/script&gt;
+&lt;/codebude-ide&gt;</code></pre>
+<p>Python starts with <code>main.py</code>, a website with <code>index.html</code>, Typst with <code>main.typ</code>; SQL runs <code>setup.sql</code> first. Hidden tests work for Java (JUnit) and Python (<code>test_….py</code>).</p>
+<p>If your page has a strict Content-Security-Policy, websites need a frame of their own: serve <code>web-frame.html</code> from the app and set <code>CodebudeIde.webFrame = "/web-frame.html"</code>. Python needs <code>'unsafe-eval'</code> and <code>'wasm-unsafe-eval'</code>.</p>
 
 <h3>Saving somewhere else</h3>
 <p>By default changes go to <code>localStorage</code>. A page can keep them itself, for example on a server. Only the differences from the original are saved, as JSON.</p>
-<pre><code>const ide = document.createElement("jaja-ide");
+<pre><code>const ide = document.createElement("codebude-ide");
 ide.storage = {
   load: () =&gt; fetch("/work/3").then(r =&gt; r.ok ? r.json() : null),
   save: changes =&gt; fetch("/work/3", { method: "PUT", body: JSON.stringify(changes) }),
@@ -75,7 +94,7 @@ document.body.append(ide);</code></pre>
 
 <h2 id="look">Changing the look</h2>
 <p>Set CSS variables on the element or anywhere above it. The IDE follows at once.</p>
-<jaja-ide id="styled" lang="en" libraries="" style="height: 330px">
+<codebude-ide id="styled" lang="en" libraries="" style="height: 330px">
   <script type="text/x-java" data-file="Main.java">
     public class Main {
       public static void main(String[] args) {
@@ -83,25 +102,25 @@ document.body.append(ide);</code></pre>
       }
     }
   </script>
-</jaja-ide>
+</codebude-ide>
 <style>
   #styled {
-    --jaja-accent: #b4431a; --jaja-background: #fffaf2; --jaja-panel: #f6ead8; --jaja-line: #d9c3a3; --jaja-hover: #ecdcc3;
-    --jaja-editor-background: #fffdf8; --jaja-gutter-background: #f9f0e1; --jaja-radius: 14px; --jaja-code-size: 16px;
+    --codebude-accent: #b4431a; --codebude-background: #fffaf2; --codebude-panel: #f6ead8; --codebude-line: #d9c3a3; --codebude-hover: #ecdcc3;
+    --codebude-editor-background: #fffdf8; --codebude-gutter-background: #f9f0e1; --codebude-radius: 14px; --codebude-code-size: 16px;
   }
   #styled::part(run) { font-weight: 700; }
 </style>
-<pre><code>jaja-ide {
-  --jaja-accent: #b4431a;
-  --jaja-background: #fffaf2;
-  --jaja-panel: #f6ead8;
-  --jaja-line: #d9c3a3;
-  --jaja-radius: 14px;
-  --jaja-code-size: 16px;
+<pre><code>codebude-ide {
+  --codebude-accent: #b4431a;
+  --codebude-background: #fffaf2;
+  --codebude-panel: #f6ead8;
+  --codebude-line: #d9c3a3;
+  --codebude-radius: 14px;
+  --codebude-code-size: 16px;
 }
-jaja-ide::part(run) { font-weight: 700; }</code></pre>
+codebude-ide::part(run) { font-weight: 700; }</code></pre>
 <table>
-  <tr><th>Variables (with <code>--jaja-</code> in front)</th><th></th></tr>
+  <tr><th>Variables (with <code>--codebude-</code> in front)</th><th></th></tr>
   <tr><td><code>background</code> <code>panel</code> <code>text</code> <code>soft</code> <code>line</code> <code>hover</code></td><td>surfaces, texts, borders</td></tr>
   <tr><td><code>accent</code> <code>on-accent</code> <code>error</code> <code>good</code></td><td>marks and messages</td></tr>
   <tr><td><code>editor-background</code> <code>gutter-background</code> <code>active-line</code> <code>selection</code> <code>here</code></td><td>the editor; <code>here</code> is the line where the program is paused</td></tr>
@@ -111,6 +130,6 @@ jaja-ide::part(run) { font-weight: 700; }</code></pre>
   <tr><td><code>canvas</code> <code>header</code> <code>on-header</code> <code>run</code> <code>stop</code></td><td>only the full page</td></tr>
 </table>
 <p>For the rest there are parts: <code>output</code>, <code>work</code>, <code>bar</code>, <code>actions</code>, <code>button</code>, <code>run</code>, <code>test</code>, <code>pause</code>, <code>stop</code>, <code>tabs</code>, <code>files</code>, <code>editor</code>, <code>preview</code>, <code>console</code>, <code>report</code>, <code>debugger</code>, <code>stage</code>, <code>splitter</code>, <code>toolbar</code>, <code>dialog</code>. To put the editor before the output:</p>
-<pre><code>jaja-ide::part(output) { order: 2; }
-jaja-ide::part(splitter) { order: 1; }</code></pre>
+<pre><code>codebude-ide::part(output) { order: 2; }
+codebude-ide::part(splitter) { order: 1; }</code></pre>
 <p>Elements with <code>slot="before"</code> appear above the IDE (in the full page's header), those with <code>slot="after"</code> in its toolbar.</p>

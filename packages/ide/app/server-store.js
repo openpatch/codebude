@@ -1,6 +1,6 @@
 // Projects on a server with accounts: the same interface as store.js. Everything is written into this browser first and sent a
 // moment later, so that nothing is lost when the connection is. What is only on the server is loaded when it is opened (`stub`).
-import { fromBase64, toBase64 } from "./standalone/jaja-ide.js";
+import { fromBase64, toBase64 } from "./standalone/codebude-ide.js";
 import { browserStore } from "./store.js";
 
 const SOON = 2500, AGAIN = 15000;
@@ -28,7 +28,7 @@ export const talkTo = address => async (method, path, body, options = {}) => {
 
 const encode = assets => Object.fromEntries(Object.entries(assets).map(([p, a]) => [p, a instanceof Uint8Array ? { data: toBase64(a) } : a]));
 export const encodeProject = ({ files, assets, libraries }) => ({ files, assets: encode(assets), ...libraries ? { libraries } : {} });
-/** What <jaja-ide> opens, from what the server sent. */
+/** What <codebude-ide> opens, from what the server sent. */
 export const decodeProject = ({ files, assets, libraries = null, roles = {} }) => {
   const having = role => Object.keys(roles).filter(p => role.includes(roles[p]));
   return { libraries, files, assets: Object.fromEntries(Object.entries(assets).map(([p, a]) => [p, typeof a === "string" ? a : fromBase64(a.data)])), hidden: having(["hidden", "teacher"]), readonly: having(["readonly"]) };
@@ -36,7 +36,7 @@ export const decodeProject = ({ files, assets, libraries = null, roles = {} }) =
 
 /** `on`: { state(), replaced(project), problem(code), blocked() } */
 export async function serverStore(api, user, on) {
-  const local = await browserStore(on.blocked, "jaja-" + user.id);
+  const local = await browserStore(on.blocked, "codebude-" + user.id);
   let projects = [], isOnline = true, timer = 0;
   const queue = new Map(), edits = new WeakMap(), sent = new Set();
   const online = value => {

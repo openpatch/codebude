@@ -16,11 +16,19 @@ try {
   console.log(capabilities.browserName, capabilities.browserVersion);
   await call("POST", session + "/timeouts", { script: 40000 });
   const run = f => call("POST", session + "/execute/async", { script: `const done = arguments[arguments.length - 1]; (${f})().then(done, e => done("ERROR " + (e.stack ?? e.message) + e.message));`, args: [] });
-  await call("POST", session + "/url", { url: base + "/app/#example=game" });
+  /** Opening an example leads on to the page of its project. */
+  const openExample = async path => {
+    await call("POST", session + "/url", { url: base + path });
+    for (let i = 0; !/projects/.test(await call("GET", session + "/url")); i++) {
+      if (i > 100) throw new Error("no project");
+      await new Promise(r => setTimeout(r, 100));
+    }
+  };
+  await openExample("/app/#example=game");
   console.log("game     ", await run(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms)), until = async f => { for (let i = 0; i < 300; i++) { if (f()) return; await wait(100); } throw new Error("never " + f + JSON.stringify(document.querySelector("jaja-ide")?.state) + document.body.innerText.slice(0, 300)); };
-    await until(() => document.querySelector("jaja-ide")?.state.ready);
-    const ide = document.querySelector("jaja-ide"), start = performance.now();
+    const wait = ms => new Promise(r => setTimeout(r, ms)), until = async f => { for (let i = 0; i < 300; i++) { if (f()) return; await wait(100); } throw new Error("never " + f + JSON.stringify(document.querySelector("codebude-ide")?.state) + document.body.innerText.slice(0, 300)); };
+    await until(() => document.querySelector("codebude-ide")?.state.ready);
+    const ide = document.querySelector("codebude-ide"), start = performance.now();
     await ide.run();
     const ms = Math.round(performance.now() - start);
     await wait(2500);
@@ -37,12 +45,11 @@ try {
     if (canvas.getBoundingClientRect().width === box.width) throw new Error("still full after the end");
     return [ms + " ms", status, frames, new Set(new Uint32Array(g.getImageData(0, 0, 60, 60).data.buffer)).size + " colours", text];
   }));
-  await call("POST", session + "/url", { url: base + "/app/#example=tests" });
-  await call("POST", session + "/refresh", {});
+  await openExample("/app/#example=tests");
   console.log("tests    ", await run(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
-    for (let i = 0; i < 100 && !document.querySelector("jaja-ide")?.state.ready; i++) await wait(100);
-    const ide = document.querySelector("jaja-ide"), results = new Promise(r => ide.addEventListener("jaja-tests", e => r(e.detail), { once: true }));
+    for (let i = 0; i < 100 && !document.querySelector("codebude-ide")?.state.ready; i++) await wait(100);
+    const ide = document.querySelector("codebude-ide"), results = new Promise(r => ide.addEventListener("codebude-tests", e => r(e.detail), { once: true }));
     await ide.test();
     const { passed, failed } = await results;
     ide.view = "classes";
@@ -52,11 +59,11 @@ try {
     for (let i = 0; i < 50 && !ide.state.paused; i++) await wait(100);
     return [passed, failed, ide.shadowRoot.querySelectorAll(".diagram .box").length + " boxes", ide.state.status];
   }));
-  await call("POST", session + "/url", { url: base + "/app/?editors#example=tiled" });
+  await openExample("/app/?editors#example=tiled");
   console.log("editors  ", await run(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms)), until = async f => { for (let i = 0; i < 200; i++) { if (f()) return; await wait(50); } throw new Error("never " + f); };
-    await until(() => document.querySelector("jaja-ide")?.state.ready && document.querySelector("jaja-ide").files["Level1.tmx"]);
-    const ide = document.querySelector("jaja-ide"), root = ide.shadowRoot, out = [];
+    await until(() => document.querySelector("codebude-ide")?.state.ready && document.querySelector("codebude-ide").files["Level1.tmx"]);
+    const ide = document.querySelector("codebude-ide"), root = ide.shadowRoot, out = [];
     const paint = async (x, y) => {
       const canvas = ide.tool.view.canvas, [clientX, clientY] = ide.tool.view.toWindow(x, y);
       for (const type of ["pointerdown", "pointerup"]) canvas.dispatchEvent(new PointerEvent(type, { clientX, clientY, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons: type === "pointerdown" ? 1 : 0, bubbles: true }));
@@ -92,7 +99,7 @@ try {
       await until(() => document.documentElement.dataset.ready !== undefined);
       document.querySelector("#start").click();
       await until(() => document.querySelector("canvas"));
-      return jajaPlayer.state;
+      return codebudePlayer.state;
     }));
   }
   const fs = await import("node:fs");

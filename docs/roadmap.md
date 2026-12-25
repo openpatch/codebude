@@ -1,11 +1,11 @@
 # What comes next
 
-**Goal: Jaja replaces the Scratch for Java Studio.** The Studio only gets bug fixes from now on. It is retired after a
-class has worked with Jaja for a few weeks on school computers. Scratch for Java stays the main library.
+**Goal: Codebude replaces the Scratch for Java Studio.** The Studio only gets bug fixes from now on. It is retired after a
+class has worked with Codebude for a few weeks on school computers. Scratch for Java stays the main library.
 
 Numbers were measured on 2026-12-25 with `Radeon 780M`, headless Chromium, files from localhost.
 
-## 1. What the Studio can do and Jaja cannot
+## 1. What the Studio can do and Codebude cannot
 
 | | State |
 |---|---|
@@ -23,6 +23,13 @@ Numbers were measured on 2026-12-25 with `Radeon 780M`, headless Chromium, files
 
 Texts and rules of the Studio (MIT, by OpenPatch) can be reused.
 
+## 1b. More than Java
+
+The app is called Codebude. A project has a type: Java, Python, website, SQL or Typst; the element `<codebude-ide>` takes them, too.
+
+- Done: running, errors in plain words, completion, examples, gallery and tasks for all; tests, diagrams and debugger for Python; PDF for Typst.
+- Later: tests in tasks for websites and SQL.
+
 ## 2. Start games faster
 
 A program with Scratch compiles in 1.2 s the first time and in 0.6 s after a change; one without it in 0.01 s. The
@@ -39,8 +46,7 @@ when a program names them. *Done when* the game with the bees needs less than 2.
 
 ## 4. Lessons
 
-- Hyperbook: release Jaja, then the element `jaja` (written, on the branch `feat/jaja`).
-- Input in the console instead of the browser's window for `Scanner`.
+- Hyperbook: release Codebude, then the element `codebude` (written, on the branch `feat/jaja` of openpatch/hyperbook).
 - Pausing inside lambdas that Java's library calls, such as `list.forEach`: needs the collections in Java (step 3 of the plan).
 - `DatabaseConnector` with SQLite in the browser, for the NRW Abitur.
 
@@ -81,4 +87,4 @@ without an account; the server only adds to it.
 **Not yet**: 4. school login (OpenID Connect).
 
 **Decided**: if a project was changed on two devices, the later one wins and the other becomes a version. The server has the license of the
-rest of Jaja (GPLv2 with Classpath Exception) until somebody decides otherwise.
+rest of Codebude (GPLv2 with Classpath Exception) until somebody decides otherwise.

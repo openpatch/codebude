@@ -1,12 +1,12 @@
-# Jaja with HTTPS: write your address into Caddyfile, then `docker compose up -d`.
-# The code for the first account: `docker compose logs jaja`
+# Codebude with HTTPS: write your address into Caddyfile, then `docker compose up -d`.
+# The code for the first account: `docker compose logs codebude`
 services:
-  jaja:
-    image: ghcr.io/openpatch/jaja-server:latest
+  codebude:
+    image: ghcr.io/openpatch/codebude-server:latest
     # or from this folder: build: .
     restart: unless-stopped
     environment:
-      JAJA_PROXY: "true"
+      CODEBUDE_PROXY: "true"
     volumes:
       - data:/data
   caddy:

@@ -6,20 +6,26 @@ import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { Refused, createApi } from "./api.js";
 
-const TYPES = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", wasm: "application/wasm", png: "image/png", svg: "image/svg+xml", json: "application/json", webmanifest: "application/manifest+json", txt: "text/plain; charset=utf-8", wav: "audio/wav", ttf: "font/ttf" };
+const TYPES = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8", wasm: "application/wasm", png: "image/png", svg: "image/svg+xml", json: "application/json", webmanifest: "application/manifest+json", txt: "text/plain; charset=utf-8", wav: "audio/wav", ttf: "font/ttf", otf: "font/otf", zip: "application/zip" };
 const LARGEST = 48 * 2 ** 20;
 // Programs become scripts of the page (blob:, eval for the debugger), but nothing comes from or goes to other servers.
-const POLICY = "default-src 'none'; script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'";
+const POLICY = "default-src 'none'; script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'";
 const COMMON = { "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "content-security-policy": POLICY, "cross-origin-opener-policy": "same-origin" };
 
-/** All files of the app, read once; index.html tells it that there is a server. */
+/** Pages that students write run in a frame of their own (web-frame.html): `sandbox` takes away its origin, so that their scripts reach neither the app nor its cookie, and nothing comes from other servers. */
+const FRAME_POLICY = "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-downloads; default-src data: blob: 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
+
+/** The pages of the app, see its routes.js: the same document, which shows what its address says. */
+const PAGES = /^\/((projects|classes|tasks|submissions|gallery|studios)\/[\w-]+|classes\/[\w-]+\/tasks\/new|admin|gallery)$/;
+
+/** All files of the app, read once; index.html tells it that there is a server, and finds its files from every address. */
 function readApp(folder) {
   const files = new Map();
   for (const f of fs.readdirSync(folder, { recursive: true, withFileTypes: true })) {
     if (!f.isFile()) continue;
     const full = path.join(f.parentPath, f.name), name = path.relative(folder, full).replaceAll("\\", "/"), type = TYPES[path.extname(name).slice(1)] ?? "application/octet-stream";
     let bytes = fs.readFileSync(full);
-    if (name === "index.html") bytes = Buffer.from(bytes.toString().replace("<head>", '<head>\n  <meta name="jaja-server" content="api/">'));
+    if (name === "index.html" || name === "projects/index.html") bytes = Buffer.from(bytes.toString().replace(/(href|src)="(?:\.\.\/)?(?=\w)/g, '$1="/').replace("<head>", '<head>\n  <meta name="codebude-server" content="/api/">'));
     files.set("/" + name, { bytes, type, tag: `"${createHash("sha256").update(bytes).digest("base64url").slice(0, 22)}"`, packed: null, canPack: /text|json|wasm|svg/.test(type) });
   }
   if (!files.has("/index.html")) throw new Error(`There is no app in ${folder}`);
@@ -50,7 +56,7 @@ export function createServer({ data, app, isBehindProxy = false, setupCode = nul
 
   async function answerApi(request, response, url) {
     const send = (status, value, headers = {}) => response.writeHead(status, { ...COMMON, "content-type": TYPES.json, "cache-control": "no-store", ...headers }).end(JSON.stringify(value ?? {}));
-    const isSecure = isBehindProxy && request.headers["x-forwarded-proto"] === "https", cookieName = isSecure ? "__Host-jaja" : "jaja";
+    const isSecure = isBehindProxy && request.headers["x-forwarded-proto"] === "https", cookieName = isSecure ? "__Host-codebude" : "codebude";
     try {
       // other websites cannot do anything in the name of whoever is logged in here
       if (request.method !== "GET") {
@@ -84,10 +90,10 @@ export function createServer({ data, app, isBehindProxy = false, setupCode = nul
     try { url = new URL(request.url, "http://x"); } catch { return response.writeHead(400, COMMON).end(); }
     if (url.pathname.startsWith("/api/")) return void answerApi(request, response, url);
     let file;
-    try { file = files.get(decodeURIComponent(url.pathname)); } catch { }
+    try { file = files.get(PAGES.test(url.pathname) ? "/" : decodeURIComponent(url.pathname)); } catch { }
     if (request.method !== "GET" && request.method !== "HEAD") return response.writeHead(405, COMMON).end();
     if (!file) return response.writeHead(404, { ...COMMON, "content-type": TYPES.txt }).end("not found");
-    const headers = { ...COMMON, "content-type": file.type, "cache-control": "no-cache", etag: file.tag, vary: "accept-encoding" };
+    const isFrame = file === files.get("/web-frame.html"), headers = { ...COMMON, ...isFrame ? { "content-security-policy": FRAME_POLICY } : {}, "content-type": file.type, "cache-control": isFrame ? "max-age=604800" : "no-cache", etag: file.tag, vary: "accept-encoding" };
     if (request.headers["if-none-match"]?.includes(file.tag)) return response.writeHead(304, headers).end();
     const canPack = file.canPack && /\bgzip\b/.test(request.headers["accept-encoding"] ?? ""), bytes = canPack ? file.packed ??= gzipSync(file.bytes) : file.bytes;
     response.writeHead(200, { ...headers, "content-length": bytes.length, ...canPack ? { "content-encoding": "gzip" } : {} });

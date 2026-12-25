@@ -2,11 +2,12 @@
 const LABELS = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Space: "␣", Enter: "⏎", Escape: "Esc" };
 const ORDER = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 
-/** The key codes that Java programs name: `KeyCode.LEFT` is "ArrowLeft". */
+/** The key codes that programs name: `KeyCode.LEFT`, `pygame.K_LEFT` and `onkey(f, "Left")` are "ArrowLeft". */
 export function keysOf(files) {
   const found = new Set();
   for (const text of Object.values(files)) {
-    for (const [, name] of text.matchAll(/\bKeyCode\.([A-Z][A-Z_0-9]*)\b/g)) {
+    for (const [, found1, found2, found3] of text.matchAll(/\bKeyCode\.([A-Z][A-Z_0-9]*)\b|\bK_(\w+)|\bon(?:key|keypress|keyrelease)\s*\([^,\n]+,\s*(?:key\s*=\s*)?["']([\w ]+)["']/g)) {
+      const name = (found1 ?? found2 ?? found3).toUpperCase().replace("RETURN", "ENTER");
       if (/^(LEFT|RIGHT|UP|DOWN)$/.test(name)) found.add("Arrow" + name[0] + name.slice(1).toLowerCase());
       else if (/^[A-Z]$/.test(name)) found.add("Key" + name);
       else if (/^(SPACE|ENTER|ESCAPE)$/.test(name)) found.add(name[0] + name.slice(1).toLowerCase());

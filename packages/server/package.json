@@ -1,10 +1,10 @@
 {
-  "name": "@openpatch/jaja-server",
+  "name": "@openpatch/codebude-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Jaja for schools: accounts, classes, tasks and submissions, on a computer of your own",
+  "description": "Codebude for schools: accounts, classes, tasks and submissions, on a computer of your own",
   "license": "GPL-2.0-only WITH Classpath-exception-2.0",
   "type": "module",
-  "bin": { "jaja-server": "./src/main.js" },
+  "bin": { "codebude-server": "./src/main.js" },
   "engines": { "node": ">=24" }
 }

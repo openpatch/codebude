@@ -19,7 +19,7 @@ for (let i = 1; i <= 25; i++) codes["F" + i] = 289 + i;
 
 /** Keys the page must not act on itself, for example by scrolling. */
 const ours = new Set(["Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Backspace", "Slash", "Quote",
-  "PageUp", "PageDown", "Home", "End", "F1", "F3", "F5", "F7"]);
+  "PageUp", "PageDown", "Home", "End", "F1", "F3", "F5", "F7", "F12"]);
 
 /** Collects what happens on the canvas; `deliver` hands it to the game between two steps. */
 export function listen(canvas, width, height) {

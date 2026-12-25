@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          path: jaja
+          path: codebude
       - uses: actions/checkout@v7
         with:
           repository: openpatch/scratch-for-java
@@ -38,36 +38,37 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
-            jaja/compiler/build/sdk.zip
-            jaja/compiler/build/generated/teavm/wasm-gc
-          key: compiler-${{ hashFiles('jaja/compiler/**', 'jaja/packages/jaja/src/runtime.js') }}
+            codebude/compiler/build/sdk.zip
+            codebude/compiler/build/generated/teavm/wasm-gc
+          key: compiler-${{ hashFiles('codebude/compiler/**', 'codebude/packages/jaja/src/runtime.js') }}
       - name: Build the compiler
         if: steps.compiler.outputs.cache-hit != 'true'
-        run: jaja/compiler/setup.sh
+        run: codebude/compiler/setup.sh
       - name: Build the packages and the website
-        working-directory: jaja
+        working-directory: codebude
         run: |
           npm ci
           npm run build
           node scripts/site.mjs
           (cd site/dist/ide && zip -qr "$GITHUB_WORKSPACE/dist-embedded.zip" .)
-          mv packages/server/dist jaja-server && tar -czf "$GITHUB_WORKSPACE/jaja-server.tar.gz" jaja-server && mv jaja-server packages/server/dist
+          mv packages/server/dist codebude-server && tar -czf "$GITHUB_WORKSPACE/codebude-server.tar.gz" codebude-server && mv codebude-server packages/server/dist
       - name: Run a program in both variants
-        working-directory: jaja
+        working-directory: codebude
         run: |
           npx playwright-core install --with-deps chromium
           node playground/site-test.mjs
+          node playground/types-test.mjs
           node playground/school-api-test.mjs
           node playground/school-test.mjs
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: jaja/site/dist
+          path: codebude/site/dist
       - uses: actions/upload-artifact@v7
         with:
           name: release
           path: |
             dist-embedded.zip
-            jaja-server.tar.gz
+            codebude-server.tar.gz
 
   pages:
     if: github.ref == 'refs/heads/main'
@@ -96,12 +97,12 @@ jobs:
           name: release
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist-embedded.zip jaja-server.tar.gz --repo "$GITHUB_REPOSITORY" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist-embedded.zip codebude-server.tar.gz --repo "$GITHUB_REPOSITORY" --generate-notes
       - name: The server as a container
         env:
           TOKEN: ${{ github.token }}
         run: |
-          tar -xzf jaja-server.tar.gz
+          tar -xzf codebude-server.tar.gz
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker build -t "ghcr.io/openpatch/jaja-server:$GITHUB_REF_NAME" -t ghcr.io/openpatch/jaja-server:latest jaja-server
-          docker push --all-tags ghcr.io/openpatch/jaja-server
+          docker build -t "ghcr.io/openpatch/codebude-server:$GITHUB_REF_NAME" -t ghcr.io/openpatch/codebude-server:latest codebude-server
+          docker push --all-tags ghcr.io/openpatch/codebude-server

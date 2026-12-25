@@ -10,7 +10,7 @@ const browser = await chromium.launch(), context = await browser.newContext({ lo
 p.setDefaultTimeout(20000);
 p.on("pageerror", e => problems.push(e.stack ?? e.message));
 await p.goto(base + "app/#example=classes");
-await p.waitForFunction(() => document.querySelector("jaja-ide")?.state.ready);
+await p.waitForFunction(() => document.querySelector("codebude-ide")?.state.ready);
 
 /** Opens an .sb3 as a user does, starts it and returns what became of it. */
 async function open(name, buffer) {
@@ -20,15 +20,15 @@ async function open(name, buffer) {
   await p.waitForFunction(() => /Java now|not a project/.test(document.getElementById("toast").textContent));
   const toast = await p.textContent("#toast");
   if (/not a project/.test(toast)) return { toast };
-  await p.waitForFunction(() => document.querySelector("jaja-ide")?.files["MyStage.java"] && document.querySelector("jaja-ide").state.ready);
-  const files = await p.evaluate(() => document.querySelector("jaja-ide").files);
+  await p.waitForFunction(() => document.querySelector("codebude-ide")?.files["MyStage.java"] && document.querySelector("codebude-ide").state.ready);
+  const files = await p.evaluate(() => document.querySelector("codebude-ide").files);
   if (process.env.SHOW) for (const [file, text] of Object.entries(files)) if (file !== "ScratchValues.java") console.log(`---- ${file}\n${text}`);
-  await p.evaluate(() => { document.querySelector("jaja-ide").run(); });
-  await p.waitForFunction(() => { const s = document.querySelector("jaja-ide").state; return s.running || s.errors; }).catch(() => { });
+  await p.evaluate(() => { document.querySelector("codebude-ide").run(); });
+  await p.waitForFunction(() => { const s = document.querySelector("codebude-ide").state; return s.running || s.errors; }).catch(() => { });
   await p.waitForTimeout(1500);
   if (process.env.PICTURE) await p.screenshot({ path: path.join(process.env.PICTURE, path.basename(name, ".sb3") + ".png") });
-  const state = await p.evaluate(() => { const i = document.querySelector("jaja-ide"); return { running: i.state.running, count: i.state.errors, problems: i.state.errors ? [...i.shadowRoot.querySelectorAll(".problem, [class*=problem] li, .problems button")].map(x => x.innerText.replaceAll("\n", " ")).slice(0, 12) : [], console: i.state.console }; });
-  await p.evaluate(() => document.querySelector("jaja-ide").stop());
+  const state = await p.evaluate(() => { const i = document.querySelector("codebude-ide"); return { running: i.state.running, count: i.state.errors, problems: i.state.errors ? [...i.shadowRoot.querySelectorAll(".problem, [class*=problem] li, .problems button")].map(x => x.innerText.replaceAll("\n", " ")).slice(0, 12) : [], console: i.state.console }; });
+  await p.evaluate(() => document.querySelector("codebude-ide").stop());
   return { toast, files, ...state, errors: problems.slice(before) };
 }
 
@@ -115,7 +115,7 @@ const wav = Buffer.alloc(44 + 200);
 wav.write("RIFF", 0); wav.writeUInt32LE(236, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(200, 40);
 const plain = ({ script, ...rest }) => rest, contents = { "project.json": JSON.stringify({ targets: [stage, cat, ball].map(plain), monitors: [{ id: "v1", opcode: "data_variable", visible: true, spriteName: null, params: { VARIABLE: "score" } }] }), "sky.svg": image.replace("COLOR", "skyblue").replaceAll("60", "480").replaceAll("40", "360"), "cat.svg": image.replace("COLOR", "orange"), "ball.svg": image.replace("COLOR", "red"), "pop.wav": [...wav] };
 const zipped = files => p.evaluate(async files => {
-  const { zip } = await import("/app/standalone/jaja-ide.js"), out = await zip(Object.entries(files).map(([k, v]) => [k, typeof v === "string" ? v : new Uint8Array(v)]));
+  const { zip } = await import("/app/standalone/codebude-ide.js"), out = await zip(Object.entries(files).map(([k, v]) => [k, typeof v === "string" ? v : new Uint8Array(v)]));
   return [...new Uint8Array(out instanceof Blob ? await out.arrayBuffer() : out)];
 }, files).then(Buffer.from);
 
@@ -131,10 +131,10 @@ console.log("ok      every block compiles and the project runs");
 
 // what the list `log` holds, and that without a doubt only one clone per request came to be
 const main = r.files["MyStage.java"].replace("window.setStage(new MyStage());", "window.setStage(new MyStage());\n    for (Object o : MyStage.log) System.out.println(\"> \" + ScratchValues.str(o));\n    System.out.println(\"score \" + MyStage.score);");
-await p.evaluate(main => document.querySelector("jaja-ide").setFile("MyStage.java", main), main);
-await p.evaluate(() => { document.querySelector("jaja-ide").run(); });
-await p.waitForFunction(() => { const s = document.querySelector("jaja-ide").state; return /score/.test(s.console) || s.errors; });
-const lines = (await p.evaluate(() => document.querySelector("jaja-ide").state.console)).split("\n").filter(l => l.startsWith("> ")).map(l => l.slice(2));
+await p.evaluate(main => document.querySelector("codebude-ide").setFile("MyStage.java", main), main);
+await p.evaluate(() => { document.querySelector("codebude-ide").run(); });
+await p.waitForFunction(() => { const s = document.querySelector("codebude-ide").state; return /score/.test(s.console) || s.errors; });
+const lines = (await p.evaluate(() => document.querySelector("codebude-ide").state.console)).split("\n").filter(l => l.startsWith("> ")).map(l => l.slice(2));
 assert.deepEqual(lines.filter(l => l !== "clone"), ["0.5", "4", "true", "true", "true", "a \"quote\" \\3", "w", "5", "true", "3", "3", "22", "23", "first 5", "first", "2", "2", "true", "8", "3", "then", "end"]);
 assert.equal(lines.filter(l => l === "clone").length, 2);
 console.log("ok      values, lists, clones and custom blocks behave as in Scratch");

@@ -1,6 +1,6 @@
 // Turns a Scratch 3 project (.sb3) into Java with Scratch for Java. Follows the import of Scratch for Java Studio (MIT, by OpenPatch).
 // What has no equivalent stays as a comment "TODO Scratch: …", so that nothing is lost silently.
-import { toText, unzip } from "./standalone/jaja-ide.js";
+import { toText, unzip } from "./standalone/codebude-ide.js";
 
 const KEYWORDS = new Set("abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var record yield".split(" "));
 const CLASSES = new Set("Class Object String System Math Integer Double Boolean Character Long Float Thread Runtime Record Enum Override Exception Error Number Iterable Process Sprite Stage Window Text Pen Timer Color Random Operators KeyCode MouseCode Vector2 Shape Clock Layer RotationStyle TextStyle TextAlign Camera Group Shader Shaders Snapshot Pixels Transition Circle Rectangle Ellipse Triangle Polygon Bounds Launcher List ArrayList MyStage ScratchValues".split(" "));

@@ -11,3 +11,4 @@ playground/playground/
 *.log
 .DS_Store
 playground/build-*.png
+downloads/

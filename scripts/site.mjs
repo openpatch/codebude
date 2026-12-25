@@ -10,28 +10,28 @@ fs.mkdirSync(dist, { recursive: true });
 // with its own copy of the IDE: without a connection, the app can only use what lies in its folder (a worker is matched by its own address)
 fs.cpSync(at("packages/ide/dist/app"), path.join(dist, "app"), { recursive: true });
 fs.cpSync(at("packages/ide/dist/standalone"), path.join(dist, "ide"), { recursive: true });
-const pages = { "index.html": "Start", "app-guide.html": "Full-page IDE", "server.html": "For schools", "embed.html": "Embedding", "examples.html": "Examples", "libraries.html": "Libraries", "runner.html": "Runner" };
+const pages = { "index.html": "Start", "app-guide.html": "Guide", "server.html": "For schools", "embed.html": "Embedding", "examples.html": "Examples", "libraries.html": "Libraries", "jaja.html": "Jaja" };
 for (const name in pages) {
   const body = fs.readFileSync(at("site/pages", name), "utf8"), title = /<!-- title: (.*) -->/.exec(body)[1];
   const nav = Object.entries(pages).slice(1).map(([n, label]) => `<a href="${n}"${n === name ? ' aria-current="page"' : ""}>${label}</a>`).join("");
-  const needsIde = body.includes("<jaja-ide") && !body.includes('import "./ide/jaja-ide.js"');
+  const needsIde = body.includes("<codebude-ide") && !body.includes('import "./ide/codebude-ide.js"');
   fs.writeFileSync(path.join(dist, name), `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} – Jaja</title>
-<meta name="description" content="Jaja compiles and runs real Java in the browser: an embeddable IDE, a full-page IDE and a runner.">
+<title>${title} – Codebude</title>
+<meta name="description" content="Codebude: Java with Scratch for Java, Python, HTML, SQL and Typst in the browser, as an IDE for whole projects and as an element for any web page.">
 <link rel="icon" href="logo-small.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo.png">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
-<div class="top"><nav aria-label="Pages"><a class="home" href="./"><img src="logo-small.svg" alt="" width="30" height="30">Jaja</a>${nav}<a href="https://github.com/openpatch/jaja">GitHub</a><a class="try" href="app/">Open the IDE</a></nav></div>
+<div class="top"><nav aria-label="Pages"><a class="home" href="./"><img src="logo-small.svg" alt="" width="30" height="30">Codebude</a>${nav}<a href="https://github.com/openpatch/codebude">GitHub</a><a class="try" href="app/">Open the IDE</a></nav></div>
 <main>
 ${body}</main>
-<footer>Free software under the GPLv2 with the Classpath Exception: your programs and pages may have any license. <a href="https://github.com/openpatch/jaja/blob/main/THIRD-PARTY.md">Parts by others</a> · <a href="https://openpatch.org">OpenPatch</a></footer>
-${needsIde ? '<script type="module" src="ide/jaja-ide.js"></script>\n' : ""}</body>
+<footer>Free software under the GPLv2 with the Classpath Exception: your programs and pages may have any license. <a href="https://github.com/openpatch/codebude/blob/main/THIRD-PARTY.md">Parts by others</a> · <a href="https://openpatch.org">OpenPatch</a></footer>
+${needsIde ? '<script type="module" src="ide/codebude-ide.js"></script>\n' : ""}</body>
 </html>
 `);
 }
@@ -59,6 +59,6 @@ fs.writeFileSync(path.join(dist, "examples.json"), JSON.stringify(examples));
 const folder = path.join(dist, "ide"), files = fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => path.join(f.parentPath, f.name))
   .map(f => ["ide/" + path.relative(folder, f).replaceAll("\\", "/"), new Uint8Array(fs.readFileSync(f))]);
 files.push(["example.html", new TextEncoder().encode(fs.readFileSync(at("site/example.html"), "utf8"))]);
-fs.writeFileSync(path.join(dist, "jaja-ide.zip"), new Uint8Array(await zip(files).arrayBuffer()));
+fs.writeFileSync(path.join(dist, "codebude-ide.zip"), new Uint8Array(await zip(files).arrayBuffer()));
 fs.writeFileSync(path.join(dist, ".nojekyll"), "");
 console.log("site/dist is ready");

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import { blocks } from "./blocks.mjs";
+import { pythonPackages, typstFonts } from "./downloads.mjs";
 import { writeWorker } from "./offline.mjs";
 import { reference } from "./reference.mjs";
 
@@ -77,6 +78,10 @@ library("junit", java(at("packages/junit/java")));
 {
   const modules = ["core", ...["tiled", "ui", "drawing", "actions", "gamepad", "save"].map(e => "extensions/" + e)];
   const sources = Object.assign({}, ...modules.map(m => java(path.join(scratch, m, "src/main/java"))), java(at("packages/scratch/java")));
+  // a project has one game: its saves are in the folder saves, not deep in the home folder of a computer
+  const save = "org/openpatch/scratch/save/SaveData.java", place = 'path = root.resolve(gameId).resolve("saves").resolve(slot + ".json");';
+  if (!sources[save].includes(place)) throw new Error("SaveData.java has changed: find the place of its files again");
+  sources[save] = sources[save].replace(place, 'path = Path.of("/saves").resolve(slot + ".json");');
   const assets = path.join(scratch, "core/src/main/resources");
   const resources = list(assets).filter(f => /\.(png|xml|ttf|txt|json|wav|ogg)$/.test(f)).map(f => [f, path.join(assets, f)]);
   const dist = library("scratch", sources, { resources, hidden: /\/internal\/|\/scratch\/play\// });
@@ -97,25 +102,50 @@ library("junit", java(at("packages/junit/java")));
 const single = (from, to) => build({ entryPoints: [from], outfile: to, bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none" });
 await single(at("packages/scratch/dist/host.js"), at("packages/scratch/dist/part.js"));
 
+// ---- the other languages
+{
+  const dist = start("python"), from = at("node_modules/pyodide"), { folder, files, lock } = await pythonPackages(), to = path.join(dist, "pyodide");
+  const isPython = f => f.endsWith(".py");
+  fs.writeFileSync(path.join(dist, "modules.json"), JSON.stringify(Object.fromEntries(fs.readdirSync(dist).filter(isPython).map(f => [f, fs.readFileSync(path.join(dist, f), "utf8")]))));
+  fs.readdirSync(dist).filter(isPython).forEach(f => fs.rmSync(path.join(dist, f)));
+  fs.mkdirSync(to);
+  for (const f of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip"]) fs.copyFileSync(path.join(from, f), path.join(to, f));
+  for (const f of files) fs.copyFileSync(path.join(folder, f), path.join(to, f));
+  fs.writeFileSync(path.join(to, "pyodide-lock.json"), JSON.stringify(lock));
+}
+{
+  const dist = start("sql"), from = at("node_modules/sql.js/dist");
+  fs.writeFileSync(path.join(dist, "sqlite.js"), (await build({ stdin: { contents: 'import start from "sql.js/dist/sql-wasm-browser.js"; export default start;', resolveDir: root }, bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none", external: ["fs", "path", "crypto"], write: false })).outputFiles[0].text);
+  fs.copyFileSync(path.join(from, "sql-wasm-browser.wasm"), path.join(dist, "sql-wasm-browser.wasm"));
+}
+{
+  const dist = start("typst"), { folder, files } = await typstFonts();
+  await build({ entryPoints: [at("packages/typst/src/worker.js")], outfile: path.join(dist, "worker.js"), allowOverwrite: true, bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none", loader: { ".wasm": "empty" } });
+  fs.copyFileSync(at("node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm"), path.join(dist, "typst-compiler.wasm"));
+  fs.copyFileSync(at("node_modules/@myriaddreamin/typst-ts-renderer/pkg/typst_ts_renderer_bg.wasm"), path.join(dist, "typst-renderer.wasm"));
+  fs.mkdirSync(path.join(dist, "fonts"));
+  for (const f of files) fs.copyFileSync(path.join(folder, f), path.join(dist, "fonts", f));
+}
+
 // ---- the IDE: as modules for bundlers, and in one folder for plain web pages
 {
   const dist = start("ide"), page = path.join(dist, "standalone");
   await single(at("packages/ide/src/player.js"), path.join(dist, "player.js"));
-  const names = { "@openpatch/jaja": "jaja", "@openpatch/jaja-scratch": "scratch", "@openpatch/jaja-nrw": "nrw", "@openpatch/jaja-junit": "junit" };
+  const names = { "@openpatch/jaja": "jaja", "@openpatch/jaja-scratch": "scratch", "@openpatch/jaja-nrw": "nrw", "@openpatch/jaja-junit": "junit", "@openpatch/codebude-python": "python", "@openpatch/codebude-sql": "sql", "@openpatch/codebude-typst": "typst" };
   // the editors for pictures, sounds and maps are a file of their own, loaded when they are needed
   const { metafile } = await build({
-    entryPoints: { "jaja-ide": path.join(dist, "index.js"), "jaja-editors": path.join(dist, "editors.js"), "jaja-explain": path.join(dist, "explain.js"), "jaja-designer": path.join(dist, "designer.js") }, outdir: page,
+    entryPoints: { "codebude-ide": path.join(dist, "index.js"), "codebude-editors": path.join(dist, "editors.js"), "codebude-explain": path.join(dist, "explain.js"), "codebude-designer": path.join(dist, "designer.js") }, outdir: page,
     bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none", metafile: true,
     plugins: [{
       name: "packages next to the IDE",
       setup(b) {
         b.onResolve({ filter: /^@openpatch\// }, ({ path: p }) => ({ path: `./${names[p]}/index.js`, external: true }));
-        b.onResolve({ filter: /^\.\/(editors|explain|designer)\.js$/ }, ({ kind, path: p }) => kind === "dynamic-import" ? { path: "./jaja-" + p.slice(2), external: true } : undefined);
+        b.onResolve({ filter: /^\.\/(editors|explain|designer)\.js$/ }, ({ kind, path: p }) => kind === "dynamic-import" ? { path: "./codebude-" + p.slice(2), external: true } : undefined);
       },
     }],
   });
   const used = new Set(Object.keys(metafile.inputs).map(f => /^.*node_modules\/(?:@[^/]+\/)?[^/]+/.exec(f)?.[0]).filter(Boolean));
-  fs.writeFileSync(path.join(page, "jaja-ide.licenses.txt"), [...used].sort().map(folder => {
+  fs.writeFileSync(path.join(page, "codebude-ide.licenses.txt"), [...used].sort().map(folder => {
     const file = fs.readdirSync(folder).find(f => /^licen[sc]e/i.test(f));
     if (!file) throw new Error(folder + " has no license file");
     return `${folder.replace(/^.*node_modules\//, "")}\n\n${fs.readFileSync(path.join(folder, file), "utf8")}`;
@@ -129,13 +159,13 @@ await single(at("packages/scratch/dist/host.js"), at("packages/scratch/dist/part
 {
   const from = at("packages/ide/app"), app = at("packages/ide/dist/app");
   fs.mkdirSync(app);
-  for (const f of ["index.html", "app.css", "app.js", "folder.js", "sb3.js", "store.js", "server-store.js", "unit-test.js", "shell.js", "school.js", "school-words.js", "school.css", "logo.svg", "logo-small.svg", "logo.png", "icon-192.png", "icon-512.png", "app.webmanifest"]) fs.copyFileSync(path.join(from, f), path.join(app, f));
+  for (const f of ["index.html", "app.css", "app.js", "folder.js", "sb3.js", "store.js", "server-store.js", "unit-test.js", "shell.js", "types.js", "routes.js", "school.js", "school-words.js", "school.css", "logo.svg", "logo-small.svg", "logo.png", "icon-192.png", "icon-512.png", "app.webmanifest"]) fs.copyFileSync(path.join(from, f), path.join(app, f));
   fs.cpSync(at("packages/ide/dist/standalone"), path.join(app, "standalone"), { recursive: true });
   const demos = path.join(scratch, "examples/src/main/java/demos");
   const templates = JSON.parse(fs.readFileSync(path.join(from, "examples/about.json"), "utf8")).map(about => {
     const folder = about.id === "tiled" ? path.join(demos, "tiled") : path.join(from, "examples", about.id), files = {}, assets = {};
     for (const f of list(folder)) {
-      if (/\.(java|md|tmx|tsx|txt|json)$/.test(f)) files[f] = fs.readFileSync(path.join(folder, f), "utf8").replace(/^package demos\.tiled;\s*/, "").replaceAll("demos/tiled/", "").replaceAll("demos.tiled.", "");
+      if (/\.(java|md|tmx|tsx|txt|json|html|css|js|py|sql|csv|typ|bib)$/.test(f)) files[f] = fs.readFileSync(path.join(folder, f), "utf8").replace(/^package demos\.tiled;\s*/, "").replaceAll("demos/tiled/", "").replaceAll("demos.tiled.", "");
       else {
         const copy = path.join(app, "examples", about.id, f);
         fs.mkdirSync(path.dirname(copy), { recursive: true });
@@ -146,6 +176,11 @@ await single(at("packages/scratch/dist/host.js"), at("packages/scratch/dist/part
     return { ...about, files, assets };
   });
   fs.writeFileSync(path.join(app, "templates.js"), `export const templates = ${JSON.stringify(templates)};\n`);
+  // where a server has a strict Content-Security-Policy, web projects run in this
+  fs.writeFileSync(path.join(app, "web-frame.html"), (await import("../packages/ide/src/web-boot.js")).frameDocument);
+  // the page of a project, see routes.js
+  fs.mkdirSync(path.join(app, "projects"));
+  fs.writeFileSync(path.join(app, "projects/index.html"), fs.readFileSync(path.join(from, "index.html"), "utf8").replace(/(href|src)="(?=\w)/g, '$1="../'));
   writeWorker(app);
 }
 
@@ -157,7 +192,7 @@ await single(at("packages/scratch/dist/host.js"), at("packages/scratch/dist/part
   for (const f of ["package.json", "README.md", "Dockerfile", "compose.yaml", "Caddyfile"]) fs.copyFileSync(at("packages/server", f), path.join(dist, f));
   fs.cpSync(at("packages/ide/dist/app"), path.join(dist, "app"), { recursive: true });
 }
-for (const name of ["jaja", "scratch", "nrw", "junit", "ide"]) {
+for (const name of ["jaja", "scratch", "nrw", "junit", "python", "sql", "typst", "ide"]) {
   const dist = at("packages", name, "dist"), size = list(dist).reduce((sum, f) => sum + fs.statSync(path.join(dist, f)).size, 0);
   console.log(`packages/${name}/dist  ${(size / 1e6).toFixed(1)} MB`);
 }

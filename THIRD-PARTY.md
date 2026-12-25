@@ -6,7 +6,14 @@
 | [TeaVM](https://github.com/konsoletyper/teavm) (its class library and loader) | `compiler.wasm`, `compiler-loader.js` | Apache License 2.0 |
 | [teavm-javac](https://github.com/konsoletyper/teavm-javac) | some files in `compiler/`, marked in their headers | Apache License 2.0 |
 | [Scratch for Java](https://github.com/openpatch/scratch-for-java) | `jaja-scratch` | MIT, text in `scratch-for-java.license.md` |
-| [CodeMirror and Lezer](https://codemirror.net), [micromark](https://github.com/micromark/micromark) | `jaja-ide.js` | MIT, texts in `jaja-ide.licenses.txt` |
+| [CodeMirror and Lezer](https://codemirror.net), [micromark](https://github.com/micromark/micromark) | `codebude-ide.js` | MIT, texts in `codebude-ide.licenses.txt` |
+| [Pyodide](https://pyodide.org) 314.0.8 with CPython 3.14 | `python/pyodide/` | MPL 2.0; Python: PSF License |
+| Python libraries: numpy, pandas, matplotlib, pillow, pygame-ce, sympy, mpmath, jedi, parso and what they need | `python/pyodide/*.whl`, unchanged; each file holds its license | BSD, MIT, PSF, LGPL 2.1 (pygame-ce) and similar |
+| [pyflakes](https://github.com/PyCQA/pyflakes) 4.1.0 | `python/pyodide/pyflakes.whl` | MIT |
+| The turtle module of CPython, with the canvas of [Hyperbook](https://github.com/openpatch/hyperbook) | `python/modules.json`, `python/turtle-canvas.js` | PSF License, MIT |
+| [sql.js](https://github.com/sql-js/sql.js) 1.17.0 with SQLite | `sql/` | MIT, public domain |
+| [typst.ts](https://github.com/Myriad-Dreamin/typst.ts) 0.7.0 with [Typst](https://github.com/typst/typst) | `typst/` | Apache License 2.0 |
+| Libertinus Serif, New Computer Modern, DejaVu Sans Mono | `typst/`, unchanged | SIL Open Font License 1.1, GUST Font License, DejaVu's license |
 
 The file `Patches.java` and others in `compiler/` replace parts of javac or TeaVM. The complete source of `compiler.wasm` is this
 repository together with the JDK's `jdk.compiler` module of the revision named in `compiler/gradle.properties`.

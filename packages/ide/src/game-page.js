@@ -20,6 +20,7 @@ body { display: grid; background: #10201c; color: #f5f5f5; font: 17px/1.45 syste
 #stage canvas { width: min(100vw, 100vh * var(--ratio)) !important; width: min(100vw, 100dvh * var(--ratio)) !important; height: auto; display: block; outline: none; touch-action: none; }
 #console { margin: 0; padding: 20px; overflow: auto; white-space: pre-wrap; font: 15px/1.45 ui-monospace, Consolas, monospace; }
 .graphics #console { z-index: 1; background: rgb(0 0 0 / .8); }
+#console .asked { width: min(100%, 24em); padding: 2px 8px; border: 1px solid currentColor; border-radius: 5px; background: none; color: inherit; font: inherit; }
 .err { color: #ff9c9c; }
 #cover { z-index: 2; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; background: rgb(0 40 34 / .82); text-align: center; }
 #cover.crashed, body:not(.graphics) #console:not(:empty) ~ #cover { place-content: end center; background: none; }
@@ -63,7 +64,7 @@ ${licenses.replaceAll("--", "- -")}
 <body>
 <div id="stage"></div>
 <pre id="console" aria-live="polite"></pre>
-<div id="cover"><h1>${html(title)}</h1><p id="message" role="status"></p><button id="start"></button><small>Java · <a href="https://openpatch.github.io/jaja/" target="_blank" rel="noopener">Jaja</a></small></div>
+<div id="cover"><h1>${html(title)}</h1><p id="message" role="status"></p><button id="start"></button><small>Java · <a href="https://codebude.openpatch.org/" target="_blank" rel="noopener">Codebude</a></small></div>
 <button id="full" hidden>⛶</button>
 <script id="program" type="application/octet-stream">${await base64(packed)}</script>
 <script type="module">${script}</script>

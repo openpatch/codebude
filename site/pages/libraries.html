@@ -6,19 +6,19 @@
   <tr><td><code>nrw</code></td><td><code>nrw.*</code></td><td>The classes for the Zentralabitur in North Rhine-Westphalia: <code>List</code>, <code>Stack</code>, <code>Queue</code>, <code>BinaryTree</code>, <code>BinarySearchTree</code>, <code>ComparableContent</code>, <code>Graph</code>, <code>Vertex</code>, <code>Edge</code>.</td></tr>
   <tr><td><code>junit</code></td><td><code>org.junit.jupiter.api.*</code></td><td>The common part of JUnit 5: <code>@Test</code>, <code>@DisplayName</code>, <code>@BeforeEach</code>, <code>@AfterEach</code>, <code>@BeforeAll</code>, <code>@AfterAll</code> and the assertions.</td></tr>
 </table>
-<p>The attribute <code>libraries</code> of <code>&lt;jaja-ide&gt;</code> limits which ones a program may use.</p>
+<p>The attribute <code>libraries</code> of <code>&lt;codebude-ide&gt;</code> limits which ones a program may use.</p>
 <h2>Java's own library</h2>
-<p>The common classes of <code>java.lang</code>, <code>java.util</code> (with streams), <code>java.io</code>, <code>java.nio.file</code> and <code>java.time</code> are there. If a program uses something that Jaja does not have, the IDE says so before it starts. Files that a program writes stay in the browser.</p>
+<p>The common classes of <code>java.lang</code>, <code>java.util</code> (with streams), <code>java.io</code>, <code>java.nio.file</code> and <code>java.time</code> are there. If a program uses something that Codebude does not have, the IDE says so before it starts. Files that a program writes stay in the browser.</p>
 <h2>A library of your own</h2>
-<p>A library is Java source and a small description; see <a href="runner.html#library">the runner</a>. Make it known to the IDE with a name:</p>
-<pre><code>import { registerLibrary } from "./ide/jaja-ide.js";
+<p>A library is Java source and a small description; see <a href="jaja.html#library">Jaja</a>. Make it known to the IDE with a name:</p>
+<pre><code>import { registerLibrary } from "./ide/codebude-ide.js";
 registerLibrary("zoo", () =&gt; import("./zoo/index.js"));</code></pre>
-<pre><code>&lt;jaja-ide libraries="zoo junit"&gt;…&lt;/jaja-ide&gt;</code></pre>
+<pre><code>&lt;codebude-ide libraries="zoo junit"&gt;…&lt;/codebude-ide&gt;</code></pre>
 <h2 id="limits">Limits</h2>
 <ul>
   <li>A program with Scratch for Java takes about a second and a half to start, because the library is compiled with it.</li>
   <li>The debugger cannot stop in code that Java's library calls, such as a lambda in <code>list.forEach</code>.</li>
-  <li><code>Scanner</code> asks for each line in a small window of the browser.</li>
+  <li><code>Scanner</code> and <code>IO.readln</code> wait for a line that is typed into the console. Ctrl+D ends the input.</li>
   <li>Threads take turns; they do not run at the same time.</li>
   <li>Missing: Swing, JavaFX, networking, <code>DatabaseConnector</code>, and in Scratch for Java recording videos, writing PNG files and own mouse pointers.</li>
 </ul>

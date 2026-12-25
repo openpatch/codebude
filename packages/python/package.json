@@ -1,0 +1,17 @@
+{
+  "name": "@openpatch/codebude-python",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Python for the IDE of Codebude: runs programs with Pyodide in a worker, with turtle, pygame, matplotlib, debugger and tests",
+  "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "pyodide": "314.0.8"
+  }
+}

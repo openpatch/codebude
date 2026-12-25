@@ -60,6 +60,25 @@ export const flipY = p => moved(p, p.width, p.height, (x, y) => [x, p.height - 1
 /** A quarter turn clockwise. */
 export const turn = p => moved(p, p.height, p.width, (x, y) => [y, p.height - 1 - x]);
 /** Another size with sharp pixels. */
+/** The rectangle around the painted pixels of a part: [x, y, width, height]; the whole part if nothing is painted. */
+export function painted(p, x0 = 0, y0 = 0, w = p.width, h = p.height) {
+  let left = w, top = h, right = -1, bottom = -1;
+  for (let y = Math.max(0, -y0); y < Math.min(h, p.height - y0); y++) for (let x = Math.max(0, -x0); x < Math.min(w, p.width - x0); x++) {
+    if (!p.data[((y + y0) * p.width + x + x0) * 4 + 3]) continue;
+    left = Math.min(left, x), right = Math.max(right, x), top = Math.min(top, y), bottom = y;
+  }
+  return right < 0 ? [0, 0, w, h] : [left, top, right - left + 1, bottom - top + 1];
+}
+/** Whether two sides of a polygon [{ x, y }] cross. */
+export function isCrossed(corners) {
+  const n = corners.length, side = (a, b, c) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    const [a, b, c, d] = [corners[i], corners[i + 1], corners[j], corners[(j + 1) % n]];
+    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+  }
+  return false;
+}
 export const scale = (p, w, h) => moved(p, w, h, (x, y) => [Math.floor((x + 0.5) * p.width / w), Math.floor((y + 0.5) * p.height / h)]);
 
 /**
@@ -158,4 +177,53 @@ export function fill(p, x, y, colour) {
     changed ||= all[i] !== before;
   }
   return changed;
+}
+
+/** Twice as large, with corners that follow the edges (Scale2x). */
+function twice(p) {
+  const { width: w, height: h } = p, out = blank(w * 2, h * 2), a = new Uint32Array(p.data.buffer, p.data.byteOffset, w * h), b = new Uint32Array(out.data.buffer);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x, e = a[i], up = y ? a[i - w] : e, down = y < h - 1 ? a[i + w] : e, left = x ? a[i - 1] : e, right = x < w - 1 ? a[i + 1] : e, j = y * 4 * w + x * 2, isEdge = up !== down && left !== right;
+      b[j] = isEdge && left === up ? left : e;
+      b[j + 1] = isEdge && up === right ? right : e;
+      b[j + 2 * w] = isEdge && left === down ? left : e;
+      b[j + 2 * w + 1] = isEdge && down === right ? right : e;
+    }
+  }
+  return out;
+}
+/**
+ * A picture scaled to w × h and turned by degrees clockwise, large enough for all of it. Every pixel has a colour of the original.
+ * `isSmooth`: as RotSprite does it, from a picture eight times as large, which keeps the lines of small pictures whole.
+ */
+export function transformed(p, w, h, degrees, isSmooth = true) {
+  const angle = (degrees % 360 + 360) % 360, base = w === p.width && h === p.height ? p : scale(p, w, h);
+  if (angle === 0) return copyOf(base);
+  if (angle % 90 === 0) {
+    let out = base;
+    for (let i = 0; i < angle / 90; i++) out = turn(out);
+    return out;
+  }
+  let large = base, k = 1;
+  if (isSmooth) while (k < 8 && large.width * large.height * 4 <= 2 ** 23) {
+    large = twice(large);
+    k *= 2;
+  }
+  const a = angle * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), width = Math.max(1, Math.ceil(Math.abs(w * cos) + Math.abs(h * sin) - 1e-6)), height = Math.max(1, Math.ceil(Math.abs(w * sin) + Math.abs(h * cos) - 1e-6));
+  const out = blank(width, height), from = new Uint32Array(large.data.buffer, large.data.byteOffset, large.width * large.height), to = new Uint32Array(out.data.buffer);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const dx = x + 0.5 - width / 2, dy = y + 0.5 - height / 2, px = Math.floor((dx * cos + dy * sin + w / 2) * k), py = Math.floor((dy * cos - dx * sin + h / 2) * k);
+      if (px >= 0 && py >= 0 && px < large.width && py < large.height) to[y * width + x] = from[py * large.width + px];
+    }
+  }
+  return out;
+}
+
+/** The colours of a picture that are not transparent, the most frequent first: [[r, g, b]]. */
+export function coloursOf(p, most = 256) {
+  const counts = new Map(), all = new Uint32Array(p.data.buffer, p.data.byteOffset, p.width * p.height);
+  for (const c of all) if (c >>> 24) counts.set(c & 0xffffff, (counts.get(c & 0xffffff) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, most).map(([c]) => [c & 255, c >> 8 & 255, c >> 16 & 255]);
 }

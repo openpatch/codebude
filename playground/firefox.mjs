@@ -18,7 +18,7 @@ const outer = http.createServer(async (q, a) => {
   const r = await fetch(base + q.url); let b = Buffer.from(await r.arrayBuffer()); if (q.url === "/") b = Buffer.from(b.toString().replace("</body>", "") + `<script>(${drive})()</script>`);
   a.writeHead(r.status, { "content-type": r.headers.get("content-type") ?? "application/octet-stream" }); a.end(b);
 }).listen(0, "127.0.0.1", () => {
-  const profile = fs.mkdtempSync(os.tmpdir() + "/jaja-firefox-"); fs.writeFileSync(profile + "/user.js", 'user_pref("browser.shell.checkDefaultBrowser", false); user_pref("datareporting.policy.dataSubmissionEnabled", false); user_pref("browser.startup.homepage_override.mstone", "ignore"); user_pref("webgl.force-enabled", true);\n');
+  const profile = fs.mkdtempSync(os.tmpdir() + "/codebude-firefox-"); fs.writeFileSync(profile + "/user.js", 'user_pref("browser.shell.checkDefaultBrowser", false); user_pref("datareporting.policy.dataSubmissionEnabled", false); user_pref("browser.startup.homepage_override.mstone", "ignore"); user_pref("webgl.force-enabled", true);\n');
   const p = spawn("firefox", ["--headless", "--no-remote", "--profile", profile, `http://127.0.0.1:${outer.address().port}/`], { stdio: "ignore" });
   Promise.race([result, new Promise(r => setTimeout(r, 70000, "no answer from Firefox"))]).then(t => { console.log(t); p.once("exit", () => { fs.rmSync(profile, { recursive: true, force: true }); process.exit(); }); p.kill(); });
 });

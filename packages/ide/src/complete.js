@@ -35,6 +35,37 @@ export function card(item, help) {
   return box;
 }
 
+/** A description that needs no reference: the code, and what it does. */
+export function plainCard(code, text) {
+  const box = document.createElement("div");
+  box.className = "about";
+  box.append(Object.assign(document.createElement("code"), { textContent: code }));
+  if (text) box.append(Object.assign(document.createElement("p"), { textContent: text, style: "white-space: pre-line; max-height: 40vh; overflow: auto" }));
+  return box;
+}
+
+const KINDS = { function: "method", method: "method", param: "variable", statement: "variable", instance: "variable", property: "property", module: "namespace", path: "text" };
+/** Completes what a runner answers: { from, items: [{ label, type, detail, insert, cursor }] }. `ask(text, position)`, `info(index)`. */
+export function plainCompletion({ ask, info }) {
+  return async context => {
+    if (!context.explicit && !/[\p{L}\p{N}_.@#(, ]$/u.test(context.state.sliceDoc(context.pos - 1, context.pos))) return null;
+    if (/String|Comment/.test(syntaxTree(context.state).resolveInner(context.pos, -1).name)) return null;
+    const found = await ask(context.state.doc.toString(), context.pos);
+    if (!found?.items.length || context.aborted) return null;
+    return {
+      from: found.from, validFor: /^[\p{L}\p{N}_]*$/u,
+      options: found.items.map((item, i) => ({
+        label: item.label, type: KINDS[item.type] ?? item.type, detail: item.detail || undefined, boost: -i / 10,
+        info: item.insert || !info ? undefined : async () => {
+          const text = await info(i);
+          return text ? plainCard(item.label, text) : null;
+        },
+        apply: item.insert ? (view, _, from, to) => view.dispatch({ changes: { from, to, insert: item.insert }, selection: { anchor: from + item.cursor }, userEvent: "input.complete" }) : undefined,
+      })),
+    };
+  };
+}
+
 /** Puts a call into the code: its parameters are places to jump to with Tab, and a statement ends with a semicolon. */
 function call(item) {
   return (view, completion, from, to) => {

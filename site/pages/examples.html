@@ -3,17 +3,17 @@
 <p>All of these run here on the page. Change them as you like.</p>
 <h2>A game with Scratch for Java</h2>
 <p>Click the bees; the arrow keys move the slime. Click the stage first so that it gets the keys.</p>
-<jaja-ide lang="en" theme="auto" name="bees" style="height: 600px" data-example="game"></jaja-ide>
+<codebude-ide lang="en" theme="auto" name="bees" style="height: 600px" data-example="game"></codebude-ide>
 <h2>Classes and lists</h2>
 <p>Click beside a line number to set a breakpoint, then run the program and go through it step by step.</p>
-<jaja-ide lang="en" theme="auto" name="shapes" style="height: 460px" data-example="classes"></jaja-ide>
+<codebude-ide lang="en" theme="auto" name="shapes" style="height: 460px" data-example="classes"></codebude-ide>
 <h2>The queue of the NRW Abitur</h2>
-<jaja-ide lang="en" theme="auto" name="queue" style="height: 460px" data-example="nrw"></jaja-ide>
+<codebude-ide lang="en" theme="auto" name="queue" style="height: 460px" data-example="nrw"></codebude-ide>
 <h2>A shader</h2>
 <p>Scratch for Java can use shaders, which run on the graphics card.</p>
-<jaja-ide lang="en" theme="auto" name="shader" style="height: 560px" data-example="shader"></jaja-ide>
+<codebude-ide lang="en" theme="auto" name="shader" style="height: 560px" data-example="shader"></codebude-ide>
 <script type="module">
-  import "./ide/jaja-ide.js";
+  import "./ide/codebude-ide.js";
   const examples = await (await fetch("examples.json")).json();
   for (const ide of document.querySelectorAll("[data-example]")) {
     const { files, assets } = examples[ide.dataset.example];

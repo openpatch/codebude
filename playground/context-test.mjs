@@ -19,24 +19,24 @@ async function check(name, job) {
   }
 }
 await p.goto(`http://127.0.0.1:${server.address().port}/app/#example=empty`);
-await p.waitForFunction(() => document.querySelector("jaja-ide")?.state.ready);
+await p.waitForFunction(() => document.querySelector("codebude-ide")?.state.ready);
 const start = () => p.evaluate(() => {
-  const i = document.querySelector("jaja-ide");
+  const i = document.querySelector("codebude-ide");
   i.storage = null;
   i.open({ assets: {}, files: {
     "Main.java": "public class Main {\n  public static void main(String[] args) {\n    Dog dog = new Dog();\n    dog.bark();\n    System.out.println(dog.age);\n  }\n}\n",
     "Dog.java": "public class Dog {\n  int age = 3;\n  void bark() { System.out.println(\"Dog\" + age); }\n}\n", "levels/one.txt": "abc",
   } });
 });
-const files = () => p.evaluate(() => document.querySelector("jaja-ide").files), row = path => p.locator(`#tree [data-path="${path}"]`), menu = p.locator(".context"), choose = text => menu.locator(`button:has-text("${text}")`).click();
+const files = () => p.evaluate(() => document.querySelector("codebude-ide").files), row = path => p.locator(`#tree [data-path="${path}"]`), menu = p.locator(".context"), choose = text => menu.locator(`button:has-text("${text}")`).click();
 const texts = () => menu.locator("button:enabled").evaluateAll(l => l.map(b => b.firstChild.textContent)), answer = async name => {
-  await p.locator("jaja-ide dialog[open] input").fill(name);
+  await p.locator("codebude-ide dialog[open] input").fill(name);
   await p.keyboard.press("Enter");
-}, until = async (file, part) => (await p.waitForFunction(([f, t]) => document.querySelector("jaja-ide").files[f]?.includes(t), [file, part]), files());
+}, until = async (file, part) => (await p.waitForFunction(([f, t]) => document.querySelector("codebude-ide").files[f]?.includes(t), [file, part]), files());
 /** The right mouse button on a word in the code. */
 const word = async (text, nth = 0) => {
   const at = await p.evaluate(([text, nth]) => {
-    const all = document.createTreeWalker(document.querySelector("jaja-ide").shadowRoot.querySelector(".cm-content"), NodeFilter.SHOW_TEXT);
+    const all = document.createTreeWalker(document.querySelector("codebude-ide").shadowRoot.querySelector(".cm-content"), NodeFilter.SHOW_TEXT);
     for (let n; (n = all.nextNode());) for (let i = n.data.indexOf(text); i >= 0; i = n.data.indexOf(text, i + 1)) if (nth-- === 0) {
       const r = document.createRange();
       r.setStart(n, i);
@@ -78,16 +78,16 @@ await check("a file: move, duplicate, save, copy the path, delete", async () => 
   assert.equal(await p.evaluate(() => navigator.clipboard.readText()), "two.txt");
   await row("two.txt").click({ button: "right" });
   await choose("Delete");
-  await p.locator("jaja-ide dialog[open] #ok").click();
-  await p.waitForFunction(() => !("two.txt" in document.querySelector("jaja-ide").files));
+  await p.locator("codebude-ide dialog[open] #ok").click();
+  await p.waitForFunction(() => !("two.txt" in document.querySelector("codebude-ide").files));
 });
 await check("a folder: a new file in it, another name", async () => {
   await start();
   await row("levels/").click({ button: "right" });
   await choose("New file here");
-  assert.equal(await p.locator("jaja-ide dialog[open] input").inputValue(), "levels/");
+  assert.equal(await p.locator("codebude-ide dialog[open] input").inputValue(), "levels/");
   await answer("levels/three.txt");
-  await p.waitForFunction(() => "levels/three.txt" in document.querySelector("jaja-ide").files);
+  await p.waitForFunction(() => "levels/three.txt" in document.querySelector("codebude-ide").files);
   await row("levels/").click({ button: "right" });
   await choose("Rename or move folder");
   await answer("maps");
@@ -96,7 +96,7 @@ await check("a folder: a new file in it, another name", async () => {
 });
 await check("the code: rename, where it is used, go to the declaration", async () => {
   await start();
-  await p.evaluate(() => document.querySelector("jaja-ide").showFile("Main.java"));
+  await p.evaluate(() => document.querySelector("codebude-ide").showFile("Main.java"));
   await word("bark");
   if (shots) await p.screenshot({ path: shots + "/context-code.png" });
   await choose("Rename bark");
@@ -107,28 +107,28 @@ await check("the code: rename, where it is used, go to the declaration", async (
   await menu.locator("kbd:text('Dog.java:3')").waitFor();
   assert.deepEqual(await menu.locator("kbd").allTextContents(), (await menu.locator("kbd").allTextContents()).filter(t => /^(Dog|Main)\.java:\d+$/.test(t)));
   await choose("void speak");
-  await p.waitForFunction(() => document.querySelector("jaja-ide").cursor.file === "Dog.java" && document.querySelector("jaja-ide").cursor.line === 3);
-  await p.evaluate(() => document.querySelector("jaja-ide").showFile("Main.java"));
+  await p.waitForFunction(() => document.querySelector("codebude-ide").cursor.file === "Dog.java" && document.querySelector("codebude-ide").cursor.line === 3);
+  await p.evaluate(() => document.querySelector("codebude-ide").showFile("Main.java"));
   await word("speak");
   await choose("Go to where speak");
-  await p.waitForFunction(() => document.querySelector("jaja-ide").cursor.file === "Dog.java");
+  await p.waitForFunction(() => document.querySelector("codebude-ide").cursor.file === "Dog.java");
 });
 await check("cut, copy and paste; keywords have no name to change", async () => {
   await start();
-  await p.evaluate(() => document.querySelector("jaja-ide").showFile("Main.java"));
+  await p.evaluate(() => document.querySelector("codebude-ide").showFile("Main.java"));
   await word("public");
   assert.deepEqual(await texts(), ["Paste", "Select all", "Breakpoint on or off"]);
   await choose("Select all");
   await word("Main");
   await choose("Cut");
-  await p.waitForFunction(() => document.querySelector("jaja-ide").files["Main.java"] === "");
+  await p.waitForFunction(() => document.querySelector("codebude-ide").files["Main.java"] === "");
   await p.locator(".cm-content").click({ button: "right" });
   await choose("Paste");
   await until("Main.java", "dog.bark();");
 });
 await check("keys, a click elsewhere, a tab, the edge of the window", async () => {
   await start();
-  await p.evaluate(() => { for (const f of ["Dog.java", "Main.java"]) document.querySelector("jaja-ide").showFile(f); });
+  await p.evaluate(() => { for (const f of ["Dog.java", "Main.java"]) document.querySelector("codebude-ide").showFile(f); });
   await row("Dog.java").click({ button: "right" });
   await p.keyboard.press("Escape");
   assert.equal(await menu.count(), 0);
@@ -138,10 +138,10 @@ await check("keys, a click elsewhere, a tab, the edge of the window", async () =
   await row("Dog.java").click({ button: "right" });
   await p.keyboard.press("ArrowDown");
   await p.keyboard.press("Enter");
-  await p.waitForFunction(() => document.querySelector("jaja-ide").cursor.file === "Dog.java");
+  await p.waitForFunction(() => document.querySelector("codebude-ide").cursor.file === "Dog.java");
   await p.locator("#open-files .opened", { hasText: "Main.java" }).click({ button: "right" });
   await choose("Close other tabs");
-  await p.waitForFunction(() => document.querySelector("jaja-ide").shadowRoot.querySelectorAll("#open-files .opened").length === 1);
+  await p.waitForFunction(() => document.querySelector("codebude-ide").shadowRoot.querySelectorAll("#open-files .opened").length === 1);
   await p.setViewportSize({ width: 1400, height: 420 });
   await p.locator("#tree").click({ button: "right", position: { x: 60, y: 90 } });
   const box = await menu.boundingBox();

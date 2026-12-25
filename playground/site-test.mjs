@@ -13,24 +13,24 @@ async function visit(page, f) {
     console.log(page || "start", await f(p));
   } catch (e) { problems.push(`${page || "start"}: ${e.message}`); }
 }
-const ready = p => p.waitForFunction(() => document.querySelector("jaja-ide")?.state?.ready);
+const ready = p => p.waitForFunction(() => document.querySelector("codebude-ide")?.state?.ready);
 await Promise.all([
   visit("", async p => {
     await ready(p);
     if (await p.evaluate(() => scrollY)) throw new Error("the IDE has moved the page");
     await p.click("#run");
-    await p.waitForFunction(() => document.querySelector("jaja-ide").state.console.includes("Balance: -30"));
+    await p.waitForFunction(() => document.querySelector("codebude-ide").state.console.includes("Balance: -30"));
     await p.click("#test");
-    await p.waitForFunction(() => document.querySelector("jaja-ide").state.tests?.filter(t => t.state === "failed").length === 2);
+    await p.waitForFunction(() => document.querySelector("codebude-ide").state.tests?.filter(t => t.state === "failed").length === 2);
     return "ran, 2 of 4 tests failed as they should";
   }),
   visit("app/#example=game", async p => {
     await ready(p);
     await p.click("#run");
-    await p.waitForFunction(() => /[1-9]/.test(document.querySelector("jaja-ide").state.frames));
-    return p.evaluate(() => document.querySelector("jaja-ide").state.frames);
+    await p.waitForFunction(() => /[1-9]/.test(document.querySelector("codebude-ide").state.frames));
+    return p.evaluate(() => document.querySelector("codebude-ide").state.frames);
   }),
-  visit("runner.html", async p => {
+  visit("jaja.html", async p => {
     await p.click("#go");
     await p.waitForFunction(() => document.getElementById("out").textContent.includes("5 * 5 = 25"));
     return "ran";

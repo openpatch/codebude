@@ -97,7 +97,16 @@ public class ToJs {
   static boolean isLearner(String n, String prefix) { if (!prefix.startsWith("!")) return n.startsWith(prefix); for (String p : prefix.substring(1).split(",")) if (n.startsWith(p)) return false; return true; }
   static Set<String> entryNames = Set.of();
   /** JDK methods the runtime can pause in. */
-  static boolean sleeps(MethodSymbol m) { return m.owner.flatName().contentEquals("java.lang.Thread") && m.name.contentEquals("sleep"); }
+  static boolean sleeps(MethodSymbol m) {
+    return switch (m.owner.flatName().toString()) {
+      case "java.lang.Thread" -> m.name.contentEquals("sleep");
+      case "java.lang.IO" -> m.name.contentEquals("readln");
+      case "java.util.Scanner" -> m.type.getParameterTypes().isEmpty() && READING.contains(m.name.toString());
+      default -> false;
+    };
+  }
+  /** What waits for input; all of them have a pausable version in runtime.js. */
+  static final Set<String> READING = Set.of("next", "nextLine", "nextInt", "nextLong", "nextDouble", "nextBoolean", "hasNext", "hasNextLine", "hasNextInt", "hasNextDouble");
   static boolean source(Symbol c) { return classes.containsKey(c); }
   static MethodSymbol resolve(ClassSymbol c, MethodSymbol m) { return m.implementation(c, types, true); }
 
@@ -217,6 +226,7 @@ public class ToJs {
     static final Map<MethodSymbol, Set<MethodSymbol>> family = new HashMap<>();
     static final Set<MethodSymbol> genFamilies = new HashSet<>();
     static Set<MethodSymbol> tops(MethodSymbol m) {
+      if (sleeps(m)) return Set.of(m); // a Scanner is an Iterator, but other iterators do not wait
       return family.computeIfAbsent(m, k -> {
         Set<MethodSymbol> r = new LinkedHashSet<>(); r.add(m);
         if (!m.isStatic() && !m.isConstructor() && (m.flags() & Flags.PRIVATE) == 0 && m.owner instanceof ClassSymbol c)
