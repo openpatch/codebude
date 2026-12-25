@@ -60,7 +60,7 @@ export class Pictures {
     this.#images.set(path, entry);
     return entry.image;
   }
-  /** A picture as the program sees it: { image, x, y, width, height, turn, density }, or null. `turn`: bundled ones are turned to face right. */
+  /** A picture as the program sees it: { image, x, y, width, height, turn, mirrored, density }, or null. Bundled ones face right, as in the library: drawn facing left they are `mirrored`, facing up or down turned by `turn` degrees. */
   async find(path, part = null) {
     const image = await this.#load(path, () => this.#project.url(path));
     if (image) {
@@ -68,8 +68,8 @@ export class Pictures {
       return { image, x, y, width, height, turn: 0, density };
     }
     if (path.includes(".")) return null;
-    const { byName } = await this.catalog(), found = byName.get(path), sheet = found && await this.librarySheet(found.sheetPath);
-    return sheet ? { image: sheet, x: found.x, y: found.y, width: found.width, height: found.height, turn: 90 - (found.direction ?? 90), density: 1 } : null;
+    const { byName } = await this.catalog(), found = byName.get(path), sheet = found && await this.librarySheet(found.sheetPath), facing = ((found?.direction ?? 90) % 360 + 360) % 360, mirrored = facing === 270;
+    return sheet ? { image: sheet, x: found.x, y: found.y, width: found.width, height: found.height, turn: mirrored ? 0 : 90 - facing, mirrored, density: 1 } : null;
   }
 }
 
@@ -79,7 +79,7 @@ const measure = p => p.turn % 180 ? [p.height, p.width] : [p.width, p.height];
 function draw(c, p, scale = 1) {
   c.save();
   c.rotate(p.turn * Math.PI / 180);
-  c.scale(scale / p.density, scale / p.density);
+  c.scale((p.mirrored ? -scale : scale) / p.density, scale / p.density);
   c.drawImage(p.image, p.x, p.y, p.width, p.height, -p.width / 2, -p.height / 2, p.width, p.height);
   c.restore();
 }
@@ -90,7 +90,7 @@ function thumbnail(canvas, p, isFilled = false) {
   c.setTransform(1, 0, 0, 1, w / 2, h / 2);
   c.clearRect(-w / 2, -h / 2, w, h);
   c.imageSmoothingEnabled = scale < 1;
-  draw(c, { ...p, turn: 0, density: 1 }, scale);
+  draw(c, { ...p, turn: 0, mirrored: false, density: 1 }, scale);
 }
 
 /**
