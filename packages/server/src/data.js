@@ -63,6 +63,16 @@ const SCHEMA = [`
   CREATE TABLE opened (studio TEXT NOT NULL REFERENCES studios ON DELETE CASCADE, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, PRIMARY KEY (studio, user));
   CREATE TABLE shown (studio TEXT NOT NULL REFERENCES studios ON DELETE CASCADE, exhibit TEXT NOT NULL REFERENCES exhibits ON DELETE CASCADE, PRIMARY KEY (studio, exhibit));
   CREATE INDEX shown_exhibit ON shown (exhibit);
+`, `
+  -- "new" is seen by the class, in its studio (a teacher has decided about it if there is one); "accepted" now by everybody, also without an account:
+  -- so what was accepted before that waits for a new decision
+  ALTER TABLE exhibits ADD COLUMN class TEXT REFERENCES classes ON DELETE SET NULL;
+  UPDATE exhibits SET class = coalesce((SELECT class FROM tasks WHERE tasks.id = exhibits.task), (SELECT min(class) FROM members WHERE members.user = exhibits.user));
+  UPDATE exhibits SET state = 'new', teacher = NULL WHERE state = 'accepted';
+  CREATE INDEX exhibits_class ON exhibits (class);
+`, `
+  -- where the comments are in the student's code by now, and which ones are done: { id: { file, line, code, isDone } }
+  ALTER TABLE submissions ADD COLUMN marks TEXT;
 `];
 
 export class Data {

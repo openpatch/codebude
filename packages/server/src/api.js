@@ -146,12 +146,20 @@ export function createApi(data, { setupCode = null } = {}) {
     }
     return () => { for (const job of jobs) job(); };
   };
+  /** With what the student has done about each comment. */
+  const feedbackOf = s => {
+    const found = parse(s.feedback), marks = parse(s.marks) ?? {};
+    return found && { ...found, comments: found.comments.map((c, i) => {
+      const id = c.id ?? `n${i}`, { isDone, ...now } = Object.hasOwn(marks, id) ? marks[id] : {};
+      return { ...c, id, ...isDone ? { isDone } : {}, ...now.line ? { now } : {} };
+    }) };
+  };
   const feedback = value => {
     if (value === null || value === undefined) return null;
     if (!Array.isArray(value.comments ?? []) || (value.comments ?? []).length > 500) no(400, "invalid");
     return JSON.stringify({
       text: String(value.text ?? "").slice(0, 20000),
-      comments: (value.comments ?? []).map(c => ({ file: String(c?.file ?? "").slice(0, 300), line: Math.max(1, Math.round(Number(c?.line)) || 1), code: String(c?.code ?? "").slice(0, 300), text: String(c?.text ?? "").slice(0, 5000) })),
+      comments: (value.comments ?? []).map(c => ({ id: typeof c?.id === "string" && /^[\w-]{1,40}$/.test(c.id) ? c.id : newId(), file: String(c?.file ?? "").slice(0, 300), line: Math.max(1, Math.round(Number(c?.line)) || 1), code: String(c?.code ?? "").slice(0, 300), text: String(c?.text ?? "").slice(0, 5000) })),
     });
   };
 
@@ -290,7 +298,17 @@ export function createApi(data, { setupCode = null } = {}) {
     "GET tasks/:id/submissions": ({ user, id }) => {
       const task = taskFor(user, id);
       return db.all("SELECT * FROM submissions WHERE task = ? AND user = ? ORDER BY time DESC, rowid DESC", task.id, user.id)
-        .map(s => ({ id: s.id, time: s.time, state: s.state, results: counts(s.checked ?? s.results), late: !!task.due && s.time > task.due, feedback: s.state === "new" ? null : parse(s.feedback) }));
+        .map(s => ({ id: s.id, time: s.time, state: s.state, results: counts(s.checked ?? s.results), late: !!task.due && s.time > task.due, feedback: s.state === "new" ? null : feedbackOf(s) }));
+    },
+    /** What the student has done about the comments: { id: { file, line, code, isDone } }. */
+    "PATCH submissions/:id/marks": ({ user, id: wanted, body }) => {
+      const s = db.get("SELECT * FROM submissions WHERE id = ? AND user = ? AND state <> 'new'", id(wanted), user.id) ?? no(404, "missing"), marks = {};
+      for (const { id } of feedbackOf(s)?.comments ?? []) {
+        const m = body.marks !== null && typeof body.marks === "object" && Object.hasOwn(body.marks, id) ? body.marks[id] : null;
+        if (m) marks[id] = { ...m.isDone === true ? { isDone: true } : {}, ...Number.isInteger(m.line) && m.line > 0 ? { file: String(m.file ?? "").slice(0, 300), line: m.line, code: String(m.code ?? "").slice(0, 300) } : {} };
+      }
+      db.run("UPDATE submissions SET marks = ? WHERE id = ?", JSON.stringify(marks), s.id);
+      return {};
     },
     "POST tasks/:id/submissions": async ({ user, id, body }) => {
       const packed = await db.pack(changes(body.changes)), found = results(body.results);
@@ -301,37 +319,45 @@ export function createApi(data, { setupCode = null } = {}) {
         const hash = db.keep(packed);
         if (last && last.changes === hash && last.base === task.base) no(409, "submitted");
         const submission = newId();
-        db.run("INSERT INTO submissions VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 'new', NULL, NULL)", submission, task.id, user.id, Date.now(), task.base, task.roles, hash, found);
+        db.run("INSERT INTO submissions VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 'new', NULL, NULL, NULL)", submission, task.id, user.id, Date.now(), task.base, task.roles, hash, found);
         return { id: submission };
       });
     },
   };
 
-  // ---- the gallery: seen by everybody with an account, under the pseudonym
+  // ---- the gallery. What students show is first seen by their class, in its studio; a teacher decides whether everybody sees it, also without an account
   const PAGE = 24;
-  const authorOf = "SELECT e.id, e.user, e.project, e.name, e.text, e.picture, e.time, e.state, e.note, e.task, e.teacher, e.content, users.name AS author, users.role FROM exhibits AS e JOIN users ON users.id = e.user";
+  const authorOf = "SELECT e.id, e.user, e.project, e.name, e.text, e.picture, e.time, e.state, e.note, e.task, e.class, e.teacher, e.content, users.name AS author, users.role FROM exhibits AS e JOIN users ON users.id = e.user";
   /** A studio with a password is open for who has entered it, its owner and admins. For a query with the user as `:user` and `:role`. */
   const OPEN = "(s.password IS NULL OR s.teacher = :user OR :role = 'admin' OR EXISTS (SELECT 1 FROM opened WHERE studio = s.id AND user = :user))";
   /** What is only in studios with a password is seen by those who may enter one of them, its author and the author's teachers. */
-  const SEEN = `(e.user = :user OR EXISTS (SELECT 1 FROM shown JOIN studios AS s ON s.id = shown.studio WHERE shown.exhibit = e.id AND ${OPEN}) OR NOT EXISTS (SELECT 1 FROM shown JOIN studios AS s ON s.id = shown.studio WHERE shown.exhibit = e.id AND s.password IS NOT NULL))`;
-  const me = user => ({ user: user.id, role: user.role });
+  const SEEN = `(e.state = 'accepted' AND (e.user = :user OR EXISTS (SELECT 1 FROM shown JOIN studios AS s ON s.id = shown.studio WHERE shown.exhibit = e.id AND ${OPEN}) OR NOT EXISTS (SELECT 1 FROM shown JOIN studios AS s ON s.id = shown.studio WHERE shown.exhibit = e.id AND s.password IS NOT NULL)))`;
+  /** In the studio of a class: seen by its teacher and students. Of a task only by who has handed it in, too: it may be the solution. */
+  const IN_CLASS = `(e.state IN ('new', 'accepted') AND (EXISTS (SELECT 1 FROM classes WHERE id = e.class AND (teacher = :user OR :role = 'admin')) OR e.user = :user
+    OR EXISTS (SELECT 1 FROM members WHERE class = e.class AND user = :user) AND (e.task IS NULL OR NOT EXISTS (SELECT 1 FROM tasks WHERE id = e.task) OR EXISTS (SELECT 1 FROM submissions WHERE task = e.task AND user = :user))))`;
+  /** Without an account, both are empty. */
+  const me = user => ({ user: user?.id ?? "", role: user?.role ?? "" });
   const openStudios = user => db.all(`SELECT s.id, s.name FROM studios AS s WHERE ${OPEN}`, me(user));
   const studiosOf = (user, exhibit) => db.all(`SELECT s.id, s.name FROM studios AS s JOIN shown ON shown.studio = s.id WHERE shown.exhibit = :exhibit AND ${OPEN} ORDER BY s.name`, { ...me(user), exhibit });
+  /** The classes somebody is in, or teaches: each has a studio. */
+  const classesOf = user => !user ? [] : user.role === "student" ? db.all("SELECT classes.id, classes.name FROM classes JOIN members ON members.class = classes.id WHERE members.user = ? ORDER BY classes.name", user.id) : db.all("SELECT id, name FROM classes WHERE teacher = ? ORDER BY name", user.id);
   /** Teachers decide about their own work and their students'. What a student leaves behind stays with who had accepted it. */
-  const decides = (user, e) => user.role !== "student" && (user.role === "admin" || e.user === user.id || e.teacher === user.id || !!db.get("SELECT 1 FROM members JOIN classes ON classes.id = members.class WHERE members.user = ? AND classes.teacher = ?", e.user, user.id));
+  const decides = (user, e) => !!user && user.role !== "student" && (user.role === "admin" || e.user === user.id || e.teacher === user.id || !!db.get("SELECT 1 FROM members JOIN classes ON classes.id = members.class WHERE members.user = ? AND classes.teacher = ?", e.user, user.id));
   const exhibitFor = (user, wanted) => {
     const e = db.get(`${authorOf} WHERE e.id = ?`, id(wanted));
-    return e && (e.user === user.id || decides(user, e) || e.state === "accepted" && db.get(`SELECT 1 FROM exhibits AS e WHERE e.id = :id AND ${SEEN}`, { ...me(user), id: e.id })) ? e : no(404, "missing");
+    return e && (e.user === user?.id || decides(user, e) || db.get(`SELECT 1 FROM exhibits AS e WHERE e.id = :id AND (${SEEN} OR ${IN_CLASS})`, { ...me(user), id: e.id })) ? e : no(404, "missing");
   };
-  const waitingFor = user => user.role === "student" ? [] : db.all(`${authorOf} WHERE e.state = 'new' AND (?1 = 'admin' OR e.user IN (SELECT members.user FROM members JOIN classes ON classes.id = members.class WHERE classes.teacher = ?2)) ORDER BY e.time LIMIT 200`, user.role, user.id);
-  const cardOf = ({ id, user, name, author, picture, time }) => ({ id, user, name, author, picture, time });
+  /** What nobody has decided about yet. */
+  const waitingFor = user => !user || user.role === "student" ? [] : db.all(`${authorOf} WHERE e.state = 'new' AND e.teacher IS NULL AND (?1 = 'admin' OR e.user = ?2 OR e.user IN (SELECT members.user FROM members JOIN classes ON classes.id = members.class WHERE classes.teacher = ?2)) ORDER BY e.time LIMIT 200`, user.role, user.id);
+  /** Teachers have real names, which are only for those with an account. */
+  const cardOf = (user, e) => ({ id: e.id, name: e.name, picture: e.picture, time: e.time, author: user || e.role === "student" ? e.author : "", ...user ? { user: e.user } : {} });
   const picture = value => value === null || value === undefined ? null : typeof value === "string" && value.length <= 150000 && /^data:image\/(jpeg|png|webp);base64,[\w+/]+=*$/.test(value) ? value : no(400, "invalid");
   const about = value => String(value ?? "").trim().slice(0, 2000);
   /** An accepted version takes the place of the one that was shown before, so that its address and studios stay. */
   const accept = (user, e) => {
     const before = db.get("SELECT id FROM exhibits WHERE user = ? AND project = ? AND state = 'accepted' AND id <> ?", e.user, e.project, e.id);
     if (before) {
-      db.run("UPDATE exhibits SET (task, name, text, picture, content, time) = (SELECT task, name, text, picture, content, time FROM exhibits WHERE id = ?) WHERE id = ?", e.id, before.id);
+      db.run("UPDATE exhibits SET (task, class, name, text, picture, content, time) = (SELECT task, class, name, text, picture, content, time FROM exhibits WHERE id = ?) WHERE id = ?", e.id, before.id);
       db.run("INSERT OR IGNORE INTO shown SELECT studio, ? FROM shown WHERE exhibit = ?", before.id, e.id);
       db.run("DELETE FROM exhibits WHERE id = ?", e.id);
     }
@@ -339,28 +365,41 @@ export function createApi(data, { setupCode = null } = {}) {
     db.run("UPDATE exhibits SET state = 'accepted', note = NULL, teacher = ? WHERE id = ?", user.id, kept);
     return kept;
   };
-  Object.assign(users, {
-    "GET gallery": ({ user, query }) => {
-      const words = folded(query.get("search") ?? "").trim().slice(0, 60), studio = query.get("studio"), from = Math.max(0, Math.floor(Number(query.get("from"))) || 0);
-      const found = studio ? db.get("SELECT studios.*, users.name AS by FROM studios LEFT JOIN users ON users.id = studios.teacher WHERE studios.id = ?", id(studio)) ?? no(404, "missing") : null;
+  // the first password was on paper: until there is a new one, nobody is known
+  const known = user => user?.fresh && user.role !== "student" ? null : user;
+  Object.assign(anyone, {
+    /** `studio`: only what is in it, or in the class with this id. */
+    "GET gallery": ({ user: who, query }) => {
+      const user = known(who), words = folded((query.get("search") ?? "").slice(0, 60)).trim(), studio = query.get("studio"), from = Math.max(0, Math.floor(Number(query.get("from"))) || 0);
+      const group = studio && (classesOf(user).find(c => c.id === studio) ?? (user?.role === "admin" ? db.get("SELECT id, name FROM classes WHERE id = ?", id(studio)) : null));
+      const found = studio && !group ? db.get("SELECT * FROM studios WHERE id = ?", id(studio)) ?? no(404, "missing") : null;
       const mayEnter = new Set(openStudios(user).map(s => s.id)), isClosed = !!found && !mayEnter.has(found.id);
-      let list = isClosed ? [] : db.all(`${authorOf} WHERE e.state = 'accepted' AND ${SEEN} ${found ? "AND e.id IN (SELECT exhibit FROM shown WHERE studio = :studio)" : ""} ORDER BY e.time DESC, e.rowid DESC`, { ...me(user), ...found ? { studio: found.id } : {} });
-      if (words) list = list.filter(e => folded(`${e.name} ${e.text} ${e.author}`).includes(words));
+      if (isClosed && !user) no(401, "session");
+      // of a project that everybody sees, the class sees the newest version
+      const isOld = "EXISTS (SELECT 1 FROM exhibits AS n WHERE n.user = e.user AND n.project = e.project AND n.state = 'new' AND n.class = e.class AND e.state = 'accepted')";
+      let list = isClosed ? [] : db.all(`${authorOf} WHERE ${group ? `e.class = :studio AND ${IN_CLASS} AND NOT ${isOld}` : `${SEEN} ${found ? "AND e.id IN (SELECT exhibit FROM shown WHERE studio = :studio)" : ""}`} ORDER BY e.time DESC, e.rowid DESC`, { ...me(user), ...studio ? { studio } : {} });
+      if (words) list = list.filter(e => folded(`${e.name} ${e.text} ${cardOf(user, e).author}`).includes(words));
       return {
-        items: list.slice(from, from + PAGE).map(cardOf), more: list.length > from + PAGE,
-        studio: found && { id: found.id, name: found.name, text: isClosed ? "" : found.text, isClosed, isPrivate: !!found.password, isMine: found.teacher === user.id || user.role === "admin" },
-        studios: db.all("SELECT id, name, password IS NOT NULL AS isPrivate, (SELECT count(*) FROM shown WHERE studio = studios.id) AS n FROM studios ORDER BY name")
-          .map(s => ({ id: s.id, name: s.name, isPrivate: !!s.isPrivate, ...mayEnter.has(s.id) ? { n: s.n } : { isClosed: true } })),
-        waiting: from ? [] : waitingFor(user).map(cardOf),
+        items: list.slice(from, from + PAGE).map(e => ({ ...cardOf(user, e), ...group && e.state === "accepted" ? { isPublic: true } : {} })), more: list.length > from + PAGE,
+        studio: group ? { id: group.id, name: group.name, text: "", isClass: true, isClosed: false, isMine: false } : found && { id: found.id, name: found.name, text: isClosed ? "" : found.text, isClosed, isPrivate: !!found.password, isMine: found.teacher === user?.id || user?.role === "admin" },
+        classes: classesOf(user),
+        // a password can only be entered with an account
+        studios: db.all("SELECT id, name, password IS NOT NULL AS isPrivate, (SELECT count(*) FROM shown JOIN exhibits ON exhibits.id = shown.exhibit WHERE studio = studios.id AND state = 'accepted') AS n FROM studios ORDER BY name")
+          .filter(s => user || !s.isPrivate).map(s => ({ id: s.id, name: s.name, isPrivate: !!s.isPrivate, ...mayEnter.has(s.id) ? { n: s.n } : { isClosed: true } })),
+        waiting: from ? [] : waitingFor(user).map(e => cardOf(user, e)),
       };
     },
-    "GET gallery/:id": async ({ user, id }) => {
-      const e = exhibitFor(user, id), mayDecide = decides(user, e), isMine = e.user === user.id;
+    "GET gallery/:id": async ({ user: who, id: wanted }) => {
+      const user = known(who), e = exhibitFor(user, wanted), mayDecide = decides(user, e), isMine = e.user === user?.id, group = user && e.class && db.get("SELECT id, name FROM classes WHERE id = ?", e.class);
       return {
-        ...cardOf(e), text: e.text, state: e.state, isMine, mayDecide, studios: studiosOf(user, e.id), content: await db.content(e.content), ...isMine || mayDecide ? { note: e.note } : {},
-        ...mayDecide ? { task: e.task && db.get("SELECT title FROM tasks WHERE id = ?", e.task)?.title, isUpdate: e.state !== "accepted" && !!db.get("SELECT 1 FROM exhibits WHERE user = ? AND project = ? AND state = 'accepted'", e.user, e.project) } : {},
+        ...cardOf(user, e), text: e.text, state: e.state, isMine, mayDecide, studios: studiosOf(user, e.id), content: await db.content(e.content), ...isMine || mayDecide ? { note: e.note } : {},
+        // the name of the class is not for everybody
+        ...group && (mayDecide || classesOf(user).some(c => c.id === group.id)) ? { class: group } : {},
+        ...mayDecide ? { isDecided: !!e.teacher, task: e.task && db.get("SELECT title FROM tasks WHERE id = ?", e.task)?.title, isUpdate: e.state !== "accepted" && !!db.get("SELECT 1 FROM exhibits WHERE user = ? AND project = ? AND state = 'accepted'", e.user, e.project) } : {},
       };
     },
+  });
+  Object.assign(users, {
     /** With its password, once; a new password asks everybody again. */
     "POST studios/:id/open": async ({ user, id: wanted, body, address }) => {
       const studio = db.get("SELECT * FROM studios WHERE id = ?", id(wanted)) ?? no(404, "missing"), keys = [[`studio ${studio.id} ${user.id}`, 10], [`studios ${address}`, 300]];
@@ -384,7 +423,7 @@ export function createApi(data, { setupCode = null } = {}) {
     /** What is shown of a project, and what waits. */
     "GET projects/:id/gallery": ({ user, id: wanted }) => db.all("SELECT id, name, text, time, state, note FROM exhibits WHERE user = ? AND project = ? ORDER BY state = 'accepted'", user.id, id(wanted)),
     "POST projects/:id/gallery": async ({ user, id: wanted, body }) => {
-      const project = projectOf(user, wanted), n = name(body.name), words = about(body.text), shot = picture(body.picture), content = base(body.content), task = project.task && db.get("SELECT roles FROM tasks WHERE id = ?", project.task);
+      const project = projectOf(user, wanted), classes = classesOf(user), group = !project.task ? null : db.get("SELECT class FROM tasks WHERE id = ?", project.task)?.class, n = name(body.name), words = about(body.text), shot = picture(body.picture), content = base(body.content), task = project.task && db.get("SELECT roles FROM tasks WHERE id = ?", project.task);
       if (task) {
         // others are not to see what belongs to the teacher
         const r = parse(task.roles);
@@ -394,10 +433,11 @@ export function createApi(data, { setupCode = null } = {}) {
       const packed = await db.pack(content);
       return db.all_or_nothing(() => {
         checkSpace(user, packed);
-        if (user.role === "student" && !db.get("SELECT 1 FROM members WHERE user = ?", user.id)) no(400, "noClass");
+        // to the class of the task, else to the one that was chosen
+        const to = user.role !== "student" ? null : (classes.find(c => c.id === group) ?? classes.find(c => c.id === body.class) ?? classes[0] ?? no(400, "noClass")).id;
         db.run("DELETE FROM exhibits WHERE user = ? AND project = ? AND state <> 'accepted'", user.id, wanted);
         const e = { id: newId(), user: user.id, project: wanted };
-        db.run("INSERT INTO exhibits VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', NULL, NULL)", e.id, user.id, wanted, project.task, n, words, shot, db.keep(packed), Date.now());
+        db.run("INSERT INTO exhibits VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', NULL, NULL, ?)", e.id, user.id, wanted, project.task, n, words, shot, db.keep(packed), Date.now(), to);
         return user.role === "student" ? { id: e.id, state: "new" } : { id: accept(user, e), state: "accepted" };
       });
     },
@@ -406,17 +446,23 @@ export function createApi(data, { setupCode = null } = {}) {
   const studioPassword = value => typeof value !== "string" || value.length > 200 ? no(400, "invalid") : value.length < 4 ? no(400, "studioShort") : hashPassword(value);
 
   const teachers = {
-    /** `state`: "accepted" or "returned" with a `note`; `studios`: all it is in from now on. */
+    /** `state`: "accepted" (for everybody), "new" (only for the class) or "returned" with a `note`; `studios`: all it is in from now on. */
     "PATCH gallery/:id": ({ user, id: wanted, body }) => {
       const e = exhibitFor(user, wanted);
       if (!decides(user, e)) no(404, "missing");
-      if (body.state !== undefined && !["accepted", "returned"].includes(body.state)) no(400, "invalid");
+      if (body.state !== undefined && !["accepted", "new", "returned"].includes(body.state)) no(400, "invalid");
       return db.all_or_nothing(() => {
         let kept = e.id;
         if (body.state === "accepted" && e.state !== "accepted") kept = accept(user, e);
         else if (body.state === "returned") {
           db.run("DELETE FROM exhibits WHERE user = ? AND project = ? AND state <> 'accepted' AND id <> ?", e.user, e.project, e.id);
           db.run("UPDATE exhibits SET state = 'returned', note = ?, teacher = ? WHERE id = ?", about(body.note), user.id, e.id);
+        } else if (body.state === "new") {
+          // a newer version is there already
+          const newer = e.state === "accepted" && db.get("SELECT id FROM exhibits WHERE user = ? AND project = ? AND state = 'new'", e.user, e.project);
+          if (newer) db.run("DELETE FROM exhibits WHERE id = ?", e.id);
+          kept = newer?.id ?? e.id;
+          db.run("UPDATE exhibits SET state = 'new', note = NULL, teacher = ? WHERE id = ?", user.id, kept);
         }
         if (body.studios !== undefined) {
           if (!Array.isArray(body.studios) || body.studios.length > 100) no(400, "invalid");
@@ -444,11 +490,11 @@ export function createApi(data, { setupCode = null } = {}) {
       });
       return {};
     },
-    /** The projects in it stay in the gallery. What only those with a password could see waits again, so that nothing becomes public by itself. */
+    /** The projects in it stay in the gallery. What only those with a password could see goes back to the class, so that nothing becomes public by itself. */
     "DELETE studios/:id": ({ user, id }) => {
       const studio = studioOf(user, id);
       db.all_or_nothing(() => {
-        if (studio.password) db.run("UPDATE exhibits SET state = 'new' WHERE state = 'accepted' AND id IN (SELECT exhibit FROM shown WHERE studio = ?1) AND id NOT IN (SELECT exhibit FROM shown WHERE studio <> ?1)", id);
+        if (studio.password) db.run("UPDATE exhibits SET state = 'new', teacher = NULL WHERE state = 'accepted' AND id IN (SELECT exhibit FROM shown WHERE studio = ?1) AND id NOT IN (SELECT exhibit FROM shown WHERE studio <> ?1)", id);
         db.run("DELETE FROM studios WHERE id = ?", id);
       });
       return {};
@@ -533,6 +579,7 @@ export function createApi(data, { setupCode = null } = {}) {
       const person = memberOf(classOf(user, id), other);
       db.all_or_nothing(() => {
         db.run("DELETE FROM members WHERE class = ? AND user = ?", id, person.id);
+        db.run("UPDATE exhibits SET class = NULL WHERE class = ? AND user = ?", id, person.id);
         if (!db.get("SELECT 1 FROM members WHERE user = ?", person.id)) db.run("DELETE FROM users WHERE id = ?", person.id);
       });
       return {};
@@ -549,13 +596,22 @@ export function createApi(data, { setupCode = null } = {}) {
     },
     "GET submissions/:id": async ({ user, id: wanted }) => {
       const s = db.get("SELECT s.*, users.name AS student, tasks.title, tasks.due, tasks.class FROM submissions AS s JOIN users ON users.id = s.user JOIN tasks ON tasks.id = s.task JOIN classes ON classes.id = tasks.class WHERE s.id = ? AND classes.teacher = ?", id(wanted), user.id) ?? no(404, "missing");
-      return { id: s.id, task: s.task, class: s.class, title: s.title, user: s.user, student: s.student, time: s.time, late: !!s.due && s.time > s.due, state: s.state, results: parse(s.results), checked: parse(s.checked), feedback: parse(s.feedback), ...await db.content(s.base), roles: parse(s.roles), changes: await db.content(s.changes),
-        all: db.all("SELECT id, time, state FROM submissions WHERE task = ? AND user = ? ORDER BY time DESC, rowid DESC", s.task, s.user) };
+      return { id: s.id, task: s.task, class: s.class, title: s.title, user: s.user, student: s.student, time: s.time, late: !!s.due && s.time > s.due, state: s.state, results: parse(s.results), checked: parse(s.checked), feedback: feedbackOf(s), ...await db.content(s.base), roles: parse(s.roles), changes: await db.content(s.changes),
+        all: db.all("SELECT id, time, state FROM submissions WHERE task = ? AND user = ? ORDER BY time DESC, rowid DESC", s.task, s.user),
+        // what was said about the version before this one
+        before: feedbackOf(db.get("SELECT o.* FROM submissions AS o JOIN submissions AS n ON n.id = ? WHERE o.task = n.task AND o.user = n.user AND o.rowid < n.rowid AND o.feedback IS NOT NULL ORDER BY o.rowid DESC", s.id) ?? {})?.comments ?? [] };
     },
     "PATCH submissions/:id": ({ user, id: wanted, body }) => {
       const s = db.get("SELECT s.* FROM submissions AS s JOIN tasks ON tasks.id = s.task JOIN classes ON classes.id = tasks.class WHERE s.id = ? AND classes.teacher = ?", id(wanted), user.id) ?? no(404, "missing");
       if (body.state !== undefined && !["new", "returned", "accepted"].includes(body.state)) no(400, "invalid");
-      db.run("UPDATE submissions SET state = ?, feedback = ?, checked = ?, answered = ? WHERE id = ?", body.state ?? s.state, body.feedback === undefined ? s.feedback : feedback(body.feedback), body.checked === undefined ? s.checked : results(body.checked), body.state ? Date.now() : s.answered, s.id);
+      const said = body.feedback === undefined ? s.feedback : feedback(body.feedback), marks = parse(s.marks);
+      if (marks && said !== s.feedback) {
+        // what is said differently now is not done
+        const before = new Map(feedbackOf(s)?.comments.map(c => [c.id, c.text]));
+        for (const c of parse(said)?.comments ?? []) if (before.get(c.id) !== c.text) delete marks[c.id]?.isDone;
+        db.run("UPDATE submissions SET marks = ? WHERE id = ?", JSON.stringify(marks), s.id);
+      }
+      db.run("UPDATE submissions SET state = ?, feedback = ?, checked = ?, answered = ? WHERE id = ?", body.state ?? s.state, said, body.checked === undefined ? s.checked : results(body.checked), body.state ? Date.now() : s.answered, s.id);
       return {};
     },
   };

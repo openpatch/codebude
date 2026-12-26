@@ -28,7 +28,7 @@ const enter = async (name, options = {}) => {
   p.setDefaultTimeout(9000);
   p.on("pageerror", e => problems.push(`${name}: ${e.stack ?? e.message}`));
   p.on("console", m => { if (/Content Security Policy/.test(m.text())) problems.push(`${name}: ${m.text()}`); });
-  await p.goto(base);
+  await p.goto(base + "login");
   return p;
 };
 const picture = (p, name) => shots && p.screenshot({ path: `${shots}/${name}.png` });
@@ -142,8 +142,25 @@ await check("the teacher sees it, the tests run again, a comment, giving back", 
   assert.equal(await teacher.locator("#panel .changed button").textContent(), "Main.java");
   await teacher.evaluate(() => document.querySelector("codebude-ide").showFile("Main.java", 3, 1));
   await click(teacher, "Comment on the line", "#panel");
-  await fill(teacher, { Comment: "Really times?" }, "dialog");
-  await answer(teacher);
+  const box = teacher.locator("codebude-ide .remark");
+  await box.locator("textarea").fill("Really?");
+  await box.getByRole("button", { name: "Save" }).click();
+  await teacher.waitForSelector("#panel .comment:has-text('Really?')");
+  assert.match(await teacher.locator("codebude-ide .cm-line.remarked").textContent(), /return a \* b/);
+  // it is changed there as well
+  await box.getByRole("button", { name: "Change" }).click();
+  await box.locator("textarea").fill("Really times?");
+  await box.locator("textarea").press("Control+Enter");
+  await teacher.waitForSelector("#panel .comment:has-text('Really times?')");
+  // a second one with + beside another line; going on elsewhere keeps it, and it can be deleted
+  await teacher.locator("codebude-ide .cm-remarks .cm-gutterElement:visible").nth(1).click();
+  await box.locator("textarea").fill("Superfluous");
+  await teacher.locator("#panel textarea").click();
+  await teacher.waitForSelector("#panel .comment:has-text('Superfluous')");
+  await picture(teacher, "comments");
+  await box.filter({ hasText: "Superfluous" }).getByRole("button", { name: "Delete" }).click();
+  await teacher.waitForFunction(() => document.querySelectorAll("#panel .comment").length === 1);
+  assert.equal(await box.count(), 1);
   await teacher.locator("#panel label:has-text('To the student') textarea").fill("Nearly!");
   const decided = () => teacher.locator("#panel .decision [aria-pressed=true] b").textContent();
   assert.equal(await decided(), "Not decided yet");
@@ -166,10 +183,85 @@ await check("the student reads the answer; the comment finds its line", async ()
   await student.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
   await student.waitForSelector("#panel .comment:has-text('Really times?')");
   assert.match(await student.locator("#panel").textContent(), /Given back.*Nearly!/s);
-  await click(student, "Main.java, line 3", "#panel");
+  // in the code: at its line, though there is a new one above, and without buttons
+  const mark = () => student.locator("codebude-ide .cm-line.remarked").textContent(), box = student.locator("codebude-ide .remark");
+  await box.waitFor();
+  assert.match(await mark(), /return a \* b/);
+  assert.deepEqual(await box.locator("button").allTextContents(), ["✓ Done"]);
+  assert.equal(await student.locator("codebude-ide #tree .remarked, codebude-ide #open-files .remarked").count(), 2);
+  await student.evaluate(() => document.querySelector("codebude-ide").setFile("Main.java", "// one more\n" + document.querySelector("codebude-ide").files["Main.java"]));
+  assert.match(await mark(), /return a \* b/);
+  await set(student, "Main.java", "// new\n" + right);
+  // folded and unfolded with its mark
+  await student.locator("codebude-ide .cm-remarks .cm-gutterElement:has(.remark-mark):visible").click();
+  await box.waitFor({ state: "detached" });
+  await student.locator("codebude-ide .cm-remarks .cm-gutterElement:has(.remark-mark):visible").click();
+  await box.waitFor();
+  await student.waitForSelector("#panel .comment button:has-text('Main.java, line 4')");
+  await click(student, "Main.java, line 4", "#panel");
   await student.waitForFunction(() => document.querySelector("codebude-ide").cursor?.line === 4);
   await picture(student, "answer");
+  // line numbers stand beside their lines, also below a comment
+  const [number, line] = await student.evaluate(() => { const r = document.querySelector("codebude-ide").shadowRoot, top = e => e.getBoundingClientRect().top; return [top([...r.querySelectorAll(".cm-lineNumbers .cm-gutterElement")].find(e => e.textContent === "6")), top(r.querySelectorAll(".cm-line")[5])]; });
+  assert.ok(Math.abs(number - line) < 3, `${number} ${line}`);
   await saved(student);
+});
+await check("a comment stays at its line when that is rewritten and moved, also after opening again; done, and back", async () => {
+  const box = student.locator("codebude-ide .remark"), change = (from, to) => student.evaluate(([from, to]) => {
+    const v = document.querySelector("codebude-ide").shadowRoot.querySelector(".cm-content").cmTile?.view ?? document.querySelector("codebude-ide").shadowRoot.querySelector(".cm-content").cmView.view, at = v.state.doc.toString().indexOf(from);
+    v.dispatch({ changes: { from: at, to: at + from.length, insert: to } });
+  }, [from, to]), marks = () => JSON.parse(data.get("SELECT marks FROM submissions WHERE feedback NOT NULL ORDER BY rowid DESC").marks ?? "{}");
+  const until = async job => { for (let i = 0; !job(); i++) { assert.ok(i < 60, "it does not come: " + JSON.stringify(marks())); await student.waitForTimeout(100); } };
+  await change("a * b", "a + b");
+  await change("// new\n", "// new\n// two\n// three\n// four\n");
+  await student.waitForSelector("#panel .comment button:has-text('Main.java, line 7')");
+  await until(() => Object.values(marks())[0]?.line === 7);
+  await saved(student);
+  await student.reload();
+  await ready(student);
+  await box.waitFor();
+  assert.match(await student.locator("codebude-ide .cm-line.remarked").textContent(), /return a \+ b/);
+  assert.match(await box.textContent(), /This was about: return a \* b/);
+  await picture(student, "answer-changed");
+  await box.getByRole("button", { name: "Done" }).click();
+  await box.waitFor({ state: "detached" });
+  await student.waitForSelector("#panel .comment.done");
+  assert.equal(await student.locator("codebude-ide .remarked").count(), 0);
+  await until(() => Object.values(marks())[0].isDone);
+  await picture(student, "answer-done");
+  await student.reload();
+  await ready(student);
+  await student.waitForSelector("#panel .comment.done");
+  assert.equal(await box.count(), 0);
+  await click(student, "Show it again", "#panel");
+  await box.waitFor();
+  assert.match(await student.locator("codebude-ide .cm-line.remarked").textContent(), /return a \+ b/);
+  await box.getByRole("button", { name: "Done" }).click();
+  await until(() => Object.values(marks())[0].isDone);
+  // the teacher sees the tick, and the comment where it was in what was handed in
+  const page = await teacher.context().newPage();
+  await page.goto(teacher.url().replace(/(\/\/[^/]+\/).*/, "$1") + "submissions/" + data.get("SELECT id FROM submissions WHERE feedback NOT NULL ORDER BY rowid DESC").id);
+  await ready(page);
+  await page.waitForSelector("#panel .comment.done button:has-text('Main.java, line 3')");
+  assert.match(await page.locator("codebude-ide .cm-line.remarked").textContent(), /return a \* b/);
+  await picture(page, "comments-done");
+  await page.close();
+});
+await check("what is changed while something is being sent follows soon", async () => {
+  let began;
+  const sending = new Promise(done => { began = done; });
+  await student.route("**/api/projects/*", async route => {
+    if (route.request().method() === "PUT") {
+      began();
+      await new Promise(done => setTimeout(done, 1500));
+    }
+    await route.continue();
+  });
+  await set(student, "Main.java", "// first\n" + right);
+  await sending;
+  await set(student, "Main.java", "// second\n" + right);
+  await saved(student);
+  await student.unroute("**/api/projects/*");
 });
 await check("without a connection nothing is lost", async () => {
   await student.context().setOffline(true);
@@ -240,8 +332,10 @@ await check("logging out leaves nothing on the computer", async () => {
   await menu(student, "file", "All projects");
   await student.click(".person");
   await click(student, "Log out", ".top");
-  await student.waitForSelector(".login h1:has-text('Lake School')");
-  assert.deepEqual((await student.evaluate(() => indexedDB.databases())).filter(d => d.name.startsWith("codebude")), []);
+  await student.waitForSelector(".enter");
+  // the one for work without an account is there, and empty
+  assert.deepEqual((await student.evaluate(() => indexedDB.databases())).map(d => d.name).filter(n => n.startsWith("codebude") && n !== "codebude-app"), []);
+  assert.equal(await student.locator(".yours a").count(), 0);
 });
 await check("joining with the code gives a pseudonym; the teacher enters who it is", async () => {
   const tom = await enter("joined");
@@ -341,13 +435,14 @@ await check("every page has an address: loading again, back, new tabs, what does
   await tab.close();
   // handed in once more: the table leads to the newest, and from there to the one before
   assert.equal(await teacher.locator(".times").count(), 0);
-  data.run("INSERT INTO submissions SELECT 'again', task, user, time + 60000, base, roles, NULL, results, NULL, 'new', NULL, NULL FROM submissions WHERE id = ?", review.split("/").at(-1));
+  data.run("INSERT INTO submissions SELECT 'again', task, user, time + 60000, base, roles, NULL, results, NULL, 'new', NULL, NULL, NULL FROM submissions WHERE id = ?", review.split("/").at(-1));
   await teacher.reload();
   await teacher.click(".overview td a.new");
   await teacher.waitForSelector("#panel .times li:nth-child(2)");
   assert.match(teacher.url(), /again$/);
   assert.match(await teacher.locator("#panel .times li").first().textContent(), /newest · Handed in/);
   await teacher.waitForSelector("#panel .tests .failed, #panel .tests .error");
+  assert.match(await teacher.locator("#panel").textContent(), /Your comments last time.*Really times\?✓ Done/s);
   await picture(teacher, "earlier");
   await teacher.click("#panel .times li:nth-child(2) a");
   await teacher.waitForURL(review);

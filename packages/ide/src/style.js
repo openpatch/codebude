@@ -2,13 +2,13 @@
 // (README.md lists them). Inside, the names are without the prefix.
 const light = {
   background: "#ffffff", panel: "#f5f5f5", text: "#000000", soft: "#57606a", line: "#a4a4a4", hover: "#dcdcdc",
-  accent: "#007864", "on-accent": "#ffffff", error: "#b91c1c", good: "#15803d", here: "#fff1b8", selection: "#cfe4df",
+  accent: "#007864", "on-accent": "#ffffff", error: "#b91c1c", good: "#15803d", here: "#fff1b8", "comment-mark": "#d97706", selection: "#cfe4df",
   "editor-background": "#ffffff", "gutter-background": "#f6f8fa", "active-line": "#0969da0d",
   keyword: "#cf222e", string: "#0a3069", number: "#0550ae", type: "#953800", comment: "#59636e",
 };
 const dark = {
   background: "#1e1e1e", panel: "#222222", text: "#f5f5f5", soft: "#a8b0b8", line: "#3c3c3c", hover: "#3c3c3c",
-  accent: "#b5e3d8", "on-accent": "#10201c", error: "#f87171", good: "#4ade80", here: "#54460f", selection: "#2f4f48",
+  accent: "#b5e3d8", "on-accent": "#10201c", error: "#f87171", good: "#4ade80", here: "#54460f", "comment-mark": "#fbbf24", selection: "#2f4f48",
   "editor-background": "#0d1117", "gutter-background": "#161b22", "active-line": "#388bfd1a",
   keyword: "#ff7b72", string: "#a5d6ff", number: "#79c0ff", type: "#ffa657", comment: "#9198a1",
 };
@@ -121,6 +121,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 #tree .image .badge, #tree .map .badge { color: var(--good); }
 #tree .sound .badge { color: var(--keyword); }
 #tree .markdown .badge { color: var(--number); }
+:is(#tree, #open-files) .remarked::after { content: ""; flex: none; align-self: center; width: 10px; height: 8px; margin-inline: 4px; border-radius: 3px 3px 3px 0; background: var(--comment-mark); }
 #tree .error { color: var(--error); text-decoration: underline wavy; text-underline-offset: 3px; }
 #tree .written { font-style: italic; }
 #tree .locked span:last-child::after { content: " 🔒"; font-size: 10px; }
@@ -149,6 +150,22 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 #editor .cm-breakpoints .cm-gutterElement { display: grid; place-items: center; }
 #editor .cm-breakpoints .cm-gutterElement:hover::before { content: ""; width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--error); position: absolute; }
 #editor .breakpoint { width: 11px; height: 11px; border-radius: 50%; background: var(--error); }
+#editor .cm-line.remarked { background: color-mix(in srgb, var(--comment-mark) 22%, transparent); box-shadow: inset 3px 0 var(--comment-mark); }
+#editor .cm-remarks { width: 20px; }
+#editor .cm-remarks .cm-gutterElement { display: grid; place-items: center; }
+#editor .can-remark .cm-remarks, #editor .remark-mark { cursor: pointer; }
+#editor .can-remark .cm-remarks .cm-gutterElement:is(:hover, .cm-activeLineGutter):not(:has(.remark-mark))::before { content: "+"; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font: 700 13px/1 var(--font); }
+#editor .can-remark .cm-remarks .cm-activeLineGutter:not(:hover)::before { opacity: .55; }
+#editor .remark-mark { width: 13px; height: 10px; border-radius: 3px 3px 3px 0; background: var(--comment-mark); }
+#editor .remark { box-sizing: border-box; max-width: 620px; padding: 8px 12px; border: 1px solid var(--line); border-inline-start: 3px solid var(--comment-mark); border-radius: 6px; background: var(--panel); color: var(--text); font: 14px/1.45 var(--font); white-space: normal; }
+#editor .remark-place { padding: 3px 8px 7px; }
+#editor .remark p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+#editor .remark .about { margin-bottom: 4px; padding: 0; color: var(--soft); font-size: 13px; }
+#editor .remark code { font-family: var(--code-font); }
+#editor .remark textarea { box-sizing: border-box; display: block; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); color: inherit; font: inherit; resize: vertical; }
+#editor .remark .buttons { display: flex; gap: 8px; margin-top: 7px; }
+#editor .remark .buttons button { padding: 3px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); color: inherit; font: inherit; font-size: 13px; }
+#editor .remark .buttons .main { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 #editor .cm-line.here { background: var(--here); }
 #editor .cm-panels, :is(#editor, .prompt) .cm-tooltip { background: var(--panel); color: var(--text); border-color: var(--line); }
 :is(#editor, .prompt) .cm-tooltip-autocomplete ul li[aria-selected] { background: var(--accent); color: var(--on-accent); }

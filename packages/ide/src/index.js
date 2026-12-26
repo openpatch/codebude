@@ -1,6 +1,7 @@
 import { Jaja, findMains } from "@code-bude/jaja";
 import { Diagram } from "./diagram.js";
 import { classDiagram, objectDiagram } from "./diagram-content.js";
+import { lineOf } from "./comments.js";
 import { card, describe, plainCard, javaCompletion } from "./complete.js";
 import { Editor } from "./editor.js";
 import { gamePage } from "./game-page.js";
@@ -124,6 +125,12 @@ export class CodebudeIde extends HTMLElement {
     this.#label();
     this.#editor = new Editor(this.#$("editor"), this.#root, {
       label: this.#text.code,
+      words: () => this.#text,
+      onComments: list => {
+        this.#comments = list;
+        this.#files();
+        this.dispatchEvent(new CustomEvent("codebude-comments", { bubbles: true, composed: true, detail: { comments: this.comments } }));
+      },
       onChange: () => this.#changed(),
       onBreakpoints: () => this.#sendBreakpoints(),
       onRun: () => this.run(),
@@ -153,6 +160,7 @@ export class CodebudeIde extends HTMLElement {
       if (e.pointerType !== "touch" && e.target.closest(".cm-scroller") && this.#codeMenu(e.clientX, e.clientY)) e.preventDefault();
     });
     this.#editor.readOnly = this.hasAttribute("readonly");
+    this.#editor.setComments(this.#comments, this.#canComment, this.#canTick);
     this.#diagram = new Diagram(this.#$("diagram"), {
       onOpen: id => this.#openClass(id),
       onMove: () => {
@@ -1506,6 +1514,7 @@ export class CodebudeIde extends HTMLElement {
       { text: T.menu.copy, hint: ctrl + "+C", disabled: !selected, action: copy },
       { text: T.menu.paste, hint: ctrl + "+V", disabled: isFixed, action: () => this.#paste() },
       { text: T.menu.selectAll, hint: ctrl + "+A", action: () => this.#editor.selectAll() },
+      ...this.#canComment ? [null, { text: T.commentHere, action: () => this.#editor.comment(line) }] : [],
       ...this.#type.hasPause && this.#type.isSource(file) ? [null, { text: T.menu.breakpoint, hint: "F9", action: () => this.#editor.toggleBreakpoint(line) }] : [],
     ]);
     return true;
@@ -1707,6 +1716,49 @@ export class CodebudeIde extends HTMLElement {
     const line = text.slice(0, this.#editor.position).split("\n").length;
     return { file: this.#current, line, text: text.split("\n")[line - 1] };
   }
+  #comments = []; #canComment = false; #canTick = false;
+  /** Comments on lines of the code: [{ id, file, line, code: the text of the line, text, isDone, now: { file, line, code } }]. */
+  get comments() {
+    this.#editor?.followComments();
+    return this.#comments.map(c => structuredClone(c));
+  }
+  set comments(list) {
+    list = list.map(({ id, file, line, code = "", text, isDone, now }) => ({ id: id ?? crypto.randomUUID(), file, line, code, text, isDone: !!isDone, ...now ? { now } : {} }));
+    const essence = l => JSON.stringify(l.map(({ now, ...c }) => c));
+    // the same ones again: what somebody has folded or is writing stays
+    if (essence(list) === essence(this.#comments)) return;
+    this.#comments = list;
+    this.#showComments();
+  }
+  #showComments() {
+    if (!this.#editor) return;
+    this.#editor.setComments(this.#comments, this.#canComment, this.#canTick);
+    if (this.#current !== null) this.#files();
+  }
+  /** Whether they can be written here. */
+  get canComment() { return this.#canComment; }
+  set canComment(value) {
+    if (this.#canComment === !!value) return;
+    this.#canComment = !!value;
+    this.#showComments();
+  }
+  /** Whether whoever reads them can say that one is done; it is then no longer in the code. */
+  get canTick() { return this.#canTick; }
+  set canTick(value) {
+    if (this.#canTick === !!value) return;
+    this.#canTick = !!value;
+    this.#showComments();
+  }
+  #remarked() {
+    this.#editor.followComments();
+    return new Set(this.#comments.filter(c => !(c.isDone && this.#canTick)).map(c => c.now?.file ?? c.file));
+  }
+  /** The line a comment is about in the code as it is now. */
+  showComment(comment) {
+    comment = this.comments.find(c => c.id === comment.id) ?? comment;
+    const file = comment.now?.file ?? comment.file;
+    this.showFile(file, lineOf(comment, (this.files[file] ?? "").split("\n")));
+  }
   /** The running program, or null. See `Session` in @code-bude/jaja. */
   get session() { return this.#session; }
 
@@ -1737,18 +1789,18 @@ export class CodebudeIde extends HTMLElement {
 
   /** Draws the tree and the name of the open file. */
   #files() {
-    const wrong = new Set(this.#errors.map(e => e.file)), files = this.files, current = this.#current;
+    const wrong = new Set(this.#errors.map(e => e.file)), files = this.files, current = this.#current, remarked = this.#remarked();
     this.#tree.show(this.#visible().map(path => ({
-      path, error: wrong.has(path), locked: this.#locked.has(path), written: this.#data.has(path) && !(path in files),
+      path, error: wrong.has(path), locked: this.#locked.has(path), written: this.#data.has(path) && !(path in files), remarked: remarked.has(path) && this.#text.comment,
     })), current);
-    this.#drawOpened(wrong);
+    this.#drawOpened(wrong, remarked);
     this.#$("show-tree").ariaExpanded = String(this.#treeIsOpen());
     this.#$("show-tree").classList.toggle("error", wrong.size > 0 && !wrong.has(current));
     this.#buttons();
   }
 
   /** The tabs, and the list of problems. In the compact layout every file has a tab; "×" deletes it. On a full page "×" closes the tab. */
-  #drawOpened(wrong) {
+  #drawOpened(wrong, remarked = this.#remarked()) {
     const isPage = this.#isPage, T = this.#text, box = this.#$("open-files"), focused = box.contains(this.#root.activeElement), files = this.files, locked = this.hasAttribute("readonly");
     this.#opened = this.#opened.filter(p => this.#exists(p) && !this.#hidden.has(p));
     this.#tidyTools();
@@ -1763,10 +1815,10 @@ export class CodebudeIde extends HTMLElement {
     };
     box.replaceChildren(...paths.map((path, i) => {
       const tab = document.createElement("span"), open = document.createElement("button"), isCurrent = path === this.#current;
-      tab.className = "opened" + (isCurrent ? " current" : "") + (wrong.has(path) ? " error" : "") + (this.#data.has(path) && !(path in files) ? " written" : "") + (this.#locked.has(path) ? " locked" : "");
+      tab.className = "opened" + (isCurrent ? " current" : "") + (wrong.has(path) ? " error" : "") + (this.#data.has(path) && !(path in files) ? " written" : "") + (this.#locked.has(path) ? " locked" : "") + (remarked.has(path) ? " remarked" : "");
       open.role = "tab";
       open.textContent = names.indexOf(names[i]) !== names.lastIndexOf(names[i]) ? path : names[i];
-      open.title = path;
+      open.title = remarked.has(path) ? `${path} – ${T.comment}` : path;
       open.ariaSelected = String(isCurrent);
       open.onclick = () => {
         this.#tree.folder = null;
@@ -2132,7 +2184,7 @@ export class CodebudeIde extends HTMLElement {
     const run = {
       new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#upload(null), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
       "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), "export-pdf": () => this.#exportPdf(), "export-database": () => this.#exportDatabase(), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
-      undo: () => (this.tool ?? { undo: () => this.#editor.command("undo") }).undo(), redo: () => (this.tool ?? { redo: () => this.#editor.command("redo") }).redo(), find: () => this.#editor.command("find"),
+      undo: () => (this.tool ?? { undo: () => this.#editor.command("undo") }).undo(), redo: () => (this.tool ?? { redo: () => this.#editor.command("redo") }).redo(), find: () => this.#editor.command("find"), comment: () => this.#editor.comment(),
     }[name];
     if (!run) throw new Error(`There is no command "${name}"`);
     await run();

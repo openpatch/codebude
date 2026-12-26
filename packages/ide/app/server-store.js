@@ -105,9 +105,11 @@ export async function serverStore(api, user, on) {
   const dirty = () => projects.filter(p => p.dirty);
   async function flush(options) {
     clearTimeout(timer);
+    const before = new Map(dirty().map(p => [p, edits.get(p)]));
     await Promise.all(dirty().map(p => push(p, options)));
     on.state();
-    if (dirty().length && isOnline) later(AGAIN);
+    // what came in meanwhile goes soon; what was refused is tried again later
+    if (dirty().length && isOnline) later(dirty().some(p => edits.get(p) !== before.get(p)) ? SOON : AGAIN);
   }
 
   const store = {

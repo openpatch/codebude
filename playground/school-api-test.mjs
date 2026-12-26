@@ -169,13 +169,25 @@ await check("handing in, giving back, the answer", async () => {
   await other.no("missing", "GET", `submissions/${id}`);
   await mia.no("missing", "GET", `submissions/${id}`);
   await mia.no("missing", "PATCH", `submissions/${id}`, { state: "accepted" });
-  const feedback = { text: "Good", comments: [{ file: "Main.java", line: 1, code: "mine", text: "Why?" }] };
+  const feedback = { text: "Good", comments: [{ id: "c1", file: "Main.java", line: 1, code: "mine", text: "Why?" }] };
   await teacher.ok("PATCH", `submissions/${id}`, { feedback, checked: [{ state: "failed" }] });
   assert.equal((await mia.ok("GET", `tasks/${task}/submissions`))[0].feedback, null, "a draft is not shown");
   await teacher.ok("PATCH", `submissions/${id}`, { state: "returned" });
   const [answer] = await mia.ok("GET", `tasks/${task}/submissions`);
   assert.deepEqual([answer.state, answer.feedback, answer.results], ["returned", feedback, { passed: 0, all: 1 }]);
   assert.deepEqual(await tom.ok("GET", `tasks/${task}/submissions`), []);
+  // what the student does about a comment
+  const marks = { c1: { file: "Main.java", line: 4, code: "yours", isDone: true, more: 1 }, other: { line: 1 } }, seenBy = async () => (await teacher.ok("GET", `submissions/${id}`)).feedback.comments[0];
+  await tom.no("missing", "PATCH", `submissions/${id}/marks`, { marks });
+  await teacher.no("missing", "PATCH", `submissions/${id}/marks`, { marks });
+  await mia.ok("PATCH", `submissions/${id}/marks`, { marks });
+  assert.deepEqual(await seenBy(), { ...feedback.comments[0], isDone: true, now: { file: "Main.java", line: 4, code: "yours" } });
+  await teacher.ok("PATCH", `submissions/${id}`, { feedback: { ...feedback, text: "Very good" } });
+  assert.equal((await seenBy()).isDone, true, "the comment is the same");
+  await teacher.ok("PATCH", `submissions/${id}`, { feedback: { ...feedback, comments: [{ ...feedback.comments[0], text: "Why now?" }] } });
+  assert.equal((await seenBy()).isDone, undefined, "it says something else now");
+  await mia.ok("PATCH", `submissions/${id}/marks`, { marks: null });
+  await teacher.ok("PATCH", `submissions/${id}`, { feedback });
   assert.equal((await mia.ok("GET", "classes"))[0].tasks[0].state, "returned");
   assert.equal((await teacher.ok("GET", `classes/${room}/submissions`))[0].student, miaName);
 });
