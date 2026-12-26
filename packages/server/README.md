@@ -1,6 +1,6 @@
 # Codebude for schools
 
-Accounts, classes, tasks and submissions for the full-page IDE, on a computer of your own. Needs Node 24 or newer and nothing
+The full-page IDE for everybody, with a gallery; and accounts, classes, tasks and submissions for schools. On a computer of your own. Needs Node 24 or newer and nothing
 else: no database server, no packages.
 
 ```sh
@@ -16,7 +16,7 @@ node src/main.js --data ./data reset "Name"   # a new first password, if an admi
 | `--app` | `CODEBUDE_APP` | the folder with the app, if it is not beside `src/` |
 | `--proxy` | `CODEBUDE_PROXY` | a web server in front does HTTPS and sets `X-Forwarded-For` and `X-Forwarded-Proto`. Only with one: otherwise anybody could claim any address |
 
-On the internet it needs HTTPS: `compose.yaml` does it with Caddy. Guide for teachers and admins: https://codebude.openpatch.org/server.html
+On the internet it needs HTTPS: `compose.yaml` does it with Caddy; [`deploy/`](deploy/README.md) with pm2 and nginx, also automatically from GitHub. Guide for teachers and admins: https://openpatch.github.io/codebude/server.html
 
 | File | What it does |
 |---|---|
@@ -28,6 +28,6 @@ On the internet it needs HTTPS: `compose.yaml` does it with Caddy. Guide for tea
 
 The other half is in `packages/ide/app`: `school.js` (pages and panels), `server-store.js` (keeps projects here and there).
 The server never runs a student's program. Tests: `node playground/school-api-test.mjs`, `node playground/school-test.mjs`,
-`node playground/gallery-test.mjs`. Projects in the gallery are kept as Java and compiled by whoever runs them: JavaScript from students never gets to others.
+`node playground/gallery-test.mjs`, `node playground/front-test.mjs`. Projects in the gallery are kept as Java and compiled by whoever runs them: JavaScript from students never gets to others.
 
 **Restoring a backup:** stop the server, put the file in place of `codebude.sqlite` in the data folder, delete `codebude.sqlite-wal` and `codebude.sqlite-shm` there, start it.

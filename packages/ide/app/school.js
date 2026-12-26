@@ -1,11 +1,13 @@
-// The app on a server for schools (packages/server): logging in, classes, tasks, handing in, answers.
+// The app on a server (packages/server): the gallery for everybody; and with an account classes, tasks, handing in, answers.
 // app.js stays in charge of projects and the IDE; this file draws the start page and the panel beside the IDE.
 import { CodebudeIde, hasTests, markdown, saveAs, withChanges, zip } from "./standalone/codebude-ide.js";
 import { Problem, decodeProject, encodeProject, serverStore, talkTo } from "./server-store.js";
 import { schoolWords } from "./school-words.js";
 import { TYPES, hasEntry } from "./types.js";
 import { testTasks } from "./unit-test.js";
-import { addressOf } from "./routes.js";
+import { addressOf, routeOf } from "./routes.js";
+import { symbols } from "./shell.js";
+import { browserStore } from "./store.js";
 
 const PATIENCE = 30000;
 const wait = time => new Promise(done => setTimeout(done, time));
@@ -14,6 +16,8 @@ const wait = time => new Promise(done => setTimeout(done, time));
 CodebudeIde.webFrame = "/web-frame.html";
 
 export class School {
+  /** Nobody is logged in: projects stay in this browser, and of the gallery there is what everybody may see. */
+  #isGuest = false;
   #sending = new Set(); #app; #api; #user = null; #server = { name: "" }; #store = null; #page = { name: "home" }; #entered = null; #login = "login"; #edit = null; #review = null; #class = null; #classes = null; #drawing = 0;
   /** `app`: what app.js lends, see there. */
   constructor(address, app) {
@@ -41,6 +45,7 @@ export class School {
           this.#call("PATCH", `submissions/${review.found.id}`, { feedback: review.feedback }, { keepalive: true }).catch(() => { review.isChanged = true; });
         }
         await this.#app.ide?.save();
+        if (this.#marking?.ide === this.#app.ide) this.#marking.send().catch(() => { });
         this.#store.flush({ keepalive: true }).catch(() => { });
       } else {
         await this.#store.refresh(this.#app.current);
@@ -53,9 +58,10 @@ export class School {
   get #T() { return schoolWords[this.#app.language]; }
   /** Pages that are not drawn again by themselves: somebody may be playing. */
   get #isGallery() { return ["gallery", "studio", "exhibit"].includes(this.#page.name); }
+  get hasAccount() { return !this.#isGuest; }
   get isStudent() { return this.#user?.role === "student"; }
 
-  /** The store, as soon as somebody is logged in. */
+  /** The store as soon as somebody is logged in; null for the one of this browser, which needs no account. */
   async enter() {
     const { settings } = this.#app;
     let found = null;
@@ -69,6 +75,12 @@ export class School {
       this.#user = found.user;
       if (found.setup) this.#login = "setup";
     }
+    const page = routeOf(location.href)?.name ?? "home";
+    // whoever was logged in here wants to go on with that; other pages than these belong to accounts
+    if (!this.#user && !found?.setup && ["home", "projects", "gallery"].includes(page) && settings.get("user", "null") === "null") {
+      this.#isGuest = true;
+      return null;
+    }
     document.getElementById("start").hidden = false;
     while (!this.#user || this.#user.fresh) {
       const entered = new Promise(done => { this.#entered = done; });
@@ -76,6 +88,7 @@ export class School {
       await entered;
     }
     settings.set("user", JSON.stringify(this.#user));
+    if (page === "login") history.replaceState(null, "", addressOf("home"));
     this.#store = await serverStore(this.#api, this.#user, {
       state: () => this.drawState(), blocked: () => { }, problem: code => code === "session" ? this.#again() : this.#app.toast(this.#words(code)),
       replaced: project => {
@@ -87,10 +100,12 @@ export class School {
     return this.#store;
   }
   /** Everything is with the server, or it takes too long; then it is sent from the next page. */
-  async settle() { await Promise.race([Promise.allSettled([...this.#sending, this.#store.flush()]), wait(3000)]); }
+  async settle() { await Promise.race([Promise.allSettled([this.#marking?.ide === this.#app.ide ? this.#marking.send() : null, ...this.#sending, this.#store?.flush()]), wait(3000)]); }
   /** Shows the page of an address, see routes.js. */
   async open({ name, id, query }) {
     const page = { home: "home", classes: "class", admin: "admin", gallery: id ? "exhibit" : "gallery", studios: "studio" }[name];
+    // the login is a page of its own, which is loaded
+    if (name === "login" || this.#isGuest && !["home", "gallery"].includes(name)) return location.assign(addressOf(name, id));
     if (page) {
       this.#page = { name: page, id };
       return this.#app.showStart();
@@ -113,7 +128,7 @@ export class School {
       else this.#app.toast(this.#words(e.code));
     }
   }
-  #call(...what) { return this.#store.call(...what); }
+  #call(...what) { return this.#store ? this.#store.call(...what) : this.#api(...what); }
 
   #isAsking = false;
   /** The session is over, the work goes on. */
@@ -190,22 +205,22 @@ export class School {
   /** `isQuiet`: only new data, so that nothing flickers. */
   async draw(isQuiet = false) {
     const box = document.getElementById("start"), mine = ++this.#drawing, { make } = this.#app, T = this.#T;
-    if (!this.#user || this.#user.fresh) return this.#app.showShell(make, box, { name: this.#server.name || "Codebude", home: addressOf("home"), menuLabel: T.settings, entries: this.#app.lookEntries }, this.#drawLogin());
+    if (!this.#isGuest && (!this.#user || this.#user.fresh)) return this.#app.showShell(make, box, { name: this.#server.name || "Codebude", home: addressOf("home"), menuLabel: T.settings, entries: this.#app.lookEntries }, this.#drawLogin());
     const { name, id } = this.#page, isHere = page => page.name === name && String(page.id ?? "") === String(id ?? ""), link = (text, page, href) => ({ text, isActive: isHere(page), href });
     const show = (isQuiet, ...parts) => {
       if (mine !== this.#drawing) return;
-      const classes = this.isStudent ? [] : this.#classes ?? [];
+      const classes = this.isStudent || this.#isGuest ? [] : this.#classes ?? [], person = this.#user;
       this.#app.showShell(make, box, {
-        name: this.#server.name || "Codebude", home: addressOf("home"), user: this.#user.name, menuLabel: T.menu, isQuiet, 
-        state: make("span", { id: "server-state", role: "status" }),
+        name: this.#server.name || "Codebude", home: addressOf("home"), user: person?.name ?? "", menuLabel: person ? T.menu : T.settings, isQuiet,
+        state: person ? make("span", { id: "server-state", role: "status" }) : make("a", { className: "enter", href: addressOf("login"), textContent: T.login }),
         nav: [
           { ...link(T.overview, { name: "home" }, addressOf("home")), icon: "home" },
           ...!classes.length ? [] : classes.length === 1 ? [{ ...link(classes[0].name, { name: "class", id: classes[0].id }, addressOf("classes", classes[0].id)), icon: "people" }]
             : [{ text: T.classesMenu, icon: "people", isActive: name === "class", entries: () => classes.map(c => ({ text: c.name, href: addressOf("classes", c.id), checked: isHere({ name: "class", id: c.id }) })) }],
           { ...link(T.gallery, { name: "gallery" }, addressOf("gallery")), isActive: this.#isGallery, icon: "gallery" },
-          ...this.#user.role === "admin" ? [{ ...link("Server", { name: "admin" }, addressOf("admin")), icon: "admin" }] : [],
+          ...person?.role === "admin" ? [{ ...link("Server", { name: "admin" }, addressOf("admin")), icon: "admin" }] : [],
         ],
-        entries: () => [{ label: this.#user.name }, ...this.isStudent ? [] : [{ text: T.account, action: () => this.#changePassword() }], ...this.#app.lookEntries(), null, { text: T.logout, action: () => this.#logout() }],
+        entries: !person ? this.#app.lookEntries : () => [{ label: person.name }, ...this.isStudent ? [] : [{ text: T.account, action: () => this.#changePassword() }], ...this.#app.lookEntries(), null, { text: T.logout, action: () => this.#logout() }],
       }, ...parts.filter(Boolean));
       this.drawState();
       const title = name === "admin" ? T.admin : this.#isGallery ? this.#shownName || T.gallery : name === "class" && this.#classes?.find(c => String(c.id) === String(id))?.name;
@@ -214,7 +229,7 @@ export class School {
     if (!isQuiet) show(false, make("p", { className: "soft", textContent: T.loading }));
     try {
       // the navigation lists the classes; the start page asks for them itself
-      if (!this.isStudent && this.#page.name !== "home") this.#classes = await this.#call("GET", "classes");
+      if (!this.isStudent && !this.#isGuest && this.#page.name !== "home") this.#classes = await this.#call("GET", "classes");
       const { lost } = this.#app;
       show(true, lost && make("p", { className: "notice", textContent: lost }), ...await { home: () => this.#drawHome(), class: () => this.#drawClass(), admin: () => this.#drawAdmin(), gallery: () => this.#drawGallery(), studio: () => this.#drawGallery(id), exhibit: () => this.#drawExhibit(id) }[this.#page.name]());
     } catch (e) {
@@ -282,7 +297,11 @@ export class School {
       // after reloading the page the first password is needed once more
       ...kind === "fresh" && !this.#first ? [this.#labelled({ label: T.oldPassword }, this.#input({ type: "password", required: true, autocomplete: "current-password", oninput: e => { this.#first = e.target.value; } }))] : [],
       ...inputs.map(([f, i]) => this.#labelled(f, i)), problem, send,
-      ...kind === "login" ? [this.#button(T.joinNew, () => this.#showLogin("join"), "link"), this.#button(T.teacherLogin, () => this.#showLogin("teacher"), "link")] : [], kind === "login" ? "" : kind === "join" || kind === "teacher" ? this.#button(T.back, () => this.#showLogin("login"), "link") : kind === "fresh" ? this.#button(T.logout, () => this.#logout(), "link") : "");
+      ...kind === "login" ? [this.#button(T.joinNew, () => this.#showLogin("join"), "link"), this.#button(T.teacherLogin, () => this.#showLogin("teacher"), "link"), this.#button(T.noAccount, () => {
+        // what somebody has here that is not sent yet stays, and is sent after logging in again
+        this.#app.settings.set("user", "null");
+        location.assign(addressOf("home"));
+      }, "link")] : [], kind === "login" ? "" : kind === "join" || kind === "teacher" ? this.#button(T.back, () => this.#showLogin("login"), "link") : kind === "fresh" ? this.#button(T.logout, () => this.#logout(), "link") : "");
   }
   #first = null;
   #showLogin(kind) {
@@ -324,13 +343,54 @@ export class School {
     }
   }
 
+  #exhibit(e) {
+    const { make } = this.#app;
+    return make("a", { className: "exhibit", href: addressOf("gallery", e.id) }, e.picture ? make("img", { src: e.picture, alt: "", loading: "lazy" }) : make("span", { className: "no-picture", ariaHidden: "true", textContent: ">_" }), make("b", { textContent: e.name }), make("small", { textContent: [e.author && this.#T.by(this.#nameOf(e.user, e.author)), e.isPublic && this.#T.isPublic].filter(Boolean).join(" · ") }));
+  }
+  /** The page for everybody: what can be made here, and what others have made. */
+  async #drawFront() {
+    const { make } = this.#app, T = this.#T, found = await this.#api("GET", "gallery").catch(e => {
+      if (!(e instanceof Problem)) console.error(e);
+      return null; // the rest works without the server
+    });
+    return this.#app.projectParts(() => true, { first: !found?.items.length ? [] : [make("div", { className: "title" }, make("h2", { textContent: T.fromGallery }), ...found.items.length > 8 ? [make("a", { className: "back", href: addressOf("gallery"), textContent: T.toGallery })] : []), make("div", { className: "exhibits" }, ...found.items.slice(0, 8).map(e => this.#exhibit(e)))] });
+  }
+  #local = null;
+  /** The projects of this browser, if there ever were any. */
+  async #withoutAccount() {
+    if (this.#local || await indexedDB.databases?.().then(all => !all.some(d => d.name === "codebude-app"), () => false)) return this.#local;
+    return this.#local = await browserStore();
+  }
+  /** Projects that were made in this browser without an account: whoever is logged in chooses which ones to take along. */
+  async #takeAlong(local, list) {
+    const { make } = this.#app, T = this.#T, chosen = new Set(), box = make("div", { className: "fields" }, ...list.toSorted((a, b) => b.time - a.time).map(p => make("label", { className: "tick" }, make("input", { type: "checkbox", onchange: e => { chosen[e.target.checked ? "add" : "delete"](p); } }), `${p.name} · ${this.#time(p.time)}`)));
+    if (!await this.#app.dialog({ title: T.takeAlong.replace(" …", ""), text: T.takeAlongText, content: box, ok: T.takeAlongOk }) || !chosen.size) return;
+    let n = 0;
+    for (const p of chosen) {
+      const mine = await this.#app.adoptProject(p);
+      await this.#store.flush();
+      // it only leaves this browser when it is safe on the server
+      if (mine.dirty) break;
+      if (await this.#try(async () => {
+        for (const v of (await local.versions(p.id)).reverse()) await this.#call("POST", `projects/${mine.id}/versions`, { name: v.name, time: v.time, changes: v.changes });
+        await local.delete(p.id);
+        return true;
+      }) === undefined) break;
+      n++;
+    }
+    if (n === chosen.size) this.#app.toast(T.tookAlong(n));
+    this.draw();
+  }
   async #drawHome() {
+    if (this.#isGuest) return this.#drawFront();
+    const local = await this.#withoutAccount(), list = (await local?.projects() ?? []).filter(p => !p.folder); // a folder stays where it is
+    const more = list.length ? { more: [this.#button(this.#T.takeAlong, () => this.#takeAlong(local, list))] } : {};
     const { make } = this.#app, T = this.#T, classes = this.#classes = await this.#call("GET", "classes"), title = make("h1", { textContent: T.welcome(this.#user.name) });
     if (!this.isStudent) {
       const { waiting } = await this.#call("GET", "gallery");
       return [title, waiting.length && make("p", { className: "notice" }, T.requests(waiting.length) + " ", make("a", { href: addressOf("gallery"), textContent: T.look })), make("div", { className: "title" }, make("h2", { textContent: T.classes }), make("div", { className: "actions" }, this.#button(T.newClass, () => this.#newClass(), classes.length ? "" : "main"))),
         classes.length ? make("div", { className: "cards" }, ...classes.map(c => this.#card(c.name, T.classAbout(c) + (c.waiting ? ` · ${T.waiting(c.waiting)}` : ""), addressOf("classes", c.id), c.waiting ? "waiting" : ""))) : make("p", { className: "soft", textContent: T.newClassText }),
-        ...this.#app.projectParts(() => true)];
+        ...this.#app.projectParts(() => true, more)];
     }
     const shown = new Set(classes.flatMap(c => c.tasks.map(t => t.id)));
     return [make("div", { className: "title" }, title, make("div", { className: "actions" }, this.#button(T.joinTitle + " …", () => this.#join()))), ...classes.length ? [] : [make("p", { textContent: T.noClasses })], ...classes.flatMap(c => [
@@ -341,7 +401,7 @@ export class School {
         card.dataset.task = t.id;
         return card;
       })) : make("p", { className: "soft", textContent: T.noTasks }),
-    ]), ...this.#app.projectParts(p => !shown.has(p.task))];
+    ]), ...this.#app.projectParts(p => !shown.has(p.task), more)];
   }
   async #join() {
     const T = this.#T, v = await this.#ask({ title: T.joinTitle, text: T.joinText, fields: [{ id: "code", label: T.code, autocomplete: "off" }], ok: T.joinTitle });
@@ -355,13 +415,13 @@ export class School {
     if (v) await this.#try(async () => this.#app.go(addressOf("classes", (await this.#call("POST", "classes", v)).id)));
   }
 
-  // ---- the gallery: projects that a teacher has accepted, for everybody with an account
+  // ---- the gallery: what teachers have made public; and the studio of each class, where its students show their projects first
   #shownName = "";
   /** `studio`: only what is in it. */
   async #drawGallery(studio = "") {
     const { make } = this.#app, T = this.#T, get = (search, from) => this.#call("GET", "gallery?" + new URLSearchParams({ ...studio ? { studio } : {}, search, from })), found = await get("", 0);
     this.#shownName = found.studio?.name ?? "";
-    const card = e => make("a", { className: "exhibit", href: addressOf("gallery", e.id) }, e.picture ? make("img", { src: e.picture, alt: "", loading: "lazy" }) : make("span", { className: "no-picture", ariaHidden: "true", textContent: ">_" }), make("b", { textContent: e.name }), make("small", { textContent: T.by(this.#nameOf(e.user, e.author)) }));
+    const card = e => this.#exhibit(e);
     const grid = make("div", { className: "exhibits" }), none = make("p", { className: "soft" }), more = this.#button(T.more, () => this.#try(() => load(true)));
     let turn = 0;
     const fill = (answer, isMore) => {
@@ -397,15 +457,15 @@ export class School {
       } }, make("p", { textContent: T.studioClosed }), this.#labelled({ label: T.password }, password), problem, make("button", { className: "main", textContent: T.enter }))];
     }
     return [
-      make("div", { className: "title" }, make("h1", { textContent: s?.name ?? T.gallery }), make("div", { className: "actions" }, search, ...this.isStudent ? [] : s?.isMine ? [this.#button(T.editStudio, () => this.#editStudio(s)), this.#button(T.deleteStudio, async () => {
+      make("div", { className: "title" }, make("h1", { textContent: s?.isClass ? T.studioOf(s.name) : s?.name ?? T.gallery }), make("div", { className: "actions" }, search, ...this.isStudent || this.#isGuest ? [] : s?.isMine ? [this.#button(T.editStudio, () => this.#editStudio(s)), this.#button(T.deleteStudio, async () => {
         if (await this.#ask({ title: T.deleteStudio.replace(" …", ""), text: T.deleteStudioText(s.name), ok: T.remove })) await this.#try(async () => {
           await this.#call("DELETE", `studios/${s.id}`);
           await this.#app.go(addressOf("gallery"));
         });
       })] : s ? [] : [this.#button(T.newStudio, () => this.#editStudio())])),
-      s ? s.text && make("p", { className: "words", textContent: s.text }) : make("p", { className: "soft", textContent: T.galleryText(this.isStudent) }),
+      s?.isClass ? make("p", { className: "soft", textContent: T.classStudioText(this.isStudent) }) : s ? s.text && make("p", { className: "words", textContent: s.text }) : make("p", { className: "soft", textContent: this.#isGuest ? T.guestText : T.galleryText(this.isStudent) }),
       !s && found.waiting.length && make("section", { className: "waiting-room" }, make("h2", { textContent: T.requests(found.waiting.length) }), make("div", { className: "exhibits" }, ...found.waiting.map(card))),
-      found.studios.length && make("nav", { className: "studios", ariaLabel: T.studios }, ...[{ id: "", name: T.allProjects }, ...found.studios].map(x => make("a", { href: x.id ? addressOf("studios", x.id) : addressOf("gallery"), ...x.id === studio ? { ariaCurrent: "page" } : {} }, x.isPrivate ? make("span", { className: "lock", title: T.isPrivate, role: "img", ariaLabel: T.isPrivate, textContent: "🔒 " }) : "", x.name, x.id && !x.isClosed ? make("small", { textContent: ` ${x.n}` }) : ""))),
+      found.studios.length + found.classes.length > 0 && make("nav", { className: "studios", ariaLabel: T.studios }, ...[{ id: "", name: this.#isGuest ? T.allProjects : T.everybody }, ...found.classes.map(c => ({ ...c, isClass: true })), ...found.studios].map(x => make("a", { href: x.id ? addressOf("studios", x.id) : addressOf("gallery"), ...x.isClass ? { title: T.studioOf(x.name) } : {}, ...x.id === studio ? { ariaCurrent: "page" } : {} }, x.isClass ? symbols.people() : x.isPrivate ? make("span", { className: "lock", title: T.isPrivate, role: "img", ariaLabel: T.isPrivate, textContent: "🔒 " }) : "", x.name, x.n !== undefined ? make("small", { textContent: ` ${x.n}` }) : ""))),
       grid, none, make("p", { className: "actions" }, more),
     ];
   }
@@ -438,11 +498,11 @@ export class School {
     this.#ready(player).then(() => { poster.disabled = false; });
     player.append(poster);
     return [
-      make("div", { className: "title" }, make("h1", { textContent: e.name }), make("a", { className: "back", href: addressOf("gallery"), textContent: T.toGallery })),
-      e.state !== "accepted" && make("p", { className: "notice", textContent: e.mayDecide && e.state === "new" ? e.isUpdate ? T.isUpdate : T.isRequest : T.exhibitStates[e.state] + (e.note ? ` ${e.note}` : "") }),
+      make("div", { className: "title" }, make("h1", { textContent: e.name }), e.state !== "accepted" && e.class ? make("a", { className: "back", href: addressOf("studios", e.class.id), textContent: T.studioOf(e.class.name) }) : make("a", { className: "back", href: addressOf("gallery"), textContent: T.toGallery })),
+      e.state !== "accepted" && (e.isMine || e.mayDecide) && make("p", { className: "notice", textContent: e.mayDecide && e.isUpdate && e.state === "new" ? T.isUpdate : e.state === "new" ? T.onlyClass(e.class?.name) : T.exhibitStates[e.state] + (e.note ? ` ${e.note}` : "") }),
       make("div", { className: "stage-place" }, player),
       make("p", { className: "words", textContent: e.text }),
-      make("p", { className: "soft" }, `${T.by(this.#nameOf(e.user, e.author))} · ${new Intl.DateTimeFormat(this.#app.language, { dateStyle: "medium" }).format(e.time)}`, ...e.studios.flatMap(s => [" · ", make("a", { href: addressOf("studios", s.id), textContent: s.name })])),
+      make("p", { className: "soft" }, `${e.author ? `${T.by(this.#nameOf(e.user, e.author))} · ` : ""}${new Intl.DateTimeFormat(this.#app.language, { dateStyle: "medium" }).format(e.time)}`, ...e.studios.flatMap(s => [" · ", make("a", { href: addressOf("studios", s.id), textContent: s.name })])),
       e.mayDecide ? await this.#decision(e) : e.isMine && make("p", { className: "actions" }, this.#button(T.takeOut, () => this.#takeOut(e))),
     ];
   }
@@ -453,31 +513,33 @@ export class School {
       await this.#app.go(addressOf("gallery"));
     });
   }
-  /** For teachers, below the project: in or not, and in which studios. */
+  /** For teachers, below the project: who sees it, and in which studios it is. */
   async #decision(e) {
     const { make } = this.#app, T = this.#T, { studios } = await this.#call("GET", "gallery"), chosen = new Set(e.studios.map(s => s.id)), mine = studios.filter(s => !s.isClosed), isShown = e.state === "accepted";
     const box = make("div", { className: "choice-of-studios" }), tick = s => make("label", { className: "tick" }, make("input", { type: "checkbox", checked: chosen.has(s.id), onchange: x => { chosen[x.target.checked ? "add" : "delete"](s.id); } }), (s.isPrivate ? "🔒 " : "") + s.name);
     box.append(...mine.map(tick));
-    const fresh = this.#input({ placeholder: T.newStudio.replace(" …", ""), ariaLabel: T.newStudio.replace(" …", ""), maxLength: 60 }), save = state => this.#try(async () => {
+    const fresh = this.#input({ placeholder: T.newStudio.replace(" …", ""), ariaLabel: T.newStudio.replace(" …", ""), maxLength: 60 }), save = (state, more = {}) => this.#try(async () => {
       if (fresh.value.trim()) {
         const { id } = await this.#call("POST", "studios", { name: fresh.value });
         chosen.add(id);
         box.append(tick({ id, name: fresh.value.trim() }));
         fresh.value = "";
       }
-      const { id } = await this.#call("PATCH", `gallery/${e.id}`, { ...state ? { state } : {}, studios: [...chosen] });
-      await this.#app.go(addressOf("gallery", state ? id : e.id), true);
-      this.#app.toast(state ? T.isAccepted : T.changesSaved); // the next page says it
+      const { id } = await this.#call("PATCH", `gallery/${e.id}`, { ...state ? { state } : {}, studios: [...chosen], ...more });
+      await this.#app.go(addressOf("gallery", id), true);
+      this.#app.toast(state === "accepted" ? T.isAccepted : T.changesSaved); // the next page says it
     });
-    return make("section", { className: "deciding" }, make("h2", { textContent: isShown ? T.studios : T.decide }), e.task && make("p", { className: "notice", textContent: T.fromTask(e.task) }) || "",
-      make("div", { className: "fields narrow" }, make("div", {}, make("span", { textContent: T.inStudios }), box, fresh, make("small", { className: "soft", textContent: T.whoSees }))),
-      make("p", { className: "actions" }, isShown ? this.#button(T.save, () => save(), "main") : this.#button(T.accept, () => save("accepted"), "main"), ...isShown ? [] : [this.#button(T.giveBack, async () => {
+    const now = isShown || e.state === "returned" ? e.state : e.isDecided ? "new" : "", answers = {
+      ...e.class ? { new: () => save("new") } : {}, accepted: () => save("accepted"),
+      ...e.isMine ? {} : { returned: async () => {
         const v = await this.#ask({ title: T.giveBack.replace(" …", ""), text: T.giveBackText, ok: T.giveBack.replace(" …", ""), fields: [{ id: "note", label: T.why, type: "area", rows: 3 }] });
-        if (v) await this.#try(async () => {
-          await this.#call("PATCH", `gallery/${e.id}`, { state: "returned", note: v.note });
-          await this.#app.go(addressOf("gallery"));
-        });
-      })], this.#button(T.seeCode, () => this.#app.openProject({ id: "", name: e.name, ...decodeProject(e.content), changes: null, isLoose: true })), ...isShown ? [this.#button(T.takeOut, () => this.#takeOut(e))] : []));
+        if (v) await save("returned", { note: v.note });
+      } },
+    };
+    return make("section", { className: "deciding" }, make("h2", { textContent: T.whoSeesIt }), e.task && make("p", { className: "notice", textContent: T.fromTask(e.task) }) || "",
+      make("div", { className: "decision", role: "group", ariaLabel: T.whoSeesIt }, ...Object.keys(answers).map(state => make("button", { type: "button", className: state, ariaPressed: String(state === now), onclick: answers[state] }, make("b", { textContent: T.shownTo[state][0] }), make("small", { textContent: T.shownTo[state][1] })))),
+      make("div", { className: "fields narrow" }, make("div", {}, make("span", { textContent: T.inStudios }), box, fresh, make("small", { className: "soft", textContent: T.whoSees }))),
+      make("p", { className: "actions" }, ...isShown ? [this.#button(T.save, () => save(), "main")] : [], this.#button(T.seeCode, () => this.#app.openProject({ id: "", name: e.name, ...decodeProject(e.content), changes: null, isLoose: true })), this.#button(T.takeOut, () => this.#takeOut(e))));
   }
 
   /** From the menu of a project. */
@@ -488,16 +550,18 @@ export class School {
     const list = await this.#try(() => this.#call("GET", `projects/${project.id}/gallery`));
     if (!list) return;
     const last = list[0], isShown = list.some(e => e.state === "accepted"), shot = await ide.picture();
+    // to which class it is shown first; the one of a task is known
+    const classes = this.isStudent && !project.task ? await this.#try(() => this.#call("GET", "classes")) ?? [] : [], group = this.#input({ options: classes.map(c => ({ value: c.id, text: c.name })) });
     const name = this.#input({ value: last?.name ?? project.name, maxLength: 60, required: true }), text = this.#input({ type: "area", rows: 4, value: last?.text ?? "", maxLength: 2000, placeholder: T.aboutHint });
-    const state = last && make("p", { className: "notice" }, last.state === "accepted" ? T.exhibitStates.accepted : T.exhibitStates[last.state] + (last.note ? ` ${last.note}` : ""), " ", make("a", { href: addressOf("gallery", last.id), textContent: T.look, onclick: () => document.querySelector("dialog").close("") }));
+    const state = last && make("p", { className: "notice" }, last.state === "accepted" ? T.exhibitStates.accepted : last.state === "new" ? T.onlyClass() : T.exhibitStates[last.state] + (last.note ? ` ${last.note}` : ""), " ", make("a", { href: addressOf("gallery", last.id), textContent: T.look, onclick: () => document.querySelector("dialog").close("") }));
     const isDone = await this.#app.dialog({
-      title: T.askTitle, text: this.isStudent ? T.askText : T.putText, ok: this.isStudent ? last ? T.askAgain : T.ask : isShown ? T.update : T.put,
-      content: make("div", { className: "fields" }, state ?? "", this.#labelled({ label: T.name }, name), this.#labelled({ label: T.about }, text), shot ? make("img", { className: "shot", src: shot, alt: T.pictureOf }) : make("p", { className: "soft", textContent: T.noShot })),
+      title: T.askTitle, text: this.isStudent ? T.askText : T.putText, ok: last || isShown ? T.update : T.put,
+      content: make("div", { className: "fields" }, state ?? "", this.#labelled({ label: T.name }, name), this.#labelled({ label: T.about }, text), classes.length > 1 ? this.#labelled({ label: T.toClass }, group) : "", shot ? make("img", { className: "shot", src: shot, alt: T.pictureOf }) : make("p", { className: "soft", textContent: T.noShot })),
     });
     if (!isDone) return;
     await this.#try(async () => {
       const { files, assets } = withChanges(project, ide.changes), hidden = new Set(project.hidden ?? []), mine = o => Object.fromEntries(Object.entries(o).filter(([p]) => !hidden.has(p)));
-      const { state } = await this.#call("POST", `projects/${project.id}/gallery`, { name: name.value.trim() || project.name, text: text.value, picture: shot, content: encodeProject({ files: mine(files), assets: mine(assets), libraries: project.libraries }) });
+      const { state } = await this.#call("POST", `projects/${project.id}/gallery`, { name: name.value.trim() || project.name, text: text.value, picture: shot, ...group.value ? { class: group.value } : {}, content: encodeProject({ files: mine(files), assets: mine(assets), libraries: project.libraries }) });
       this.#app.toast(state === "new" ? T.asked : T.isAccepted);
     });
   }
@@ -519,7 +583,7 @@ export class School {
       return make("td", {}, make("a", { className: found.state, title: this.#time(found.time), href: addressOf("submissions", found.id) }, T.states[found.state], make("small", { textContent: [found.results && T.tests(found.results), found.late && T.late].filter(Boolean).join(" · ") })));
     };
     return [
-      make("div", { className: "title" }, make("h1", { textContent: c.name }), make("div", { className: "actions" }, this.#button(T.newTask, () => this.#newTask(), "main"), this.#button(T.addStudents, () => this.#addStudents()))),
+      make("div", { className: "title" }, make("h1", { textContent: c.name }), make("div", { className: "actions" }, this.#button(T.newTask, () => this.#newTask(), "main"), this.#button(T.addStudents, () => this.#addStudents()), make("a", { className: "back", href: addressOf("studios", c.id), textContent: T.studioLink }))),
       make("div", { className: "code" }, make("span", { textContent: c.open ? T.joinOpen : T.joinClosed }), ...c.open ? [make("b", { textContent: c.code }), this.#button(T.newCode, patch({ code: true }))] : [], this.#button(c.open ? T.close : T.open, patch({ open: !c.open }))),
       make("div", { className: "actions" }, this.#button(T.nameList, () => this.#nameList()), this.#button(T.download, () => this.#download()), this.#button(T.rename, again(async () => {
         const v = await this.#ask({ title: T.rename.replace(" …", ""), fields: [{ id: "name", label: T.className, value: c.name, maxLength: 60 }], ok: T.save });
@@ -660,14 +724,52 @@ export class School {
       if (ide.state.running) ide.stop();
     }
   }
-  /** The line a comment is about, also when lines came in before it. */
-  #jump({ file, line, code }) {
-    const { ide } = this.#app, lines = (ide.files[file] ?? "").split("\n"), same = lines.map((t, i) => t.trim() === code.trim() ? i + 1 : 0).filter(Boolean);
-    ide.showFile(file, code.trim() && same.length ? same.reduce((a, b) => Math.abs(b - line) < Math.abs(a - line) ? b : a) : Math.min(line, lines.length));
+  /** The way to a comment, which stands in the code. */
+  #comment(c, onTick = null) {
+    const { make } = this.#app, T = this.#T, { file, line } = c.now ?? c;
+    return make("div", { className: `comment${c.isDone ? " done" : ""}` }, this.#button(T.commentText(file, line), () => this.#app.ide.showComment(c), "link"), make("p", { textContent: c.text }),
+      c.isDone ? make("p", { className: "soft" }, `✓ ${T.commentDone}`, ...onTick ? [" · ", this.#button(T.notDone, () => onTick(c), "link")] : []) : "");
   }
-  #comment(c, more = []) {
-    const { make } = this.#app;
-    return make("div", { className: "comment" }, this.#button(this.#T.commentText(c.file, c.line), () => this.#jump(c), "link"), ...more, make("p", { textContent: c.text }));
+  #marking = null;
+  /** The newest answer stands in the student's code. What becomes of its comments goes to the server: where they are, and which are done. */
+  #markComments(ide, answer) {
+    const box = this.#app.make("div", {}), draw = () => box.replaceChildren(...ide.comments.map(c => this.#comment(c, () => tick(c.id))));
+    const marks = () => Object.fromEntries(ide.comments.map(c => [c.id, { ...c.now, isDone: !!c.isDone }]));
+    if (this.#marking?.ide !== ide) {
+      const mine = this.#marking = { ide, id: null, sent: "", timer: 0, draw: null, send: async () => {
+        clearTimeout(mine.timer);
+        const now = JSON.stringify(marks());
+        if (!mine.id || now === mine.sent) return;
+        const before = mine.sent;
+        mine.sent = now;
+        try { await this.#call("PATCH", `submissions/${mine.id}/marks`, { marks: JSON.parse(now) }, { keepalive: true }); } catch (e) {
+          mine.sent = before; // with the next change
+          throw e;
+        }
+      } };
+      ide.addEventListener("codebude-comments", () => {
+        mine.draw?.();
+        this.#try(mine.send);
+      });
+      ide.addEventListener("codebude-change", () => {
+        clearTimeout(mine.timer);
+        mine.timer = setTimeout(() => {
+          mine.draw?.();
+          mine.send().catch(e => console.warn("Codebude:", e));
+        }, 1500);
+      });
+    }
+    const mine = this.#marking, tick = id => {
+      ide.comments = ide.comments.map(c => c.id === id ? { ...c, isDone: false } : c);
+      draw();
+      this.#try(mine.send);
+    };
+    ide.canTick = true;
+    ide.comments = answer?.feedback.comments ?? [];
+    mine.draw = draw;
+    if (mine.id !== answer?.id) Object.assign(mine, { id: answer?.id ?? null, sent: JSON.stringify(marks()) });
+    draw();
+    return box;
   }
 
   // ---- a task, for a student
@@ -704,10 +806,11 @@ export class School {
       });
       if (box.isConnected) this.#drawTask(box, project);
     }, "main");
+    const answer = list.find(s => s.feedback), marked = this.#markComments(ide, answer);
     box.replaceChildren(make("h2", { textContent: task.title }), make("p", { className: `soft${isOver ? " over" : ""}`, textContent: !task.due ? "" : isOver ? T.dueOver(this.#time(task.due)) : T.dueSoon(this.#time(task.due)) }),
       ...task.text ? [this.#text(task.text)] : [], make("p", { className: "actions" }, submit),
       ...list.map((s, i) => make("section", { className: `answer ${s.state}` }, make("h3", { textContent: T.handedIn(this.#time(s.time)) }), make("p", { className: "soft", textContent: [T.states[s.state], s.late && T.late, s.results && T.tests(s.results)].filter(Boolean).join(" · ") }),
-        ...s.feedback ? [...s.feedback.text ? [this.#text(s.feedback.text)] : [], ...s.feedback.comments.map(c => this.#comment(c))] : i === 0 && s.state === "new" ? [make("p", { className: "soft", textContent: T.noFeedback })] : [])));
+        ...s.feedback ? [...s.feedback.text ? [this.#text(s.feedback.text)] : [], ...s === answer ? [marked] : s.feedback.comments.map(c => this.#comment(c))] : i === 0 && s.state === "new" ? [make("p", { className: "soft", textContent: T.noFeedback })] : [])));
   }
   /** Markdown without pictures of a project; HTML in it is only text. */
   #text(text) { return markdown("", text, { url: async () => null, has: () => false }); }
@@ -833,7 +936,8 @@ export class School {
     const found = await this.#call("GET", `submissions/${id}`), { changes, title, student } = found;
     this.#class = await this.#call("GET", `classes/${found.class}`);
     const project = { id: "", name: `${title} – ${this.#nameOf(found.user, student)}`, ...decodeProject(found), changes, isLoose: true };
-    this.#review = { found, project, feedback: found.feedback ?? { text: "", comments: [] }, isChanged: false };
+    this.#review = { found, project, // at the lines of what was handed in, not where the student has them by now
+      feedback: { text: "", ...found.feedback, comments: (found.feedback?.comments ?? []).map(({ now, ...c }) => c) }, isChanged: false };
     await this.#app.openProject(project);
   }
   #drawReview(box) {
@@ -869,23 +973,21 @@ export class School {
     const drawTests = (results, text) => tests.replaceChildren(make("h3", { textContent: T.testsHere }), ...text ? [make("p", { className: "soft", textContent: text })] : results.map(r => make("p", { className: r.state, textContent: `${r.state === "passed" ? "✓" : "✗"} ${r.name || r.message}`, title: r.message })), ...claimed ? [make("p", { className: "soft", textContent: T.testsClaimed(claimed) })] : []);
     // everything this student has handed in for the task, if it is more than once
     const others = found.all.length < 2 ? [] : [make("h3", { textContent: T.allHandedIn }), make("ul", { className: "times" }, ...found.all.map((s, i) => make("li", {}, make("a", { href: addressOf("submissions", s.id), textContent: this.#time(s.time), ...s.id === found.id ? { ariaCurrent: "page" } : {} }), make("small", { className: "soft", textContent: [i === 0 && T.newest, T.states[s.state]].filter(Boolean).join(" · ") }))))];
-    const comments = make("div", {}), drawComments = () => comments.replaceChildren(...feedback.comments.map(c => this.#comment(c, [Object.assign(this.#button("×", () => {
-      feedback.comments = feedback.comments.filter(x => x !== c);
+    // they are written in the code
+    const comments = make("div", {}), drawComments = () => comments.replaceChildren(...feedback.comments.length ? feedback.comments.map(c => this.#comment(c)) : [make("p", { className: "soft", textContent: T.howToComment })]);
+    ide.canComment = true;
+    ide.comments = feedback.comments;
+    ide.addEventListener("codebude-comments", e => {
+      feedback.comments = e.detail.comments;
       drawComments();
-    }), { ariaLabel: T.remove, title: T.remove })])));
+      this.#try(keep);
+    });
     drawComments();
     const changed = [...Object.keys(found.changes?.files ?? {}), ...Object.keys(found.changes?.assets ?? {})], text = this.#input({ type: "area", rows: 5, value: feedback.text, oninput: e => { feedback.text = e.target.value; review.isChanged = true; }, onchange: () => this.#try(keep) });
     box.replaceChildren(make("h2", { textContent: this.#nameOf(found.user, found.student) }), make("p", { className: "title", textContent: found.title }), status, make("p", { className: "actions" }, move("← " + T.previous, -1), make("span", { className: "soft", textContent: T.ofAll(at + 1, all.length) }), move(T.next + " →", 1)), ...others, tests,
+      ...found.before.length ? [make("h3", { textContent: T.commentsBefore }), ...found.before.map(c => this.#comment(c))] : [],
       make("h3", { textContent: T.changedFiles }), ...changed.length ? [make("p", { className: "changed" }, ...changed.map(p => this.#button(p, () => ide.showFile(p), "link")))] : [make("p", { className: "soft", textContent: T.noChanges })],
-      make("h3", { textContent: T.comments }), comments, make("p", { className: "actions" }, this.#button(T.addComment, async () => {
-        const { cursor } = ide;
-        if (!cursor) return this.#app.toast(T.noCursor);
-        const v = await this.#ask({ title: T.commentText(cursor.file, cursor.line), text: cursor.text.trim(), fields: [{ id: "text", label: T.commentLabel, type: "area", rows: 4 }], ok: T.save });
-        if (!v?.text.trim()) return;
-        feedback.comments.push({ file: cursor.file, line: cursor.line, code: cursor.text, text: v.text.trim() });
-        drawComments();
-        await this.#try(keep);
-      })),
+      make("h3", { textContent: T.comments }), comments, make("p", { className: "actions" }, this.#button(T.addComment, () => ide.cursor ? ide.command("comment") : this.#app.toast(T.noCursor))),
       make("div", { className: "fields" }, this.#labelled({ label: T.general }, text), make("small", { className: "soft", textContent: T.noNames })), make("h3", { textContent: T.decision }), decision, make("p", { className: "actions" }, this.#back(found.class)));
     // what counts is what comes out here, not what the student's browser says
     if (!hasTests({ ...found.files, ...found.changes?.files }, found.libraries)) return drawTests(null, T.testsNone);

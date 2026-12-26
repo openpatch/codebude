@@ -62,6 +62,11 @@ const QUIZ = 'import java.util.Scanner;\n\npublic class Quiz {\n  public static 
 const teacher = await enter("teacher", "setup", { code: "letmein", school: "Lake School", name: "Ms Lake", password: "password-t" });
 const room = await ok(teacher, "POST", "classes", { name: "10a" }), [first] = await ok(teacher, "GET", "classes");
 const student = await enter("student", "join", { code: first.code }), other = await enter("other", "join", { code: first.code });
+await ok(teacher, "POST", "classes", { name: "10b" });
+/** Of another class. */
+const outsider = await enter("outsider", "join", { code: (await ok(teacher, "GET", "classes")).find(c => c.name === "10b").code });
+/** Without an account. */
+const nobody = async address => { const a = await fetch(`${base}api/${address}`); return { status: a.status, value: await a.json() }; };
 let game, quiz;
 
 await check("a student asks with the picture of the running game", async () => {
@@ -76,22 +81,34 @@ await check("a student asks with the picture of the running game", async () => {
   await student.locator("dialog textarea").fill("Catch the bees.\nUse the arrow keys.");
   await picture(student, "gallery-ask");
   await student.click("dialog #ok");
-  await toast(student, "Your teacher sees it now");
+  await toast(student, "in the studio of your class");
   const { waiting, items } = await ok(teacher, "GET", "gallery");
   assert.deepEqual([waiting.map(w => w.name), items], [["Bee hunt"], []]);
   game = waiting[0].id;
   assert.match(waiting[0].picture, /^data:image\/jpeg/);
 });
-await check("nobody else sees it before it is accepted, and students decide nothing", async () => {
-  await no(other, "GET", `gallery/${game}`);
+await check("the class sees it at once in its studio, nobody else does, and students decide nothing", async () => {
+  await other.goto(base + "gallery");
+  await other.click(".studios a:has-text('10a')");
+  await other.waitForSelector("h1:has-text('Studio of 10a')");
+  assert.deepEqual(await cards(other), ["Bee hunt"]);
+  await picture(other, "gallery-class");
+  await other.click(".exhibit");
+  await other.waitForSelector(".back:has-text('Studio of 10a')");
+  assert.equal(await other.locator(".deciding").count(), 0);
+  await no(outsider, "GET", `gallery/${game}`);
+  await no(outsider, "GET", `gallery?studio=${room.id}`);
+  assert.deepEqual((await ok(outsider, "GET", "gallery")).items, []);
+  for (const address of [`gallery/${game}`, `gallery?studio=${room.id}`]) assert.equal((await nobody(address)).status, 404);
+  assert.deepEqual((await nobody("gallery")).value, { items: [], more: false, studio: null, classes: [], studios: [], waiting: [] });
   assert.deepEqual((await ok(other, "GET", "gallery")).waiting, []);
   await no(student, "PATCH", `gallery/${game}`, { state: "accepted" });
   await no(student, "POST", "studios", { name: "Mine" });
   await no(other, "DELETE", `gallery/${game}`);
   await student.goto(base + "gallery/" + game);
-  await student.waitForSelector(".notice:has-text('This waits')");
+  await student.waitForSelector(".notice:has-text('Only the class 10a sees this')");
 });
-await check("the teacher tries it, makes a studio and accepts", async () => {
+await check("the teacher tries it, makes a studio and shows it to everybody", async () => {
   await teacher.goto(base);
   await teacher.click(".notice a");
   await teacher.waitForSelector(".waiting-room .exhibit");
@@ -99,8 +116,8 @@ await check("the teacher tries it, makes a studio and accepts", async () => {
   await teacher.click(".waiting-room .exhibit");
   await teacher.locator(".deciding input:not([type=checkbox])").fill("Games");
   await picture(teacher, "gallery-decide");
-  await button(teacher, "Accept");
-  await toast(teacher, "in the gallery now");
+  await button(teacher, "Everybody", ".deciding");
+  await toast(teacher, "Everybody can see it now");
   await teacher.waitForSelector(".page a:has-text('Games')");
 });
 await check("others find it and play it: only the game, no code", async () => {
@@ -136,7 +153,7 @@ await check("a plain Java program: the teacher shows it at once, and it asks for
   await menu(teacher, "Show in the gallery");
   await teacher.waitForSelector("dialog:has-text('Without a picture')");
   await teacher.click("dialog #ok");
-  await toast(teacher, "in the gallery now");
+  await toast(teacher, "Everybody can see it now");
   await other.goto(base + "gallery");
   await other.locator(".exhibit", { hasText: "Quiz" }).click();
   await other.click(".poster:enabled");
@@ -164,10 +181,11 @@ await check("a new version waits while the earlier one is shown, is given back w
   assert.equal((await ok(other, "GET", `gallery/${game}`)).name, "Bee hunt");
   await teacher.goto(base + "gallery/" + second.id);
   await teacher.waitForSelector(".notice:has-text('A new version')");
-  await button(teacher, "Give back");
+  await button(teacher, "Give back", ".deciding");
   await teacher.locator("dialog textarea").fill("The bees are gone.");
   await teacher.click("dialog #ok");
-  await teacher.waitForURL(base + "gallery");
+  await teacher.waitForSelector(".notice:has-text('The bees are gone.')");
+  await no(other, "GET", `gallery/${second.id}`);
   await student.goto(base + "projects/" + id);
   await ready(student);
   await menu(student, "Show in the gallery");
@@ -186,6 +204,29 @@ await check("what belongs to the teacher of a task does not get out", async () =
   const found = await ok(teacher, "GET", `gallery/${id}`);
   assert.deepEqual([Object.keys(found.content.files), found.task], [["Main.java"], "Sum"]);
   await no(other, "GET", `gallery/${id}`);
+  // classmates see it when they have handed in the task themselves
+  await ok(other, "PUT", "projects/sum-2", { name: "Sum", time: Date.now(), changes: null, rev: 0, task: task.id });
+  await ok(other, "POST", `tasks/${task.id}/submissions`, { changes: null, results: null });
+  assert.equal((await ok(other, "GET", `gallery/${id}`)).name, "Sum");
+  // the decision "only the class": it no longer waits
+  const waits = async () => (await ok(teacher, "GET", "gallery")).waiting.length;
+  assert.equal(await waits(), 1);
+  await ok(teacher, "PATCH", `gallery/${id}`, { state: "new" });
+  assert.equal(await waits(), 0);
+  await no(outsider, "GET", `gallery/${id}`);
+});
+await check("from everybody back to the class only; a newer version there stays", async () => {
+  await ok(teacher, "PATCH", `gallery/${game}`, { state: "new" });
+  await no(outsider, "GET", `gallery/${game}`);
+  await ok(other, "GET", `gallery/${game}`);
+  await ok(teacher, "PATCH", `gallery/${game}`, { state: "accepted" });
+  const id = data.get("SELECT project FROM exhibits WHERE id = ?", game).project, next = await ok(student, "POST", `projects/${id}/gallery`, { name: "Bee hunt 4", text: "", picture: null, content: { files: { "Main.java": "class Main { }" }, assets: {} } });
+  assert.deepEqual((await ok(other, "GET", `gallery?studio=${room.id}`)).items.map(e => e.name).filter(n => /Bee/.test(n)), ["Bee hunt 4"]);
+  assert.equal((await ok(outsider, "GET", `gallery/${game}`)).name, "Bee hunt 3");
+  assert.equal((await ok(teacher, "PATCH", `gallery/${game}`, { state: "new" })).id, next.id);
+  await no(outsider, "GET", `gallery/${next.id}`);
+  await ok(teacher, "PATCH", `gallery/${next.id}`, { state: "accepted" });
+  game = next.id;
 });
 await check("bad pictures and studios are refused; tidying keeps what is shown; an account goes with its projects", async () => {
   const send = picture => ask(student, "POST", "projects/sum-1/gallery", { name: "Sum", picture, content: { files: { "Main.java": "" }, assets: {} } });

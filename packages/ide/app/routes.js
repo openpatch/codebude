@@ -1,12 +1,12 @@
 // The addresses of the pages. Each page is loaded by itself; app.js shows what its address says.
-//   /   /projects/<id>   and on a server for schools   /classes/<id>   /classes/<id>/tasks/new?from=…&title=…   /tasks/<id>   /submissions/<id>   /admin   /gallery   /gallery/<id>   /studios/<id>
+//   /   /projects/<id>   and on a server for schools   /classes/<id>   /classes/<id>/tasks/new?from=…&title=…   /tasks/<id>   /submissions/<id>   /admin   /login   /gallery   /gallery/<id>   /studios/<id>
 // Without such a server the files lie in plain folders, where only the pages that exist can have an address: projects/?id=<id>.
 // The same list is in packages/server/src/server.js and scripts/offline.mjs.
 const ROOT = new URL("./", import.meta.url).href, isServer = !!document.querySelector('meta[name="codebude-server"]');
 
-/** `name`: home, projects, classes, new (a task of the class), tasks, submissions, admin, gallery (all, or one project), studios. */
+/** `name`: home, projects, classes, new (a task of the class), tasks, submissions, admin, login, gallery (all, or one project), studios. */
 export function addressOf(name, id = "", query = null) {
-  const path = name === "home" ? "" : name === "admin" || name === "gallery" && !id ? name : name === "new" ? `classes/${encodeURIComponent(id)}/tasks/new` : isServer ? `${name}/${encodeURIComponent(id)}` : `${name}/?id=${encodeURIComponent(id)}`;
+  const path = name === "home" ? "" : name === "admin" || name === "login" || name === "gallery" && !id ? name : name === "new" ? `classes/${encodeURIComponent(id)}/tasks/new` : isServer ? `${name}/${encodeURIComponent(id)}` : `${name}/?id=${encodeURIComponent(id)}`;
   return ROOT + path + (query ? "?" + new URLSearchParams(query) : "");
 }
 
@@ -17,7 +17,7 @@ export function routeOf(address) {
   const path = url.href.split(/[?#]/)[0].slice(ROOT.length);
   if (path === "" || path === "index.html") return { name: "home", id: "", query };
   if (!isServer) return /^projects\/(index\.html)?$/.test(path) ? { name: "projects", id: query.get("id") ?? "", query } : null;
-  if (path === "admin" || path === "gallery") return { name: path, id: "", query };
+  if (path === "admin" || path === "login" || path === "gallery") return { name: path, id: "", query };
   const [, name, id, isNew] = /^(projects|classes|tasks|submissions|gallery|studios)\/([\w-]+)(\/tasks\/new)?$/.exec(path) ?? [];
   return !name || isNew && name !== "classes" ? null : { name: isNew ? "new" : name, id, query };
 }

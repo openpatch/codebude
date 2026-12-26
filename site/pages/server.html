@@ -1,6 +1,6 @@
 <!-- title: For schools -->
 <h1>Codebude for schools</h1>
-<p>A server of your own with accounts, classes, tasks and submissions. The IDE is the same <a href="app-guide.html">Codebude</a>; without a server it stays free and needs no account.</p>
+<p>Codebude with accounts, classes, tasks and submissions, on a server of your own. Everybody can also use it <a href="#without">without an account</a>.</p>
 
 <h2>What it does</h2>
 <ul>
@@ -38,17 +38,22 @@ docker compose logs codebude    # the code for the first account</code></pre>
 
 <h2>What was handed in</h2>
 <p>Classes, tasks and everything handed in have addresses of their own. Copy the one of a task to send students straight to it; they log in first if they have to.</p>
-<p>The table of the class shows it all. Open a cell, and the tests run again in your browser; this result counts, not the one from the student's computer. Put the cursor on a line to comment on it. If a student has handed in more than once, the cell opens the newest, and the earlier ones are listed beside it. Your decision has three answers, and you can change it at any time: with <b>Not decided yet</b>, only you see your feedback; with <b>Give back to work on</b> or <b>Done</b>, the student sees it, too.</p>
+<p>The table of the class shows it all. Open a cell, and the tests run again in your browser; this result counts, not the one from the student's computer. Press <b>+</b> beside a line to comment on it: the comment stands in the code, below its line, and the student sees it at the same place, also when lines have come in before it. A press on the mark beside the line folds it, and with <b>Done</b> the student takes it out of the code. When the work is handed in again, you see your earlier comments and which of them are done. If a student has handed in more than once, the cell opens the newest, and the earlier ones are listed beside it. Your decision has three answers, and you can change it at any time: with <b>Not decided yet</b>, only you see your feedback; with <b>Give back to work on</b> or <b>Done</b>, the student sees it, too.</p>
 
 <h2 id="gallery">The gallery</h2>
-<p>In the gallery, everybody with an account on your server can try what others have made: games as well as programs that only print and ask. The page of a project has its name, a few words about it, and <b>Run</b>; the code is not shown.</p>
+<p>Students show each other what they have made: games as well as programs that only print and ask. The page of a project has its name, a few words about it, and <b>Run</b>; the code is not shown.</p>
 <ol>
 <li>A student opens a project, runs it, and chooses <b>File → Show in the gallery</b>. What the stage or the console shows at that moment becomes the picture.</li>
-<li>The student's teachers see the request on their start page. Try it, look at the code if you like, put it into <b>studios</b> such as "Games" or "10a", and accept it; or give it back with a reason.</li>
-<li>Later changes do not appear by themselves: the student asks again, and until you accept, the earlier version is shown.</li>
+<li>It is first in the <b>studio of the class</b>, which nobody but the class and its teacher sees. What was made for a task is seen there only by those who have handed in the task themselves.</li>
+<li>Your start page tells you what is new there. Try it, look at the code if you like, and decide who can see it: <b>only the class</b>, or <b>everybody</b>; or give it back with a reason.</li>
+<li>Later changes do not appear by themselves: when the student shows the project again, the class sees the new version, and everybody else the earlier one until you decide.</li>
 </ol>
-<p>A studio can have a <b>password</b>. Everybody sees its name, but only those who enter the password once see what is in it; the author and the author's teachers always do. If a project is in an open studio as well, everybody sees it. A new password asks everybody again.</p>
-<p>Projects of teachers appear at once. Students and their teachers can take a project out again at any time; if an account is deleted, its projects go, too. Names are pseudonyms here as well, but do look for real names in texts and pictures.</p>
+<p><b>Everybody means the internet:</b> the project is then in the gallery and on the front page of your server, also for people without an account. Students appear with their pseudonym, teachers without a name. Before you decide, look for real names in texts and pictures, and ask the student.</p>
+<p>What everybody sees can also be put into <b>studios</b> of your own such as "Games". A studio can have a <b>password</b>: what is only in there is seen by those who enter it once, for which they need an account. A new password asks everybody again.</p>
+<p>Projects of teachers appear for everybody at once. Students and their teachers can take a project out again at any time; if an account is deleted, its projects go, too.</p>
+
+<h2 id="without">Without an account</h2>
+<p>The front page of the server is for everybody: they can make projects, which stay in their browser, start with an example, and run what is in the gallery. Whoever logs in later finds <b>From this browser</b> beside the own projects and chooses which ones move into the account.</p>
 
 <h2>Without a connection, on two devices</h2>
 <p>Work is always kept in the browser first and sent a moment later. If the connection is gone, students go on, and the rest is sent when it is back. If the same project was changed on two devices, the later one wins, and the other one is among the versions. Logging out removes everything from the computer.</p>
@@ -57,7 +62,8 @@ docker compose logs codebude    # the code for the first account</code></pre>
 <ul>
 <li>The server knows students only by pseudonym: no names, no e-mail addresses. It keeps no internet addresses, does not track anybody, and loads nothing from other servers.</li>
 <li>This is pseudonymous, not anonymous: you know who is who, so data protection law still applies. Programs, project names and comments are free text; ask your students to leave their names out.</li>
-<li>Teachers have an account with the name they are given, which students see.</li>
+<li>Teachers have an account with the name they are given. Everybody with an account can see it.</li>
+<li>Without an account, people see only the start page and the projects that a teacher has shown to everybody. Their own projects do not leave their browser.</li>
 <li>Everything is in one file on your server. Backups, one a day for seven days, lie beside it: copy them to another place, too.</li>
 <li>Deleting a class can delete the accounts of its students with everything in them. In the backups they are gone after seven days.</li>
 <li>Whoever runs the server for a school is responsible for the students' data. Ask your data protection officer before you start.</li>

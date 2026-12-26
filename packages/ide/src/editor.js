@@ -14,6 +14,7 @@ import { Compartment, EditorState, Prec, RangeSet, StateEffect, StateField } fro
 import { Decoration, EditorView, GutterMarker, gutter, hoverTooltip, keymap } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
 import { tags } from "@lezer/highlight";
+import { comments, followComments, placeComments, writeComment } from "./comments.js";
 import { plainCompletion } from "./complete.js";
 import { webPathCompletion } from "./paths.js";
 import { typstLanguage } from "./typst-language.js";
@@ -98,7 +99,7 @@ const completeInEmptyStrings = EditorView.updateListener.of(u => {
 
 /** `complete`: a completion source for Java; `isLocked(path)`: a file that cannot be changed; `onChange()`: the text; `onBreakpoints()`; `onRun()`: Ctrl+Enter. */
 export class Editor {
-  #states = new Map(); #view; #current = null; #readOnly = new Compartment(); #locked = false; #options;
+  #states = new Map(); #view; #current = null; #readOnly = new Compartment(); #locked = false; #options; #comments = []; #strip = new Compartment(); #canComment = false; #canTick = false;
 
   constructor(parent, root, options) {
     this.#options = options;
@@ -110,7 +111,7 @@ export class Editor {
     return EditorState.create({
       doc: text,
       extensions: [
-        breakpoints, here,
+        breakpoints, here, this.#strip.of(this.#commenting()),
         isJava || isPython && this.#options.canPause?.() ? gutter({
           class: "cm-breakpoints",
           markers: view => view.state.field(breakpoints),
@@ -192,9 +193,64 @@ export class Editor {
   open(files) {
     this.#states = new Map(Object.entries(files).map(([path, text]) => [path, this.#create(text, path)]));
     this.#current = null;
+    for (const path in files) this.#placeComments(path);
   }
 
-  add(path, text) { this.#states.set(path, this.#create(text, path)); }
+  add(path, text) {
+    this.#states.set(path, this.#create(text, path));
+    this.#placeComments(path);
+  }
+
+  // ---- comments on lines, see comments.js
+  #commenting() {
+    return !this.#canComment && !this.#comments.length ? [] : comments({
+      canWrite: () => this.#canComment, canTick: () => this.#canTick, onTick: comment => {
+        this.followComments();
+        this.#tell(this.#comments.map(c => c === comment ? { ...c, isDone: true } : c));
+        this.focus();
+      }, file: () => this.#current, words: this.#options.words,
+      onSave: (comment, text) => {
+        this.followComments();
+        // a new object, so that the box is drawn again
+        const next = { ...comment, text };
+        this.#tell(this.#comments.includes(comment) ? this.#comments.map(c => c === comment ? next : c) : [...this.#comments, next]);
+      },
+      onRemove: comment => this.#tell(this.#comments.filter(c => c !== comment)),
+    });
+  }
+  #tell(list) {
+    this.setComments(list, this.#canComment, this.#canTick);
+    this.#options.onComments(list);
+  }
+  /** `changes`: of the text, in the same step, so that nobody sees the comments elsewhere in between. */
+  #placeComments(path, changes) {
+    const mine = this.#comments.filter(c => (c.now?.file ?? c.file) === path && !(c.isDone && this.#canTick));
+    if (this.#canComment || this.#comments.length) this.#change(path, { changes, effects: placeComments(mine) });
+    else if (changes) this.#change(path, { changes });
+  }
+  /** [{ file, line, code, text }]; `canComment`: they can be written here; `canTick`: or be done, and those are not shown. */
+  setComments(list, canComment, canTick) {
+    const had = this.#canComment || this.#comments.length > 0, has = canComment || list.length > 0, isOther = had !== has || canComment !== this.#canComment || canTick !== this.#canTick;
+    this.followComments();
+    this.#comments = list;
+    this.#canComment = canComment;
+    this.#canTick = canTick;
+    for (const path of this.#states.keys()) {
+      if (isOther) this.#change(path, { effects: this.#strip.reconfigure(this.#commenting()) });
+      this.#placeComments(path);
+    }
+  }
+  /** Each comment learns where it is by now: `now`. */
+  followComments() {
+    this.#keep();
+    if (this.#comments.length) for (const [path, state] of this.#states) followComments(state, path);
+  }
+  /** Opens a box for a comment on the line with the cursor, or on this one. */
+  comment(line = null) {
+    if (this.#current === null || !this.#canComment) return;
+    const { doc, selection } = this.#view.state;
+    writeComment(this.#view, this.#current, line ? doc.line(line).from : selection.main.head);
+  }
 
   remove(path) {
     this.#states.delete(path);
@@ -224,7 +280,10 @@ export class Editor {
   setText(path, text) {
     const state = this.#state(path);
     if (!state) this.add(path, text);
-    else if (state.doc.toString() !== text) this.#change(path, { changes: { from: 0, to: state.doc.length, insert: text } });
+    else if (state.doc.toString() !== text) {
+      this.followComments();
+      this.#placeComments(path, { from: 0, to: state.doc.length, insert: text });
+    }
   }
 
   /** Replaces a part of a file. */

@@ -16,7 +16,7 @@ const COMMON = { "x-content-type-options": "nosniff", "referrer-policy": "same-o
 const FRAME_POLICY = "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-downloads; default-src data: blob: 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
 
 /** The pages of the app, see its routes.js: the same document, which shows what its address says. */
-const PAGES = /^\/((projects|classes|tasks|submissions|gallery|studios)\/[\w-]+|classes\/[\w-]+\/tasks\/new|admin|gallery)$/;
+const PAGES = /^\/((projects|classes|tasks|submissions|gallery|studios)\/[\w-]+|classes\/[\w-]+\/tasks\/new|admin|gallery|login)$/;
 
 /** All files of the app, read once; index.html tells it that there is a server, and finds its files from every address. */
 function readApp(folder) {

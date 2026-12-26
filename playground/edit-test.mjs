@@ -562,6 +562,11 @@ await check("the example's maps open and keep everything they had", async () => 
   await flush();
 });
 group = "more";
+if (part === "all" && !failed) {
+  // the map part ends in another project
+  await p.goto(base + "app/?3#example=game");
+  await p.waitForFunction(() => document.querySelector("codebude-ide")?.state.ready && document.querySelector("codebude-ide").files["Meadow.java"]);
+}
 await check("a palette: colours, names, order, blends, from a picture, undo", async () => {
   await create("new", "warm.gpl");
   const colours = async () => (await ide(`i => i.files["warm.gpl"]`)).split("\n").slice(4).filter(Boolean).map(l => l.split("\t")[0].trim().split(/\s+/).join());

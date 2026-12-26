@@ -1,8 +1,8 @@
 <!-- title: Jaja, Java in JavaScript -->
 <h1>Jaja</h1>
 <p><b>Ja</b>va in <b>Ja</b>vaScript: the part of Codebude that compiles and runs Java, without any user interface. Scratch for Java, the NRW Abitur classes and JUnit are <a href="libraries.html">libraries</a> for it: <code>jaja-scratch</code>, <code>jaja-nrw</code>, <code>jaja-junit</code>. Use it for your own editor, for tasks that check themselves, or for animations. It is not on npm yet; the files are in the folder <code>ide</code> of <a href="codebude-ide.zip">codebude-ide.zip</a>.</p>
-<pre><code>import { Jaja } from "https://codebude.openpatch.org/ide/jaja/index.js";
-import nrw from "https://codebude.openpatch.org/ide/nrw/index.js";
+<pre><code>import { Jaja } from "%DOCS%ide/jaja/index.js";
+import nrw from "%DOCS%ide/nrw/index.js";
 
 const jaja = new Jaja({ libraries: [nrw] });
 const program = await jaja.compile({ "Main.java": source });

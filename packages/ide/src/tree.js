@@ -33,7 +33,7 @@ export class FileTree {
     box.addEventListener("keydown", e => this.#key(e));
   }
 
-  /** `files`: [{ path, error, written, locked }]; `current`: the file on the screen. */
+  /** `files`: [{ path, error, written, locked, remarked: what to say about it }]; `current`: the file on the screen. */
   show(files, current) {
     if (current !== this.#current) {
       this.folder = null;
@@ -86,7 +86,8 @@ export class FileTree {
         const kind = kindOf(f.path), [r, badge] = row(f.path, f.name, level);
         badge.textContent = BADGES[kind];
         r.classList.add(kind);
-        for (const c of ["error", "written", "locked"]) r.classList.toggle(c, !!f[c]);
+        for (const c of ["error", "written", "locked", "remarked"]) r.classList.toggle(c, !!f[c]);
+        if (f.remarked) r.title = `${f.path} – ${f.remarked}`;
         r.onclick = () => this.#onOpen(f.path);
       }
     };

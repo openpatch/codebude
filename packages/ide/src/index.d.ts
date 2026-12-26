@@ -29,7 +29,9 @@ export interface TestResult {
   message: string;
 }
 
-export type Command = "debug-mode" | "new" | "new-picture" | "new-sound" | "new-map" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "export-pdf" | "export-database" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find";
+/** `now`: where it is in the code as it is now. */
+export interface Comment { id?: string; file: string; line: number; code?: string; text: string; isDone?: boolean; now?: { file: string; line: number; code: string } }
+export type Command = "debug-mode" | "new" | "new-picture" | "new-sound" | "new-map" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "export-pdf" | "export-database" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find" | "comment";
 
 /** What a user has changed in a project: plain data that can be stored as JSON. */
 export interface Changes {
@@ -64,7 +66,7 @@ export interface Project {
 /**
  * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit"; or the type of a project that is not Java: "python", "web", "sql", "typst", "ev3"), `storage-key`, `lang` ("de", "en"),
  * `theme` ("light", "dark", "auto"), `readonly`, `layout` ("page": for an app that fills the window; "player": only Run and what the program shows, with something for `slot="poster"` before the first start), `name` (of an exported project, and the title of the full page).
- * Events: `codebude-ready`, `codebude-change`, `codebude-run`, `codebude-tests` ({ passed, failed, tests: TestResult[] }), `codebude-end` ({ state }), `codebude-files` ({ shown }: the user hid or showed the files).
+ * Events: `codebude-ready`, `codebude-change`, `codebude-run`, `codebude-tests` ({ passed, failed, tests: TestResult[] }), `codebude-end` ({ state }), `codebude-comments` ({ comments: Comment[] }: one was written, changed, deleted or done), `codebude-files` ({ shown }: the user hid or showed the files).
  */
 export class CodebudeIde extends HTMLElement {
   /** Opens a project, with the changes that were kept. */
@@ -98,6 +100,14 @@ export class CodebudeIde extends HTMLElement {
   command(name: Command): Promise<void>;
   /** Saves the program as one HTML file that runs without Codebude's website, or as a ZIP with it. */
   exportGame(kind?: "html" | "zip"): Promise<{ ok: boolean; errors?: Message[] }>;
+  /** Comments on lines, for example a teacher's: the line is marked and the text stands below it. `code` is the text of the line; it finds the line again when others came in before it. */
+  comments: Comment[];
+  /** Whether comments can be written: with + beside a line, or the command "comment", for the line with the cursor. Then event `codebude-comments` tells them. */
+  canComment: boolean;
+  /** Whether readers can say that a comment is done: it leaves the code, and `codebude-comments` tells it. */
+  canTick: boolean;
+  /** Goes to the line of a comment. */
+  showComment(comment: Comment): void;
   /** Lines by file; files that are not named have none. */
   setBreakpoints(lines: Record<string, number[]>): void;
   readonly breakpoints: Record<string, number[]>;

@@ -24,11 +24,16 @@ await Promise.all([
     await p.waitForFunction(() => document.querySelector("codebude-ide").state.tests?.filter(t => t.state === "failed").length === 2);
     return "ran, 2 of 4 tests failed as they should";
   }),
-  visit("app/#example=game", async p => {
+  // the app may be on a server of its own, see scripts/site.mjs
+  ...process.env.APP_URL ? [] : [visit("app/#example=game", async p => {
     await ready(p);
     await p.click("#run");
     await p.waitForFunction(() => /[1-9]/.test(document.querySelector("codebude-ide").state.frames));
     return p.evaluate(() => document.querySelector("codebude-ide").state.frames);
+  })],
+  visit("examples.html", async p => {
+    await ready(p);
+    return "ready";
   }),
   visit("jaja.html", async p => {
     await p.click("#go");

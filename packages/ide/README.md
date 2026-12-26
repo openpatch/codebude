@@ -1,7 +1,7 @@
 # @code-bude/ide
 
 An IDE as one HTML element, for Java and for Python, websites, SQL and Typst: files, editor, console, stage, JUnit tests and debugger. Everything runs in the browser.
-Documentation with live examples: https://codebude.openpatch.org/embed.html
+Documentation with live examples: https://openpatch.github.io/codebude/embed.html
 
 ```html
 <script type="module" src="standalone/codebude-ide.js"></script>
@@ -30,7 +30,7 @@ There are three layouts:
 - without `layout`: small, for a task inside a text. Files are tabs, the output is beside them, hidden tests give a report.
 - `layout="player"`: only Run and what the program shows, stage or console; something with `slot="poster"` is seen before the first start.
 - `layout="page"`: fills a window. File tree, Scratch blocks, class diagram, live objects, panels. `app/` builds an app with a
-  start page, menus and stored projects around it (`dist/app`, https://codebude.openpatch.org/app/).
+  start page, menus and stored projects around it (`dist/app`, https://codebude.openpatch.org/).
 
 All attributes, methods and events are in `src/index.d.ts`; colours, fonts and measures are CSS variables such as `--codebude-accent`,
 other styles go to `::part(…)`.
@@ -43,7 +43,7 @@ On devices with a touch screen, keys that a game asks for with `KeyCode` appear 
 | `index.js` | the element; `markup.js` and `style.js` are its layouts, `text.js` German and English |
 | `types.js` | what differs between the types of projects: files, start, tests, runner |
 | `web.js`, `web-boot.js`, `python.js`, `typst-language.js` | websites and their frame; reading Python; colours for Typst |
-| `editor.js`, `paths.js` | CodeMirror, completion of file paths |
+| `editor.js`, `paths.js`, `comments.js` | CodeMirror, completion of file paths, comments on lines |
 | `diagram.js` | class and object diagram |
 | `files.js`, `tree.js`, `preview.js`, `tiled.js` | kinds of files, ZIP, stored changes, file tree, previews |
 | `editors.js`, `edit-picture.js`, `edit-animation.js`, `edit-frames.js`, `edit-sound.js`, `edit-map.js`, `edit-palette.js`, `edit-shader.js` | the editors of the full page, loaded when they are needed (`edit-parts.js`: what they share; `pixels.js`, `layers.js`, `palettes.js`, `pixel-font.js`, `sound.js`, `tmx.js`: the work without a page) |

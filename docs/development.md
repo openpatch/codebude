@@ -16,8 +16,9 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 - `packages/jaja/src/runtime.js`: the part of Java's library that programs may use, and the debugger hooks.
 - `packages/*/java`: the Java sources of the libraries; NRW and JUnit are written for Jaja.
 - `scripts/build.mjs`: puts the packages together.
-- `site/` and `scripts/site.mjs`: the website. `.github/workflows/pages.yml` publishes it with every push to `main`;
+- `site/` and `scripts/site.mjs`: the documentation; with the app in it, unless `APP_URL` says that it has its own server. `.github/workflows/pages.yml` publishes it with every push to `main`;
   a tag `v…` makes a release: `dist-embedded.zip` (the IDE's folder), `codebude-server.tar.gz` and the server as a container.
+- `scripts/deploy-server.sh`: puts the server on a computer with pm2 and nginx, see [the guide](../packages/server/deploy/README.md).
 - [roadmap.md](roadmap.md): what comes next.
 - `playground/`: the test page and scripts that use it.
 
@@ -39,7 +40,8 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `playground/designer-test.mjs [figures \| stage \| program] [folder]`, `playground/stage-code-test.mjs` | the stage designer: with the mouse; how it reads and changes Java |
 | `playground/rename-test.mjs` | renaming classes, methods and variables everywhere |
 | `playground/school-api-test.mjs`, `playground/school-test.mjs` | the server for schools: its rules, and the app with a teacher and a student |
-| `playground/gallery-test.mjs [folder]` | the gallery: asking, accepting, studios, playing |
+| `playground/gallery-test.mjs [folder]` | the gallery: the studio of the class, deciding who sees a project, studios, playing |
+| `playground/front-test.mjs [folder]` | the server without an account: front page, projects in the browser, logging in, taking projects along |
 | `playground/input-test.mjs [webkit]` | programs that wait for typed input |
 | `playground/sb3-test.mjs [file.sb3 …]` | the import from Scratch, or these projects |
 | `playground/edit-test.mjs [picture \| layers \| sound \| map \| more] [folder]` | the editors, used with mouse and keys |

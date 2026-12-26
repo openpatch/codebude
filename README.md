@@ -4,7 +4,7 @@
 
 The programming environment for schools that runs in the browser. Nothing to install and no account needed; programs run on the computer in front of you.
 
-**[Start programming](https://codebude.openpatch.org/app/)** · [Website and guide](https://codebude.openpatch.org/) · [Releases](https://github.com/openpatch/codebude/releases)
+**[Start programming](https://codebude.openpatch.org/)** · [Documentation](https://openpatch.github.io/codebude/) · [Releases](https://github.com/openpatch/codebude/releases)
 
 ![The full-page IDE with a Scratch for Java project](site/app.png)
 
@@ -26,7 +26,7 @@ It runs in current versions of Firefox, Edge and Chrome, and in Safari's engine;
 
 ### 1. The app
 
-Open **https://codebude.openpatch.org/app/**. Projects stay in the browser and can be saved as ZIP files.
+Open **https://codebude.openpatch.org/**. Without an account, projects stay in the browser and can be saved as ZIP files.
 
 ### 2. In your own web page
 
@@ -47,11 +47,11 @@ Download `dist-embedded.zip` from the [releases](https://github.com/openpatch/co
 ```
 
 `libraries="python"`, `"web"`, `"sql"`, `"typst"` or `"ev3"` makes it another type of project. A language is loaded only when a page uses it.
-[All attributes, methods and events, with live examples](https://codebude.openpatch.org/embed.html).
+[All attributes, methods and events, with live examples](https://openpatch.github.io/codebude/embed.html).
 
 ### 3. For a school
 
-The server adds classes, tasks with starting and ending time, submissions and a gallery. Students sign in with a code; the server never gets their real names.
+The server adds classes, tasks with starting and ending time, submissions with comments in the code, and a gallery: first for the class, and for everybody if the teacher decides so. Students sign in with a code; the server never gets their real names.
 It needs Node 24 and nothing else. Download `codebude-server.tar.gz` from the [releases](https://github.com/openpatch/codebude/releases):
 
 ```sh
@@ -59,7 +59,7 @@ tar -xzf codebude-server.tar.gz
 node codebude-server/src/main.js --port 8080 --data ./data   # prints the code for the first account
 ```
 
-There is also a container, `ghcr.io/openpatch/codebude-server`. [Guide for teachers and admins](https://codebude.openpatch.org/server.html), [settings](packages/server/README.md).
+There is also a container, `ghcr.io/openpatch/codebude-server`. [Guide for teachers and admins](https://openpatch.github.io/codebude/server.html), [settings](packages/server/README.md).
 
 ## Jaja, the Java runtime
 

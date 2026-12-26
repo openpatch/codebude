@@ -74,13 +74,13 @@ let language = settings.get("language", /^de\b/i.test(navigator.language) ? "de"
 let projects = [], current = null, ide = null, folder = null, hiding = 0;
 /** `isLeaving`: another page is on its way. `lost`: why this is not the page that was asked for. */
 let isLeaving = false, lost = "";
-const DOCS = document.querySelector('meta[name="codebude-server"]') ? "https://codebude.openpatch.org/" : new URL("../", import.meta.url).href;
-/** On a server for schools (packages/server), projects belong to accounts; school.js does what that brings with it. */
+const DOCS = document.querySelector('meta[name="codebude-server"]') ? "https://openpatch.github.io/codebude/" : new URL("../", import.meta.url).href;
+/** On a server (packages/server), projects belong to accounts; school.js does what that brings with it. Without an account they stay in this browser, as without a server. */
 const server = document.querySelector('meta[name="codebude-server"]')?.content, school = server ? new (await import("./school.js")).School(server, {
-  make, dialog, toast, settings, templates, look, go, openProject, showStart, showLost, projectParts, typeOf, typeName: type => T.types[type][0], lookEntries, showShell, libraryChoice, newTest,
+  make, dialog, toast, settings, templates, look, go, openProject, showStart, showLost, projectParts, adoptProject, typeOf, typeName: type => T.types[type][0], lookEntries, showShell, libraryChoice, newTest,
   get language() { return language; }, get ide() { return ide; }, get current() { return current; }, get projects() { return projects; }, get theme() { return theme; }, get lost() { return lost; },
 }) : null;
-const store = school ? await school.enter() : await browserStore(() => toast(T.blocked));
+const store = await school?.enter() ?? await browserStore(() => toast(T.blocked));
 projects = await store.projects();
 const pageOf = project => school?.isStudent && project.task ? addressOf("tasks", project.task) : addressOf("projects", project.id);
 
@@ -139,7 +139,10 @@ async function addProject(name, { files, assets = {}, changes = null, time = Dat
   navigator.storage?.persist?.().catch(() => { }); // asks the browser not to clear them away
   await store.put(project);
   if (open) await go(pageOf(project), isInstead);
+  return project;
 }
+/** From another store into this one. */
+function adoptProject(p) { return addProject(p.name, p, false); }
 
 let opening = 0;
 /** Shows it on this page. */
@@ -515,7 +518,7 @@ const menus = () => {
       await ide.save();
       project.saved = Math.max(Date.now(), project.time); // the clock may have been changed
       await keep(project);
-    }], ...canUseFolders() && !current.isLoose && !current.task ? [["openFolder", leaving(openFolder)], [folder ? isConnected ? "unlink" : "relink" : "linkFolder", linkFolder]] : [], ["backUp", backUp], null, ["saveVersion", saveVersion, "", null, !current.isLoose], ["versions", showVersions, "", null, !current.isLoose], null, ["pdf", command("export-pdf")], ["database", command("export-database")], ["gameHtml", game("html")], ["gameZip", game("zip")], ["share", share], ...school && !current.isLoose ? [["gallery", () => school.askGallery(current)]] : [], null, ["libraries", chooseLibraries, "", null, !current.isLoose && !current.task], ["reset", command("reset")], ["delete", remove, "", null, !current.isLoose]]),
+    }], ...canUseFolders() && !current.isLoose && !current.task ? [["openFolder", leaving(openFolder)], [folder ? isConnected ? "unlink" : "relink" : "linkFolder", linkFolder]] : [], ["backUp", backUp], null, ["saveVersion", saveVersion, "", null, !current.isLoose], ["versions", showVersions, "", null, !current.isLoose], null, ["pdf", command("export-pdf")], ["database", command("export-database")], ["gameHtml", game("html")], ["gameZip", game("zip")], ["share", share], ...school?.hasAccount && !current.isLoose ? [["gallery", () => school.askGallery(current)]] : [], null, ["libraries", chooseLibraries, "", null, !current.isLoose && !current.task], ["reset", command("reset")], ["delete", remove, "", null, !current.isLoose]]),
     editMenu: forType([["undo", command("undo"), "Ctrl+Z"], ["redo", command("redo"), "Ctrl+Y"], ["find", command("find"), "Ctrl+F"], null, ["newFile", command("new")], ["newPicture", command("new-picture")], ["newSound", command("new-sound")], ["newMap", command("new-map")], ["newTest", newTest], ["insertPicture", command("insert-picture")], ["insertSound", command("insert-sound")], ["upload", command("upload")], ["renameSymbol", command("rename-symbol"), "F2"], ["renameFile", command("rename")], ["removeFile", command("remove")]]),
     run: forType([["start", () => ide.run(), "F5"], ["test", () => ide.test()], ...hasEntry(type, "pause") ? [["pause", () => ide.pause()], ["resume", step(null)], ["over", step("over")], ["into", step("into")], ["out", step("out")]] : [], ["stop", () => ide.stop()]].map(m => [...m, ...m.length < 3 ? [""] : [], null, enabled[m[0]] ?? true]).concat(ide.views.includes("stage") ? [null, ["debugMode", command("debug-mode"), "F12", null, running && !paused]] : [])),
     view: [...["code", "both", "visual"].map(a => [a, () => { ide.arrangement = a; }, "", ide.arrangement === a]), null, ...ide.views.map(v => [v, () => { ide.view = v; }, "", ide.view === v, true, names[v]]), null,
@@ -590,7 +593,7 @@ function drawMenus() {
     list.hidden = true;
     box.append(button, list);
     return box;
-  }), make("button", { className: "folder", type: "button", hidden: true, onclick: () => isConnected ? syncFolder() : linkFolder() }), school ? make("span", { className: "server", role: "status" }) : "");
+  }), make("button", { className: "folder", type: "button", hidden: true, onclick: () => isConnected ? syncFolder() : linkFolder() }), school?.hasAccount ? make("span", { className: "server", role: "status" }) : "");
   bar.onkeydown = e => {
     const heads = [...bar.querySelectorAll("[data-menu]")].filter(b => b.offsetParent), open = bar.querySelector("[aria-expanded=true]"), at = heads.indexOf(open ?? document.activeElement);
     const items = [...open?.nextElementSibling.querySelectorAll("button:enabled") ?? []], i = items.indexOf(document.activeElement);
@@ -648,9 +651,9 @@ function lookEntries() {
   { label: T.languageName }, ...[["en", "English"], ["de", "Deutsch"]].map(([l, text]) => ({ text, checked: l === language, action: () => { if (l !== language) switchLanguage(); } })),
   ];
 }
-/** Making and opening projects, those that `fits` lets through, and the examples. */
-function projectParts(fits) {
-  const time = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }), shown = projects.filter(fits).sort((a, b) => b.time - a.time), Title = school ? "h2" : "h1";
+/** Making and opening projects, those that `fits` lets through, and the examples. `first`: what comes before the own projects; `more`: buttons for those. */
+function projectParts(fits, { first = [], more = [] } = {}) {
+  const time = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }), shown = projects.filter(fits).sort((a, b) => b.time - a.time), hasAccount = school?.hasAccount, Title = hasAccount ? "h2" : "h1";
   /** `action`: a function or an address. */
   const card = (type, title, about, action) => make(typeof action === "string" ? "a" : "button", { className: "with-icon", ...typeof action === "string" ? { href: action } : { type: "button", onclick: action } }, typeIcon(type), make("span", {}, make("b", { textContent: title }), make("small", { textContent: about })));
   const button = (text, title, onclick) => make("button", { type: "button", textContent: text, title, onclick });
@@ -679,11 +682,12 @@ function projectParts(fits) {
   };
   drawExamples();
   return [
-    make("section", { className: "making" }, make(Title, { textContent: T.make }), ...school ? [] : [make("p", { className: "soft", textContent: T.subtitle })], tiles),
-    ...!school && endangered().length ? [make("p", { className: "notice" }, T.onlyHere(endangered().length) + " ", make("button", { textContent: T.backUp, onclick: backUp }))] : [],
+    make("section", { className: "making" }, make(Title, { textContent: T.make }), ...hasAccount ? [] : [make("p", { className: "soft", textContent: T.subtitle })], tiles),
+    ...!hasAccount && endangered().length ? [make("p", { className: "notice" }, T.onlyHere(endangered().length) + " ", make("button", { textContent: T.backUp, onclick: backUp }))] : [],
+    ...first,
     make("div", { className: "title" }, make("h2", { textContent: T.yours }), make("div", { className: "actions" },
       ...shown.length > 8 ? [make("input", { type: "search", className: "search", placeholder: T.searchProjects, ariaLabel: T.searchProjects, oninput: e => drawYours(e.target.value) })] : [],
-      button(T.open.replace(/ \(.*/, ""), T.openCard, () => $("zip").click()), ...canUseFolders() ? [button(T.openFolder.replace(" …", ""), T.folderCard, openFolder)] : [])),
+      button(T.open.replace(/ \(.*/, ""), T.openCard, () => $("zip").click()), ...canUseFolders() ? [button(T.openFolder.replace(" …", ""), T.folderCard, openFolder)] : [], ...more)),
     yours, none,
     make("div", { className: "title" }, make("h2", { textContent: T.examples }), chips), examples,
   ];
@@ -794,7 +798,7 @@ addEventListener("keydown", e => {
     ide.run();
   } else if (e.key === "s" && (e.ctrlKey || e.metaKey) && !e.altKey) {
     e.preventDefault();
-    if (school) ide?.save().then(() => store.flush());
+    if (school?.hasAccount) ide?.save().then(() => store.flush());
     else toast(store.isLasting ? T.saved : T.noStore);
   }
 }, true);

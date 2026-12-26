@@ -74,7 +74,7 @@ export function showShell(make, box, { name, home, user = "", menuLabel, entries
   }
   const list = nav && make("ul", {}, ...items());
   if (list) list.dataset.known = known;
-  const person = make("button", { type: "button", className: "person", ariaLabel: user || menuLabel }, ...user ? [make("span", { className: "first", ariaHidden: "true", textContent: [...user.trim()][0] ?? "" }), make("span", { className: "name", textContent: user })] : [make("span", { textContent: menuLabel })], symbols.down());
+  const person = make("button", { type: "button", className: "person", ariaLabel: user || menuLabel }, ...user ? [make("span", { className: "first", ariaHidden: "true", textContent: [...user.trim()][0] ?? "" }), make("span", { className: "name", textContent: user })] : [make("span", { className: "burger" }, symbols.burger()), make("span", { textContent: menuLabel })], symbols.down());
   box.replaceChildren(
     make("header", { className: "top" }, make("a", { className: "home", href: home }, make("img", { src: new URL("logo-small.svg", import.meta.url).href, alt: "" }), make("span", { textContent: name })), list ? make("nav", { className: "places", ariaLabel: menuLabel }, list) : "", make("div", { className: "right" }, state, dropdown(make, person, entries))),
     make("main", { className: "page" }, ...content),

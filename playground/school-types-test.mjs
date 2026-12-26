@@ -82,7 +82,7 @@ await Promise.all([teacher, student, other].map(async (p, worker) => {
     await p.waitForSelector("dialog[open] .fields");
     assert.ok(await p.locator("dialog .shot").count(), "no picture");
     await p.locator("dialog .choices #ok[value=ok]").click();
-    await toast(p, p === teacher ? "in the gallery now" : "Your teacher sees it now");
+    await toast(p, p === teacher ? "Everybody can see it now" : "in the studio of your class");
     const [mine] = await ok(p, "GET", `projects/${project}/gallery`);
     await p.goto(base + "gallery/" + mine.id);
     await p.click(".poster:enabled");
