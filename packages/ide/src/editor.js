@@ -17,6 +17,7 @@ import { tags } from "@lezer/highlight";
 import { comments, followComments, placeComments, writeComment } from "./comments.js";
 import { plainCompletion } from "./complete.js";
 import { webPathCompletion } from "./paths.js";
+import { openscadLanguage } from "./openscad-language.js";
 import { typstLanguage } from "./typst-language.js";
 
 const colours = HighlightStyle.define([
@@ -43,6 +44,7 @@ const webColours = [
 const browserNames = javascriptLanguage.data.of({ autocomplete: scopeCompletionSource(globalThis) });
 const webLanguage = path => /\.html?$/i.test(path) ? [html(), browserNames, webColours] : /\.css$/i.test(path) ? [css(), webColours] : /\.m?js$/i.test(path) ? [javascript(), browserNames] : null;
 
+const openscadColours = syntaxHighlighting(HighlightStyle.define([{ tag: [tags.function(tags.variableName), tags.propertyName], color: "var(--type)" }], { scope: openscadLanguage }));
 const typstColours = syntaxHighlighting(HighlightStyle.define([
   { tag: tags.heading, color: "var(--keyword)", fontWeight: "bold" }, { tag: tags.strong, fontWeight: "bold" }, { tag: tags.emphasis, fontStyle: "italic" }, { tag: [tags.function(tags.variableName), tags.labelName], color: "var(--type)" }, { tag: tags.propertyName, color: "var(--number)" },
 ], { scope: typstLanguage }));
@@ -142,13 +144,15 @@ export class Editor {
           java(), EditorState.languageData.of(() => this.#options.complete.map(autocomplete => ({ autocomplete }))), completeInEmptyStrings,
           help(),
         ] : webLanguage(path) ? [
-          webLanguage(path), completeInEmptyStrings, source(webPathCompletion(() => this.#options.webPaths?.())), /\.html?$/i.test(path) ? EditorView.lineWrapping : [],
+          webLanguage(path), completeInEmptyStrings, source(webPathCompletion(() => this.#options.webPaths?.())), source(plainCompletion({ ask: this.#options.ask })), /\.html?$/i.test(path) ? EditorView.lineWrapping : [],
         ] : isPython ? [
           python(), pythonColours, completeInEmptyStrings, source(this.#options.complete[0]), source(plainCompletion(this.#options)), help(),
         ] : /\.sql$/i.test(path) ? [
           sqlLanguage(() => this.#options.schema()),
         ] : /\.typ$/i.test(path) ? [
           typstLanguage, typstColours, completeInEmptyStrings, source(webPathCompletion(() => this.#options.webPaths?.())), source(plainCompletion({ ask: this.#options.ask })), EditorView.lineWrapping,
+        ] : /\.scad$/i.test(path) ? [
+          openscadLanguage, openscadColours, completeInEmptyStrings, source(webPathCompletion(() => this.#options.webPaths?.())), source(plainCompletion({ ask: this.#options.ask })),
         ] : EditorView.lineWrapping,
         syntaxHighlighting(colours),
         this.#readOnly.of(EditorState.readOnly.of(this.#isLocked(path))),

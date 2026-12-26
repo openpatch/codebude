@@ -5,6 +5,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import { gunzip, gzip } from "node:zlib";
+import { Libraries } from "./library.js";
 
 const pack = promisify(gzip), unpack = promisify(gunzip), derive = promisify(scrypt);
 export const hashOf = text => createHash("sha256").update(text).digest("base64url");
@@ -73,6 +74,19 @@ const SCHEMA = [`
 `, `
   -- where the comments are in the student's code by now, and which ones are done: { id: { file, line, code, isDone } }
   ALTER TABLE submissions ADD COLUMN marks TEXT;
+`, `
+  -- the folder in the teacher's library that a task was made from, and which version of it
+  ALTER TABLE tasks ADD COLUMN origin TEXT;
+  ALTER TABLE tasks ADD COLUMN version TEXT;
+  -- what git logs in with, instead of the password
+  CREATE TABLE keys (id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, used INTEGER);
+  CREATE INDEX keys_user ON keys (user);
+  -- only in backups: the libraries, which lie in folders of their own otherwise
+  CREATE TABLE bundles (user TEXT PRIMARY KEY, data BLOB NOT NULL);
+`, `
+  -- for the live view of a task: when the last change came in, by the server's clock, and the last run of the tests: { passed, all, at }
+  ALTER TABLE projects ADD COLUMN received INTEGER;
+  ALTER TABLE projects ADD COLUMN progress TEXT;
 `];
 
 export class Data {
@@ -85,6 +99,12 @@ export class Data {
     const { user_version: version } = this.get("PRAGMA user_version");
     if (version > SCHEMA.length) throw new Error("These data belong to a newer version of Codebude");
     for (let i = version; i < SCHEMA.length; i++) this.all_or_nothing(() => this.database.exec(`${SCHEMA[i]}; PRAGMA user_version = ${i + 1};`));
+    this.libraries = new Libraries(path.join(folder, "libraries"));
+    // the file is a backup that has been put in place
+    if (this.libraries.isAvailable) for (const { user, data } of this.all("SELECT * FROM bundles")) {
+      this.libraries.restore(user, data);
+      this.run("DELETE FROM bundles WHERE user = ?", user);
+    }
   }
 
   #prepare(sql) {
@@ -134,15 +154,18 @@ export class Data {
       UNION SELECT base FROM tasks WHERE class IN (SELECT id FROM classes WHERE teacher = ?1))`, user).size;
   }
 
-  /** One consistent file, also while others write. */
-  backup(file) {
+  /** One consistent file with everything, also while others write. */
+  async backup(file) {
+    const bundles = await this.libraries.bundles();
     fs.rmSync(file, { force: true });
     this.database.prepare("VACUUM INTO ?").run(file);
     fs.chmodSync(file, 0o600);
+    const copy = new DatabaseSync(file);
+    try { for (const [user, bundle] of bundles) copy.prepare("INSERT OR REPLACE INTO bundles VALUES (?, ?)").run(user, bundle); } finally { copy.close(); }
   }
 
   /** Once a day: what nobody needs any more goes, and a copy is made. */
-  tidy(now = Date.now()) {
+  async tidy(now = Date.now()) {
     const months = this.setting("months", 0);
     this.all_or_nothing(() => {
       this.run("DELETE FROM sessions WHERE ends < ?", now);
@@ -150,9 +173,10 @@ export class Data {
       this.run(`DELETE FROM blobs WHERE hash NOT IN (SELECT base FROM projects WHERE base NOT NULL UNION SELECT changes FROM projects WHERE changes NOT NULL UNION SELECT changes FROM versions WHERE changes NOT NULL
         UNION SELECT base FROM tasks UNION SELECT base FROM submissions UNION SELECT changes FROM submissions WHERE changes NOT NULL UNION SELECT content FROM exhibits)`);
     });
+    await this.libraries.tidy(user => !!this.get("SELECT 1 FROM users WHERE id = ?", user));
     const folder = path.join(this.folder, "backups");
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    this.backup(path.join(folder, `codebude-${new Date(now).toISOString().slice(0, 10)}.sqlite`));
+    await this.backup(path.join(folder, `codebude-${new Date(now).toISOString().slice(0, 10)}.sqlite`));
     for (const f of fs.readdirSync(folder).filter(f => /^codebude-\d{4}-\d\d-\d\d\.sqlite$/.test(f)).sort().slice(0, -7)) fs.rmSync(path.join(folder, f));
   }
   close() { this.database.close(); }

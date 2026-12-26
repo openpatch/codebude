@@ -10,7 +10,7 @@ export function writeWorker(app) {
   for (const f of fs.readdirSync(app, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => path.relative(app, path.join(f.parentPath, f.name)).replaceAll("\\", "/")).sort()) {
     if (f === "sw.js" || /(^|\/)(LICENSE|THIRD-PARTY\.md)$|\.(d\.ts|licenses\.txt|license\.md)$/.test(f)) continue;
     // large, and not for everybody: kept when it is used for the first time
-    const isRare = /^standalone\/(python|typst)\//.test(f);
+    const isRare = /^standalone\/(python|typst|openscad|p5)\//.test(f);
     const bytes = fs.readFileSync(path.join(app, f));
     hash.update(f).update(bytes);
     if (!isRare) size += bytes.length;
@@ -27,12 +27,12 @@ addEventListener("fetch", e => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   const path = e.request.url.split(/[?#]/)[0].slice(registration.scope.length);
   // the pages, see routes.js
-  const page = e.request.mode !== "navigate" ? null : path === "" || /^((projects|classes|tasks|submissions|gallery|studios)\\/[\\w-]+|classes\\/[\\w-]+\\/tasks\\/new|admin|gallery|login)$/.test(path) ? "index.html" : path === "projects/" ? "projects/index.html" : null;
+  const page = e.request.mode !== "navigate" ? null : path === "" || /^((projects|classes|tasks|submissions|gallery|studios)\\/[\\w-]+|classes\\/[\\w-]+\\/tasks\\/new|live\\/[\\w-]+(\\/[\\w-]+)?|admin|gallery|login|library(\\/task)?)$/.test(path) ? "index.html" : path === "projects/" ? "projects/index.html" : null;
   const wanted = page ? new URL(page, registration.scope).href : e.request;
   e.respondWith(caches.open(CACHE).then(c => c.match(wanted, { ignoreSearch: true, ignoreVary: true })).then(async found => {
     if (found) return found;
     const answer = await fetch(e.request);
-    if (/^standalone\\/(python|typst)\\//.test(path) && answer.ok) {
+    if (/^standalone\\/(python|typst|openscad|p5)\\//.test(path) && answer.ok) {
       const copy = answer.clone();
       e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => { }));
     }

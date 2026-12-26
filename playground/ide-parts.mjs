@@ -13,7 +13,8 @@ export async function open(name) {
   const check = async (what, job) => {
     const p = await context.newPage(), problems = [], started = Date.now();
     p.setDefaultTimeout(20000);
-    p.on("pageerror", e => problems.length < 2 && problems.push(String(e.stack).slice(0, 600)));
+    // not those of the programs in the frame
+    p.on("pageerror", e => problems.length < 2 && !/blob:null|about:srcdoc/.test(String(e.stack)) && problems.push(String(e.stack).slice(0, 600)));
     p.on("console", m => { if (process.env.LOUD || m.type() === "warning" && /Codebude/.test(m.text())) console.log("        ", m.text().slice(0, 600)); });
     try {
       await job(p);

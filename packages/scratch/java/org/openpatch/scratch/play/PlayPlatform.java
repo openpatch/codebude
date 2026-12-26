@@ -1,6 +1,7 @@
 package org.openpatch.scratch.play;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.openpatch.scratch.internal.platform.AudioDevice;
@@ -15,6 +16,7 @@ public class PlayPlatform implements Platform {
   static native String[] list(String folder);
   static native int[] ogg(byte[] encoded);
   static native byte[] samples(byte[] encoded, int bytes);
+  static native byte[] png(String path, int width, int height, int[] argb);
 
   public static void install() {
     Platform.install(new PlayPlatform());
@@ -45,7 +47,14 @@ public class PlayPlatform implements Platform {
     return new Pixmap(r[0], r[1], argb);
   }
 
-  public void writePng(Path file, Pixmap image) throws IOException {}
+  /** The program finds the picture where it saved it; the player finds it in the downloads. */
+  public void writePng(Path file, Pixmap image) throws IOException {
+    byte[] encoded = png(file.toString(), image.width(), image.height(), image.argb());
+    if (file.getParent() != null) {
+      Files.createDirectories(file.getParent());
+    }
+    Files.write(file, encoded);
+  }
 
   /** The samples stay silent: the browser decodes the file itself when it is played. */
   public Pcm decodeVorbis(byte[] encoded, String name) throws IOException {

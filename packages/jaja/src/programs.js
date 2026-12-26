@@ -19,6 +19,8 @@ export function findMains(files) {
 
 /** The arguments of an annotation, for a RegExp in a template. */
 const ARGUMENTS = String.raw`\((?:"(?:[^"\\]|\\.)*"|[^)"])*\)`;
+/** A name in Java, such as größer. */
+const NAME = String.raw`[\p{L}\p{N}_$]+`;
 const unquote = text => { try { return JSON.parse(text); } catch { return text.slice(1, -1); } };
 
 /** Test classes with the names of their methods; `names`: what @DisplayName says. */
@@ -28,7 +30,7 @@ export function findTests(files) {
     if (!/@Test\b/.test(text)) return [];
     const pkg = packageOf(text), classes = [];
     let depth = 0;
-    for (const m of text.matchAll(/[{}]|\bclass\s+(\w+)/g)) {
+    for (const m of text.matchAll(/[{}]|\bclass\s+([\p{L}\p{N}_$]+)/gu)) {
       if (m[0] === "{") depth++;
       else if (m[0] === "}") depth--;
       else if (depth === 0) classes.push({ name: m[1], at: m.index });
@@ -36,7 +38,7 @@ export function findTests(files) {
     return classes.flatMap(({ name, at }, i) => {
       const body = text.slice(at, classes[i + 1]?.at);
       const methods = annotation => [...body.matchAll(new RegExp(
-        `@${annotation}\\b(?:\\s*@\\w+(?:${ARGUMENTS})?)*\\s*(?:public\\s+|static\\s+|final\\s+)*void\\s+(\\w+)\\s*\\(`, "g"))].map(m => m[1]);
+        `@${annotation}\\b(?:\\s*@\\w+(?:${ARGUMENTS})?)*\\s*(?:public\\s+|static\\s+|final\\s+)*void\\s+(${NAME})\\s*\\(`, "gu"))].map(m => m[1]);
       const tests = methods("Test");
       const names = Object.fromEntries(tests.map(t => [t, new RegExp(`@DisplayName\\(\\s*("(?:[^"\\\\]|\\\\.)*")\\s*\\)(?:\\s*@\\w+(?:${ARGUMENTS})?)*\\s*(?:public\\s+|static\\s+|final\\s+)*void\\s+${t}\\s*\\(`).exec(body)?.[1]]).filter(([, n]) => n).map(([t, n]) => [t, unquote(n)]));
       return tests.length === 0 ? [] : [{

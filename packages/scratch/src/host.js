@@ -1,6 +1,6 @@
 // The browser side of Scratch for Java: canvas, input, sound, and the game loop.
 import { glApi } from "./gl.js"; // from Scratch for Java's own browser version, see scripts/build.mjs
-import { gamepads, listen } from "./input.js";
+import { cursors, gamepads, listen, picture } from "./input.js";
 import { sound } from "./sound.js";
 
 const PLATFORM = "org.openpatch.scratch.play.";
@@ -49,20 +49,50 @@ function readOgg(bytes) {
   return Int32Array.of(v.getUint8(39), v.getUint32(40, true), Number(v.getBigInt64(last + 6, true)));
 }
 
+/** The bytes of a PNG file. */
+function png(canvas) {
+  return Int8Array.from(atob(canvas.toDataURL("image/png").split(",")[1]), c => c.charCodeAt(0));
+}
+
+function download(bytes, name) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
 export function create(session) {
   let host = null, screen = null, step = null;
   let last = 0, frames = 0, since = 0, fps = 0;
   /** milliseconds of work for one second of the game */
   let cost = 1;
   const { resources, images } = session.host;
+  /** Pictures the program saved itself, by path. */
+  const saved = new Map(), plain = path => path.replaceAll("\\", "/").split("/").filter(p => p && p !== ".").join("/");
+  const pointers = cursors(() => screen.canvas);
   const natives = {
     [PLATFORM + "PlayPlatform.gl0"]: () => screen.natives,
-    [PLATFORM + "PlayPlatform.image"]: name => images.get(name.replace(/^\//, "")) ?? null,
+    [PLATFORM + "PlayPlatform.image"]: name => saved.get(plain(name)) ?? images.get(name.replace(/^\//, "")) ?? null,
     [PLATFORM + "PlayPlatform.list"]: folder => [...resources.keys()].filter(f => f.startsWith(folder + "/")).map(f => f.slice(folder.length + 1)),
     [PLATFORM + "PlayPlatform.ogg"]: readOgg,
+    [PLATFORM + "PlayPlatform.png"]: (path, width, height, argb) => {
+      const bytes = png(picture(width, height, argb)), name = plain(path);
+      const image = new Int32Array(argb.length + 2);
+      image.set([width, height]);
+      image.set(argb, 2);
+      saved.set(name, image);
+      if (!session.isSilent) download(bytes, name.split("/").at(-1));
+      return bytes;
+    },
     [PLATFORM + "PlayDisplay.gamepads"]: gamepads,
+    [PLATFORM + "PlayDisplay.cursor"]: pointers.make,
+    [PLATFORM + "PlayDisplay.useCursor"]: pointers.use,
+    [PLATFORM + "PlayDisplay.dropCursor"]: pointers.drop,
+    [PLATFORM + "PlayDisplay.copy"]: text => screen?.input.copy(text),
+    [PLATFORM + "PlayDisplay.pasted"]: () => screen?.input.pasted() ?? "",
   };
-  const audio = sound(PLATFORM, natives);
+  const audio = sound(PLATFORM, natives, session.isSilent);
   // browsers start sound only after a click or a key
   addEventListener("pointerdown", audio.unlock, true);
   addEventListener("keydown", audio.unlock, true);

@@ -26,12 +26,19 @@ export const talkTo = address => async (method, path, body, options = {}) => {
   return value;
 };
 
-const encode = assets => Object.fromEntries(Object.entries(assets).map(([p, a]) => [p, a instanceof Uint8Array ? { data: toBase64(a) } : a]));
+const APP = new URL("./", import.meta.url).href;
+/** The pictures of the examples lie beside the app: the server gets their address as seen from there. */
+const encode = assets => Object.fromEntries(Object.entries(assets).map(([p, a]) => [p, a instanceof Uint8Array ? { data: toBase64(a) } : typeof a === "string" && a.startsWith(APP) ? a.slice(APP.length) : a]));
+/** And the IDE the whole one. */
+export const located = assets => Object.fromEntries(Object.entries(assets).map(([p, a]) => [p, typeof a === "string" ? new URL(a, APP).href : a]));
 export const encodeProject = ({ files, assets, libraries }) => ({ files, assets: encode(assets), ...libraries ? { libraries } : {} });
+const decode = assets => Object.fromEntries(Object.entries(assets).map(([p, a]) => [p, typeof a === "string" ? a : fromBase64(a.data)]));
+/** What files of a task are to become, for its teacher: { files, assets }. */
+export const decodeSolution = solution => ({ files: { ...solution?.files }, assets: located(decode(solution?.assets ?? {})) });
 /** What <codebude-ide> opens, from what the server sent. */
 export const decodeProject = ({ files, assets, libraries = null, roles = {} }) => {
   const having = role => Object.keys(roles).filter(p => role.includes(roles[p]));
-  return { libraries, files, assets: Object.fromEntries(Object.entries(assets).map(([p, a]) => [p, typeof a === "string" ? a : fromBase64(a.data)])), hidden: having(["hidden", "teacher"]), readonly: having(["readonly"]) };
+  return { libraries, files, assets: decode(assets), hidden: having(["hidden", "teacher", "target"]), readonly: having(["readonly"]), template: having(["target"]).sort()[0] ?? null };
 };
 
 /** `on`: { state(), replaced(project), problem(code), blocked() } */

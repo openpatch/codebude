@@ -62,18 +62,31 @@ final class PlayDisplay implements Display {
     return false;
   }
 
+  static native int cursor(int width, int height, int[] argb, int hotX, int hotY);
+  static native void useCursor(int cursor);
+  static native void dropCursor(int cursor);
+  static native void copy(String text);
+  static native String pasted();
+
   public long createCursor(int width, int height, int[] argb, int hotX, int hotY) {
-    return 0;
+    return cursor(width, height, argb, hotX, hotY);
   }
 
-  public void setCursor(long cursor) {}
+  public void setCursor(long cursor) {
+    useCursor((int) cursor);
+  }
 
-  public void destroyCursor(long cursor) {}
+  public void destroyCursor(long cursor) {
+    dropCursor((int) cursor);
+  }
 
-  public void setClipboard(String text) {}
+  public void setClipboard(String text) {
+    copy(text);
+  }
 
+  /** A page may not read the clipboard: the text that was pasted last, or that the game copied. */
   public String getClipboard() {
-    return "";
+    return pasted();
   }
 
   public String keyName(int key, int scancode) {

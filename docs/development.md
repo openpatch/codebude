@@ -4,7 +4,7 @@
     npm start                                  # builds packages/*/dist, then http://127.0.0.1:4180/
 
 The page is `<codebude-ide>` with examples: Scratch for Java's demos and reference, and the Spielwerkstatt.
-The first build downloads Python's libraries and Typst's fonts (about 60 MB, `scripts/downloads.mjs`, checked by their SHA-256).
+The first build downloads Python's libraries, Typst's fonts, OpenSCAD and PythonSCAD (about 80 MB, `scripts/downloads.mjs`, checked by their SHA-256).
 Building needs `../scratch-for-java`; the Spielwerkstatt needs `../hyperbook-informatik`.
 Build the compiler first if `compiler/build` is missing: `compiler/setup.sh` (JDK 25).
 The server also has the app at `/app/` and, after `node scripts/site.mjs`, the website at `/site/`.
@@ -31,16 +31,22 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `compiler/nrw.sh` | random calls on the NRW classes with the JVM and with the official classes |
 | `playground/ide-test.mjs` | the IDE element: files, errors, imports, saving, embedding |
 | `playground/types-test.mjs [folder] [part]` | the app with all types of projects: start page, menus, every example, links, archives |
-| `playground/python-test.mjs`, `sql-test.mjs`, `typst-test.mjs`, `web-test.mjs` `[folder or -] [part]` | each type by itself: running, errors, completion, debugger, what programs must not reach |
+| `playground/compare-test.mjs [folder or -] [part] <type>` | drawings beside their templates, for `python`, `p5`, `web`, `openscad`, `pythonscad` or `scratch` |
+| `playground/python-test.mjs`, `sql-test.mjs`, `typst-test.mjs`, `web-test.mjs`, `p5-test.mjs`, `openscad-test.mjs`, `pythonscad-test.mjs` `[folder or -] [part]` | each type by itself: running, errors, completion, debugger, what programs must not reach |
+| `playground/foreign-test.mjs [folder]` | the element on a page of another server: all types, what readers may do with files, packages, starting by itself |
+| `playground/memory-test.mjs` | a program started again and again: the page lets go of the earlier ones |
 | `playground/ev3-test.mjs [folder or -] [part]` | robots: the compiler against what LEGO's own interpreter did (`ev3/lego.json`), the simulation, a pretended EV3 at USB and Bluetooth, the blocks |
 | `playground/ev3/lego.sh <ev3sources> <program>`, `playground/ev3/compare.mjs <program> [how many]` | builds LEGO's interpreter for a PC and compares random programs with it (needs `gcc -m32`) |
 | `playground/types-browsers.mjs firefox \| webkit` | all types in Firefox and in WebKit (`xvfb-run -a`) |
 | `playground/school-types-test.mjs [folder]` | all types on the server for schools: security rules, gallery, a task in Python |
 | `playground/projects-test.mjs`, `site-test.mjs`, `export-test.mjs`, `unit-test-test.mjs`, `context-test.mjs`, `help-test.mjs` | versions, folders, working offline; the website; exported games; written tests; menus of files; completion and explanations |
+| `playground/stage-test.mjs` | what a game asks the browser for: saving pictures, copy and paste, its own mouse pointer |
 | `playground/designer-test.mjs [figures \| stage \| program] [folder]`, `playground/stage-code-test.mjs` | the stage designer: with the mouse; how it reads and changes Java |
 | `playground/rename-test.mjs` | renaming classes, methods and variables everywhere |
 | `playground/school-api-test.mjs`, `playground/school-test.mjs` | the server for schools: its rules, and the app with a teacher and a student |
 | `playground/gallery-test.mjs [folder]` | the gallery: the studio of the class, deciding who sees a project, studios, playing |
+| `playground/library-api-test.mjs`, `playground/library-test.mjs [folder]` | the task library of teachers: with the real git, and in the browser |
+| `playground/live-test.mjs [folder]` | the solution of a task beside what students get, and the live view while a class works |
 | `playground/front-test.mjs [folder]` | the server without an account: front page, projects in the browser, logging in, taking projects along |
 | `playground/input-test.mjs [webkit]` | programs that wait for typed input |
 | `playground/sb3-test.mjs [file.sb3 …]` | the import from Scratch, or these projects |

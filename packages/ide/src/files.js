@@ -3,7 +3,7 @@
 const KINDS = {
   java: /\.java$/i, markdown: /\.(md|markdown)$/i, map: /\.(tmx|tsx)$/i, image: /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i,
   sound: /\.(wav|mp3|ogg|oga|opus|flac|m4a|aac)$/i, font: /\.(ttf|otf|woff2?)$/i,
-  text: /\.(txt|csv|tsv|json|xml|html?|css|m?js|yaml|yml|properties|ini|vert|log|tmj|tsj|fnt|atlas|sql|gitignore|py|typ|bib|toml|cfg|sh|ts|jsonl)$/i, palette: /\.gpl$/i, robot: /\.blocks$/i, shader: /\.(frag|glsl)$/i,
+  text: /\.(txt|csv|tsv|json|xml|html?|css|m?js|yaml|yml|properties|ini|vert|log|tmj|tsj|fnt|atlas|sql|gitignore|py|typ|scad|bib|toml|cfg|sh|ts|jsonl)$/i, palette: /\.gpl$/i, robot: /\.blocks$/i, shader: /\.(frag|glsl)$/i,
 };
 export const kindOf = path => Object.keys(KINDS).find(k => KINDS[k].test(path)) ?? "other";
 /** Files that open in the editor. */

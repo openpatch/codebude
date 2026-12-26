@@ -17,6 +17,8 @@ The programming environment for schools that runs in the browser. Nothing to ins
 | **Websites** | HTML, CSS and JavaScript in a small browser window, with address, history and a console. |
 | **SQL** | SQLite databases, results as tables, a diagram of the tables, a console. Opens database and CSV files. |
 | **Typst** | Documents that follow what you type, with PDF. |
+| **p5.js** | Drawings, animations and games with JavaScript. |
+| **OpenSCAD, PythonSCAD** | 3D models from code or Python, with sliders for their measures, and files for the 3D printer. |
 
 Also: editors for pictures, sounds, Tiled maps and shaders, import of Scratch projects (`.sb3`), finished programs as one HTML file. In German and English.
 
@@ -46,7 +48,7 @@ Download `dist-embedded.zip` from the [releases](https://github.com/openpatch/co
 </codebude-ide>
 ```
 
-`libraries="python"`, `"web"`, `"sql"`, `"typst"` or `"ev3"` makes it another type of project. A language is loaded only when a page uses it.
+`libraries="python"`, `"web"`, `"sql"`, `"typst"`, `"p5"`, `"openscad"`, `"pythonscad"` or `"ev3"` makes it another type of project. A language is loaded only when a page uses it.
 [All attributes, methods and events, with live examples](https://openpatch.github.io/codebude/embed.html).
 
 ### 3. For a school
@@ -72,7 +74,7 @@ so errors are Java's own messages; a generator of our own writes the JavaScript.
 | Package | |
 |---|---|
 | [`@code-bude/ide`](packages/ide) | `<codebude-ide>`, and in `app/` the full-page app |
-| [`@code-bude/python`](packages/python), [`sql`](packages/sql), [`typst`](packages/typst) | the languages of the IDE, with [Pyodide](https://pyodide.org), [sql.js](https://sql.js.org) and [typst.ts](https://github.com/Myriad-Dreamin/typst.ts) |
+| [`@code-bude/python`](packages/python), [`sql`](packages/sql), [`typst`](packages/typst), [`p5`](packages/p5), [`openscad`](packages/openscad) | the languages of the IDE, with [Pyodide](https://pyodide.org), [sql.js](https://sql.js.org), [typst.ts](https://github.com/Myriad-Dreamin/typst.ts), [p5.js](https://p5js.org), [OpenSCAD](https://openscad.org) and [PythonSCAD](https://pythonscad.org) |
 | [`@code-bude/ev3`](packages/ev3) | robots: blocks to programs for the original firmware of LEGO MINDSTORMS EV3, a simulated robot, the connection to a real one |
 | [`@code-bude/server`](packages/server) | the server for schools |
 | [`@code-bude/jaja`](packages/jaja) | the Java runtime |

@@ -12,8 +12,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .icon { display: block; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* buttons as in Hyperbook Cloud */
-:is(.actions, .choices, .code, .versions, .notice, .login) > button:not(.link), .versions button, .actions a { min-height: 36px; padding: 5px 15px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); color: inherit; font-size: 14px; font-weight: 500; text-decoration: none; box-shadow: var(--shadow); }
-:is(.actions, .choices, .code, .versions, .notice, .login) > button:not(.link):hover, .versions button:hover, .actions a:hover { background: var(--hover); }
+:is(.actions, .choices, .code, .versions, .notice, .login, .library li, .git .new-key, .copied, .keys li) > button:not(.link), .versions button, .actions a { min-height: 36px; padding: 5px 15px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); color: inherit; font-size: 14px; font-weight: 500; text-decoration: none; box-shadow: var(--shadow); }
+:is(.actions, .choices, .code, .versions, .notice, .login, .library li, .git .new-key, .copied, .keys li) > button:not(.link):hover, .versions button:hover, .actions a:hover { background: var(--hover); }
 :is(.actions, .choices, .login) > :is(button.main, #ok):is(button) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 :is(.actions, .choices, .login) > :is(button.main, #ok):is(button):hover { background: color-mix(in srgb, var(--accent) 88%, var(--background)); }
 
@@ -86,12 +86,18 @@ button:disabled { opacity: .5; cursor: default; }
 .type-icon[data-type="web"] { --tint: #a3288c; }
 .type-icon[data-type="sql"] { --tint: #5b45c9; }
 .type-icon[data-type="typst"] { --tint: #007864; }
+.type-icon[data-type="p5"] { --tint: #c2255c; }
+.type-icon[data-type="openscad"] { --tint: #8a6d00; }
+.type-icon[data-type="pythonscad"] { --tint: #2f6f8f; }
 .type-icon[data-type="ev3"] { --tint: #b8860b; }
 :root[data-theme="dark"] .type-icon[data-type="java"] { --tint: #ffa26b; }
 :root[data-theme="dark"] .type-icon[data-type="python"] { --tint: #82bdf5; }
 :root[data-theme="dark"] .type-icon[data-type="web"] { --tint: #f29ade; }
 :root[data-theme="dark"] .type-icon[data-type="sql"] { --tint: #b7a8ff; }
 :root[data-theme="dark"] .type-icon[data-type="typst"] { --tint: #8fd8c6; }
+:root[data-theme="dark"] .type-icon[data-type="p5"] { --tint: #f79ab8; }
+:root[data-theme="dark"] .type-icon[data-type="openscad"] { --tint: #e5cf7a; }
+:root[data-theme="dark"] .type-icon[data-type="pythonscad"] { --tint: #8cc8e6; }
 :root[data-theme="dark"] .type-icon[data-type="ev3"] { --tint: #f2cf45; }
 .making h1 { margin-bottom: 4px; }
 .making > p { margin: 0; font-size: 16px; }

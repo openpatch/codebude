@@ -17,6 +17,22 @@ export interface IdeState {
   console: string;
   /** Results of the last run of the tests, or null. */
   tests: TestResult[] | null;
+  /** How close the last drawing is to its template, or null. */
+  compare: CompareResult | null;
+}
+
+/** Percent, all together and in parts. `isSolved`: `pass` is reached. */
+export interface CompareResult { score: number; pass: number; isSolved: boolean; parts: { colour: number; outline: number; area: number } }
+
+/** What the program is to draw: `picture`, or what it draws with the files of `solution` in place of its own. */
+export interface Template {
+  solution?: Files;
+  /** Address or contents of a picture, as `drawing()` makes it. */
+  picture?: string | Uint8Array;
+  /** From how many percent on it is solved; 95 without it. */
+  pass?: number;
+  /** p5.js: after how many frames the pictures are compared; 1 without it. */
+  frame?: number;
 }
 
 export interface TestResult {
@@ -31,7 +47,7 @@ export interface TestResult {
 
 /** `now`: where it is in the code as it is now. */
 export interface Comment { id?: string; file: string; line: number; code?: string; text: string; isDone?: boolean; now?: { file: string; line: number; code: string } }
-export type Command = "debug-mode" | "new" | "new-picture" | "new-sound" | "new-map" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "export-pdf" | "export-database" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find" | "comment";
+export type Command = "debug-mode" | "new" | "new-picture" | "new-sound" | "new-map" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "export-pdf" | "export-stl" | "export-database" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find" | "comment";
 
 /** What a user has changed in a project: plain data that can be stored as JSON. */
 export interface Changes {
@@ -61,12 +77,16 @@ export interface Project {
   hidden?: string[];
   /** Files that are shown but cannot be changed. */
   readonly?: string[];
+  /** Python: names on pypi.org, or addresses of wheels. Typst: "@local/name:1.0.0" → address of its .tar.gz. */
+  packages?: string[] | Record<string, string> | null;
+  /** A drawing to copy: the reader sees the template, and how close the program has come. */
+  compare?: Template | null;
 }
 
 /**
- * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit"; or the type of a project that is not Java: "python", "web", "sql", "typst", "ev3"), `storage-key`, `lang` ("de", "en"),
+ * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit"; or the type of a project that is not Java: "python", "web", "sql", "typst", "p5", "openscad", "pythonscad", "ev3"), `pass` (percent, for a template in the page), `packages` (Python: names on pypi.org), `file-actions` (which of "create upload rename delete" readers may do; without it all, "none": none), `autorun` (starts by itself), `storage-key`, `lang` ("de", "en"),
  * `theme` ("light", "dark", "auto"), `readonly`, `layout` ("page": for an app that fills the window; "player": only Run and what the program shows, with something for `slot="poster"` before the first start), `name` (of an exported project, and the title of the full page).
- * Events: `codebude-ready`, `codebude-change`, `codebude-run`, `codebude-tests` ({ passed, failed, tests: TestResult[] }), `codebude-end` ({ state }), `codebude-comments` ({ comments: Comment[] }: one was written, changed, deleted or done), `codebude-files` ({ shown }: the user hid or showed the files).
+ * Events: `codebude-ready`, `codebude-change`, `codebude-run`, `codebude-tests` ({ passed, failed, tests: TestResult[] }), `codebude-end` ({ state }), `codebude-compare` (CompareResult), `codebude-comments` ({ comments: Comment[] }: one was written, changed, deleted or done), `codebude-files` ({ shown }: the user hid or showed the files).
  */
 export class CodebudeIde extends HTMLElement {
   /** Opens a project, with the changes that were kept. */
@@ -113,6 +133,12 @@ export class CodebudeIde extends HTMLElement {
   readonly breakpoints: Record<string, number[]>;
   run(): Promise<void>;
   test(): Promise<void>;
+  /** Draws with the program as it is, without showing it, and compares with the template; null without one. */
+  compare(): Promise<CompareResult | null>;
+  /** Another template for the project that is open, or none. */
+  compareWith(template: Template | null): void;
+  /** What the program draws, as PNG: the picture for a template; null if it draws nothing or has mistakes. */
+  drawing(): Promise<Uint8Array | null>;
   stop(): void;
   /** What the stage shows, or what the program has printed, as a small JPEG (data: address); null if there is nothing. */
   picture(width?: number): Promise<string | null>;
@@ -128,7 +154,7 @@ export class CodebudeIde extends HTMLElement {
 }
 
 /** The type of a project that is not Java is kept in `libraries`. */
-export type ProjectType = "java" | "python" | "web" | "sql" | "typst" | "ev3";
+export type ProjectType = "java" | "python" | "web" | "sql" | "typst" | "p5" | "openscad" | "pythonscad" | "ev3";
 export function typeOfProject(libraries?: string[] | null): ProjectType;
 /** Whether there are unit tests: JUnit, or Python's `test_….py`. */
 export function hasTests(files: Files, libraries?: string[] | null): boolean;

@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { newPseudonym } from "./pseudonyms.js";
+import { Changed, isFolder, slug, typeOf } from "./library.js";
 import { hashCode, hashOf, hashPassword, isPassword, newCode, newId, newSalt } from "./data.js";
 
 export class Refused extends Error {
@@ -29,7 +30,7 @@ const isMap = (o, fits) => o !== null && typeof o === "object" && !Array.isArray
 /** A picture of the examples is an address next to the app, everything else is in the project. */
 const isAsset = a => typeof a === "string" ? !/^([a-z][\w+.-]*:|\/|\\)/i.test(a) : typeof a?.data === "string";
 /** What a project of each type needs to run. */
-const STARTS = { java: /\.java$/, web: /\.html?$/i, python: /\.py$/i, sql: /\.sql$/i, typst: /\.typ$/i, ev3: /\.blocks$/i };
+const STARTS = { java: /\.java$/, web: /\.html?$/i, python: /\.py$/i, sql: /\.sql$/i, typst: /\.typ$/i, p5: /\.js$/i, openscad: /\.scad$/i, pythonscad: /\.py$/i, ev3: /\.blocks$/i };
 /** Without `libraries`, a project may use all there are. */
 const isLibraries = l => l === undefined || l === null || Array.isArray(l) && l.length <= 20 && l.every(n => typeof n === "string" && /^[a-z][\w-]{0,30}$/.test(n));
 const base = value => isMap(value?.files, v => typeof v === "string") && isMap(value.assets ?? {}, isAsset) && isLibraries(value.libraries) ? { files: value.files, assets: value.assets ?? {}, ...value.libraries ? { libraries: value.libraries } : {} } : no(400, "invalid");
@@ -45,12 +46,22 @@ function results(value) {
   return JSON.stringify(value.map(r => Object.fromEntries(["suite", "test", "name", "state", "message"].map(k => [k, String(r?.[k] ?? "").slice(0, 1000)]))));
 }
 /** Who sees which file of a task: only what differs from "can be changed" is kept. */
-const roles = (value, files) => JSON.stringify(Object.fromEntries(Object.entries(value ?? {}).filter(([p, r]) => p in files && ["readonly", "hidden", "teacher"].includes(r))));
+const roles = (value, files) => JSON.stringify(Object.fromEntries(Object.entries(value ?? {}).filter(([p, r]) => p in files && ["readonly", "hidden", "teacher", "target"].includes(r))));
 const parse = value => JSON.parse(value ?? "null");
 const counts = value => {
   const list = parse(value);
   return list && { passed: list.filter(r => r.state === "passed").length, all: list.length };
 };
+
+/** A task's project. `solution`: { files, assets } that are to become of files with the same names. Whoever sends a task to a student goes through `forStudent`. */
+function taskBase(value) {
+  const project = base(value), r = value.roles ?? {}, { files = {}, assets = {} } = value.solution ?? {}, all = { ...project.files, ...project.assets };
+  if (!isMap(files, v => typeof v === "string") || !isMap(assets, isAsset)) no(400, "invalid");
+  const fitting = o => Object.fromEntries(Object.entries(o).filter(([p]) => Object.hasOwn(all, p) && r[p] !== "teacher")), solution = { files: fitting(files), assets: fitting(assets) };
+  return { ...project, ...Object.keys({ ...solution.files, ...solution.assets }).length ? { solution } : {} };
+}
+/** The project of a task in the library. */
+const fromItem = ({ files, assets, libraries, solution }) => ({ files, assets, ...libraries ? { libraries } : {}, ...solution ? { solution } : {} });
 
 /** The project a student gets: without the files that are only for teachers. */
 const forStudent = ({ files, assets, libraries }, r) => {
@@ -72,8 +83,8 @@ class Attempts {
   failed(keys) { for (const [key] of keys) this.#failed.set(key, (this.#failed.get(key) ?? 0) + 1); }
 }
 
-export function createApi(data, { setupCode = null } = {}) {
-  const attempts = new Attempts(), db = data;
+export function createApi(data, { setupCode = null, appFile = () => null } = {}) {
+  const attempts = new Attempts(), db = data, { libraries } = data;
   const userOf = row => ({ id: row.id, name: row.name, role: row.role, fresh: !!row.fresh && row.role !== "student" });
   const info = () => ({ name: db.setting("name", "") });
 
@@ -110,6 +121,46 @@ export function createApi(data, { setupCode = null } = {}) {
     const task = taskFor(user, wanted);
     return task.teacher === user.id ? task : no(404, "missing");
   };
+  // ---- the library, see library.js
+  const words = (language, de, en) => language === "de" ? de : en;
+  const itemOf = async (user, wanted) => {
+    if (!libraries.isAvailable) no(503, "git");
+    return typeof wanted === "string" && (await libraries.read(user.id)).tasks.get(wanted) || no(404, "missing");
+  };
+  /** What a task has to do with the library now. A folder that was only moved is found by what is in it. */
+  const originOf = (task, tasks) => {
+    if (!task.origin) return null;
+    const now = tasks?.get(task.origin) ?? [...tasks?.values() ?? []].find(t => t.version === task.version);
+    return { path: now?.path ?? task.origin, version: now?.version ?? null, isNewer: !!now && now.version !== task.version, isGone: !!tasks && !now };
+  };
+  const tasksOf = async user => libraries.isAvailable ? (await libraries.read(user.id)).tasks : null;
+  /** A checked project into the library: { title, text, project, roles } to a folder. */
+  const intoLibrary = async (user, { from = null, to, version = null, title, text: about, project, roles: r, language }) => {
+    if (!libraries.isAvailable) no(503, "git");
+    const bytesOf = ({ files, assets }) => new Map([...Object.entries(files).map(([p, t]) => [p, Buffer.from(t)]), ...Object.entries(assets).map(([p, a]) => [p, typeof a === "string" ? appFile(a) ?? no(400, "invalid") : Buffer.from(a.data, "base64")])]);
+    const contents = bytesOf(project), solution = bytesOf(project.solution ?? { files: {}, assets: {} });
+    if (to !== from && !isFolder(to)) no(400, "folder");
+    try {
+      return await libraries.save(user.id, user, { from, to, version, title, text: about, libraries: project.libraries ?? null, roles: r, contents, solution }, `${title} (${from === null ? words(language, "im Browser angelegt", "made in the browser") : words(language, "im Browser geändert", "changed in the browser")})`);
+    } catch (e) {
+      if (e instanceof Changed) no(409, "changed");
+      if (e.message === "taken") no(409, "folderTaken");
+      throw e;
+    }
+  };
+  /** A folder that is still free: "java/bees", "java/bees-2" … */
+  const freeFolder = async (user, project, title) => {
+    const { entries } = await libraries.read(user.id), first = `${typeOf(project.libraries)}/${slug(title)}`, taken = p => [...entries.keys()].some(e => e === p || e.startsWith(p + "/"));
+    let at = first;
+    for (let i = 2; taken(at); i++) at = `${first}-${i}`;
+    return at;
+  };
+  const times = body => {
+    const [start, due] = [body.start, body.due].map(t => Number.isFinite(t) ? Math.round(t) : null);
+    if (start !== null && due !== null && start >= due) no(400, "times");
+    return [start, due];
+  };
+
   const projectOf = (user, wanted) => db.get("SELECT * FROM projects WHERE user = ? AND id = ?", user.id, id(wanted)) ?? no(404, "missing");
   const studioOf = (user, wanted) => db.get("SELECT * FROM studios WHERE id = ? AND (teacher = ? OR ? = 'admin')", id(wanted), user.id, user.role) ?? no(404, "missing");
   const memberOf = (row, wanted) => db.get("SELECT users.* FROM users JOIN members ON members.user = users.id WHERE members.class = ? AND users.id = ? AND users.role = 'student'", row.id, id(wanted)) ?? no(404, "missing");
@@ -137,8 +188,8 @@ export function createApi(data, { setupCode = null } = {}) {
   const freeWorks = async tasks => {
     const jobs = [];
     for (const task of tasks) {
-      const { files, assets, ...more } = await db.content(task.base), r = parse(task.roles), mine = o => Object.fromEntries(Object.entries(o).filter(([p]) => r[p] !== "teacher" && r[p] !== "hidden"));
-      const packed = await db.pack({ files: mine(files), assets: mine(assets), ...more });
+      const { files, assets, libraries: l } = await db.content(task.base), r = parse(task.roles), mine = o => Object.fromEntries(Object.entries(o).filter(([p]) => !["teacher", "hidden", "target"].includes(r[p])));
+      const packed = await db.pack({ files: mine(files), assets: mine(assets), ...l ? { libraries: l } : {} });
       jobs.push(() => {
         db.keep(packed);
         db.run("UPDATE projects SET task = NULL, base = ?, name = ?, rev = rev + 1 WHERE task = ?", packed.hash, task.title, task.id);
@@ -247,13 +298,13 @@ export function createApi(data, { setupCode = null } = {}) {
         if (!old) {
           if (!task && !first) no(404, "missing");
           if (db.get("SELECT count(*) AS n FROM projects WHERE user = ?", user.id).n >= 1000) no(413, "space");
-          db.run("INSERT INTO projects VALUES (?, ?, ?, ?, ?, ?, ?, 1)", wanted, user.id, task?.id ?? null, n, task ? null : db.keep(first), hash, at);
+          db.run("INSERT INTO projects (id, user, task, name, base, changes, time, rev, received) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)", wanted, user.id, task?.id ?? null, n, task ? null : db.keep(first), hash, at, Date.now());
           return { row: db.get("SELECT * FROM projects WHERE user = ? AND id = ?", user.id, wanted) };
         }
         // two devices: the later one wins, and what the other had written becomes a version
         const isConflict = old.rev !== body.rev && old.changes !== hash, isTheirs = isConflict && old.time > at;
         if (isConflict) addVersion(user, wanted, isTheirs ? hash : old.changes, OTHER, isTheirs ? at : old.time);
-        if (!isTheirs) db.run("UPDATE projects SET name = ?, base = ?, changes = ?, time = ?, rev = rev + 1 WHERE user = ? AND id = ?", n, first && !old.task ? db.keep(first) : old.base, hash, at, user.id, wanted);
+        if (!isTheirs) db.run("UPDATE projects SET name = ?, base = ?, changes = ?, time = ?, rev = rev + 1, received = ? WHERE user = ? AND id = ?", n, first && !old.task ? db.keep(first) : old.base, hash, at, old.changes === hash ? old.received : Date.now(), user.id, wanted);
         return { row: db.get("SELECT * FROM projects WHERE user = ? AND id = ?", user.id, wanted), isTheirs };
       });
       return { rev: row.rev, base: baseOf(row), ...isTheirs ? { project: await fullProject(row) } : {} };
@@ -292,8 +343,8 @@ export function createApi(data, { setupCode = null } = {}) {
           (SELECT count(*) FROM submissions AS s JOIN tasks ON tasks.id = s.task WHERE tasks.class = classes.id AND s.state = 'new' AND NOT EXISTS (SELECT 1 FROM submissions AS n WHERE n.task = s.task AND n.user = s.user AND n.rowid > s.rowid)) AS waiting
           FROM classes WHERE teacher = ? ORDER BY created DESC`, user.id),
     "GET tasks/:id": async ({ user, id }) => {
-      const task = taskFor(user, id), isMine = task.teacher === user.id, kept = await db.content(task.base), r = parse(task.roles);
-      return { id: task.id, class: task.class, className: task.className, title: task.title, text: task.text, start: task.start, due: task.due, published: !!task.published, base: hashOf(task.base + task.roles), ...isMine ? { ...kept, roles: r } : forStudent(kept, r) };
+      const task = taskFor(user, id), isMine = task.teacher === user.id, kept = await db.content(task.base), r = parse(task.roles), library = isMine ? originOf(task, await tasksOf(user)) : null;
+      return { id: task.id, class: task.class, className: task.className, title: task.title, text: task.text, start: task.start, due: task.due, published: !!task.published, base: hashOf(task.base + task.roles), ...isMine ? { ...kept, roles: r, library } : forStudent(kept, r) };
     },
     "GET tasks/:id/submissions": ({ user, id }) => {
       const task = taskFor(user, id);
@@ -308,6 +359,13 @@ export function createApi(data, { setupCode = null } = {}) {
         if (m) marks[id] = { ...m.isDone === true ? { isDone: true } : {}, ...Number.isInteger(m.line) && m.line > 0 ? { file: String(m.file ?? "").slice(0, 300), line: m.line, code: String(m.code ?? "").slice(0, 300) } : {} };
       }
       db.run("UPDATE submissions SET marks = ? WHERE id = ?", JSON.stringify(marks), s.id);
+      return {};
+    },
+    /** The student has run the tests: { passed, all }. */
+    "POST tasks/:id/progress": ({ user, id, body }) => {
+      const task = taskFor(user, id), [passed, all] = [body.passed, body.all];
+      if (!Number.isInteger(all) || !Number.isInteger(passed) || passed < 0 || passed > all || all > 500) no(400, "invalid");
+      db.run("UPDATE projects SET progress = ? WHERE user = ? AND task = ?", JSON.stringify({ passed, all, at: Date.now() }), user.id, task.id);
       return {};
     },
     "POST tasks/:id/submissions": async ({ user, id, body }) => {
@@ -427,7 +485,7 @@ export function createApi(data, { setupCode = null } = {}) {
       if (task) {
         // others are not to see what belongs to the teacher
         const r = parse(task.roles);
-        for (const o of [content.files, content.assets]) for (const p in o) if (r[p] === "hidden" || r[p] === "teacher") delete o[p];
+        for (const o of [content.files, content.assets]) for (const p in o) if (["teacher", "hidden", "target"].includes(r[p])) delete o[p];
       }
       if (!Object.keys(content.files).some(p => STARTS[Object.keys(STARTS).find(t => content.libraries?.includes(t)) ?? "java"].test(p))) no(400, "invalid");
       const packed = await db.pack(content);
@@ -526,12 +584,12 @@ export function createApi(data, { setupCode = null } = {}) {
       db.run("UPDATE classes SET name = ?, open = ?, code = ? WHERE id = ?", body.name === undefined ? row.name : name(body.name), +(body.open ?? row.open), body.code ? newCode(6) : row.code, id);
       return {};
     },
-    "GET classes/:id": ({ user, id }) => {
-      const row = classOf(user, id);
+    "GET classes/:id": async ({ user, id }) => {
+      const row = classOf(user, id), known = db.get("SELECT 1 FROM tasks WHERE class = ? AND origin NOT NULL", id) ? await tasksOf(user) : null;
       return {
         id, name: row.name, code: row.code, open: !!row.open,
         students: db.all("SELECT users.id, users.name, users.seen, users.fresh FROM users JOIN members ON members.user = users.id WHERE members.class = ? ORDER BY users.folded", id).map(s => ({ ...s, fresh: !!s.fresh })),
-        tasks: db.all("SELECT id, title, start, due, published FROM tasks WHERE class = ? ORDER BY created DESC, rowid DESC", id).map(t => ({ ...t, published: !!t.published })),
+        tasks: db.all("SELECT id, title, start, due, published, origin, version FROM tasks WHERE class = ? ORDER BY created DESC, rowid DESC", id).map(({ origin, version, ...t }) => ({ ...t, published: !!t.published, isNewer: !!originOf({ origin, version }, known)?.isNewer })),
         works: db.all("SELECT projects.task, projects.user, projects.time FROM projects JOIN tasks ON tasks.id = projects.task WHERE tasks.class = ?", id),
         submissions: db.all(`SELECT s.id, s.task, s.user, s.time, s.state, s.results, s.checked, tasks.due FROM submissions AS s JOIN tasks ON tasks.id = s.task
           WHERE tasks.class = ? AND NOT EXISTS (SELECT 1 FROM submissions AS n WHERE n.task = s.task AND n.user = s.user AND n.rowid > s.rowid)`, id)
@@ -584,6 +642,75 @@ export function createApi(data, { setupCode = null } = {}) {
       });
       return {};
     },
+    // ---- the library
+    "GET library": async ({ user }) => {
+      if (!libraries.isAvailable) return { isAvailable: false, tasks: [], keys: [] };
+      const { tasks } = await libraries.read(user.id), given = db.all("SELECT tasks.id, tasks.origin, tasks.version, classes.name AS className FROM tasks JOIN classes ON classes.id = tasks.class WHERE classes.teacher = ? AND origin NOT NULL ORDER BY tasks.created DESC", user.id);
+      const uses = Map.groupBy(given.map(g => ({ task: g.id, className: g.className, ...originOf(g, tasks) })), g => g.path);
+      return {
+        isAvailable: true, tasks: [...tasks.values()].map(({ path: at, title, type, version, problems }) => ({ path: at, title, type, version, problems, uses: (uses.get(at) ?? []).map(({ task, className, isNewer }) => ({ task, className, isNewer })) })),
+        keys: db.all("SELECT id, name, created, used FROM keys WHERE user = ? ORDER BY created DESC", user.id),
+      };
+    },
+    "GET library/task": async ({ user, query }) => {
+      await itemOf(user, query.get("path"));
+      return libraries.task(user.id, query.get("path"));
+    },
+    /** `from`: where the task was, null for a new one; `path`: where it goes, empty for a folder named after the title; `version`: what was changed, null to overwrite. */
+    "PUT library/task": async ({ user, body }) => {
+      const project = taskBase(body), title = text(body.title, 100, "name"), from = body.from ? (await itemOf(user, body.from)).path : null;
+      const to = String(body.path ?? "").trim().replace(/^\/+|\/+$/g, "") || from || (libraries.isAvailable ? await freeFolder(user, project, title) : "");
+      const kept = await intoLibrary(user, { from, to, version: from !== null && body.version ? String(body.version) : null, title, text: String(body.text ?? "").slice(0, 100000), project, roles: parse(roles(body.roles, { ...project.files, ...project.assets })), language: body.language });
+      // the tasks of classes go on belonging to it
+      if (from !== null && from !== to) db.run("UPDATE tasks SET origin = ? WHERE origin = ? AND class IN (SELECT id FROM classes WHERE teacher = ?)", to, from, user.id);
+      return { path: kept.path, version: kept.version };
+    },
+    "DELETE library/task": async ({ user, query }) => {
+      const item = await itemOf(user, query.get("path"));
+      await libraries.remove(user.id, user, item.path, `${item.title} (${words(query.get("language"), "im Browser gelöscht", "deleted in the browser")})`);
+      return {};
+    },
+    /** A task of the library for some classes: { path, classes, start, due, published }. */
+    "POST library/assign": async ({ user, body }) => {
+      const item = await itemOf(user, body.path), [start, due] = times(body), rows = Array.isArray(body.classes) && body.classes.length && body.classes.length <= 50 ? body.classes.map(c => classOf(user, c)) : no(400, "noClass");
+      const full = await libraries.task(user.id, item.path), { title, text: about, version, roles: r } = full, packed = await db.pack(fromItem(full));
+      return db.all_or_nothing(() => {
+        checkSpace(user, packed);
+        db.keep(packed);
+        return rows.map(row => {
+          const task = newId();
+          db.run("INSERT INTO tasks (id, class, title, text, start, due, published, base, roles, created, origin, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", task, row.id, title, about, start, due, +!!body.published, packed.hash, JSON.stringify(r), Date.now(), item.path, version);
+          return { id: task, class: row.id };
+        });
+      });
+    },
+    /** What the library has by now, for a task of a class. The times stay, and what students have written. */
+    "POST tasks/:id/update": async ({ user, id }) => {
+      const task = ownTask(user, id), origin = originOf(task, await tasksOf(user)), item = origin?.version ? await libraries.task(user.id, origin.path) : no(404, "missing"), packed = await db.pack(fromItem(item));
+      db.all_or_nothing(() => {
+        checkSpace(user, packed);
+        db.keep(packed);
+        db.run("UPDATE tasks SET title = ?, text = ?, base = ?, roles = ?, origin = ?, version = ? WHERE id = ?", item.title, item.text, packed.hash, JSON.stringify(item.roles), item.path, item.version, id);
+      });
+      return {};
+    },
+    /** A task of a class goes into the library, or back to where it came from. `isForced`: also over what has changed there. */
+    "POST tasks/:id/library": async ({ user, id, body }) => {
+      if (!libraries.isAvailable) no(503, "git");
+      const task = ownTask(user, id), origin = originOf(task, await tasksOf(user)), project = await db.content(task.base), from = origin?.version ? origin.path : null;
+      const kept = await intoLibrary(user, { from, to: from ?? await freeFolder(user, project, task.title), version: from !== null && !body.isForced ? task.version : null, title: task.title, text: task.text, project, roles: parse(task.roles), language: body.language });
+      db.run("UPDATE tasks SET origin = ?, version = ? WHERE id = ?", kept.path, kept.version, id);
+      return { path: kept.path };
+    },
+    /** What git asks for as a password. It is shown once. */
+    "POST keys": ({ user, body }) => {
+      if (db.get("SELECT count(*) AS n FROM keys WHERE user = ?", user.id).n >= 50) no(400, "invalid");
+      const key = `cb-${newId()}${newId()}`, row = { id: newId(), name: name(body.name) };
+      db.run("INSERT INTO keys VALUES (?, ?, ?, ?, ?, NULL)", row.id, user.id, row.name, hashOf(key), Date.now());
+      return { ...row, key };
+    },
+    "DELETE keys/:id": ({ user, id }) => db.run("DELETE FROM keys WHERE id = ? AND user = ?", id, user.id) ? {} : no(404, "missing"),
+
     "POST classes/:id/tasks": ctx => saveTask(ctx, null),
     "PUT tasks/:id": ctx => saveTask(ctx, ownTask(ctx.user, ctx.id)),
     "DELETE tasks/:id": async ({ user, id }) => {
@@ -593,6 +720,25 @@ export function createApi(data, { setupCode = null } = {}) {
         db.run("DELETE FROM tasks WHERE id = ?", id);
       });
       return {};
+    },
+    // ---- a task while the class works on it
+    "GET tasks/:id/live": ({ user, id }) => {
+      const task = ownTask(user, id);
+      return {
+        id, title: task.title, class: task.class, className: task.className, due: task.due, now: Date.now(),
+        students: db.all(`SELECT users.id, users.name, projects.received, projects.progress, projects.id AS project FROM members JOIN users ON users.id = members.user LEFT JOIN projects ON projects.user = users.id AND projects.task = ?1
+          WHERE members.class = ?2 AND users.role = 'student' ORDER BY users.folded`, id, task.class).map(({ project, progress, received, ...s }) => {
+          const last = db.get("SELECT id, time, state, results, checked FROM submissions WHERE task = ? AND user = ? ORDER BY time DESC, rowid DESC", id, s.id);
+          return { ...s, work: project ? { received, progress: parse(progress) } : null, submission: last ? { id: last.id, time: last.time, state: last.state, results: counts(last.checked ?? last.results) } : null };
+        }),
+      };
+    },
+    /** What a student has written so far. With `rev`, only if there is something newer. */
+    "GET tasks/:id/works/:other": async ({ user, id, other, query }) => {
+      const task = ownTask(user, id), work = db.get("SELECT projects.*, users.name AS student FROM projects JOIN users ON users.id = projects.user JOIN members ON members.user = users.id AND members.class = ? WHERE projects.task = ? AND projects.user = ?", task.class, id, other) ?? no(404, "missing");
+      const about = { rev: work.rev, received: work.received, progress: parse(work.progress), now: Date.now() };
+      if (query.get("rev") === String(work.rev)) return about;
+      return { ...about, task: id, class: task.class, title: task.title, user: work.user, student: work.student, ...await db.content(task.base), roles: parse(task.roles), changes: await db.content(work.changes) };
     },
     "GET submissions/:id": async ({ user, id: wanted }) => {
       const s = db.get("SELECT s.*, users.name AS student, tasks.title, tasks.due, tasks.class FROM submissions AS s JOIN users ON users.id = s.user JOIN tasks ON tasks.id = s.task JOIN classes ON classes.id = tasks.class WHERE s.id = ? AND classes.teacher = ?", id(wanted), user.id) ?? no(404, "missing");
@@ -616,9 +762,9 @@ export function createApi(data, { setupCode = null } = {}) {
     },
   };
   async function saveTask({ user, id, body }, old) {
-    const row = old ? null : classOf(user, id), project = base(body), packed = await db.pack(project);
-    const [start, due] = [body.start, body.due].map(t => Number.isFinite(t) ? Math.round(t) : null);
-    if (start !== null && due !== null && start >= due) no(400, "times");
+    const row = old ? null : classOf(user, id), project = taskBase(body), packed = await db.pack(project), [start, due] = times(body);
+    // made from the library: later versions of it are told
+    const origin = !old && typeof body.origin?.path === "string" && /^[0-9a-f]{40,64}$/.test(body.origin.version) ? [body.origin.path.slice(0, 1000), body.origin.version] : [null, null];
     const values = [text(body.title, 100, "name"), String(body.text ?? "").slice(0, 100000), start, due, +!!body.published, packed.hash, roles(body.roles, { ...project.files, ...project.assets })];
     return db.all_or_nothing(() => {
       checkSpace(user, packed);
@@ -628,7 +774,7 @@ export function createApi(data, { setupCode = null } = {}) {
         return { id: old.id };
       }
       const task = newId();
-      db.run("INSERT INTO tasks (title, text, start, due, published, base, roles, id, class, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ...values, task, row.id, Date.now());
+      db.run("INSERT INTO tasks (title, text, start, due, published, base, roles, id, class, created, origin, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ...values, task, row.id, Date.now(), ...origin);
       return { id: task };
     });
   }
@@ -656,6 +802,7 @@ export function createApi(data, { setupCode = null } = {}) {
       db.all_or_nothing(() => {
         db.run("UPDATE users SET password = ?, fresh = 1 WHERE id = ?", hash, person.id);
         db.run("DELETE FROM sessions WHERE user = ?", person.id);
+        db.run("DELETE FROM keys WHERE user = ?", person.id);
       });
       return { name: person.name, password: first };
     },
@@ -664,11 +811,12 @@ export function createApi(data, { setupCode = null } = {}) {
       if (person.id === user.id) no(400, "yourself");
       if (db.get("SELECT 1 FROM classes WHERE teacher = ?", person.id)) no(409, "classes");
       db.run("DELETE FROM users WHERE id = ?", person.id);
+      libraries.forget(person.id);
       return {};
     },
-    "GET admin/backup": () => {
+    "GET admin/backup": async () => {
       const file = path.join(db.folder, `download-${newId()}.sqlite`);
-      db.backup(file);
+      await db.backup(file);
       return { file, name: `codebude-${new Date().toISOString().slice(0, 10)}.sqlite` };
     },
   };
@@ -679,7 +827,7 @@ export function createApi(data, { setupCode = null } = {}) {
   }));
 
   /** Answers `{ answer, cookie }` or `{ file, name }`. */
-  return async function api({ method, address, query, body, token, from }) {
+  return Object.assign(async function api({ method, address, query, body, token, from }) {
     const user = token ? db.get("SELECT users.* FROM sessions JOIN users ON users.id = sessions.user WHERE sessions.hash = ? AND sessions.ends > ?", hashOf(token), Date.now()) ?? null : null;
     for (const { method: m, pattern, names, job, allowed } of routes) {
       const found = m === method && pattern.exec(address);
@@ -695,5 +843,16 @@ export function createApi(data, { setupCode = null } = {}) {
       return answer?.cookie || answer?.file ? answer : { answer };
     }
     return no(404, "missing");
-  };
+  }, {
+    /** Whose key for git this is. */
+    userOfKey(key) {
+      const row = /^cb-[\w-]{32}$/.test(key) && db.get("SELECT keys.id AS key, keys.used, users.* FROM keys JOIN users ON users.id = keys.user WHERE keys.hash = ? AND users.role <> 'student' AND users.fresh = 0", hashOf(key));
+      if (!row) return null;
+      if (Date.now() - (row.used ?? 0) > HOUR / 12) {
+        db.run("UPDATE keys SET used = ? WHERE id = ?", Date.now(), row.key);
+        db.run("UPDATE users SET seen = ? WHERE id = ?", Date.now(), row.id);
+      }
+      return row;
+    },
+  });
 }

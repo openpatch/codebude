@@ -49,18 +49,19 @@ const thumbnail = f => f.picture && kindOf(f.path) === "image" ? async () => {
   return image;
 } : undefined;
 
-const IN_WEB = /(?:\b(?:src|href|poster|data|action)\s*=\s*["'`]|url\(\s*["']?|\b(?:Audio|fetch|import)\s*\(\s*["'`]|\bfrom\s+["']|\bimport\s+["'])([^"'`()\s]*)$/;
+const IN_WEB = /(?:\b(?:src|href|poster|data|action)\s*=\s*["'`]|url\(\s*["']?|\b(?:Audio|fetch|import|load[A-Z]\w*)\s*\(\s*["'`]|\bfrom\s+["']|\bimport\s+["'])([^"'`()\s]*)$/;
 const IN_TYPST = /(?:#?\b(?:image|csv|json|yaml|toml|xml|read|bibliography|raw)\(\s*(?:path:\s*)?|#?\b(?:import|include)\s+)"([^"\s]*)$/;
-const WEB_KINDS = [[/<img\b[^>]*$|url\(|\.src\s*=/i, "image"], [/<(?:audio|source)\b[^>]*$|Audio/i, "sound"], [/<a\b[^>]*$/i, /\.html?$/i], [/<link\b[^>]*$/i, /\.css$/i], [/<script\b[^>]*$|\bfrom\b|\bimport\b/i, /\.m?js$/i]], TYPST_KINDS = [[/image/, "image"], [/csv/, /\.csv$/i], [/json/, /\.json$/i], [/bibliography/, /\.(bib|ya?ml)$/i], [/import|include/, /\.typ$/i]];
+const IN_OPENSCAD = /(?:\b(?:import|surface)\(\s*(?:file\s*=\s*)?"|\b(?:use|include)\s*<)([^"<>\s]*)$/, OPENSCAD_KINDS = [[/\b(use|include)\b/, /\.scad$/i], [/surface/, /\.(png|dat)$/i], [/import/, /\.(stl|off|3mf|svg|dxf|amf)$/i]];
+const WEB_KINDS = [[/<img\b[^>]*$|url\(|\.src\s*=|loadImage/i, "image"], [/<(?:audio|source)\b[^>]*$|Audio/i, "sound"], [/<a\b[^>]*$/i, /\.html?$/i], [/<link\b[^>]*$/i, /\.css$/i], [/<script\b[^>]*$|\bfrom\b|\bimport\b/i, /\.m?js$/i]], TYPST_KINDS = [[/image/, "image"], [/csv/, /\.csv$/i], [/json/, /\.json$/i], [/bibliography/, /\.(bib|ya?ml)$/i], [/import|include/, /\.typ$/i]];
 /** Files in src, href, url(), fetch() … of a web project, and in image(), csv() … of a document, as the file `from` names them. `project()`: { from, files } or null. */
 export function webPathCompletion(project) {
   return context => {
-    const line = context.state.doc.lineAt(context.pos), before = context.state.sliceDoc(line.from, context.pos), isTypst = /\.typ$/i.test(project()?.from ?? ""), found = (isTypst ? IN_TYPST : IN_WEB).exec(before), all = found && project();
+    const line = context.state.doc.lineAt(context.pos), before = context.state.sliceDoc(line.from, context.pos), [pattern, kinds] = /\.typ$/i.test(project()?.from ?? "") ? [IN_TYPST, TYPST_KINDS] : /\.scad$/i.test(project()?.from ?? "") ? [IN_OPENSCAD, OPENSCAD_KINDS] : [IN_WEB, WEB_KINDS], found = pattern.exec(before), all = found && project();
     if (!all || /^(\w+:|\/\/|#)/.test(found[1])) return null;
-    const wanted = (isTypst ? TYPST_KINDS : WEB_KINDS).find(([where]) => where.test(before.slice(0, before.length - found[1].length)))?.[1];
+    const wanted = kinds.find(([where]) => where.test(before.slice(0, before.length - found[1].length)))?.[1];
     const fits = path => typeof wanted === "string" ? kindOf(path) === wanted : !!wanted?.test(path);
     const files = all.files.filter(f => f.path !== all.from);
     if (!files.length) return null;
-    return { from: context.pos - found[1].length, validFor: /^[^"'`()\s]*$/, options: files.map(f => ({ label: relativePath(all.from, f.path), type: "file", boost: fits(f.path) ? 40 : 0, info: thumbnail(f) })) };
+    return { from: context.pos - found[1].length, validFor: /^[^"'`()<>\s]*$/, options: files.map(f => ({ label: relativePath(all.from, f.path), type: "file", boost: fits(f.path) ? 40 : 0, info: thumbnail(f) })) };
   };
 }

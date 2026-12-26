@@ -1,11 +1,12 @@
-// The types of projects. A project says which one it is with its libraries: "web", "python", "sql", "typst" or "ev3"; anything else is Java.
+// The types of projects. A project says which one it is with its libraries: "web", "python", "sql", "typst", "p5", "openscad", "pythonscad" or "ev3"; anything else is Java.
 import { findMains, findTests } from "@code-bude/jaja";
 import { isJava, shortName } from "./files.js";
+import { SketchRunner, isSketch } from "./p5.js";
 import { drawsInPython, findPythonTests } from "./python.js";
 import { WebRunner, isPage, isWebSource } from "./web.js";
 
 const is = pattern => path => pattern.test(path);
-const isPython = is(/\.py$/i), isSql = is(/\.sql$/i), isTypst = is(/\.typ$/i), isRobot = is(/\.blocks$/i);
+const isPython = is(/\.py$/i), isSql = is(/\.sql$/i), isTypst = is(/\.typ$/i), isRobot = is(/\.blocks$/i), isModel = is(/\.scad$/i);
 const JAVA_NAMES = new Set("abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new null package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false".split(" "));
 
 /** A runner of its own package, loaded when a project needs it. */
@@ -26,7 +27,8 @@ const load = (name, from) => {
  * `asks`: the console takes lines of this language meanwhile (live-console.js). `names`: names in the code can be followed and changed.
  * `isQuiet`: programs do not write to the console, so that it stays closed.
  * `idle()` of a runner: what the stage shows before the first run.
- * `isLight`: loads nothing, so that it need not be announced.
+ * `isLight`: loads nothing, so that it need not be announced. `isWeb`: runs as a page in a frame; `isSolid`: a model with light and shadow; `hasBrowser`: with an address bar of its own.
+ * `capture(files, options)` of a runner: { canvas, width, height }, a picture of what these files show, for comparing with a template.
  */
 export const types = {
   java: {
@@ -37,7 +39,12 @@ export const types = {
   web: {
     ending: ".html", isSource: isWebSource, isStart: isPage, isMain: (files, path) => path === "index.html",
     starter: { "index.html": "<!doctype html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title></title>\n</head>\n<body>\n  \n</body>\n</html>\n" },
-    isShown: true, isLive: true, asks: "js", isLight: true, archive: "website", runner: async options => new WebRunner(options),
+    isShown: true, isLive: true, asks: "js", isLight: true, isWeb: true, hasBrowser: true, archive: "website", runner: async options => new WebRunner(options),
+  },
+  p5: {
+    ending: ".js", isSource: isWebSource, isStart: isSketch, isMain: (files, path) => path === "sketch.js", starter: { "sketch.js": "function setup() {\n  createCanvas(400, 400);\n}\n\nfunction draw() {\n  background(220);\n}\n" },
+    isShown: true, isLive: true, asks: "js", isWeb: true, archive: "sketch",
+    runner: async options => new SketchRunner(options, await (await load("p5", () => import("@code-bude/p5")))()),
   },
   python: {
     ending: ".py", isSource: isPython, isStart: isPython, isMain: (files, path) => path === "main.py", starter: { "main.py": "\n" }, findTests: findPythonTests, draws: drawsInPython, names: true, hasPause: "Suspending" in WebAssembly, archive: "python",
@@ -52,6 +59,14 @@ export const types = {
     ending: ".typ", isSource: isTypst, isStart: isTypst, isMain: (files, path) => path === "main.typ", starter: { "main.typ": "\n" }, isShown: true, isLive: true, archive: "typst",
     runner: async options => new (await load("typst", () => import("@code-bude/typst")))(options),
   },
+  openscad: {
+    ending: ".scad", isSource: isModel, isStart: isModel, isMain: (files, path) => path === "main.scad", starter: { "main.scad": "\n" }, isShown: true, isLive: true, isSolid: true, archive: "model",
+    runner: async options => new (await load("openscad", () => import("@code-bude/openscad")))(options),
+  },
+  pythonscad: {
+    ending: ".py", isSource: isPython, isStart: isPython, isMain: (files, path) => path === "main.py", starter: { "main.py": "from pythonscad import *\n\n" }, isShown: true, isLive: true, isSolid: true, archive: "model",
+    runner: async options => new (await load("pythonscad", async () => ({ default: (await import("@code-bude/openscad")).PythonScad })))(options),
+  },
   ev3: {
     ending: ".blocks", isSource: isRobot, isStart: isRobot, isMain: (files, path) => path === "main.blocks", starter: { "main.blocks": "" }, isShown: true, isQuiet: true, archive: "ev3",
     runner: async options => new (await load("ev3", () => import("@code-bude/ev3")))(options),
@@ -62,6 +77,6 @@ export const types = {
 export const typeOf = libraries => (libraries ?? []).find(l => l !== "java" && Object.hasOwn(types, l)) ?? "java";
 /** The type of a project with these files, or null. `wanted` comes first if there is a file for it. */
 export function typeOfFiles(paths, wanted = null) {
-  const order = [wanted, "java", "python", "web", "typst", "sql", "ev3"].filter(Boolean);
+  const order = [wanted, "java", "python", "web", "typst", "sql", "openscad", "p5", "ev3"].filter(Boolean);
   return order.find(t => paths.some(types[t].isStart)) ?? null;
 }

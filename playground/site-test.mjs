@@ -31,6 +31,16 @@ await Promise.all([
     await p.waitForFunction(() => /[1-9]/.test(document.querySelector("codebude-ide").state.frames));
     return p.evaluate(() => document.querySelector("codebude-ide").state.frames);
   })],
+  visit("embed.html", async p => {
+    const ide = p.locator("codebude-ide[name=house]");
+    await ide.scrollIntoViewIfNeeded();
+    await ide.locator("#compare .compare-view canvas").waitFor({ timeout: 40000 });
+    await ide.evaluate(i => void i.run());
+    await p.waitForFunction(() => document.querySelector("codebude-ide[name=house]").state.compare, null, { timeout: 40000 });
+    const { score, isSolved } = await ide.evaluate(i => i.state.compare);
+    if (isSolved || score < 20) throw new Error("score " + score);
+    return `a house that is too small: ${score} %`;
+  }),
   visit("examples.html", async p => {
     await ready(p);
     return "ready";

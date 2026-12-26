@@ -7,6 +7,9 @@ const paths = {
   web: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01M10 12.5 8 14.5l2 2M14 12.5l2 2-2 2"/>',
   sql: '<ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v13c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8v-13M4 12c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8"/>',
   typst: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 12.5h6M9 16.5h4"/>',
+  p5: '<circle cx="8" cy="15.500" r="5"/><path d="M11 4h9v9h-6M4 4l4 4M8 4 4 8"/>',
+  openscad: '<path d="m12 2.500 8.500 4.700v9.600L12 21.500l-8.500-4.700V7.200zM12 12v9.500M12 12l8.500-4.800M12 12 3.500 7.200"/>',
+  pythonscad: '<path d="m9 2.500 6.500 3.700v7.600L9 17.500l-6.500-3.700V6.200zM9 10v7.500M9 10l6.500-3.800M9 10 2.500 6.200"/><path d="m18 14 3.500 3.500L18 21"/>',
   ev3: '<path d="M9 2h6v3H9zM6 5h12v11H6zM9 8.500h.01M15 8.500h.01M9.500 12h5"/><circle cx="7" cy="19.500" r="2.500"/><circle cx="17" cy="19.500" r="2.500"/>',
 };
 
@@ -15,8 +18,11 @@ export const TYPES = {
   java: { has: ["newPicture", "newSound", "newMap", "newTest", "insertPicture", "insertSound", "renameSymbol", "gameHtml", "gameZip", "libraries", "test", "pause", "debugMode"] },
   python: { has: ["newPicture", "newSound", "newTest", "renameSymbol", "test", ..."Suspending" in WebAssembly ? ["pause"] : []] },
   web: { has: ["newPicture", "newSound"] },
+  p5: { has: ["newPicture", "newSound"] },
   sql: { has: ["database"] },
   typst: { has: ["newPicture", "pdf"] },
+  openscad: { has: ["model"] },
+  pythonscad: { has: ["model"] },
   ev3: { has: [] },
 };
 const SOME = new Set(Object.values(TYPES).flatMap(t => t.has));

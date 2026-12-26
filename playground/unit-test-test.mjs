@@ -37,14 +37,22 @@ const test = (files, libraries = null) => p.evaluate(async ([files, libraries]) 
 }, [files, libraries]);
 
 for (const language of ["en", "de"]) for (const t of testTasks) await check(`task ${t.id}, ${language}: fails at first, the solution passes`, async () => {
-  const { files, roles } = t.make(language), libraries = t.id === "python" ? t.libraries : null, before = await test(files, libraries);
+  const { files, roles, solution } = t.make(language), libraries = t.id === "python" ? t.libraries : null, before = await test(files, libraries);
   assert.ok(Object.keys(before).length > 2 && Object.values(before).some(s => s !== "passed"), JSON.stringify(before));
-  assert.deepEqual(Object.values(roles).sort(), ["hidden", "teacher"]);
-  const answer = Object.entries(files).find(([f]) => f.endsWith(".md"))[1].replace(/```(java|python)?\n/g, ""), file = t.id === "java" ? "Account.java" : "Bunny.java";
-  if (libraries) return assert.ok(Object.values(await test({ ...files, "numbers_tools.py": answer }, libraries)).every(s => s === "passed"));
-  const at = files[file].search(t.id === "java" ? /  public void deposit/ : /  public void run/);
-  const after = await test({ ...files, [file]: files[file].slice(0, at) + answer + "}\n" });
+  assert.deepEqual(Object.values(roles), ["hidden"]);
+  for (const p in solution.files) assert.ok(files[p] !== undefined && files[p] !== solution.files[p], p);
+  const after = await test({ ...files, ...solution.files }, libraries);
   assert.ok(Object.values(after).every(s => s === "passed"), JSON.stringify(after));
+});
+await check("names with umlauts are found and run, in Java and in Python", async () => {
+  const java = await test({ "Zähler.java": "class Zähler { int größe() { return 3; } }\n", "ZählerPrüfung.java": "import static org.junit.jupiter.api.Assertions.*;\nimport org.junit.jupiter.api.*;\nclass ZählerPrüfung {\n  @Test void größeStimmt() { assertEquals(3, new Zähler().größe()); }\n  @Test @DisplayName(\"überall\") void überall() { assertEquals(4, new Zähler().größe()); }\n}\n" });
+  assert.deepEqual(Object.keys(java), ["größeStimmt", "überall"]);
+  assert.equal(java.größeStimmt, "passed");
+  assert.match(java.überall, /^failed/);
+  const python = await test({ "zahl.py": "def größer(a, b):\n    return a > b\n", "test_zahl.py": "from zahl import größer\n\ndef test_größer():\n    assert größer(2, 1)\n\nclass TestÜbung:\n    def test_überall(self):\n        assert größer(1, 2)\n" }, ["python"]);
+  assert.deepEqual(Object.keys(python), ["test_größer", "test_überall"]);
+  assert.equal(python.test_größer, "passed");
+  assert.match(python.test_überall, /^failed/);
 });
 await check("what can be tested is found; tests for all kinds of methods compile", async () => {
   const files = {

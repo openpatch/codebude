@@ -237,7 +237,7 @@ await all([
     await start(p, { "main.blocks": example("ev3-line") }, { layout: "compact", run: false });
     await blocks(p);
     await run(p);
-    await p.locator(".robot canvas").first().waitFor();
+    await p.locator(".ev3-view canvas").first().waitFor();
     await p.waitForSelector(".codebude-blocks .runs");
     await shot(p, "ev3-compact");
     await p.evaluate(text => {

@@ -26,8 +26,8 @@ export const compact = `
   <div id="before" part="before"><slot name="before"></slot></div>
   <div id="columns">
     <section id="output" class="card" part="card output">
-      <div id="head" class="bar" part="bar output-bar"><b id="output-title"></b><span id="status" role="status" part="status"></span><span id="frames" class="soft"></span>${tool("stage-full")}</div>
-      <div id="results">${debug}<div id="stage" part="stage"></div>${text}</div>
+      <div id="head" class="bar" part="bar output-bar"><b id="output-title"></b><span id="views" role="group"><button data-compare="yours" part="tab" hidden></button><button data-compare="target" part="tab" hidden></button><button data-compare="both" part="tab" hidden></button></span><span id="score" role="status" part="score" hidden></span><span id="status" role="status" part="status"></span><span id="frames" class="soft"></span><button id="save-pdf" part="button save-pdf" hidden>PDF</button>${tool("stage-full")}</div>
+      <div id="results">${debug}<div id="compare" part="compare" hidden></div><div id="stage" part="stage"></div>${text}</div>
     </section>
     ${splitter}
     <section id="work" class="card" part="card work">
@@ -46,7 +46,7 @@ export const compact = `
 export const player = `
 <div id="ide" part="ide">
   <section id="output" class="card" part="card output">
-    <div id="head" class="bar" part="bar output-bar">${action("run")}${action("stop")}<span id="status" role="status" part="status"></span>${tool("stage-full")}</div>
+    <div id="head" class="bar" part="bar output-bar">${action("run")}${action("stop")}<span id="status" role="status" part="status"></span><button id="save-pdf" part="button save-pdf" hidden>PDF</button>${tool("stage-full")}</div>
     <div id="results"><div id="poster"><slot name="poster"></slot></div><div id="stage" part="stage"></div>${text}</div>
   </section>
   <div id="before" hidden><slot name="before"></slot></div>
@@ -69,7 +69,8 @@ export const page = `
           <div id="project">${content}</div>
           ${splitter}
           <div id="visual">
-            <div class="bar"><span id="views" role="group"><button data-view="stage" part="tab"></button><button data-view="classes" part="tab"></button><button data-view="objects" part="tab"></button><button data-view="reference" part="tab"></button></span><span class="space"></span><span id="frames" class="soft"></span>${tool("stage-full")}</div>
+            <div class="bar"><span id="views" role="group"><button data-view="stage" part="tab"></button><button data-compare="target" part="tab" hidden></button><button data-compare="both" part="tab" hidden></button><button data-view="classes" part="tab"></button><button data-view="objects" part="tab"></button><button data-view="reference" part="tab"></button></span><span class="space"></span><span id="score" role="status" part="score" hidden></span><span id="frames" class="soft"></span>${tool("stage-full")}</div>
+            <div id="compare" part="compare" hidden></div>
             <div id="stage" part="stage"></div>
             <div id="designer" part="designer" hidden></div>
             <div id="reference" part="reference" hidden></div>

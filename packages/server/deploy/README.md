@@ -5,7 +5,7 @@ and goes back to the version before if the new one does not answer. GitHub does 
 
 ## Once on the computer
 
-1. Node 24 or newer, `npm install -g pm2`, `rsync`. The user of the deployment needs `node` and `pm2` in a login shell.
+1. Node 24 or newer, `npm install -g pm2`, `rsync`, and `git` for the task library of teachers. The user of the deployment needs `node` and `pm2` in a login shell.
 2. A folder, for example `/home/openpatch/projects/codebude`. In it, `current/` runs, `previous/` was before, `data/` holds everything that is kept.
 3. `ecosystem.config.cjs` from here goes into that folder: set the folder and a free port in it. The first deployment starts the app with it.
    (Its entry can also be in the file of your other apps, once pm2 knows `codebude`.)

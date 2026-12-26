@@ -1,4 +1,5 @@
 import { Jaja, findMains } from "@code-bude/jaja";
+import { Comparison } from "./comparison.js";
 import { Diagram } from "./diagram.js";
 import { classDiagram, objectDiagram } from "./diagram-content.js";
 import { lineOf } from "./comments.js";
@@ -21,6 +22,7 @@ import { icon } from "./icons.js";
 import { FileTree } from "./tree.js";
 import { typeOf, typeOfFiles, types } from "./types.js";
 import { isPage } from "./web.js";
+import { withoutPage } from "./p5.js";
 import { closeMenu, onContext, openMenu } from "./menu.js";
 
 /** Libraries by the names the attribute `libraries` uses; loaded when an IDE asks for them. */
@@ -58,6 +60,14 @@ function compilerFor(names) {
   return compiler;
 }
 
+/** A picture that stays when the canvas is drawn on. */
+function copyOf(canvas, size) {
+  const c = document.createElement("canvas");
+  Object.assign(c, { width: canvas.width, height: canvas.height });
+  c.getContext("2d").drawImage(canvas, 0, 0);
+  return { canvas: c, width: size?.width ?? c.width, height: size?.height ?? c.height };
+}
+
 const MAX_OUTPUT = 200000;
 /** Milliseconds without typing before the program is checked for errors. */
 const PATIENCE = 700;
@@ -91,7 +101,7 @@ const isBlocks = path => kindOf(path) === "robot";
 const hasBoth = path => ["markdown", "map", "palette", "shader"].includes(kindOf(path));
 
 export class CodebudeIde extends HTMLElement {
-  static observedAttributes = ["readonly", "lang", "libraries", "name"];
+  static observedAttributes = ["readonly", "lang", "libraries", "name", "file-actions"];
   /** On a website whose Content-Security-Policy forbids scripts in a page: the address of a file with `webFrame.document`, which must be sent with a policy of its own. Web projects are shown in it. */
   static webFrame = null;
 
@@ -135,7 +145,7 @@ export class CodebudeIde extends HTMLElement {
       onBreakpoints: () => this.#sendBreakpoints(),
       onRun: () => this.run(),
       isLocked: path => this.#locked.has(path),
-      webPaths: () => this.#type === types.web || this.#type === types.typst ? { from: this.#current, files: this.#visible().map(path => ({ path, picture: () => this.#url(path) })) } : null,
+      webPaths: () => this.#type.isWeb || this.#type === types.typst || this.#type === types.openscad ? { from: this.#current, files: this.#visible().map(path => ({ path, picture: () => this.#url(path) })) } : null,
       complete: [pathCompletion(() => this.#pathsForPrograms()), javaCompletion({
         ask: async (text, position) => await this.#jaja?.complete({ ...this.#sources(), [this.#current]: text }, this.#current, position),
         classes: () => [...this.#ownClasses(), ...this.#jaja?.classes ?? []],
@@ -174,6 +184,7 @@ export class CodebudeIde extends HTMLElement {
       if (!entries.some(e => e.isIntersecting)) return;
       observer.disconnect();
       this.#seen = true;
+      this.#showTarget();
       this.#schedule(0);
     }, { rootMargin: "200px" });
     observer.observe(this);
@@ -210,9 +221,11 @@ export class CodebudeIde extends HTMLElement {
       this.#buttons();
     } else if (name === "lang") {
       this.#label();
+      this.#comparison?.render();
       this.#showDiagram();
       this.#files();
-    } else if (name === "name") this.#$("title").textContent = this.getAttribute("name") ?? "";
+    } else if (name === "file-actions") this.#files();
+    else if (name === "name") this.#$("title").textContent = this.getAttribute("name") ?? "";
     else {
       this.#label();
       this.#load();
@@ -227,11 +240,12 @@ export class CodebudeIde extends HTMLElement {
     this.#status(this.#text.loading);
     this.#buttons();
     try {
-      const jaja = this.#isJava ? await compilerFor(names.filter(n => n !== "java")) : await this.#type.runner({ isGerman: () => this.#text.isGerman, others: () => this.#visible(), contents: () => this.#contents() });
+      const jaja = this.#isJava ? await compilerFor(names.filter(n => n !== "java")) : await this.#type.runner({ isGerman: () => this.#text.isGerman, others: () => this.#visible(), contents: () => this.#contents(), packages: () => this.#packages });
       if (this.#loading !== key) return;
       this.#jaja = jaja;
       this.#status(this.#text.ready);
       if (jaja.idle && !this.#session && !this.#busy) this.#emptyStage();
+      this.#showTarget();
       this.#check();
       if (this.#isPage) {
         this.#blocks = await jaja.blocks().catch(() => []);
@@ -240,6 +254,7 @@ export class CodebudeIde extends HTMLElement {
         this.#showDesigner();
       }
       this.dispatchEvent(new CustomEvent("codebude-ready"));
+      this.#autorun();
     } catch (e) {
       if (this.#loading !== key) return;
       this.#status(this.#text.noStart);
@@ -249,24 +264,43 @@ export class CodebudeIde extends HTMLElement {
   }
   #loading = null;
 
+  /** With `autorun`, a project starts as soon as it is open; the page keeps its focus. */
+  #autorun() {
+    if (!this.hasAttribute("autorun") || this.#hasStarted || !this.#jaja || this.#waiting || this.#current === null) return;
+    this.#hasStarted = this.#isAuto = true;
+    this.run();
+  }
+  #hasStarted = false; #isAuto = false;
+
+  /** Whether readers may "create", "upload", "rename" or "delete" files: the attribute `file-actions` names what is allowed; without it, everything. */
+  #may(...actions) {
+    const allowed = this.getAttribute("file-actions");
+    return !this.hasAttribute("readonly") && (allowed === null || actions.every(a => allowed.split(/[\s,]+/).includes(a)));
+  }
+  /** Another project in place of this one. */
+  get #mayReplace() { return this.#may("create", "upload", "rename", "delete"); }
+
   /**
    * Files written in the page: <script type="text/x-java" data-file="Main.java">, <script type="text/plain" data-file="notes.md">
    * and <link data-file="bee.png" href="…">, each with `data-hidden` or `data-readonly` if wanted.
+   * `data-solution`: a file the template for a drawing comes from; <link data-template href="…"> is that picture.
    */
   async #openContent() {
-    const files = {}, assets = {}, all = [...this.querySelectorAll('script[type="text/x-java"], script[type="text/plain"][data-file], link[data-file]')];
+    const files = {}, assets = {}, solution = {}, all = [...this.querySelectorAll('script[type="text/x-java"], script[type="text/plain"][data-file], link[data-file]')];
     const marked = mark => all.filter(e => mark in e.dataset).map(e => e.dataset.file ?? "Main.java");
     for (const s of all.filter(e => e.localName === "script")) {
-      const path = s.dataset.file ?? "Main.java";
-      files[path] = s.src ? "" : unindent(s.textContent);
+      const path = s.dataset.file ?? "Main.java", into = "solution" in s.dataset ? solution : files;
+      into[path] = s.src ? "" : unindent(s.textContent);
       if (s.src) {
         const answer = await fetch(s.src);
-        files[path] = answer.ok ? await answer.text() : `// ${s.src}: ${answer.status}\n`;
+        into[path] = answer.ok ? await answer.text() : `// ${s.src}: ${answer.status}\n`;
       }
     }
     for (const l of all.filter(e => e.localName === "link")) assets[l.dataset.file] = l.href;
     if (!Object.keys(files).some(this.#type.isStart)) Object.assign(files, this.#type.starter);
-    if (this.#current === null && !this.#waiting) this.open({ files, assets, hidden: marked("hidden"), readonly: marked("readonly") });
+    const picture = this.querySelector("link[data-template]")?.href, compare = picture ? { picture } : Object.keys(solution).length ? { solution } : null;
+    if (compare && this.hasAttribute("pass")) compare.pass = Number(this.getAttribute("pass"));
+    if (this.#current === null && !this.#waiting) this.open({ files, assets, hidden: marked("hidden"), readonly: marked("readonly"), compare });
   }
 
   // ---- the program
@@ -280,11 +314,13 @@ export class CodebudeIde extends HTMLElement {
 
   /**
    * Opens a project. Changes that were kept come first. `hidden`: paths of files that are compiled but not shown;
-   * `readonly`: files that cannot be changed; `folder`: where the program is started.
+   * `readonly`: files that cannot be changed; `folder`: where the program is started; `compare`: { solution: { path: text } or
+   * picture: address or bytes, pass: 95, frame: 1 }: what the program draws is compared with that picture, or with what these files draw;
+   * `packages`: for Python, names on pypi.org or addresses of wheels; for Typst, { "@local/name:1.0.0": address of its .tar.gz }.
    */
-  open({ files, assets = {}, folder = "", hidden = [], readonly = [] }) {
+  open({ files, assets = {}, folder = "", hidden = [], readonly = [], compare = null, packages = null }) {
     if (!this.#editor) {
-      this.#early = { files, assets, folder, hidden, readonly };
+      this.#early = { files, assets, folder, hidden, readonly, compare, packages };
       return;
     }
     if (!this.#waiting) this.#save();
@@ -294,6 +330,9 @@ export class CodebudeIde extends HTMLElement {
     this.#folder = folder ? folder.replace(/\/?$/, "/") : "";
     this.#hidden = new Set(hidden);
     this.#locked = new Set([...hidden, ...readonly]);
+    this.#compareWith(compare);
+    this.#packages = packages ?? this.getAttribute("packages")?.split(/[\s,]+/).filter(Boolean) ?? null;
+    this.#hasStarted = this.#isAuto = false;
     this.#showTree = null;
     if (this.#jaja) this.#status(this.#text.ready);
     const mine = ++this.#opening, show = saved => {
@@ -334,7 +373,9 @@ export class CodebudeIde extends HTMLElement {
     if (this.#isPage) this.view = this.#type.isShown || this.#usesStage() ? "stage" : "classes";
     this.showFile(this.#first(paths), undefined, undefined, true);
     this.#schedule(0);
+    this.#autorun();
   }
+  #packages = null;
 
   /** The file to begin with. */
   #first(paths) {
@@ -824,6 +865,8 @@ export class CodebudeIde extends HTMLElement {
     this.#session = session;
     this.#status(T.running);
     session.show(files, this.#jaja.mainOf?.(program.files, current) ?? (type.isStart(current) ? current : program.mains[0]));
+    this.#comparison?.start();
+    this.#scoreShown();
     this.dispatchEvent(new CustomEvent("codebude-run", { bubbles: true, composed: true }));
   }
   /** All files of the project with their contents: Map of path to text or bytes. */
@@ -834,9 +877,124 @@ export class CodebudeIde extends HTMLElement {
   }
   async #refresh(program) {
     // half a line of JavaScript is no new page yet
-    if (this.#type === types.web && program.messages.some(m => /\.m?js$/i.test(m.file))) return;
+    if (this.#type.isWeb && program.messages.some(m => /\.m?js$/i.test(m.file))) return;
     const session = this.#session, files = await this.#contents();
-    if (session === this.#session && session?.state === "running") session.refresh(files);
+    if (session !== this.#session || session?.state !== "running") return;
+    session.refresh(files);
+    this.#scoreShown();
+  }
+
+  // ---- comparing with a template
+
+  /** Another template for the project that is open, as `compare` of `open`; null for none. */
+  compareWith(template) { this.#compareWith(template); }
+  #comparison = null; #template = null; #watching = 0;
+  #compareWith(template) {
+    this.#template = template;
+    this.#comparison = !template ? null : new Comparison({
+      words: () => this.#text, pass: template.pass, centered: !this.#type.isShown, hasColours: !this.#type.isSolid, onChange: () => this.#sides(),
+      draw: async () => {
+        if (!template.picture) return this.#drawn(template.solution);
+        const { picture } = template, image = new Image(), url = picture instanceof Uint8Array ? URL.createObjectURL(new Blob([picture])) : String(picture);
+        image.crossOrigin = "anonymous";
+        image.src = url;
+        await image.decode();
+        if (url !== picture) URL.revokeObjectURL(url);
+        return { canvas: image, width: image.naturalWidth, height: image.naturalHeight };
+      },
+    });
+    this.#$("compare").replaceChildren(...this.#comparison ? [this.#comparison.view] : []);
+    this.#showTarget();
+  }
+  #showTarget() {
+    if (this.#comparison && this.#jaja && this.#seen) this.#comparison.ready();
+    this.#sides();
+  }
+  /** What the program draws with these files in place of its own, from a run that nobody sees: { canvas, width, height } or null. */
+  async #drawn(changes = {}, like = null) {
+    const jaja = this.#jaja, options = { address: CodebudeIde.webFrame, frame: this.#template?.frame, like };
+    if (this.#type.isShown) return await jaja.capture?.(new Map([...await this.#contents(), ...Object.entries(changes)]), options) ?? null;
+    const files = { ...this.#sources() };
+    for (const [path, text] of Object.entries(changes)) if (this.#type.isSource(path)) files[path] = text;
+    const program = await jaja.compile(files);
+    if (!program.ok || !program.mains.length) return null;
+    const others = Object.entries({ ...this.files, ...changes }).filter(([path]) => !this.#type.isSource(path)).map(([path, text]) => [path, new TextEncoder().encode(text)]), host = document.createElement("div"), none = () => { };
+    host.setAttribute("aria-hidden", "true");
+    host.inert = true;
+    host.style.cssText = "position: fixed; inset: 0 auto auto 0; opacity: 0; pointer-events: none; z-index: -1";
+    document.body.append(host);
+    let canvas = null, size = null, session = null;
+    try {
+      await new Promise((done, fail) => {
+        const start = performance.now(), look = this.#stillness(() => session && canvas);
+        // some programs never end: then the picture counts when nothing moves any more
+        const timer = setInterval(() => { if (look() || performance.now() - start > 20000) end(); }, 300), end = () => {
+          clearInterval(timer);
+          // the last picture may still be on its way
+          requestAnimationFrame(() => setTimeout(done, 50));
+        };
+        jaja.run(program, {
+          tests: false, isSilent: true, folder: this.#folder, assets: { ...this.#assets, ...Object.fromEntries(others) }, files: new WrittenFiles([]), breakpoints: {},
+          main: jaja.mainOf?.(files, null) ?? program.mains[0], onOutput: none, onMissing: none, onFullScreen: none, onFrames: none, onPause: none, onResume: none, onLook: none, onObjects: none, onTest: none, onTests: none,
+          askLine: answer => setTimeout(() => answer(""), 20), onEnd: end,
+          onScreen: (element, its) => {
+            canvas = element;
+            size = its;
+            host.append(element);
+          },
+        }).then(s => { session = s; }, fail);
+      });
+      return canvas && copyOf(canvas, size);
+    } finally {
+      session?.dispose();
+      host.remove();
+    }
+  }
+  /** A function that tells whether the picture of `canvas()` has changed, and is the same since the last time. */
+  #stillness(canvas) {
+    let last = "", told = "";
+    return () => {
+      const from = canvas();
+      if (!from?.width) return false;
+      const small = document.createElement("canvas"), g = small.getContext("2d");
+      Object.assign(small, { width: 160, height: 120 });
+      g.drawImage(from, 0, 0, 160, 120);
+      const now = small.toDataURL(), isStill = now === last && now !== told;
+      last = now;
+      if (isStill) told = now;
+      return isStill;
+    };
+  }
+  #scored(result) {
+    if (result) this.dispatchEvent(new CustomEvent("codebude-compare", { bubbles: true, composed: true, detail: result }));
+  }
+  /** Compares a page, a sketch or a model: it is drawn a second time for that, so that chance and time are the same as in the template. */
+  async #scoreShown() {
+    const comparison = this.#comparison;
+    this.#scored(await comparison?.score(() => this.#drawn({}, comparison.target).catch(() => null)));
+  }
+  /** Compares what is on the stage. */
+  async #scoreStage() {
+    const canvas = this.#$("stage").querySelector("canvas");
+    this.#scored(await this.#comparison?.score(async () => canvas && copyOf(canvas, this.#size)));
+  }
+  #size = null;
+  /** Compares the program as it is, without showing it: { score, pass, isSolved, parts }; null without a template. */
+  async compare() {
+    const comparison = this.#comparison;
+    if (!comparison || !this.#jaja) return null;
+    await comparison.score(() => this.#drawn({}, comparison.target).catch(() => null));
+    return comparison.result;
+  }
+  /** What the program draws, as PNG file: the picture for `compare`; null if it draws nothing. */
+  async drawing() {
+    const found = this.#jaja && await this.#drawn();
+    if (!found) return null;
+    const c = document.createElement("canvas");
+    Object.assign(c, { width: Math.round(found.width), height: Math.round(found.height) });
+    c.getContext("2d").drawImage(found.canvas, 0, 0, c.width, c.height);
+    const file = await new Promise(done => c.toBlob(done));
+    return new Uint8Array(await file.arrayBuffer());
   }
   #liveConsole = null;
   #printLine(printed) {
@@ -876,6 +1034,8 @@ export class CodebudeIde extends HTMLElement {
     this.#buttons();
     const mine = () => turn === this.#turn;
     try {
+      // a template that is being drawn needs the same machine
+      await this.#comparison?.ready();
       await this.#flush();
       if (!mine()) return;
       let program = await this.#jaja.compile(files);
@@ -961,6 +1121,13 @@ export class CodebudeIde extends HTMLElement {
       this.#session = session;
       this.#screen = session;
       this.#editorMarks(session.setBreakpoints(this.#editor.breakpoints));
+      if (this.#comparison && tests) this.#comparison.mode = "yours";
+      if (this.#comparison && !tests) {
+        this.#comparison.start();
+        const look = this.#stillness(() => mine() && this.#session ? this.#$("stage").querySelector("canvas") : null);
+        clearInterval(this.#watching);
+        this.#watching = setInterval(() => { if (look()) this.#scoreStage(); }, 600);
+      }
       this.#status(T.running);
       this.#readSoon(150);
       this.dispatchEvent(new CustomEvent("codebude-run", { bubbles: true, composed: true }));
@@ -1003,6 +1170,12 @@ export class CodebudeIde extends HTMLElement {
     const T = this.#text;
     this.#session = null;
     this.#isLive = false;
+    if (this.#watching) {
+      clearInterval(this.#watching);
+      this.#watching = 0;
+      const comparison = this.#comparison; // another project may be open by then
+      requestAnimationFrame(() => setTimeout(() => this.#session || this.#busy || comparison !== this.#comparison || this.#scoreStage(), 50));
+    }
     this.#$("stage-full").hidden = true;
     this.#stageFull(false);
     clearTimeout(this.#reading);
@@ -1042,6 +1215,7 @@ export class CodebudeIde extends HTMLElement {
   stop() {
     if (this.#session) this.#session.stop();
     else if (this.#busy) {
+      this.#jaja?.cancel?.();
       this.#turn++;
       this.#busy = false;
       this.#status(this.#text.stopped);
@@ -1060,6 +1234,8 @@ export class CodebudeIde extends HTMLElement {
     this.#isLive = false;
     this.#turn++;
     this.#busy = false;
+    clearInterval(this.#watching);
+    this.#watching = 0;
     this.#screen?.dispose();
     this.#screen = null;
     this.#emptyStage();
@@ -1087,6 +1263,7 @@ export class CodebudeIde extends HTMLElement {
   }
 
   #showScreen(canvas, { width, height }) {
+    this.#size = { width, height };
     this.#isLive = true;
     if (this.#isPage) this.view = "stage";
     if (!this.#type.isShown) canvas.setAttribute("aria-label", this.#text.stage);
@@ -1104,14 +1281,14 @@ export class CodebudeIde extends HTMLElement {
     this.#$("stage").replaceChildren(leave, canvas, ...keys.length ? [keyPad(keys, canvas)] : [], this.#type.isShown ? "" : hint);
     if (isTouch()) hint.textContent = "";
     // the game gets the keyboard, unless the user is somewhere else on the page
-    if (document.activeElement === this || document.activeElement === document.body) canvas.focus();
+    if (!this.#isAuto && (document.activeElement === this || document.activeElement === document.body)) canvas.focus();
   }
 
   #isStageFull() { return this.#root.fullscreenElement === this.#$("stage") || this.dataset.fullStage !== undefined; }
 
   /** The stage alone fills the screen, or the window where the browser does not allow more (iPhone, frames). */
   async #stageFull(on = !this.#isStageFull()) {
-    const stage = this.#$("stage"), canvas = stage.querySelector("canvas, .web, .sql, .typst, .robot");
+    const stage = this.#$("stage"), canvas = stage.querySelector("canvas, .web, .sql, .typst, .ev3-view, .openscad");
     if (on === this.#isStageFull() || on && (!canvas || !this.#session || this.#session.paused)) return;
     if (!on) {
       delete this.dataset.fullStage;
@@ -1138,7 +1315,7 @@ export class CodebudeIde extends HTMLElement {
   #stageChanged() {
     const full = this.#isStageFull();
     if (this.#session) this.#session.fullScreen = full;
-    if (this.#session && !this.#session.paused) this.#$("stage").querySelector("canvas, .web, .sql, .typst, .robot")?.focus();
+    if (this.#session && !this.#session.paused) this.#$("stage").querySelector(".openscad, canvas, .web, .sql, .typst, .ev3-view")?.focus();
   }
 
   // ---- debugger
@@ -1219,7 +1396,7 @@ export class CodebudeIde extends HTMLElement {
     if (this.#type.isShown) return ["stage"];
     // Python can do without classes
     const uses = this.#usesStage(), hasClasses = this.#isJava || !!this.#classes?.length || Object.values(this.#sources()).some(text => /^class\s/m.test(text));
-    const has = { stage: uses || !!this.#$("stage").querySelector("canvas"), classes: hasClasses, objects: hasClasses, reference: uses && this.#isJava };
+    const has = { stage: uses || !!this.#comparison || !!this.#$("stage").querySelector("canvas"), classes: hasClasses, objects: hasClasses, reference: uses && this.#isJava };
     return Object.keys(has).filter(v => has[v]);
   }
 
@@ -1259,6 +1436,21 @@ export class CodebudeIde extends HTMLElement {
     this.#$("editor").hidden = isPreview;
     this.#$("preview").hidden = !isPreview;
     this.#$("side").hidden = !this.#treeIsOpen();
+    const comparison = this.#comparison, isBehind = !!comparison && comparison.mode !== "yours";
+    this.#$("compare").hidden = !isBehind || this.#isPage && this.#view !== "stage";
+    this.#$("output-title").hidden = !!comparison;
+    for (const b of this.#root.querySelectorAll("[data-compare]")) {
+      b.hidden = !comparison;
+      b.disabled = !comparison?.has(b.dataset.compare);
+      b.ariaPressed = String(comparison?.mode === b.dataset.compare && (!this.#isPage || this.#view === "stage"));
+    }
+    // how close it is takes the place of the status, unless that says more
+    const isBusy = !this.#jaja || this.#busy || !!this.#session && !this.#type.isLive && !comparison?.result || this.#errors.length > 0;
+    this.#$("score").hidden = !comparison || !this.#isPage && isBusy;
+    if (!this.#isPage) this.#$("status").hidden = !!comparison && !isBusy;
+    comparison?.label(this.#$("score"));
+    this.#$("stage-full").classList.toggle("unneeded", isBehind);
+    this.#$("stage").classList.toggle("behind", isBehind);
     if (!this.#isPage) {
       this.#$("show-tree").hidden = !this.#visible().some(p => p.includes("/"));
       return;
@@ -1266,13 +1458,14 @@ export class CodebudeIde extends HTMLElement {
     const views = this.views, view = views.includes(this.#wanted) ? this.#wanted : views[0];
     for (const b of this.#root.querySelectorAll("[data-view]")) b.hidden = !views.includes(b.dataset.view);
     // a website is only its page: the little browser around it has what the bar would have
-    if (this.#isPage) this.#$("visual").firstElementChild.hidden = this.#type === types.web;
+    if (this.#isPage) this.#$("visual").firstElementChild.hidden = !!this.#type.hasBrowser && !comparison;
     this.#$("arrangement").hidden = isAlone;
     if (view && view !== this.#view) {
       // the program uses Scratch now, or no longer; what the user had chosen comes back with it
       this.#view = view;
       return this.#showView();
     }
+    for (const b of this.#root.querySelectorAll("[data-view]")) b.ariaPressed = String(b.dataset.view === this.#view && !(this.#view === "stage" && isBehind));
     this.#$("project").hidden = arrangement === "visual";
     this.#$("visual").hidden = !beside;
     this.#$("splitter").hidden = arrangement !== "both";
@@ -1282,7 +1475,7 @@ export class CodebudeIde extends HTMLElement {
     this.#$("frames").hidden = isDesigned;
     this.#$("diagrams").hidden = !this.#isDiagram;
     this.#$("reference").hidden = this.#view !== "reference";
-    this.#$("designer").hidden = !isDesigned;
+    this.#$("designer").hidden = !isDesigned || isBehind;
     const code = this.#current !== null && isJava(this.#current) ? this.files[this.#current] ?? "" : "", hasBlocks = this.#blocks.length > 0 && !!code && this.#arrangement !== "visual" && this.#usesStage() && !this.#locked.has(this.#current) && !this.hasAttribute("readonly");
     this.#$("palette").hidden = !hasBlocks;
     if (hasBlocks) this.#palette.show(this.#blocks, this.#text, /\bextends\s+\w*Stage\b/.test(code) ? "Stage" : /\bextends\s+\w*Sprite\b/.test(code) ? "Sprite" : null);
@@ -1294,7 +1487,6 @@ export class CodebudeIde extends HTMLElement {
   #showView() {
     this.#sides();
     if (!this.#isPage) return;
-    for (const b of this.#root.querySelectorAll("[data-view]")) b.ariaPressed = String(b.dataset.view === this.#view);
     for (const b of this.#root.querySelectorAll("button[data-show]")) b.ariaPressed = String(b.dataset.show === this.#arrangement);
     for (const kind of ["classes", "objects"]) for (const e of this.#root.querySelectorAll("#options ." + kind)) e.hidden = this.#view !== kind || this.#type === types.sql;
     this.#showDiagram();
@@ -1449,6 +1641,7 @@ export class CodebudeIde extends HTMLElement {
     if (name === null || name === found.name) return;
     const now = this.#sources(true);
     if (places.some(([p]) => now[p] !== files[p])) return;
+    if (found.kind === "class" && !this.#may("rename")) return no(T.renameLocked);
     // the file of a class has its name
     const [from, to] = found.kind === "class" ? [places.map(([p]) => p).find(p => p.slice(p.lastIndexOf("/") + 1) === found.name + ".java" && new RegExp(`\\b(class|interface|enum|record)\\s+${found.name}\\b`).test(files[p]))].flatMap(p => p ? [p, p.slice(0, p.lastIndexOf("/") + 1) + name + ".java"] : []) : [];
     if (to && this.#exists(to)) return no(T.nameTaken);
@@ -1472,22 +1665,22 @@ export class CodebudeIde extends HTMLElement {
   }
   /** `path`: a file, a folder with "/" at the end, or "" below the files. */
   #treeMenu(path, x, y) {
-    const T = this.#text, isReadonly = this.hasAttribute("readonly"), isFolder = path.endsWith("/") || !path, folder = isFolder ? path : folderOf(path), inside = isFolder ? this.#visible().filter(p => p.startsWith(path)) : [path];
-    const isFixed = isReadonly || inside.some(p => this.#locked.has(p)), isWritten = inside.some(p => this.#data.has(p)), at = this.#ownClass(path);
-    const add = [{ text: T.menu.newFile, action: () => this.#newFile("", folder), disabled: isReadonly }, { text: T.menu.upload, action: () => this.#upload(folder), disabled: isReadonly }];
+    const T = this.#text, may = (...a) => this.#may(...a), isFolder = path.endsWith("/") || !path, folder = isFolder ? path : folderOf(path), inside = isFolder ? this.#visible().filter(p => p.startsWith(path)) : [path];
+    const isFixed = inside.some(p => this.#locked.has(p)), isWritten = inside.some(p => this.#data.has(p)), at = this.#ownClass(path);
+    const add = [{ text: T.menu.newFile, action: () => this.#newFile("", folder), disabled: !may("create") }, { text: T.menu.upload, action: () => this.#upload(folder), disabled: !may("upload") }];
     const lastJava = !isFolder && this.#type.isStart(path) && this.#visible().filter(p => this.#type.isStart(p)).length < 2;
     openMenu(this.#root, x, y, !path ? add : [
       ...isFolder ? [] : [{ text: T.menu.open, action: () => this.showFile(path) }, null],
-      ...at >= 0 ? [{ text: T.menu.renameClass, action: () => this.#renameSymbol(at, path), disabled: isFixed }] : [],
-      { text: isFolder ? T.menu.renameFolder : T.menu.renameFile, action: () => this.#rename(path), disabled: isFixed || isWritten },
-      ...isFolder ? [] : [{ text: T.menu.duplicate, action: () => this.#duplicate(path), disabled: isReadonly }],
-      { text: T.menu.remove, action: () => this.#remove(path), disabled: isFixed || lastJava }, null,
+      ...at >= 0 ? [{ text: T.menu.renameClass, action: () => this.#renameSymbol(at, path), disabled: isFixed || !may("rename") }] : [],
+      { text: isFolder ? T.menu.renameFolder : T.menu.renameFile, action: () => this.#rename(path), disabled: isFixed || isWritten || !may("rename") },
+      ...isFolder ? [] : [{ text: T.menu.duplicate, action: () => this.#duplicate(path), disabled: !may("create") }],
+      { text: T.menu.remove, action: () => this.#remove(path), disabled: isFixed || lastJava || !may("delete") }, null,
       ...isFolder ? [] : [{ text: T.menu.save, action: () => this.#saveFile(path) }],
       { text: T.menu.copyPath, action: () => this.#copy(isFolder ? path.slice(0, -1) : path) }, null, ...add,
     ]);
   }
   #tabMenu(path, x, y) {
-    const T = this.#text, at = this.#ownClass(path), isFixed = this.hasAttribute("readonly") || this.#locked.has(path);
+    const T = this.#text, at = this.#ownClass(path), isFixed = !this.#may("rename") || this.#locked.has(path);
     const close = keep => {
       this.#opened = this.#opened.filter(keep);
       if (this.#opened.includes(this.#current)) this.#files();
@@ -1546,6 +1739,7 @@ export class CodebudeIde extends HTMLElement {
   }
   /** A copy beside the file; a class in it gets the new name, too. */
   async #duplicate(path) {
+    if (!this.#may("create")) return;
     const to = this.#freeName(path);
     if (path in this.files) {
       const [old, name] = [path, to].map(p => shortName(p).slice(0, -5)), text = this.files[path];
@@ -1639,7 +1833,7 @@ export class CodebudeIde extends HTMLElement {
     if (this.#isPage) this.panel = "console";
     const input = askLine(this.#$("console"), this.#text.inputHere, answer);
     // not away from another place of the page
-    if (document.activeElement === this || document.activeElement === document.body) input.focus();
+    if (!this.#isAuto && (document.activeElement === this || document.activeElement === document.body)) input.focus();
   }
 
   #print(text, kind = "out") {
@@ -1706,7 +1900,7 @@ export class CodebudeIde extends HTMLElement {
   get state() {
     return {
       ready: !!this.#jaja, busy: this.#busy, running: !!this.#session, paused: !!this.#session?.paused, errors: this.#errors.length,
-      status: this.#$("status")?.textContent ?? "", frames: this.#$("frames")?.textContent ?? "", console: this.#liveConsole?.text ?? this.#$("console")?.textContent ?? "", tests: this.#report?.results ?? null,
+      status: this.#$("status")?.textContent ?? "", frames: this.#$("frames")?.textContent ?? "", console: this.#liveConsole?.text ?? this.#$("console")?.textContent ?? "", tests: this.#report?.results ?? null, compare: this.#comparison?.result ?? null,
     };
   }
   /** Where the text cursor is: { file, line, text of the line }, or null. */
@@ -1770,13 +1964,18 @@ export class CodebudeIde extends HTMLElement {
     on("stop", running || this.#busy);
     on("pause", running && !paused);
     this.#$("test").hidden = this.#findTests(files).length === 0;
+    // a document or a model that is there by itself needs no buttons
+    const isPicture = this.getAttribute("layout") === "player" && this.hasAttribute("autorun") && this.#type.isLive && !this.#type.isWeb;
+    if (isPicture) for (const id of ["run", "stop"]) this.#$(id).hidden = true;
+    this.#$("status").classList.toggle("unneeded", isPicture && running);
+    this.#$("save-pdf")?.toggleAttribute("hidden", typeOf(this.#libraries) !== "typst");
     if (!this.#isPage) this.#$("debugger").hidden = !paused;
     for (const b of this.#root.querySelectorAll('[data-panel="debugger"]')) b.hidden = !paused;
     this.#$("pause").hidden = !this.#type.hasPause || this.#isPage && !running;
     this.#sides();
     const folder = this.#tree?.folder, chosen = folder ? this.#visible().filter(p => p.startsWith(folder)) : [this.#current];
-    for (const id of ["new", "upload", "rename", "remove", "open"]) this.#$(id).hidden = locked;
-    if (!this.#isPage) this.#$("side").firstElementChild.hidden = locked;
+    for (const [id, may] of Object.entries({ new: this.#may("create"), upload: this.#may("upload"), rename: this.#may("rename"), remove: this.#may("delete"), open: this.#mayReplace })) this.#$(id).hidden = !may;
+    if (!this.#isPage) this.#$("side").firstElementChild.hidden = !this.#may("rename") && !this.#may("delete");
     const free = this.#current !== null && !chosen.some(p => this.#locked.has(p));
     on("rename", free && !chosen.some(p => this.#data.has(p)));
     // one Java file stays
@@ -1837,8 +2036,8 @@ export class CodebudeIde extends HTMLElement {
         }));
       }
       if (!isPage && isCurrent && !locked && !this.#locked.has(path)) {
-        if (!this.#data.has(path)) tab.append(small("✎", T.rename, () => this.#rename(path)));
-        if (!this.#type.isStart(path) || paths.filter(p => this.#type.isStart(p)).length > 1) tab.append(small("×", T.remove, () => this.#remove(path)));
+        if (!this.#data.has(path) && this.#may("rename")) tab.append(small("✎", T.rename, () => this.#rename(path)));
+        if (this.#may("delete") && (!this.#type.isStart(path) || paths.filter(p => this.#type.isStart(p)).length > 1)) tab.append(small("×", T.remove, () => this.#remove(path)));
       }
       return tab;
     }));
@@ -1885,6 +2084,7 @@ export class CodebudeIde extends HTMLElement {
     if (!this.#screen) this.#emptyStage();
     const views = { stage: T.stage, classes: T.viewClasses, objects: T.viewObjects, reference: T.reference };
     for (const b of this.#root.querySelectorAll("[data-view]")) b.textContent = views[b.dataset.view];
+    for (const b of this.#root.querySelectorAll("[data-compare]")) b.textContent = b.dataset.compare === "yours" ? T.output : T.compare[b.dataset.compare];
     this.#$("views").ariaLabel = T.views;
     if (this.#isPage) for (const id of ["attributes", "methods", "library", "live"]) this.#$(id).nextElementSibling.textContent = T[id];
     write("output-title", T.output);
@@ -1907,7 +2107,14 @@ export class CodebudeIde extends HTMLElement {
     click("stop", () => this.stop());
     click("pause", () => this.pause());
     for (const b of this.#root.querySelectorAll("[data-step]")) b.onclick = () => this.resume(b.dataset.step);
-    for (const b of this.#root.querySelectorAll("[data-view]")) b.onclick = () => { this.view = b.dataset.view; };
+    for (const b of this.#root.querySelectorAll("[data-view]")) b.onclick = () => {
+      if (b.dataset.view === "stage" && this.#comparison) this.#comparison.mode = "yours";
+      this.view = b.dataset.view;
+    };
+    for (const b of this.#root.querySelectorAll("[data-compare]")) b.onclick = () => {
+      if (this.#isPage) this.view = "stage";
+      if (this.#comparison) this.#comparison.mode = b.dataset.compare;
+    };
     for (const b of this.#root.querySelectorAll("button[data-show]")) b.onclick = () => { this.arrangement = b.dataset.show; };
     for (const b of this.#root.querySelectorAll("[data-panel]")) b.onclick = () => { this.panel = b.dataset.panel; };
     click("fold", () => { this.panel = this.#panel === null ? "console" : null; });
@@ -1950,6 +2157,7 @@ export class CodebudeIde extends HTMLElement {
     });
     click("toggle", () => this.#toggleSource());
     click("download", () => this.#download());
+    this.#$("save-pdf")?.addEventListener("click", () => this.#exportPdf());
     click("open", () => this.#$("archive").click());
     this.#$("archive").onchange = async e => {
       const [file] = e.target.files;
@@ -1974,7 +2182,7 @@ export class CodebudeIde extends HTMLElement {
       if (!e.repeat) this.#stageFull(isLeaving ? false : undefined);
     }, true);
     this.addEventListener("keydown", e => { if (e.key === "Escape" && this.dataset.full !== undefined && !e.defaultPrevented) delete this.dataset.full; });
-    const project = this.#$("project"), wanted = e => !this.hasAttribute("readonly") && e.dataTransfer?.types.includes("Files");
+    const project = this.#$("project"), wanted = e => this.#may("upload") && e.dataTransfer?.types.includes("Files");
     project.addEventListener("dragover", e => {
       if (!wanted(e)) return;
       e.preventDefault();
@@ -2054,11 +2262,12 @@ export class CodebudeIde extends HTMLElement {
 
   /** `suggested`: a name to begin with. */
   async #newFile(suggested = "", folder = this.#chosenFolder()) {
+    if (!this.#may("create")) return;
     const T = this.#text, full = n => /\.\w+$/.test(shortName(n)) ? n : n + this.#type.ending;
     const name = await this.#ask({ label: T.fileName, value: suggested ? this.#freeName(folder + suggested) : folder, ok: T.create, check: n => this.#checkPath(full(n)) });
     if (name === null) return;
     const path = full(name), from = isJava(path) ? this.#packageOf(folderOf(path)) : "";
-    if (isText(path)) this.#editor.add(path, isJava(path) ? `${from ? `package ${from};\n\n` : ""}public class ${shortName(path).slice(0, -5)} {\n  \n}\n` : this.#type === types.web && isPage(path) ? this.#emptyPage(path) : "");
+    if (isText(path)) this.#editor.add(path, isJava(path) ? `${from ? `package ${from};\n\n` : ""}public class ${shortName(path).slice(0, -5)} {\n  \n}\n` : this.#type.isWeb && isPage(path) ? this.#emptyPage(path) : "");
     else this.#assets[path] = new Uint8Array(0);
     const isDrawn = this.#isPage && hasTool(path);
     if (isDrawn) {
@@ -2079,7 +2288,7 @@ export class CodebudeIde extends HTMLElement {
 
   /** Adds files from the user's computer. */
   async #add(chosen, folder) {
-    if (!chosen.length) return;
+    if (!chosen.length || !this.#may("upload")) return;
     for (const [name, file] of chosen) {
       const path = folder + name;
       if (this.#locked.has(path)) continue;
@@ -2095,6 +2304,7 @@ export class CodebudeIde extends HTMLElement {
 
   /** `from`: a file, or a folder with "/" at the end. */
   async #rename(from) {
+    if (!this.#may("rename")) return;
     const T = this.#text, folder = from.endsWith("/") ? from : null, chosen = folder ? this.#visible().filter(p => p.startsWith(folder)) : [from];
     const to = (name, p) => folder ? name.replace(/\/*$/, "/") + p.slice(folder.length) : isJava(from) && !/\.java$/.test(name) ? name + ".java" : this.#type.isStart(from) && !/\.\w+$/.test(name) ? name + this.#type.ending : name;
     const name = await this.#ask({
@@ -2117,6 +2327,7 @@ export class CodebudeIde extends HTMLElement {
   }
 
   async #remove(from) {
+    if (!this.#may("delete")) return;
     const T = this.#text, folder = from.endsWith("/") ? from : null, chosen = folder ? this.#visible().filter(p => p.startsWith(folder)) : [from];
     if (await this.#ask({ question: folder ? T.removeFolderQuestion(folder.slice(0, -1), chosen.length) : T.removeQuestion(shortName(from)), ok: T.remove }) === null) return;
     for (const path of chosen) {
@@ -2183,7 +2394,7 @@ export class CodebudeIde extends HTMLElement {
   async command(name) {
     const run = {
       new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#upload(null), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
-      "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), "export-pdf": () => this.#exportPdf(), "export-database": () => this.#exportDatabase(), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
+      "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), "export-stl": () => this.#exportModel(), "export-pdf": () => this.#exportPdf(), "export-database": () => this.#exportDatabase(), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
       undo: () => (this.tool ?? { undo: () => this.#editor.command("undo") }).undo(), redo: () => (this.tool ?? { redo: () => this.#editor.command("redo") }).redo(), find: () => this.#editor.command("find"), comment: () => this.#editor.comment(),
     }[name];
     if (!run) throw new Error(`There is no command "${name}"`);
@@ -2192,6 +2403,7 @@ export class CodebudeIde extends HTMLElement {
 
   /** Opens a project from a ZIP archive in place of this one. "Start over" brings back the page's. */
   async #openArchive(file) {
+    if (!this.#mayReplace) return;
     const T = this.#text;
     const type = typeOf(this.#libraries), found = await readProject(file, type);
     if (!found || typeOf(found.libraries) !== type) return void await this.#ask({ question: T.noArchive, ok: T.close, only: true });
@@ -2212,7 +2424,8 @@ export class CodebudeIde extends HTMLElement {
 
   /** All visible files as a ZIP archive. */
   async #download() {
-    saveAs(zip(await this.readFiles()), (this.getAttribute("name") || this.#type.archive) + ".zip");
+    const name = this.getAttribute("name") || this.#type.archive, extras = this.#jaja?.extras?.(new Map(Object.entries(this.files)), name) ?? [];
+    saveAs(zip([...await this.readFiles(), ...extras.map(([path, content]) => [path, typeof content === "string" ? new TextEncoder().encode(content) : content])]), name + ".zip");
   }
 
   /** All files the user sees, with what editors still hold: [[path, Uint8Array]]. */
@@ -2266,6 +2479,15 @@ export class CodebudeIde extends HTMLElement {
     }
   }
 
+  /** The model for a 3D printer. */
+  async #exportModel() {
+    const T = this.#text;
+    this.#status(T.exporting);
+    const bytes = await this.#jaja?.export(await this.#contents()).catch(e => void console.error(e));
+    if (bytes) saveAs(new Blob([bytes], { type: "model/stl" }), (this.getAttribute("name") || "model") + ".stl");
+    else if (bytes === null) this.#ask({ question: T.nothingToExport, ok: T.close, only: true });
+    this.#status(bytes ? T.exported : T.exportFailed);
+  }
   async #exportPdf() {
     const T = this.#text;
     this.#status(T.exporting);
@@ -2316,9 +2538,13 @@ export async function readProject(file, type = null) {
 
 /** Files with their bytes, [[path, Uint8Array]], as a project; null if there is no program among them. A project that is not Java says so with `libraries`: ["web"], ["python"], ["sql"] or ["typst"]. `type`: the type that is preferred. */
 export function toProject(files, type = null) {
-  const found = projectFiles(files), isPlain = ([path]) => isText(path), is = typeOfFiles(found.map(f => f[0]), type);
+  const found = projectFiles(files), isPlain = ([path]) => isText(path), texts = Object.fromEntries(found.filter(isPlain).map(([path, bytes]) => [path, toText(bytes)]));
+  // a sketch: its page is made by the IDE, or loads p5.js
+  if (withoutPage(texts) || !type && "sketch.js" in texts && /\bp5(\.min)?\.js\b/.test(texts["index.html"] ?? "")) type ??= "p5";
+  if (!type && Object.entries(texts).some(([p, t]) => /\.py$/i.test(p) && /^\s*(?:from|import)\s+(?:open|python)scad\b/m.test(t))) type = "pythonscad";
+  const is = typeOfFiles([...Object.keys(texts), ...found.filter(f => !isPlain(f)).map(f => f[0])], type);
   if (!is) return null;
-  return { ...is === "java" ? {} : { libraries: [is] }, files: Object.fromEntries(found.filter(isPlain).map(([path, bytes]) => [path, toText(bytes)])), assets: Object.fromEntries(found.filter(f => !isPlain(f))) };
+  return { ...is === "java" ? {} : { libraries: [is] }, files: texts, assets: Object.fromEntries(found.filter(f => !isPlain(f))) };
 }
 
 export { typeOf as typeOfProject };

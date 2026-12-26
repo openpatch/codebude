@@ -343,11 +343,21 @@ export function boot() {
   if (Worker_) window.Worker = class extends Worker_ { constructor(from, options) { super(resolve(from), options); } };
   const Font = window.FontFace;
   if (Font) window.FontFace = class extends Font { constructor(name, from, more) { super(name, typeof from === "string" ? css(from) : from, more); } };
+  // libraries like p5.js ask with a Request, which would not know the project's paths
+  const Request_ = window.Request, asked = new WeakMap();
+  window.Request = class Request extends Request_ {
+    constructor(from, options) {
+      const path = from instanceof Request_ ? asked.get(from) ?? null : pathOf(from);
+      super(path === null ? from : "about:blank", options);
+      if (path !== null) asked.set(this, path);
+    }
+    static [Symbol.hasInstance](o) { return o instanceof Request_; }
+  };
   window.fetch = async (from, options) => {
-    const path = from instanceof Request ? null : pathOf(from);
+    const path = from instanceof Request_ ? asked.get(from) ?? null : pathOf(from), method = options?.method ?? (from instanceof Request_ ? from.method : "GET");
     if (path === null) return native.fetch.call(window, from, options);
-    if (options?.method && !/^get$/i.test(options.method)) {
-      print("warn", [T.noServer(typeof options.body === "string" ? options.body : "")]);
+    if (!/^get$/i.test(method)) {
+      print("warn", [T.noServer(typeof options?.body === "string" ? options.body : "")]);
       return new Response("", { status: 405, statusText: "Method Not Allowed" });
     }
     if (!files.has(path)) {
@@ -396,7 +406,7 @@ export function boot() {
     for (const url of new Set(text.match(/blob:[^"')\s]+/g) ?? [])) text = text.replaceAll(url, await toData(url).catch(() => "data:,"));
     return text;
   };
-  const picture = async width => {
+  const picture = async (width, type = "image/jpeg") => {
     const w = innerWidth, h = Math.min(innerHeight, Math.round(w * 0.75)), root = document.documentElement.cloneNode(true), pairs = selector => [...document.querySelectorAll(selector)].map((n, i) => [n, root.querySelectorAll(selector)[i]]);
     for (const [from, to] of pairs("input, textarea")) from.type === "checkbox" || from.type === "radio" ? to.toggleAttribute("checked", from.checked) : from.localName === "textarea" ? to.textContent = from.value : native.set.call(to, "value", from.value);
     for (const [from, to] of pairs("canvas")) {
@@ -423,7 +433,54 @@ export function boot() {
     g.fillStyle = "#fff";
     g.fillRect(0, 0, c.width, c.height);
     g.drawImage(image, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", 0.8);
+    return c.toDataURL(type, 0.8);
+  };
+  /** Every run draws the same: chance begins with the same number, and each picture is a sixtieth of a second after the one before, however long it took. */
+  const beStill = () => {
+    let seed = 42, now = 0, id = 0, isDue = false;
+    const later = setTimeout, waiting = new Map();
+    Math.random = () => {
+      seed = seed + 0x6d2b79f5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+    performance.now = () => now;
+    window.requestAnimationFrame = f => {
+      waiting.set(++id, f);
+      if (!isDue) {
+        isDue = true;
+        later(() => {
+          isDue = false;
+          now += 1000 / 60;
+          const all = [...waiting.values()];
+          waiting.clear();
+          for (const f of all) try { f(now); } catch (error) { report(error); }
+        }, 0);
+      }
+      return id;
+    };
+    window.cancelAnimationFrame = id => waiting.delete(id);
+  };
+  const still = async ({ frame, isSketch }) => {
+    const wait = ms => new Promise(done => setTimeout(done, ms));
+    if (!isSketch) {
+      await document.fonts.ready;
+      await wait(100);
+      return { url: await picture(innerWidth, "image/png"), width: innerWidth, height: innerHeight };
+    }
+    // frameCount belongs to p5.js; it stands still after noLoop(), and without draw() it is enough that setup() has ended
+    let last = -1, since = Date.now();
+    for (const start = Date.now(); Date.now() - start < 9000; await wait(10)) {
+      const count = window.frameCount ?? 0;
+      if (count !== last) since = Date.now();
+      last = count;
+      if (count >= frame || window.p5?.instance?._setupDone && typeof window.draw !== "function" || count > 0 && Date.now() - since > 400 || !count && Date.now() - since > 4000) break;
+    }
+    const canvas = document.querySelector("canvas");
+    if (!canvas) return null;
+    const { width, height } = canvas.getBoundingClientRect();
+    return { url: canvas.toDataURL("image/png"), width: Math.round(width), height: Math.round(height) };
   };
 
   // ---- orders from the IDE
@@ -431,6 +488,7 @@ export function boot() {
     page = message.page;
     past = message.past;
     place.href = `http://localhost/${page.split("/").map(encodeURIComponent).join("/")}${message.search ?? ""}${message.hash ?? ""}`;
+    if (message.isStill) beStill();
     T = Object.fromEntries(Object.entries(message.texts).map(([k, text]) => [k, /§/.test(text) ? x => text.replace("§", () => x) : text]));
     for (const [path, file] of message.files) files.set(path, file);
     storage("localStorage", message.stored.localStorage);
@@ -485,6 +543,10 @@ export function boot() {
     } else if (order === "open" || order === "names") {
       let result = null;
       try { result = order === "open" ? contentOf(e.data.of) : namesOf(e.data.path, e.data.declared); } catch { }
+      send("answer", { id, result });
+    } else if (order === "still") {
+      let result = null;
+      try { result = await still(e.data); } catch (error) { native.log.call(console, "Codebude: no picture", error); }
       send("answer", { id, result });
     } else if (order === "picture") {
       let result = null;

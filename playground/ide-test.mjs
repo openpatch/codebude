@@ -108,6 +108,20 @@ await check("new class, rename, delete", async () => {
   await ended();
   assert.equal((await state()).console, "miau\n");
 });
+await check("makes an object of a class that has the name of something in JavaScript", async () => {
+  await set(`public class Main {
+  static class Map { String name = "map"; Map() { } Map(int n) { name = "map " + n; } }
+  public static void main(String[] args) throws Exception {
+    System.out.println(Set.class.getDeclaredConstructor().newInstance().name);
+    System.out.println(Map.class.getDeclaredConstructor(int.class).newInstance(3).name);
+  }
+}
+class Set { String name = "set"; }
+`);
+  await p.click("#run");
+  await ended();
+  assert.equal((await state()).console, "set\nmap 3\n");
+});
 await check("an uploaded file can be read by the program", async () => {
   await p.locator("#chooser").setInputFiles({ name: "words.txt", mimeType: "text/plain", buffer: Buffer.from("one\ntwo\n") });
   await p.click('#open-files button:has-text("words.txt")');
@@ -301,7 +315,7 @@ await check("the look follows the page's CSS", async () => {
   assert.equal(await colour(), "rgb(1, 2, 3)");
   await p.addStyleTag({ content: "codebude-ide::part(run) { background: rgb(9, 9, 9) }" });
   assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector("codebude-ide").shadowRoot.getElementById("run")).backgroundColor), "rgb(9, 9, 9)");
-  assert.equal(await p.locator("#views").count(), 0); // no diagrams here
+  assert.equal(await p.locator("#views [data-view], #views button:not([hidden])").count(), 0); // no diagrams here
 });
 
 await p.goto(base + "/three");

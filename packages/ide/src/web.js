@@ -285,7 +285,7 @@ class WebSession {
       go: text => this.#visit(text),
       full: () => this.#options.onFull(),
     });
-    this.#box.append(this.#bar.element, this.#view);
+    this.#box.append(...options.isBare ? [] : [this.#bar.element], this.#view);
     this.#listener = e => {
       if (e.data?.codebude && this.#frame && e.source === this.#frame.contentWindow) this.#receive(e.data);
     };
@@ -296,7 +296,7 @@ class WebSession {
 
   /** `files`: Map of path to text or bytes. */
   show(files, page, search = "", hash = "") {
-    this.#files = files;
+    this.#files = this.#options.prepare?.(files) ?? files;
     this.#go(page, search, hash);
     if (!this.#box.isConnected) this.#options.onScreen(this.#box, { width: 4, height: 3 });
   }
@@ -333,7 +333,7 @@ class WebSession {
   get #history() { return { length: this.#past.length, state: this.#past[this.#at].state }; }
   #showPlace() {
     this.#bar.show(this.#past[this.#at], [...this.#files.keys()].filter(isPage).sort((a, b) => (b === "index.html") - (a === "index.html") || a.localeCompare(b)), this.#at > 0, this.#at < this.#past.length - 1);
-    this.#options.onPage(this.#page);
+    if (!this.#options.isBare) this.#options.onPage(this.#page);
   }
   /** What there is to show if a page is missing. */
   #gonePage(page) {
@@ -375,7 +375,7 @@ class WebSession {
       }
       const T = texts[this.#language], { scripts, ...prepared } = preparePage(page, this.#isGone ? this.#gonePage(page) : this.#files.get(page));
       for (const [path, data] of scripts) files.push([path, { type: "text/javascript", data, isScript: false }]);
-      this.#post("show", { page, search, hash, files, ...prepared, past: this.#history, stored: this.#stored, texts: Object.fromEntries(Object.entries(T).filter(([, t]) => typeof t === "string")) });
+      this.#post("show", { page, search, hash, files, ...prepared, past: this.#history, stored: this.#stored, isStill: !!this.#options.isStill, texts: Object.fromEntries(Object.entries(T).filter(([, t]) => typeof t === "string")) });
       // a page that never finishes loading is still a page
       const frame = this.#frame;
       setTimeout(() => this.#arrived(frame), 1500);
@@ -402,6 +402,7 @@ class WebSession {
   }
   #arrived(frame) {
     if (frame !== this.#frame) return;
+    this.#options.onArrived?.();
     const hadFocus = this.#old && this.#box.getRootNode().activeElement === this.#old;
     this.#old?.remove();
     this.#old = null;
@@ -411,7 +412,7 @@ class WebSession {
 
   /** The same page with files that have changed. */
   refresh(files) {
-    this.#files = files;
+    this.#files = files = this.#options.prepare?.(files) ?? files;
     this.#options.onClear();
     // a page that was renamed or removed while it was shown
     if (!files.has(this.#page) && !this.#isGone) this.#past[this.#at] = { page: "index.html", search: "", hash: "", state: null };
@@ -445,6 +446,15 @@ class WebSession {
       this.#waiting.set(id, result => done(typeof result === "string" && /^data:image\/jpeg;base64,/.test(result) ? result : null));
       setTimeout(() => done(null), 4000);
       this.#post("picture", { id, width });
+    });
+  }
+  /** For comparing: { url (PNG), width, height } of the page, or of the canvas of a sketch after `frame` frames; null if there is none. */
+  still(of) {
+    const id = ++this.#count;
+    return new Promise(done => {
+      this.#waiting.set(id, done);
+      setTimeout(() => done(null), 12000);
+      this.#post("still", { id, ...of });
     });
   }
   stop() {
@@ -493,4 +503,32 @@ export class WebRunner {
   /** Begins a project: what the pages of another one had stored is gone. */
   forget() { this.#stored = {}; }
   open(options) { return new WebSession({ ...options, isGerman: this.#isGerman }, this.#stored); }
+  /** What the page looks like, from a run nobody sees, in which chance and time are always the same: { canvas, width, height } or null. */
+  async capture(files, { address = null, frame = 1, width = 400, height = 300, isSketch = false } = {}) {
+    const host = document.createElement("div");
+    host.setAttribute("aria-hidden", "true");
+    host.inert = true;
+    // in the window, or browsers would not draw it
+    host.style.cssText = "position: fixed; inset: 0 auto auto 0; opacity: 0; pointer-events: none; z-index: -1";
+    document.body.append(host);
+    let arrived;
+    const shown = new Promise(done => { arrived = done; }), none = () => { };
+    const session = new WebSession({ frame: address, isGerman: this.#isGerman, isBare: true, isStill: true, onScreen: box => host.append(box), onPage: none, onProblem: none, onClear: none, onKey: none, onFull: none, onEnd: none, onArrived: arrived }, {});
+    try {
+      session.show(files, "index.html");
+      host.querySelector("iframe").style.cssText = `width: ${width}px; height: ${height}px; border: 0`;
+      await shown;
+      const found = await session.still({ frame, isSketch });
+      if (typeof found?.url !== "string" || !found.url.startsWith("data:image/png;base64,")) return null;
+      const image = new Image(), canvas = document.createElement("canvas");
+      image.src = found.url;
+      await image.decode();
+      Object.assign(canvas, { width: image.naturalWidth, height: image.naturalHeight });
+      canvas.getContext("2d").drawImage(image, 0, 0);
+      return { canvas, width: Math.min(4000, Number(found.width)) || canvas.width, height: Math.min(4000, Number(found.height)) || canvas.height };
+    } finally {
+      session.dispose();
+      host.remove();
+    }
+  }
 }

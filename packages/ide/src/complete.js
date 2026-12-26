@@ -56,7 +56,7 @@ export function plainCompletion({ ask, info }) {
       from: found.from, validFor: /^[\p{L}\p{N}_]*$/u,
       options: found.items.map((item, i) => ({
         label: item.label, type: KINDS[item.type] ?? item.type, detail: item.detail || undefined, boost: -i / 10,
-        info: item.insert || !info ? undefined : async () => {
+        info: item.about ? () => plainCard(item.label, item.about) : item.insert || !info ? undefined : async () => {
           const text = await info(i);
           return text ? plainCard(item.label, text) : null;
         },

@@ -1,7 +1,7 @@
 // The project's files as a tree of folders.
 import { kindOf } from "./files.js";
 
-const BADGES = { java: "J", markdown: "M", map: "⊞", image: "▣", sound: "♪", font: "A", text: "≡", palette: "◐", shader: "✦", other: "·" };
+const BADGES = { java: "J", markdown: "M", map: "⊞", image: "▣", sound: "♪", font: "A", text: "≡", palette: "◐", robot: "R", shader: "✦", other: "·" };
 
 /** Folders first, then names as people sort them. */
 function toTree(files) {

@@ -10,8 +10,29 @@ const SLICE = 10;
 /** Milliseconds for a loop inside Java's own library, which cannot be interrupted. */
 const LIMIT = 10000;
 
-const programs = globalThis.$jaja ??= {};
-let count = 0;
+/** The program started last: started again without a change, it needs no other module. */
+let last = null;
+
+/**
+ * The program as a function that makes a fresh copy of it. A page never lets go of a module it has loaded,
+ * and with it of all static attributes, pictures and sounds of a game; those of a function's run it does.
+ */
+async function load(js) {
+  if (last?.js === js) return last.make;
+  const marker = "const $N = globalThis.$N ??=", end = js.lastIndexOf("\nexport {");
+  if (!js.includes(marker) || end < 0) throw new Error("The runtime does not fit this version of Jaja");
+  // all in the same lines as before: errors are looked up by their line
+  const names = js.slice(end + "\nexport {".length, js.indexOf("}", end)).split(",").map(n => n.trim().split(/\s+as\s+/)).map(([name, as = name]) => `${JSON.stringify(as)}:${name}`);
+  const url = URL.createObjectURL(new Blob(["export default $host => { ", js.slice(0, end).replace(marker, () => "const $N = $host ??"),
+    `\nreturn {${names},$get: n => eval(n), $toJava: $catch, $text: $str, $double: $dstr, $float: $fstr, $items: $all, $Object: java_lang_Object, $Collection: java_util_AbstractCollection, $Map: java_util_HashMap}; };`], { type: "text/javascript" }));
+  try {
+    const { default: make } = await import(/* @vite-ignore */ /* webpackIgnore: true */ url);
+    last = { js, make };
+    return make;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 const jsName = name => name.replaceAll(".", "_");
 
@@ -51,6 +72,8 @@ export class Session {
   /** The program's JavaScript module. */
   get module() { return this.#J; }
   get js() { return this.#js; }
+  /** Nobody is to hear this run. */
+  get isSilent() { return !!this.#options.isSilent; }
   get active() { return this.state === "running" || this.state === "starting"; }
 
   /** Hands the page a canvas or another element to show. */
@@ -70,21 +93,12 @@ export class Session {
   // ---- running
 
   async start() {
-    const id = ++count;
-    const marker = "globalThis.$N ??=";
-    if (!this.program.js.includes(marker)) throw new Error("The runtime does not fit this version of Jaja");
-    this.#js = this.program.js.replace(marker, () => `globalThis.$jaja[${id}] ??=`) + "\nexport const $get = n => eval(n), $toJava = $catch, $text = $str, $double = $dstr, $float = $fstr, $items = $all, $Object = java_lang_Object, $Collection = java_util_AbstractCollection, $Map = java_util_HashMap;";
+    this.#js = this.program.js;
     for (const library of this.#libraries) if (library.create) this.#parts.push(library.create(this));
     for (const part of this.#parts) Object.assign(this.host, part.natives);
-    programs[id] = this.host;
-    const url = URL.createObjectURL(new Blob([this.#js], { type: "text/javascript" }));
-    try {
-      this.#J = await import(/* @vite-ignore */ /* webpackIgnore: true */ url);
-    } finally {
-      URL.revokeObjectURL(url);
-      delete programs[id];
-    }
+    const make = await load(this.#js);
     if (this.state !== "starting") return; // stopped meanwhile
+    this.#J = make(this.host);
     const missing = this.program.jdk.filter(name => !this.#has(name)).map(readable);
     if (missing.length) this.#emit("onMissing", missing);
 
@@ -117,12 +131,17 @@ export class Session {
   }
 
   #class(name) { return this.#J[jsName(name)] ?? this.#J["$$" + name]; }
+  /** A new object. A class named like one of JavaScript's, such as Map, has another name in the program. */
+  #new(name) {
+    const object = new (this.#class(name))(), init = "$init$$c$";
+    return (object[init + jsName(name)] ?? object[init + "$$" + name]).call(object);
+  }
 
   #main(name) {
     if (!name) throw new Error("There is no class with a main method");
     const C = this.#class(name);
     C.$clinit?.();
-    const self = C.main$String_A$$g || C.main$$$g ? C : new C()["$init$$c$" + jsName(name)]();
+    const self = C.main$String_A$$g || C.main$$$g ? C : this.#new(name);
     return self.main$String_A$$g ? self.main$String_A$$g([]) : self.main$$$g();
   }
 
@@ -132,7 +151,7 @@ export class Session {
     let passed = 0, failed = 0;
     for (const suite of this.program.tests) {
       const C = this.#class(suite.name);
-      const create = () => new C()["$init$$c$" + jsName(suite.name)]();
+      const create = () => session.#new(suite.name);
       const call = function* (object, method) {
         const pausable = object[method + "$$$g"];
         if (pausable) yield* pausable.call(object);

@@ -29,7 +29,8 @@ server.listen(port, host, () => {
   console.log(`Codebude is running: http://${host}:${port}/`);
   if (setupCode) console.log(`Open it to make the first account. The code for it: ${setupCode}`);
 });
-const tidy = () => { try { data.tidy(); } catch (e) { console.error("The daily backup did not work", e); } };
+const tidy = () => data.tidy().catch(e => console.error("The daily backup did not work", e));
+if (!data.libraries.isAvailable) console.log("There is no git on this computer: teachers cannot use the task library.");
 tidy();
 setInterval(tidy, 864e5).unref();
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => {

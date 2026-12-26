@@ -19,7 +19,7 @@ function toAudioBuffer(bytes, channels, bits, rate) {
   return buffer;
 }
 
-export function sound(prefix, natives) {
+export function sound(prefix, natives, isSilent = false) {
   // handles are positions in these lists; 0 means none
   let buffers = [null], sources = [null];
 
@@ -46,6 +46,7 @@ export function sound(prefix, natives) {
 
   const audio = {
     open() {
+      if (isSilent) return false;
       try {
         context ??= new AudioContext();
         context.resume();
