@@ -13,6 +13,13 @@
 | The turtle module of CPython, with the canvas of [Hyperbook](https://github.com/openpatch/hyperbook) | `python/modules.json`, `python/turtle-canvas.js` | PSF License, MIT |
 | [sql.js](https://github.com/sql-js/sql.js) 1.17.0 with SQLite | `sql/` | MIT, public domain |
 | [typst.ts](https://github.com/Myriad-Dreamin/typst.ts) 0.7.0 with [Typst](https://github.com/typst/typst) | `typst/` | Apache License 2.0 |
+| [p5.js](https://p5js.org) 2.3.4 | `p5/p5.min.js`, unchanged; its names in `p5/names.json` | LGPL 2.1, text in `p5.license.txt` |
+| [OpenSCAD](https://openscad.org) 2026.10.08 | `openscad/openscad.js`, `openscad.wasm`, its own build, unchanged | GPLv2 or later; source: https://github.com/openscad/openscad |
+| [PythonSCAD](https://pythonscad.org) 1.2.2 with CPython 3.14 | `openscad/pythonscad.*`, its own build; packed, without the files of `ensurepip` | GPLv2; Python: PSF License; source: https://github.com/pythonscad/pythonscad/tree/v1.2.2 |
+| [BOSL2](https://github.com/BelfrySCAD/BOSL2), [MCAD](https://github.com/openscad/MCAD) | `openscad/libraries/`, without examples and tests; each file holds the license | BSD 2-Clause, LGPL 2.1 |
+| [three.js](https://threejs.org) 0.186.1 | `openscad/view.js` | MIT |
+| Roboto | `openscad/Roboto-Regular.ttf`, unchanged | Apache License 2.0 |
+| The comparison of pictures, from [Hyperbook](https://github.com/openpatch/hyperbook) | `codebude-ide.js` | MIT |
 | [Blockly](https://github.com/google/blockly) 13.5.1 | `codebude-edit-blocks.js`, `blockly/` | Apache License 2.0 |
 | Libertinus Serif, New Computer Modern, DejaVu Sans Mono | `typst/`, unchanged | SIL Open Font License 1.1, GUST Font License, DejaVu's license |
 

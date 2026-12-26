@@ -143,7 +143,9 @@ export default class Typst {
   classes = []; ready; isGerman; #contents; #last = null;
 
   /** `contents()`: all files of the project, Map of path to text or bytes. */
-  constructor({ isGerman, contents }) {
+  constructor({ isGerman, contents, packages = () => null }) {
+    // addresses as the page has them; the worker is somewhere else
+    this.packages = () => Object.fromEntries(Object.entries(packages() ?? {}).map(([name, url]) => [name, new URL(url, document.baseURI).href]));
     this.isGerman = isGerman;
     this.#contents = contents;
     this.ready = compiler.ask("start");
@@ -159,7 +161,7 @@ export default class Typst {
   compiled(files, main) {
     const key = [...files].map(([p, c]) => [p, typeof c === "string" ? c : c.length]), text = JSON.stringify([main, key]);
     if (this.#last?.text !== text) {
-      const result = compiler.ask("show", { files: [...files], main });
+      const result = compiler.ask("show", { files: [...files], main, packages: this.packages() });
       this.#last = { text, result };
       result.catch(() => { if (this.#last?.result === result) this.#last = null; });
     }
@@ -173,7 +175,7 @@ export default class Typst {
     return { ...none, messages: messages.filter(m => m.isError && !m.package).map(m => explain(m, this.isGerman())) };
   }
   /** The document as PDF, or null if it has errors. */
-  async pdf(files) { return (await compiler.ask("pdf", { files: [...files], main: this.mainOf(Object.fromEntries([...files].filter(([p]) => isTypst(p))), null) })).pdf; }
+  async pdf(files) { return (await compiler.ask("pdf", { files: [...files], packages: this.packages(), main: this.mainOf(Object.fromEntries([...files].filter(([p]) => isTypst(p))), null) })).pdf; }
   explain() { return ""; }
   open(options) { return new Session(this, options); }
 

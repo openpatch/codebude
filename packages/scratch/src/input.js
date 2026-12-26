@@ -75,14 +75,58 @@ export function listen(canvas, width, height) {
     const steps = e.deltaMode === 0 ? e.deltaY / 100 : e.deltaMode === 1 ? e.deltaY / 3 : e.deltaY;
     events.push(H => H.wheel$double(steps));
   }, { passive: false });
+  let clipboard = "";
+  on("paste", e => { clipboard = e.clipboardData?.getData("text/plain") || clipboard; });
 
   return {
+    /** The text pasted into the game last, or copied by it: a page may not look into the clipboard. */
+    pasted: () => clipboard,
+    copy(text) {
+      clipboard = text;
+      navigator.clipboard?.writeText(text).catch(() => { }); // needs a click or a key shortly before
+    },
     deliver(H) {
       const now = events;
       events = [];
       for (const e of now) e(H);
     },
   };
+}
+
+/** The game's own mouse pointers. */
+export function cursors(canvas) {
+  const all = new Map();
+  let last = 0;
+  return {
+    make(width, height, argb, x, y) {
+      // browsers ignore pointers larger than 128 pixels
+      const scale = Math.min(1, 128 / Math.max(width, height));
+      const small = document.createElement("canvas");
+      small.width = Math.max(1, Math.round(width * scale));
+      small.height = Math.max(1, Math.round(height * scale));
+      small.getContext("2d").drawImage(picture(width, height, argb), 0, 0, small.width, small.height);
+      all.set(++last, `url(${small.toDataURL()}) ${Math.round(x * scale)} ${Math.round(y * scale)}, auto`);
+      return last;
+    },
+    use(number) { canvas().style.cursor = all.get(number) ?? ""; },
+    drop(number) { all.delete(number); },
+  };
+}
+
+/** A canvas with these pixels: 0xAARRGGBB. */
+export function picture(width, height, argb) {
+  const canvas = document.createElement("canvas"), pixels = new ImageData(width, height), { data } = pixels;
+  canvas.width = width;
+  canvas.height = height;
+  for (let i = 0, to = 0; i < argb.length; i++) {
+    const p = argb[i];
+    data[to++] = p >> 16 & 255;
+    data[to++] = p >> 8 & 255;
+    data[to++] = p & 255;
+    data[to++] = p >>> 24;
+  }
+  canvas.getContext("2d").putImageData(pixels, 0, 0);
+  return canvas;
 }
 
 /** Seven numbers for each gamepad: buttons, left x and y, right x and y, both triggers. */

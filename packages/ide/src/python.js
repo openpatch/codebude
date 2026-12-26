@@ -11,12 +11,12 @@ export function findPythonTests(files) {
     const module = path.split("/").at(-1).slice(0, -3);
     let own = null, kind = null, deep = -1;
     for (const line of text.split("\n")) {
-      const c = /^class\s+(\w+)\s*(\([^)]*\))?/.exec(line), f = /^(\s*)(?:async\s+)?def\s+(test\w*)\s*\(/.exec(line);
+      const c = /^class\s+([\p{L}\p{N}_]+)\s*(\([^)]*\))?/u.exec(line), f = /^(\s*)(?:async\s+)?def\s+(test[\p{L}\p{N}_]*)\s*\(/u.exec(line);
       if (c) {
         kind = /^Test/.test(c[1]) || /TestCase/.test(c[2] ?? "") ? { file: path, name: c[1], class: c[1], tests: [], names: {} } : null;
         if (kind) suites.push(kind);
         deep = -1;
-      } else if (/^[A-Za-z_]/.test(line)) kind = null;
+      } else if (/^[\p{L}_]/u.test(line)) kind = null;
       if (!f) continue;
       if (!f[1]) {
         if (!own) suites.push(own = { file: path, name: module, class: null, tests: [], names: {} });

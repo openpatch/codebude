@@ -43,6 +43,8 @@
     "micromark-extension-gfm-table": "^2.1.2",
     "micromark-extension-gfm-task-list-item": "^2.1.0",
     "blockly": "^13.5.1",
-    "@code-bude/ev3": "0.1.0"
+    "@code-bude/ev3": "0.1.0",
+    "@code-bude/openscad": "0.1.0",
+    "@code-bude/p5": "0.1.0"
   }
 }

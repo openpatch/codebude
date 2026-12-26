@@ -6,9 +6,13 @@ import org.openpatch.scratch.MouseCode;
 import org.openpatch.scratch.Window;
 import org.openpatch.scratch.extension.Extension;
 import org.openpatch.scratch.internal.Game;
+import org.openpatch.scratch.internal.draw.CursorDraw;
 import org.openpatch.scratch.internal.draw.DrawList;
+import org.openpatch.scratch.internal.image.Image;
 import org.openpatch.scratch.internal.input.InputEvent;
 import org.openpatch.scratch.internal.loop.TickClock;
+import org.openpatch.scratch.internal.platform.Display;
+import org.openpatch.scratch.internal.platform.Platform;
 import org.openpatch.scratch.internal.render.Renderer;
 
 /** Instead of Scratch's window thread: the page calls frame() and draw() for every animation frame. */
@@ -36,6 +40,16 @@ public final class WindowHost {
   public static WindowHost start(Game game, Window window, Settings settings) {
     current = new WindowHost(game, settings);
     game.onExit(window::whenExits);
+    Display display = Platform.get().display();
+    game.useClipboard(new Game.Clipboard() {
+      public void set(String text) {
+        display.setClipboard(text);
+      }
+
+      public String get() {
+        return display.getClipboard();
+      }
+    });
     return current;
   }
 
@@ -108,6 +122,34 @@ public final class WindowHost {
     }
     h.renderer.setFps(fps);
     h.renderer.render(list, width, height);
+    h.updateCursor(list.cursor());
+    List<Game.Screenshot> screenshots = h.game.takeScreenshots(list.stageId());
+    if (!screenshots.isEmpty()) {
+      int[] pixels = h.renderer.capture(list);
+      for (Game.Screenshot s : screenshots) {
+        h.game.screenshotTaken(s, list.width(), list.height(), pixels);
+      }
+    }
+  }
+
+  private Image cursorImage;
+  private long cursor;
+
+  /** A stage's own mouse pointer: made once per image, the system's again for none. */
+  private void updateCursor(CursorDraw wanted) {
+    Image image = wanted == null ? null : wanted.image();
+    if (image == this.cursorImage) {
+      return;
+    }
+    this.cursorImage = image;
+    Display display = Platform.get().display();
+    long old = this.cursor;
+    this.cursor = image == null ? 0
+        : display.createCursor(image.getWidth(), image.getHeight(), image.getArgb(), wanted.hotX(), wanted.hotY());
+    display.setCursor(this.cursor);
+    if (old != 0) {
+      display.destroyCursor(old);
+    }
   }
 
   public static void key(int code, String name, boolean down) {

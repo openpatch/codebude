@@ -17,24 +17,24 @@ const TEXT = {
 const NUMBERS = { up: 1, center: 2, down: 3, right: 4, left: 5 };
 
 export const viewStyle = `
-.robot { flex: 1; min-height: 0; width: 100%; height: 100%; align-self: stretch; box-sizing: border-box; display: flex; flex-direction: column; background: var(--canvas, #e9edec); color: var(--text, #222); font: 14px/1.45 var(--font, system-ui, sans-serif); outline: none; }
-.robot .top { flex: none; display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding: 6px 10px; background: var(--panel, #f5f5f5); border-bottom: 1px solid var(--line, #ddd); }
-.robot .top button { all: unset; cursor: pointer; padding: 3px 11px; border: 1px solid var(--line, #ddd); border-radius: 6px; background: var(--background, #fff); }
-.robot .top button:hover { background: var(--hover, #eee); }
-.robot button:focus-visible { outline: 2px solid var(--accent, #007864); outline-offset: 1px; }
-.robot .top label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
-.robot .top input { margin: 0; width: auto; accent-color: var(--accent, #007864); }
-.robot .place { position: relative; flex: 1; min-height: 160px; overflow: hidden; }
-.robot .place canvas { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; max-width: none; display: block; outline: none; touch-action: none; }
-.robot .place canvas:not(:focus-visible) { outline: none !important; }
-.robot .fallen { position: absolute; inset: auto 12px 12px; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--error, #b91c1c); color: #fff; text-align: center; }
-.robot .fallen[hidden] { display: none; }
-.robot .front { flex: none; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 10px; background: var(--panel, #f5f5f5); border-top: 1px solid var(--line, #ddd); }
-.robot .front .display { width: 178px; height: 128px; box-sizing: content-box; margin: 0 !important; outline: none !important; border: 7px solid #30383a; border-radius: 8px; background: #c9d3c4; image-rendering: pixelated; }
-.robot .keys { display: grid; grid-template: repeat(3, 34px) / repeat(3, 34px); gap: 4px; padding: 8px; border-radius: 22px; border: 4px solid var(--led); background: #b9c1c1; transition: border-color .1s; }
-.robot .keys button { all: unset; cursor: pointer; border-radius: 9px; background: #566164; touch-action: none; -webkit-user-select: none; user-select: none; }
-.robot .keys button:is(:active, .down) { background: #23292b; }
-.robot .keys .up { grid-area: 1 / 2; } .robot .keys .left { grid-area: 2 / 1; } .robot .keys .center { grid-area: 2 / 2; background: #333b3d; } .robot .keys .right { grid-area: 2 / 3; } .robot .keys .down-key { grid-area: 3 / 2; }
+.ev3-view { flex: 1; min-height: 0; width: 100%; height: 100%; align-self: stretch; box-sizing: border-box; display: flex; flex-direction: column; background: var(--canvas, #e9edec); color: var(--text, #222); font: 14px/1.45 var(--font, system-ui, sans-serif); outline: none; }
+.ev3-view .top { flex: none; display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding: 6px 10px; background: var(--panel, #f5f5f5); border-bottom: 1px solid var(--line, #ddd); }
+.ev3-view .top button { all: unset; cursor: pointer; padding: 3px 11px; border: 1px solid var(--line, #ddd); border-radius: 6px; background: var(--background, #fff); }
+.ev3-view .top button:hover { background: var(--hover, #eee); }
+.ev3-view button:focus-visible { outline: 2px solid var(--accent, #007864); outline-offset: 1px; }
+.ev3-view .top label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.ev3-view .top input { margin: 0; width: auto; accent-color: var(--accent, #007864); }
+.ev3-view .place { position: relative; flex: 1; min-height: 160px; overflow: hidden; }
+.ev3-view .place canvas { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; max-width: none; display: block; outline: none; touch-action: none; }
+.ev3-view .place canvas:not(:focus-visible) { outline: none !important; }
+.ev3-view .fallen { position: absolute; inset: auto 12px 12px; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--error, #b91c1c); color: #fff; text-align: center; }
+.ev3-view .fallen[hidden] { display: none; }
+.ev3-view .front { flex: none; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 10px; background: var(--panel, #f5f5f5); border-top: 1px solid var(--line, #ddd); }
+.ev3-view .front .display { width: 178px; height: 128px; box-sizing: content-box; margin: 0 !important; outline: none !important; border: 7px solid #30383a; border-radius: 8px; background: #c9d3c4; image-rendering: pixelated; }
+.ev3-view .keys { display: grid; grid-template: repeat(3, 34px) / repeat(3, 34px); gap: 4px; padding: 8px; border-radius: 22px; border: 4px solid var(--led); background: #b9c1c1; transition: border-color .1s; }
+.ev3-view .keys button { all: unset; cursor: pointer; border-radius: 9px; background: #566164; touch-action: none; -webkit-user-select: none; user-select: none; }
+.ev3-view .keys button:is(:active, .down) { background: #23292b; }
+.ev3-view .keys .up { grid-area: 1 / 2; } .ev3-view .keys .left { grid-area: 2 / 1; } .ev3-view .keys .center { grid-area: 2 / 2; background: #333b3d; } .ev3-view .keys .right { grid-area: 2 / 3; } .ev3-view .keys .down-key { grid-area: 3 / 2; }
 `;
 
 export class View {
@@ -70,7 +70,7 @@ export class View {
     } });
     this.#trailLabel = make("span");
     this.#place = make("div", { className: "place" }, this.#canvas, this.#fallen);
-    this.element = make("div", { className: "robot" }, make("style", { textContent: viewStyle }), make("div", { className: "top" }, this.#home, make("label", {}, trail, this.#trailLabel)), this.#place,
+    this.element = make("div", { className: "ev3-view" }, make("style", { textContent: viewStyle }), make("div", { className: "top" }, this.#home, make("label", {}, trail, this.#trailLabel)), this.#place,
       make("div", { className: "front" }, this.#lcd, make("div", { className: "keys" }, ...this.#keys)));
     // who focuses the stage means the place where the robot is
     this.element.focus = () => this.#canvas.focus({ preventScroll: true });

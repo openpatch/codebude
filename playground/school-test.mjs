@@ -405,7 +405,7 @@ await check("every page has an address: loading again, back, new tabs, what does
   assert.match(teacher.url(), /\/classes\/[\w-]+$/);
   const address = teacher.url();
   assert.equal(await teacher.title(), "10a – Codebude");
-  assert.deepEqual((await teacher.locator(".overview thead a").allTextContents()).map(t => t.slice(0, 5)), ["Ready", "Add t"], "the newest task comes first");
+  assert.deepEqual((await teacher.locator(".overview thead a:not(.live)").allTextContents()).map(t => t.slice(0, 5)), ["Ready", "Add t"], "the newest task comes first");
   await teacher.click(".overview thead a:has-text('Ready made')");
   await ready(teacher);
   assert.match(teacher.url(), /\/tasks\/[\w-]+$/);
@@ -489,7 +489,7 @@ await check("the download of a class, the page for the server", async () => {
   assert.deepEqual(fs.readdirSync(folder).filter(f => f.startsWith("download")), []);
 });
 await check("no real name is anywhere on the server", async () => {
-  data.tidy();
+  await data.tidy();
   for (const f of fs.readdirSync(folder, { recursive: true }).filter(f => f.includes("sqlite"))) assert.ok(!fs.readFileSync(path.join(folder, f)).includes("Realname"), f);
 });
 await check("no errors in the pages and the server", async () => assert.deepEqual(problems, []));

@@ -232,7 +232,7 @@ await check("bad pictures and studios are refused; tidying keeps what is shown; 
   const send = picture => ask(student, "POST", "projects/sum-1/gallery", { name: "Sum", picture, content: { files: { "Main.java": "" }, assets: {} } });
   for (const bad of ["https://example.org/a.png", "data:image/svg+xml;base64,AAAA", "data:image/png;base64,AA\" onload"]) assert.equal((await send(bad)).status, 400);
   await no(teacher, "GET", "gallery?studio=missing");
-  data.tidy();
+  await data.tidy();
   assert.ok((await ok(other, "GET", `gallery/${quiz}`)).content.files["Quiz.java"]);
   const { user } = await ok(student, "GET", "me");
   await ok(teacher, "DELETE", `classes/${room.id}/students/${user.id}`);

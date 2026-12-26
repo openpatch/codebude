@@ -5,8 +5,10 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import { blocks } from "./blocks.mjs";
-import { pythonPackages, typstFonts } from "./downloads.mjs";
+import { openscadParts, pythonPackages, typstFonts } from "./downloads.mjs";
 import { writeWorker } from "./offline.mjs";
+import { p5Names } from "./p5-names.mjs";
+import { scadNames } from "./scad-names.mjs";
 import { reference } from "./reference.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -126,6 +128,33 @@ await single(at("packages/scratch/dist/host.js"), at("packages/scratch/dist/part
   fs.mkdirSync(path.join(dist, "fonts"));
   for (const f of files) fs.copyFileSync(path.join(folder, f), path.join(dist, "fonts", f));
 }
+{
+  const dist = start("p5"), from = at("node_modules/p5");
+  fs.copyFileSync(path.join(from, "lib/p5.min.js"), path.join(dist, "p5.min.js"));
+  fs.copyFileSync(path.join(from, "license.txt"), path.join(dist, "p5.license.txt"));
+  fs.writeFileSync(path.join(dist, "names.json"), JSON.stringify(p5Names(from)));
+}
+{
+  const dist = start("openscad"), folder = await openscadParts(), { unzip } = await import("../packages/ide/src/files.js"), open = async name => await unzip(new Uint8Array(fs.readFileSync(path.join(folder, name))));
+  fs.copyFileSync(at("packages/python/src/texts.js"), path.join(dist, "python-texts.js"));
+  {
+    const all = new Map(await open("pythonscad.zip")), data = Buffer.from(all.get("pythonscad.data")), places = [...new TextDecoder().decode(all.get("pythonscad.js")).matchAll(/"?filename"?: ?"([^"]+)", ?"?start"?: ?([\de.]+), ?"?end"?: ?([\de.]+)/g)].map(m => [m[1], +m[2], +m[3]]), names = places.find(([f]) => f.endsWith("_openscad-stubs/__init__.pyi"));
+    if (places.length < 500 || !names) throw new Error("PythonSCAD's archive has changed: see scripts/build.mjs");
+    fs.writeFileSync(path.join(dist, "pythonscad-names.json"), JSON.stringify(scadNames(data.toString("utf8", names[1], names[2]))));
+    // pip is never installed: nothing instead of it, the places of the other files stay
+    for (const [f, from, to] of places) if (f.includes("/ensurepip/_bundled/")) data.fill(0, from, to);
+    for (const f of ["pythonscad.js", "pythonscad.wasm"]) fs.writeFileSync(path.join(dist, f), all.get(f));
+    fs.writeFileSync(path.join(dist, "pythonscad.data.gz"), gzipSync(data, { level: 9 }));
+  }
+  for (const [f, bytes] of await open("openscad.zip")) if (/^openscad\.(js|wasm)$/.test(f)) fs.writeFileSync(path.join(dist, f), bytes);
+  fs.copyFileSync(path.join(folder, "Roboto-Regular.ttf"), path.join(dist, "Roboto-Regular.ttf"));
+  fs.mkdirSync(path.join(dist, "libraries"));
+  for (const name of ["BOSL2", "MCAD"]) {
+    const files = (await open(name + ".zip")).filter(([f]) => /\.scad$|^(LICENSE|lgpl-2\.1\.txt)$/i.test(f) && !/^(examples|tests)\//.test(f)).map(([f, bytes]) => [f, new TextDecoder().decode(bytes)]);
+    fs.writeFileSync(path.join(dist, "libraries", name + ".json"), JSON.stringify(Object.fromEntries(files)));
+  }
+  await build({ entryPoints: [at("packages/openscad/src/view.js")], outfile: path.join(dist, "view.js"), allowOverwrite: true, bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none" });
+}
 
 start("ev3");
 
@@ -136,7 +165,7 @@ start("ev3");
   fs.mkdirSync(media);
   for (const f of ["resize-handle.svg", "delete-icon.svg", "foldout-icon.svg", "handopen.cur", "handclosed.cur", "handdelete.cur"]) fs.copyFileSync(at("node_modules/blockly/media", f), path.join(media, f));
   await single(at("packages/ide/src/player.js"), path.join(dist, "player.js"));
-  const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/ev3": "ev3" };
+  const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3" };
   // the editors for pictures, sounds and maps are a file of their own, loaded when they are needed
   const { metafile } = await build({
     entryPoints: { "codebude-ide": path.join(dist, "index.js"), "codebude-editors": path.join(dist, "editors.js"), "codebude-explain": path.join(dist, "explain.js"), "codebude-designer": path.join(dist, "designer.js"), "codebude-edit-blocks": path.join(dist, "edit-blocks.js") }, outdir: page,
@@ -168,13 +197,13 @@ start("ev3");
 {
   const from = at("packages/ide/app"), app = at("packages/ide/dist/app");
   fs.mkdirSync(app);
-  for (const f of ["index.html", "app.css", "app.js", "folder.js", "sb3.js", "store.js", "server-store.js", "unit-test.js", "shell.js", "types.js", "routes.js", "school.js", "school-words.js", "school.css", "logo.svg", "logo-small.svg", "logo.png", "icon-192.png", "icon-512.png", "app.webmanifest"]) fs.copyFileSync(path.join(from, f), path.join(app, f));
+  for (const f of ["index.html", "app.css", "app.js", "folder.js", "sb3.js", "store.js", "server-store.js", "unit-test.js", "shell.js", "types.js", "routes.js", "school.js", "school-words.js", "school-library.js", "school-live.js", "school.css", "logo.svg", "logo-small.svg", "logo.png", "icon-192.png", "icon-512.png", "app.webmanifest"]) fs.copyFileSync(path.join(from, f), path.join(app, f));
   fs.cpSync(at("packages/ide/dist/standalone"), path.join(app, "standalone"), { recursive: true });
   const demos = path.join(scratch, "examples/src/main/java/demos");
   const templates = JSON.parse(fs.readFileSync(path.join(from, "examples/about.json"), "utf8")).map(about => {
     const folder = about.id === "tiled" ? path.join(demos, "tiled") : path.join(from, "examples", about.id), files = {}, assets = {};
     for (const f of list(folder)) {
-      if (/\.(java|md|tmx|tsx|txt|json|html|css|js|py|sql|csv|typ|bib|blocks)$/.test(f)) files[f] = fs.readFileSync(path.join(folder, f), "utf8").replace(/^package demos\.tiled;\s*/, "").replaceAll("demos/tiled/", "").replaceAll("demos.tiled.", "");
+      if (/\.(java|md|tmx|tsx|txt|json|html|css|js|py|sql|csv|typ|bib|blocks|scad)$/.test(f)) files[f] = fs.readFileSync(path.join(folder, f), "utf8").replace(/^package demos\.tiled;\s*/, "").replaceAll("demos/tiled/", "").replaceAll("demos.tiled.", "");
       else {
         const copy = path.join(app, "examples", about.id, f);
         fs.mkdirSync(path.dirname(copy), { recursive: true });
@@ -201,7 +230,7 @@ start("ev3");
   for (const f of ["package.json", "README.md", "Dockerfile", "compose.yaml", "Caddyfile"]) fs.copyFileSync(at("packages/server", f), path.join(dist, f));
   fs.cpSync(at("packages/ide/dist/app"), path.join(dist, "app"), { recursive: true });
 }
-for (const name of ["jaja", "scratch", "nrw", "junit", "python", "sql", "typst", "ev3", "ide"]) {
+for (const name of ["jaja", "scratch", "nrw", "junit", "python", "sql", "typst", "p5", "openscad", "ev3", "ide"]) {
   const dist = at("packages", name, "dist"), size = list(dist).reduce((sum, f) => sum + fs.statSync(path.join(dist, f)).size, 0);
   console.log(`packages/${name}/dist  ${(size / 1e6).toFixed(1)} MB`);
 }

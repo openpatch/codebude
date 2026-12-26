@@ -1,0 +1,17 @@
+{
+  "name": "@code-bude/openscad",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenSCAD for the IDE of Codebude: models from code, sliders for their measures, and files for 3D printers",
+  "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "three": "0.186.1"
+  }
+}

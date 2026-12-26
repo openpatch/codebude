@@ -11,11 +11,27 @@ const read = async name => {
 };
 let compiler = null, renderer = null, fontKey = null, basics = null, wasm = null;
 
-/** Packages come from Typst Universe, where the website allows it. */
+/** Packages come from the page if it has them, otherwise from Typst Universe, where the website allows it. */
+let given = {};
 class Packages extends FetchPackageRegistry {
+  resolvePath(spec) { return given[`@${spec.namespace}/${spec.name}:${spec.version}`] ?? super.resolvePath(spec); }
   resolve(spec, context) {
-    if (spec.namespace !== "preview") return undefined;
-    try { return super.resolve(spec, context); } catch { return undefined; }
+    const path = this.resolvePath(spec);
+    if (spec.namespace !== "preview" && !Object.values(given).includes(path)) return undefined;
+    try {
+      // what is asked of the parent is kept by address, and it only knows "preview"
+      if (spec.namespace === "preview") return super.resolve(spec, context);
+      if (!this.cache.has(path)) {
+        const data = this.pullPackageData(spec), folder = `/@memory/fetch/packages/${spec.namespace}/${spec.name}/${spec.version}`, entries = [];
+        if (!data) return undefined;
+        context.untar(data, (name, bytes, time) => entries.push([folder + "/" + name, bytes, new Date(time)]));
+        this.cache.set(path, () => {
+          for (const [name, bytes, time] of entries) this.am.insertFile(name, bytes, time);
+          return folder;
+        });
+      }
+      return this.cache.get(path)();
+    } catch { return undefined; }
   }
 }
 
@@ -38,7 +54,8 @@ async function prepare(fonts) {
 const FONTS = ["LibertinusSerif-Regular.otf", "LibertinusSerif-Bold.otf", "LibertinusSerif-Italic.otf", "LibertinusSerif-BoldItalic.otf", "NewCMMath-Regular.otf", "NewCMMath-Bold.otf", "DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf"];
 
 /** The files are what `files` says: [[path, text or bytes]]. */
-async function load(files) {
+async function load(files, packages) {
+  given = packages ?? {};
   await prepare(files.filter(([p, c]) => /\.(ttf|otf)$/i.test(p) && typeof c !== "string"));
   compiler.resetShadow();
   const encoder = new TextEncoder();
@@ -54,8 +71,8 @@ const told = list => (list ?? []).filter(d => typeof d === "object").map(d => {
 
 const tasks = {
   start: () => prepare([]),
-  async show({ files, main }) {
-    await load(files);
+  async show({ files, main, packages }) {
+    await load(files, packages);
     const { result, diagnostics } = await compiler.compile({ mainFilePath: "/" + main, diagnostics: "full" });
     if (!result) return { svg: null, messages: told(diagnostics) };
     const r = await renderer, svg = await r.runWithSession(async s => {
@@ -64,8 +81,8 @@ const tasks = {
     });
     return { svg, messages: told(diagnostics) };
   },
-  async pdf({ files, main }) {
-    await load(files);
+  async pdf({ files, main, packages }) {
+    await load(files, packages);
     const { result, diagnostics } = await compiler.compile({ mainFilePath: "/" + main, format: 1, diagnostics: "full" });
     return { pdf: result ?? null, messages: told(diagnostics) };
   },

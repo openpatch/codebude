@@ -20,7 +20,7 @@ const fine = async (p, id) => {
   return s;
 };
 const run = p => p.evaluate(() => void document.querySelector("codebude-ide").run());
-const TYPES = [["java", "Main.java"], ["python", "main.py"], ["web", "index.html"], ["sql", "setup.sql"], ["typst", "main.typ"], ["ev3", "main.blocks"]];
+const TYPES = [["java", "Main.java"], ["python", "main.py"], ["web", "index.html"], ["sql", "setup.sql"], ["typst", "main.typ"], ["p5", "sketch.js"], ["openscad", "main.scad"], ["pythonscad", "main.py"], ["ev3", "main.blocks"]];
 
 const parts = [
   ["the files can be hidden, and stay hidden", async p => {
@@ -46,7 +46,7 @@ const parts = [
   ["start page: tiles, chips, one column when narrow", async p => {
     await home(p);
     assert.equal(await p.title(), "Codebude");
-    assert.deepEqual(await p.locator(".tiles b").allTextContents(), ["Java", "Python", "Website", "SQL", "Typst", "EV3 robot"]);
+    assert.deepEqual(await p.locator(".tiles b").allTextContents(), ["Java", "Python", "Website", "p5.js", "SQL", "Typst", "OpenSCAD", "PythonSCAD", "EV3 robot"]);
     await shot(p, "app-start");
     const before = await p.locator(".examples > *").count();
     await p.click(".chips button:has-text('SQL')");
@@ -71,6 +71,7 @@ const parts = [
     const has = (menu, text) => menus[menu].some(e => e.includes(text)), only = (menu, text, ...types) => assert.equal(has(menu, text), types.includes(type), `${type}: ${text} in ${menus[menu]}`);
     only("file", "PDF", "typst");
     only("file", "database", "sql");
+    only("file", "3D printer", "openscad", "pythonscad");
     only("file", "Libraries", "java");
     only("file", "HTML file", "java");
     only("edit", "New map", "java");
@@ -81,11 +82,13 @@ const parts = [
     only("view", "Page", "web");
     only("view", "Result", "sql");
     only("view", "Document", "typst");
+    only("view", "Sketch", "p5");
+    only("view", "Model", "openscad", "pythonscad");
     await run(p);
     await p.waitForFunction(() => { const s = document.querySelector("codebude-ide").state; return !s.busy && (s.running || s.status === "Finished" || s.status === "Ready for more"); });
     await fine(p, type);
     await home(p);
-    assert.equal(await p.locator(`.yours > :has-text("Mine ${type}") .type-icon`).getAttribute("data-type"), type);
+    assert.equal(await p.locator(`.yours > :has(:text-is("Mine ${type}")) .type-icon`).getAttribute("data-type"), type);
   }]),
   ["the menu asks for the type first", async p => {
     await example(p, "python-guess");
@@ -97,6 +100,17 @@ const parts = [
     assert.deepEqual(await p.locator("#kinds label").evaluateAll(l => l.map(n => n.childNodes[1].textContent)), ["Empty document", "Report", "Worksheet"]);
     await shot(p, "app-new-typst");
   }],
+  ...["p5-empty", "p5-bubbles", "p5-landscape", "openscad-empty", "openscad-nameplate", "openscad-box", "pythonscad-empty", "pythonscad-vase", "pythonscad-castle"].map(id => [`example: ${id}`, async p => {
+    await example(p, id);
+    await run(p);
+    await p.waitForFunction(() => document.querySelector("codebude-ide").state.running);
+    const frame = p.frameLocator("codebude-ide iframe").last();
+    await (id.startsWith("p5") ? frame.locator("canvas") : p.locator(".openscad canvas")).waitFor();
+    await p.waitForTimeout(id === "p5-bubbles" ? 2500 : 400);
+    await fine(p, id);
+    assert.ok(!/rror|WARNING/.test((await state(p)).console), (await state(p)).console);
+    await shot(p, "ex-" + id);
+  }]),
   ["example: guess the number, in the console", async p => {
     await example(p, "python-guess");
     await run(p);

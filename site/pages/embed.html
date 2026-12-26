@@ -36,6 +36,49 @@
 &lt;/script&gt;</code></pre>
 <p>Hidden does not mean secret: whoever looks into the page's source finds the tests.</p>
 
+<h2 id="compare">A drawing to copy</h2>
+<p>With a solution, the reader sees what the program is to draw, and after each run how close it has come: with colours to copy, a slider between both pictures, and the differences. Try it:</p>
+<codebude-ide lang="en" theme="auto" libraries="python" name="house" style="height: 520px">
+  <script type="text/plain" data-file="main.py">
+    import turtle
+
+    turtle.color("steelblue")
+    turtle.begin_fill()
+    for i in range(4):
+        turtle.forward(80)
+        turtle.left(90)
+    turtle.end_fill()
+    turtle.hideturtle()
+  </script>
+  <script type="text/plain" data-file="main.py" data-solution>
+    import turtle
+
+    turtle.speed(0)
+    turtle.color("steelblue")
+    turtle.begin_fill()
+    for i in range(4):
+        turtle.forward(120)
+        turtle.left(90)
+    turtle.end_fill()
+    turtle.color("firebrick")
+    turtle.left(90)
+    turtle.forward(120)
+    turtle.right(60)
+    turtle.begin_fill()
+    for i in range(3):
+        turtle.forward(120)
+        turtle.right(120)
+    turtle.end_fill()
+    turtle.hideturtle()
+  </script>
+</codebude-ide>
+<pre><code>&lt;codebude-ide libraries="python"&gt;
+  &lt;script type="text/plain" data-file="main.py"&gt;…&lt;/script&gt;
+  &lt;script type="text/plain" data-file="main.py" data-solution&gt;…&lt;/script&gt;
+&lt;/codebude-ide&gt;</code></pre>
+<p>Whoever looks into the page's source finds the solution. With a picture there is none to find: <code>&lt;link data-template href="house.png"&gt;</code>. The method <code>drawing()</code> makes that picture. It works for turtle and pygame, p5.js, websites, OpenSCAD, PythonSCAD and Scratch for Java. In websites and sketches, chance is the same in both pictures, so <code>random()</code> does no harm.</p>
+<p>95 % is enough, or what the attribute <code>pass</code> says. The event <code>codebude-compare</code> has <code>score</code>, <code>pass</code> and <code>isSolved</code>; <code>compare()</code> gives the same without showing anything.</p>
+
 <h2>Attributes</h2>
 <table>
   <tr><th>Attribute</th><th></th></tr>
@@ -44,6 +87,10 @@
   <tr><td><code>lang</code></td><td><code>de</code> or <code>en</code>; otherwise the page's language. The compiler's messages are English.</td></tr>
   <tr><td><code>theme</code></td><td><code>light</code> (default), <code>dark</code>, or <code>auto</code> to follow the system.</td></tr>
   <tr><td><code>readonly</code></td><td>The program can be run, but not changed.</td></tr>
+  <tr><td><code>file-actions</code></td><td>What readers may do with files: any of <code>create</code>, <code>upload</code>, <code>rename</code>, <code>delete</code>, or <code>none</code>. Without the attribute, everything. They can always change files that are not <code>data-readonly</code>.</td></tr>
+  <tr><td><code>autorun</code></td><td>Starts by itself. With <code>layout="player"</code>, the page shows a document or a model without any buttons.</td></tr>
+  <tr><td><code>packages</code></td><td>For Python: names of packages from <a href="https://pypi.org">pypi.org</a>. They are loaded from there before the program starts, so the visitor needs that connection.</td></tr>
+  <tr><td><code>pass</code></td><td>For <a href="#compare">a drawing to copy</a>: how many percent are enough; default 95.</td></tr>
   <tr><td><code>name</code></td><td>Name of the exported ZIP, and the title of the full page.</td></tr>
   <tr><td><code>layout="page"</code></td><td>The full-page layout, for an app that fills the window. Set it before the element is on the page.</td></tr>
   <tr><td><code>layout="player"</code></td><td>Only a Run button and what the program shows, without code. An element with <code>slot="poster"</code> is seen before the first start.</td></tr>
@@ -64,8 +111,8 @@ ide.addEventListener("codebude-tests", e =&gt; {
 });</code></pre>
 <p>There are also <code>test()</code>, <code>stop()</code>, <code>pause()</code>, <code>resume(step)</code>, <code>files</code>, <code>setFile(path, text)</code>, <code>showFile(path, line)</code>, <code>setBreakpoints(lines)</code>, <code>comments</code> (on lines, with <code>canComment</code> for whoever writes them), <code>state</code>, <code>command(name)</code>, and the events <code>codebude-ready</code>, <code>codebude-change</code>, <code>codebude-run</code>, <code>codebude-end</code>, <code>codebude-comments</code>. On a full page, <code>view</code>, <code>arrangement</code> and <code>panel</code> choose what is visible. All of it is described in <a href="https://github.com/openpatch/codebude/blob/main/packages/ide/src/index.d.ts">index.d.ts</a>.</p>
 
-<h3 id="types">Python, websites, SQL, Typst and robots</h3>
-<p>The attribute <code>libraries</code> also says what kind of project it is: <code>python</code>, <code>web</code>, <code>sql</code>, <code>typst</code> or <code>ev3</code>. Anything else is Java. What such a project needs is loaded only then.</p>
+<h3 id="types">Python, websites, SQL, Typst, p5.js, 3D models and robots</h3>
+<p>The attribute <code>libraries</code> also says what kind of project it is: <code>python</code>, <code>web</code>, <code>sql</code>, <code>typst</code>, <code>p5</code>, <code>openscad</code>, <code>pythonscad</code> or <code>ev3</code>. Anything else is Java. What such a project needs is loaded only then.</p>
 <codebude-ide lang="en" theme="auto" libraries="python" name="spiral" style="height: 460px">
   <script type="text/plain" data-file="main.py">
     import turtle
@@ -79,7 +126,7 @@ ide.addEventListener("codebude-tests", e =&gt; {
 <pre><code>&lt;codebude-ide libraries="python"&gt;
   &lt;script type="text/plain" data-file="main.py"&gt;…&lt;/script&gt;
 &lt;/codebude-ide&gt;</code></pre>
-<p>Python starts with <code>main.py</code>, a website with <code>index.html</code>, Typst with <code>main.typ</code>; SQL runs <code>setup.sql</code> first. Hidden tests work for Java (JUnit) and Python (<code>test_….py</code>).</p>
+<p>Python starts with <code>main.py</code>, a website with <code>index.html</code>, Typst with <code>main.typ</code>, p5.js with <code>sketch.js</code>, OpenSCAD with <code>main.scad</code>, PythonSCAD with <code>main.py</code>; SQL runs <code>setup.sql</code> first. Hidden tests work for Java (JUnit) and Python (<code>test_….py</code>).</p>
 <p>If your page has a strict Content-Security-Policy, websites need a frame of their own: serve <code>web-frame.html</code> from the app and set <code>CodebudeIde.webFrame = "/web-frame.html"</code>. Python needs <code>'unsafe-eval'</code> and <code>'wasm-unsafe-eval'</code>.</p>
 
 <h3>Saving somewhere else</h3>
@@ -127,6 +174,7 @@ codebude-ide::part(run) { font-weight: 700; }</code></pre>
   <tr><td><code>keyword</code> <code>string</code> <code>number</code> <code>type</code> <code>comment</code></td><td>Java</td></tr>
   <tr><td><code>font</code> <code>code-font</code> <code>code-size</code></td><td>fonts</td></tr>
   <tr><td><code>radius</code> <code>gap</code> <code>bar-height</code> <code>output-width</code></td><td>measures</td></tr>
+  <tr><td><code>stage-height</code></td><td>how high the result is in <code>layout="player"</code></td></tr>
   <tr><td><code>canvas</code> <code>header</code> <code>on-header</code> <code>run</code> <code>stop</code></td><td>only the full page</td></tr>
 </table>
 <p>For the rest there are parts: <code>output</code>, <code>work</code>, <code>bar</code>, <code>actions</code>, <code>button</code>, <code>run</code>, <code>test</code>, <code>pause</code>, <code>stop</code>, <code>tabs</code>, <code>files</code>, <code>editor</code>, <code>preview</code>, <code>console</code>, <code>report</code>, <code>debugger</code>, <code>stage</code>, <code>splitter</code>, <code>toolbar</code>, <code>dialog</code>. To put the editor before the output:</p>

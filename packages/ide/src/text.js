@@ -54,10 +54,26 @@ const en = {
       loading: "Loading Typst …", compiling: "Typesetting …", running: "Follows what you type", stage: "Document", noMain: "There is no document: a project needs a file main.typ.", noStage: "Press \"Run\" to see your document here. It then follows what you type.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "Typst",
       fileName: "Name of the file, like chapter.typ or sources.bib. Folders end with /", noArchive: "There is no Typst file in this ZIP archive.", nothingToExport: "The document has errors, so there is no PDF yet.",
     },
+    p5: {
+      loading: "Loading p5.js …", noStage: "Press \"Run\" to see your sketch here. It then follows what you type.", noMain: "There is no sketch: a project needs a file sketch.js.", stage: "Sketch", asks: "JavaScript, then Enter", clear: "Clear the console", gone: "no longer there", empty: "empty", noProblems: "No problems. Press \"Run\" to see your sketch.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "Code",
+      fileName: "Name of the file, like ball.js. Folders end with /", noArchive: "There is no sketch in this ZIP archive.",
+    },
+    openscad: {
+      loading: "Loading OpenSCAD …", compiling: "Building the model …", running: "Follows what you type", stage: "Model", noMain: "There is no model: a project needs a file main.scad.", noStage: "Press \"Run\" to see your model here. It then follows what you type.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "OpenSCAD",
+      fileName: "Name of the file, like wheel.scad. Folders end with /", noArchive: "There is no OpenSCAD file in this ZIP archive.", nothingToExport: "There is no model yet that could be printed.",
+    },
+    pythonscad: {
+      loading: "Loading PythonSCAD …", compiling: "Building the model …", running: "Follows what you type", stage: "Model", noMain: "There is no model: a project needs a file main.py.", noStage: "Press \"Run\" to see your model here. It then follows what you type.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "PythonSCAD",
+      fileName: "Name of the file, like wheel.py. Folders end with /", noArchive: "There is no PythonSCAD file in this ZIP archive.", nothingToExport: "There is no model yet that could be printed.",
+    },
     ev3: {
       loading: "Loading the robot …", compiling: "One moment …", arrangements: { code: "Blocks", both: "Both", visual: "Simulation" }, problemAt: file => `${file}:`, onlyPreview: "This file is damaged and cannot be shown as blocks.", stage: "Simulation", noMain: "There is no robot program: a project needs a file main.blocks.", noStage: "Press \"Run\" to see the robot drive here.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Z undo · Delete removes a block", code: "Blocks",
       fileName: "Name of the program, like follow-line. Folders end with /", noArchive: "There is no robot program in this ZIP archive.",
     },
+  },
+  compare: {
+    target: "Template", yours: "Yours", both: "Compare", drawing: "Drawing the template …", failed: "The template cannot be drawn", goal: n => `Goal: ${n} %`, percent: n => `${n} %`, of: pass => ` of ${pass} %`, solved: "Done: ", like: (n, pass) => `${n} % like the template, goal: ${pass} %`,
+    colour: n => `Colours ${n} %`, outline: n => `Outlines ${n} %`, area: n => `Areas ${n} %`, red: "Show differences in red", slider: "How much of your picture is to be seen", colours: "Colours:", copy: c => `Copy ${c}`, copied: "copied",
   },
   noStage: "Run the program: a program with graphics shows its window here.", noProblems: "No problems. Press \"Run\" to start your program.", problemAt: (file, line) => `${file}, line ${line}:`,
   blocks: "Blocks", searchBlocks: "Search blocks", blockCategories: { motion: "Motion", looks: "Looks", sound: "Sound", events: "Events", control: "Control", sensing: "Sensing", operators: "Operators", pen: "Pen", clock: "Clock" },
@@ -139,10 +155,26 @@ const de = {
       loading: "Typst wird geladen …", compiling: "Wird gesetzt …", running: "Folgt dem, was du schreibst", stage: "Dokument", noMain: "Es gibt kein Dokument: Ein Projekt braucht eine Datei main.typ.", noStage: "Drücke auf „Starten“, um dein Dokument hier zu sehen. Danach folgt es dem, was du schreibst.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "Typst",
       fileName: "Name der Datei, zum Beispiel kapitel.typ oder quellen.bib. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist keine Typst-Datei.", nothingToExport: "Das Dokument hat Fehler, deshalb gibt es noch kein PDF.",
     },
+    p5: {
+      loading: "p5.js wird geladen …", noStage: "Drücke auf „Starten“, um deinen Sketch hier zu sehen. Danach folgt er dem, was du schreibst.", noMain: "Es gibt keinen Sketch: Ein Projekt braucht eine Datei sketch.js.", stage: "Sketch", asks: "JavaScript, dann Enter", clear: "Konsole leeren", gone: "nicht mehr da", empty: "leer", noProblems: "Keine Probleme. Drücke auf „Starten“, um deinen Sketch zu sehen.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "Code",
+      fileName: "Name der Datei, zum Beispiel ball.js. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist kein Sketch.",
+    },
+    openscad: {
+      loading: "OpenSCAD wird geladen …", compiling: "Das Modell wird gebaut …", running: "Folgt dem, was du schreibst", stage: "Modell", noMain: "Es gibt kein Modell: Ein Projekt braucht eine Datei main.scad.", noStage: "Drücke auf „Starten“, um dein Modell hier zu sehen. Danach folgt es dem, was du schreibst.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "OpenSCAD",
+      fileName: "Name der Datei, zum Beispiel rad.scad. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist keine OpenSCAD-Datei.", nothingToExport: "Es gibt noch kein Modell, das sich drucken ließe.",
+    },
+    pythonscad: {
+      loading: "PythonSCAD wird geladen …", compiling: "Das Modell wird gebaut …", running: "Folgt dem, was du schreibst", stage: "Modell", noMain: "Es gibt kein Modell: Ein Projekt braucht eine Datei main.py.", noStage: "Drücke auf „Starten“, um dein Modell hier zu sehen. Danach folgt es dem, was du schreibst.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "PythonSCAD",
+      fileName: "Name der Datei, zum Beispiel rad.py. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist keine PythonSCAD-Datei.", nothingToExport: "Es gibt noch kein Modell, das sich drucken ließe.",
+    },
     ev3: {
       loading: "Der Roboter wird geladen …", compiling: "Einen Moment …", arrangements: { code: "Blöcke", both: "Beides", visual: "Simulation" }, problemAt: file => `${file}:`, onlyPreview: "Diese Datei ist beschädigt und lässt sich nicht als Blöcke zeigen.", stage: "Simulation", noMain: "Es gibt kein Roboterprogramm: Ein Projekt braucht eine Datei main.blocks.", noStage: "Drücke auf „Starten“, um den Roboter hier fahren zu sehen.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Z rückgängig · Entf löscht einen Block", code: "Blöcke",
       fileName: "Name des Programms, zum Beispiel linie-folgen. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist kein Roboterprogramm.",
     },
+  },
+  compare: {
+    target: "Vorlage", yours: "Deins", both: "Vergleich", drawing: "Die Vorlage wird gezeichnet …", failed: "Die Vorlage lässt sich nicht zeichnen", goal: n => `Ziel: ${n} %`, percent: n => `${n.toLocaleString("de")} %`, of: pass => ` von ${pass} %`, solved: "Geschafft: ", like: (n, pass) => `${n.toLocaleString("de")} % wie die Vorlage, Ziel: ${pass} %`,
+    colour: n => `Farben ${n} %`, outline: n => `Umrisse ${n} %`, area: n => `Flächen ${n} %`, red: "Unterschiede rot zeigen", slider: "Wie viel von deinem Bild zu sehen ist", colours: "Farben:", copy: c => `${c} kopieren`, copied: "kopiert",
   },
   noStage: "Starte das Programm: Hier erscheint das Fenster eines Programms mit Grafik.", noProblems: "Keine Probleme. „Starten“ startet dein Programm.", problemAt: (file, line) => `${file}, Zeile ${line}:`,
   blocks: "Blöcke", searchBlocks: "Blöcke suchen", blockCategories: { motion: "Bewegung", looks: "Aussehen", sound: "Klang", events: "Ereignisse", control: "Steuerung", sensing: "Fühlen", operators: "Operatoren", pen: "Malstift", clock: "Uhr" },

@@ -1,5 +1,7 @@
 # Built from the folder that `npm run build` puts together: packages/server/dist, or codebude-server.tar.gz of a release.
 FROM node:24-slim
+# for the task library of teachers
+RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 WORKDIR /codebude
 COPY . .
 RUN mkdir /data && chown node:node /data

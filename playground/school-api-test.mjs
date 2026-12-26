@@ -191,6 +191,21 @@ await check("handing in, giving back, the answer", async () => {
   assert.equal((await mia.ok("GET", "classes"))[0].tasks[0].state, "returned");
   assert.equal((await teacher.ok("GET", `classes/${room}/submissions`))[0].student, miaName);
 });
+await check("live: who has begun, the tests, the newest work; only for the teacher of the class", async () => {
+  const of = async who => (await teacher.ok("GET", `tasks/${task}/live`)).students.find(s => s.name === who), { id: miaId } = await of(miaName), before = await of(miaName);
+  assert.equal((await of(tomName)).work, null);
+  assert.equal(before.submission.state, "returned");
+  await mia.no("invalid", "POST", `tasks/${task}/progress`, { passed: 3, all: 2 });
+  await mia.ok("POST", `tasks/${task}/progress`, { passed: 1, all: 2 });
+  const { work } = await of(miaName);
+  assert.deepEqual([work.progress.passed, work.progress.all], [1, 2]);
+  assert.ok(work.received <= work.progress.at);
+  const seen = await teacher.ok("GET", `tasks/${task}/works/${miaId}`);
+  assert.equal(seen.files["Solution.java"], "SECRET");
+  assert.equal(seen.changes.files["Main.java"], "mine");
+  assert.equal((await teacher.ok("GET", `tasks/${task}/works/${miaId}?rev=${seen.rev}`)).changes, undefined, "nothing newer");
+  for (const [who, code] of [[mia, "missing"], [tom, "missing"], [other, "missing"], [stranger, "session"]]) for (const address of ["live", `works/${miaId}`]) await who.no(code, "GET", `tasks/${task}/${address}`);
+});
 await check("a corrected task reaches the work; the submission stays as it was", async () => {
   const body = { ...project, title: "Bees 2", published: true, roles: { "Solution.java": "teacher" }, files: { ...project.files, "Help.md": "new" } };
   const before = (await mia.ok("GET", "projects")).find(p => p.task === task).base;
@@ -267,10 +282,10 @@ await check("the backup, what nobody needs, and accounts that are not used", asy
   data.set("months", 6);
   const now = Date.now();
   data.run("INSERT INTO users VALUES ('old', 'Old', 'old', 'student', 'x', 0, 0, 0), ('new', 'New', 'new', 'student', 'x', 0, 0, ?)", now);
-  data.tidy(now);
+  await data.tidy(now);
   assert.deepEqual(data.all("SELECT id FROM users WHERE role = 'student'").map(u => u.id), ["new"]);
   assert.equal(data.get("SELECT count(*) AS n FROM blobs").n, 0);
-  for (let i = 1; i < 10; i++) data.tidy(now + i * 864e5);
+  for (let i = 1; i < 10; i++) await data.tidy(now + i * 864e5);
   const copies = fs.readdirSync(path.join(folder, "data/backups"));
   assert.equal(copies.length, 7);
   fs.mkdirSync(path.join(folder, "again"));

@@ -149,6 +149,7 @@ class Session {
   }
 
   #sound({ act, id, bytes, value }) {
+    if (this.#options.isSilent) return;
     const s = this.#sounds.get(id);
     if (act === "load") this.#sounds.set(id, { url: URL.createObjectURL(new Blob([bytes])), volume: 1, now: null });
     else if (act === "silence") for (const s of this.#sounds.values()) s.now?.pause();
@@ -232,9 +233,10 @@ function waiting() {
 }
 
 export default class Python {
-  classes = []; ready = Promise.resolve(); #isGerman; #findTests; #last = null;
+  classes = []; ready = Promise.resolve(); #isGerman; #findTests; #packages; #last = null;
 
-  constructor({ isGerman, findTests }) {
+  constructor({ isGerman, findTests, packages = () => null }) {
+    this.#packages = () => [packages() ?? []].flat().filter(p => typeof p === "string").map(p => /[/]/.test(p) ? new URL(p, document.baseURI).href : p);
     this.#isGerman = isGerman;
     this.#findTests = findTests;
   }
@@ -250,7 +252,7 @@ export default class Python {
   explain(error) { return explainCrash(error.message, this.#isGerman()); }
 
   compile(files) {
-    const key = JSON.stringify([files, this.#isGerman()]);
+    const key = JSON.stringify([files, this.#isGerman(), this.#packages()]);
     if (this.#last?.key !== key) {
       const result = this.#compile({ ...files });
       this.#last = { key, result };
@@ -262,7 +264,7 @@ export default class Python {
     // another IDE of the page may take the machine away for its program
     const ask = async (tries = 3) => {
       const mine = waiting();
-      try { return { mine, found: await mine.machine.ask("check", { files }) }; } catch (e) {
+      try { return { mine, found: await mine.machine.ask("check", { files, packages: this.#packages() }) }; } catch (e) {
         if (e.message !== "closed" || !tries) throw e;
         return ask(tries - 1);
       }
@@ -286,7 +288,7 @@ export default class Python {
     const { machine } = waiting();
     idle = null;
     const session = new Session(machine, program, options, () => waiting()), breakpoints = fitting(options.breakpoints ?? {}, program.lines);
-    machine.ask("run", { files: [...files], pixelRatio: devicePixelRatio, job: { main: options.main, tests: options.tests ? program.tests : null, isGerman: this.#isGerman(), uses: program.uses, breakpoints } }).catch(e => { if (e.message !== "closed") session.fail(e.message); });
+    machine.ask("run", { files: [...files], pixelRatio: devicePixelRatio, job: { main: options.main, tests: options.tests ? program.tests : null, isGerman: this.#isGerman(), uses: program.uses, packages: this.#packages(), breakpoints } }).catch(e => { if (e.message !== "closed") session.fail(e.message); });
     return session;
   }
 

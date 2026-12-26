@@ -59,7 +59,7 @@ const menu = async (p, item) => {
 const teacher = await enter("teacher", "setup", { code: "letmein", school: "Lake School", name: "Ms Lake", password: "password-t" });
 const room = await ok(teacher, "POST", "classes", { name: "10a" }), [first] = await ok(teacher, "GET", "classes");
 const student = await enter("student", "join", { code: first.code }), other = await enter("other", "join", { code: first.code });
-const EXAMPLES = [["python-turtle", "python", s => s.status === "Finished"], ["python-data", "python", s => s.console.includes("Warmest")], ["web-pages", "web", s => s.running], ["sql-library", "sql", s => s.status === "Ready for more"], ["typst-report", "typst", s => s.running], ["ev3-line", "ev3", s => s.running]];
+const EXAMPLES = [["python-turtle", "python", s => s.status === "Finished"], ["python-data", "python", s => s.console.includes("Warmest")], ["web-pages", "web", s => s.running], ["p5-landscape", "p5", s => s.running], ["openscad-nameplate", "openscad", s => s.running], ["pythonscad-vase", "pythonscad", s => s.running], ["sql-library", "sql", s => s.status === "Ready for more"], ["typst-report", "typst", s => s.running], ["ev3-line", "ev3", s => s.running]];
 const until = async (p, job) => {
   for (let i = 0; i < 300; i++) {
     if (job(await state(p))) return;
@@ -115,6 +115,45 @@ await check("a task in Python with hidden tests: from the menu of tasks to the r
   await teacher.waitForSelector("#panel .tests :text('test_mean_of_an_empty_list')");
   assert.deepEqual([await teacher.locator("#panel .tests .passed").count(), await teacher.locator("#panel .tests .failed, #panel .tests .error").count()], [2, 1]);
   await picture(teacher, "review-python");
+});
+await check("a drawing to copy: the template comes from the solution, students see it and are compared with it", async () => {
+  await teacher.goto(`${base}classes/${room.id}/tasks/new?from=example%20openscad-empty&title=Wheel`);
+  await ready(teacher);
+  await teacher.locator("#panel .sides .chips button", { hasText: "Solution" }).click();
+  await teacher.evaluate(() => document.querySelector("codebude-ide").setFile("main.scad", "color(\"red\") cylinder(r = 10, h = 4);\n"));
+  await teacher.locator("#panel button:has-text('Make a template')").click();
+  await toast(teacher, "template.png");
+  await teacher.locator("#compare .compare-view canvas").waitFor();
+  await picture(teacher, "template-teacher");
+  await teacher.locator("#panel button:has-text('Check with the solution')").click();
+  await teacher.locator("#panel .outcome .passed").waitFor();
+  await teacher.locator("#panel label:has-text('visible') input[type=checkbox], #panel .tick input").first().check();
+  await button(teacher, "Save", "#panel");
+  await toast(teacher, "aved");
+  const id = /tasks\/([\w-]+)/.exec(teacher.url())[1], given = await ok(student, "GET", "tasks/" + id);
+  assert.equal(given.roles["template.png"], "target");
+  assert.ok(!JSON.stringify(given).includes("cylinder"), "the solution is given away");
+  await student.goto(base + "tasks/" + id);
+  await ready(student);
+  await student.locator("#compare .compare-view canvas").waitFor();
+  assert.ok(!(await student.locator("#side").innerText()).includes("template.png"));
+  await student.evaluate(() => void document.querySelector("codebude-ide").run());
+  await student.waitForFunction(() => document.querySelector("codebude-ide").state.compare);
+  assert.equal((await state(student)).compare.isSolved, false);
+  await picture(student, "template-student");
+  await button(student, "Hand in", "#panel");
+  await student.waitForSelector("#panel :text('0 of 1 test')");
+  await student.evaluate(() => document.querySelector("codebude-ide").setFile("main.scad", "color(\"red\") cylinder(h = 4, r = 10);\n"));
+  await student.waitForFunction(() => document.querySelector("codebude-ide").state.compare?.isSolved);
+  await button(student, "Hand in", "#panel");
+  await student.waitForSelector("#panel :text('1 of 1 test')");
+  const live = await ok(teacher, "GET", `tasks/${id}`);
+  assert.equal(live.roles["template.png"], "target");
+  await teacher.goto(base + "classes/" + room.id);
+  await teacher.locator(".overview td a").first().click();
+  await ready(teacher);
+  await teacher.waitForSelector("#panel .tests .passed:has-text('Looks like the template')");
+  await picture(teacher, "template-review");
 });
 await check("where to go: a list for several classes, at the bottom when narrow", async () => {
   await ok(teacher, "POST", "classes", { name: "9b" });

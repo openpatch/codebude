@@ -200,11 +200,28 @@ const use = async names => {
   const wanted = names.filter(n => n in PACKAGES).map(n => PACKAGES[n]);
   if (wanted.length) await py.loadPackage(wanted, quiet);
 };
+/** What a page wants besides: names on pypi.org, or addresses of wheels. Resolves to the modules that are there then. */
+const added = new Map();
+async function add(packages) {
+  for (const name of packages) {
+    if (!added.has(name)) added.set(name, (async () => {
+      await py.loadPackage(["micropip"], quiet);
+      const micropip = py.pyimport("micropip");
+      try { await micropip.install(name); } catch (e) {
+        console.warn("Codebude: this package could not be loaded:", name, e);
+        added.delete(name);
+      } finally { micropip.destroy(); }
+    })());
+    await added.get(name);
+  }
+  return packages.length ? JSON.parse(py.runPython(`import json, importlib.metadata; json.dumps([m for m in importlib.metadata.packages_distributions()])`)) : [];
+}
 
 const answers = {
   async start() { await start(); },
-  check({ files }) {
-    return JSON.parse(look.check(JSON.stringify({ files, modules: Object.keys(PACKAGES) })));
+  async check({ files, packages = [] }) {
+    const more = await add(packages);
+    return JSON.parse(look.check(JSON.stringify({ files, modules: [...Object.keys(PACKAGES), ...more] })));
   },
   async jedi() { await (loadedJedi ??= py.loadPackage(["jedi"], quiet)); },
   async use({ uses }) { await use(uses); },
@@ -227,6 +244,7 @@ const answers = {
   async run({ files, job, pixelRatio }) {
     write(files);
     await use(job.uses);
+    await add(job.packages);
     let canvas = null;
     if (job.uses.includes("turtle")) {
       canvas = createTurtleCanvas();

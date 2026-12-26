@@ -16,7 +16,7 @@ const COMMON = { "x-content-type-options": "nosniff", "referrer-policy": "same-o
 const FRAME_POLICY = "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-downloads; default-src data: blob: 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
 
 /** The pages of the app, see its routes.js: the same document, which shows what its address says. */
-const PAGES = /^\/((projects|classes|tasks|submissions|gallery|studios)\/[\w-]+|classes\/[\w-]+\/tasks\/new|admin|gallery|login)$/;
+const PAGES = /^\/((projects|classes|tasks|submissions|gallery|studios)\/[\w-]+|classes\/[\w-]+\/tasks\/new|live\/[\w-]+(\/[\w-]+)?|admin|gallery|login|library(\/task)?)$/;
 
 /** All files of the app, read once; index.html tells it that there is a server, and finds its files from every address. */
 function readApp(folder) {
@@ -52,7 +52,25 @@ async function readBody(request) {
 
 /** `isBehindProxy`: a web server in front does HTTPS and says who asks. */
 export function createServer({ data, app, isBehindProxy = false, setupCode = null, log = console }) {
-  const files = readApp(app), api = createApi(data, { setupCode });
+  const files = readApp(app), api = createApi(data, { setupCode, appFile: address => {
+    try { return files.get("/" + decodeURIComponent(address))?.bytes; } catch { }
+  } });
+
+  /** git asks for a name and a password: any name, and a key that was made in the library. */
+  async function answerGit(request, response, url) {
+    const headers = { "x-content-type-options": "nosniff", "cache-control": "no-store" }, refuse = (status, text, more = {}) => response.writeHead(status, { ...headers, ...more, "content-type": TYPES.txt }).end(text + "\n");
+    try {
+      const rest = /^\/git\/library(?:\.git)?\/(info\/refs|git-[a-z-]+)$/.exec(url.pathname)?.[1];
+      if (!rest || !data.libraries.isAvailable) return refuse(404, "not found");
+      const given = Buffer.from(/^Basic (.+)$/i.exec(request.headers.authorization ?? "")?.[1] ?? "", "base64").toString(), user = api.userOfKey(given.slice(given.indexOf(":") + 1));
+      if (!user) return refuse(401, "The password for git is a key from your library in Codebude", { "www-authenticate": 'Basic realm="Codebude", charset="UTF-8"' });
+      await data.libraries.serve(request, response, user.id, rest, url.searchParams, headers);
+    } catch (e) {
+      log.error(e);
+      if (response.headersSent) response.destroy();
+      else refuse(500, "This did not work");
+    }
+  }
 
   async function answerApi(request, response, url) {
     const send = (status, value, headers = {}) => response.writeHead(status, { ...COMMON, "content-type": TYPES.json, "cache-control": "no-store", ...headers }).end(JSON.stringify(value ?? {}));
@@ -89,6 +107,7 @@ export function createServer({ data, app, isBehindProxy = false, setupCode = nul
     let url;
     try { url = new URL(request.url, "http://x"); } catch { return response.writeHead(400, COMMON).end(); }
     if (url.pathname.startsWith("/api/")) return void answerApi(request, response, url);
+    if (url.pathname.startsWith("/git/")) return void answerGit(request, response, url);
     let file;
     try { file = files.get(PAGES.test(url.pathname) ? "/" : decodeURIComponent(url.pathname)); } catch { }
     if (request.method !== "GET" && request.method !== "HEAD") return response.writeHead(405, COMMON).end();

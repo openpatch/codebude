@@ -44,6 +44,12 @@ jobs:
       - name: Build the compiler
         if: steps.compiler.outputs.cache-hit != 'true'
         run: codebude/compiler/setup.sh
+      - name: Reuse the downloads for Python, Typst, OpenSCAD and PythonSCAD
+        uses: actions/cache@v6
+        with:
+          path: codebude/packages/*/downloads
+          key: downloads-${{ hashFiles('codebude/scripts/downloads.mjs', 'codebude/package-lock.json') }}
+          restore-keys: downloads-
       - name: Build the packages and the website
         working-directory: codebude
         env:
@@ -61,9 +67,15 @@ jobs:
           npx playwright-core install --with-deps chromium
           node playground/site-test.mjs
           node playground/types-test.mjs
+          node playground/foreign-test.mjs
+          node playground/stage-test.mjs
+          node playground/memory-test.mjs
           node playground/school-api-test.mjs
           node playground/school-test.mjs
           node playground/front-test.mjs
+          node playground/library-api-test.mjs
+          node playground/library-test.mjs
+          node playground/live-test.mjs
       - uses: actions/upload-pages-artifact@v5
         with:
           path: codebude/site/dist

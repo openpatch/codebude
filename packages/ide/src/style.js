@@ -51,7 +51,7 @@ export const style = `
 :host([layout="player"]) :is(#run, #stop):disabled { display: none; }
 :host([layout="player"]) #poster { display: grid; min-height: 240px; place-items: center; }
 :host([layout="player"]) #stage { padding-block: 0; border: 0; }
-:host([layout="player"]) #stage canvas { width: min(100%, 65vh * var(--ratio)); height: auto !important; }
+:host([layout="player"]) #stage canvas { width: min(100%, var(--codebude-stage-height, 65vh) * var(--ratio)); height: auto !important; }
 :host([layout="player"]) #console { min-height: 0; max-height: 60vh; overflow: auto; }
 :host([layout="player"]) #poster:not([hidden]) ~ #console, :host([layout="player"]) #stage:not(:empty) + #report + #console:empty { display: none; }
 :host([layout="player"]) #poster[hidden] ~ #console { min-height: 240px; }
@@ -266,13 +266,58 @@ td input { width: 100%; background: var(--background); border: 1px solid var(--l
 #stack button:focus-visible { outline: 2px solid var(--accent); }
 #stack [aria-current="true"] { font-weight: 700; }
 #stage:empty { display: none; }
+#status.unneeded { visibility: hidden; }
 #stage { padding: 12px 12px 6px; border-bottom: 1px solid var(--line); }
 #stage canvas { display: block; max-width: 100%; margin: 0 auto; outline: 1px solid var(--line); }
 #stage canvas { touch-action: none; -webkit-user-select: none; user-select: none; }
 #stage canvas:focus { outline: 2px solid var(--accent); }
 #stage .soft { text-align: center; }
 /* a web project: the page fills its place */
-#stage:has(.web, .sql, .typst, .robot) { padding: 0; }
+#stage:has(.web, .sql, .typst, .ev3-view, .openscad) { padding: 0; }
+.openscad { height: 460px; }
+#stage#stage .openscad canvas { grid-area: auto; width: 100% !important; margin: 0; outline: 0; }
+#stage#stage:fullscreen .openscad, :host([data-full-stage]) #stage#stage .openscad { grid-area: 1 / 1; width: 100cqw; height: 100cqh; }
+#stage#stage:fullscreen .openscad .tools, :host([data-full-stage]) #stage#stage .openscad .tools { padding-inline-end: 60px; }
+#visual #stage .openscad { height: auto; }
+/* a drawing and its template */
+#stage.behind { display: none !important; }
+#compare { flex: 1; min-height: 200px; display: flex; flex-direction: column; container-type: inline-size; }
+#compare[hidden] { display: none; }
+#results:has(> #compare:not([hidden])) > :is(#console, #report) { display: none; }
+#visual #compare { background: var(--canvas); }
+.compare-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.compare-view > p { margin: auto; padding: 12px; }
+/* the picture is as large as its place allows */
+.compare-view .place { flex: 1; min-height: 0; margin: 12px; container-type: size; display: grid; place-items: center; }
+.compare-view .pictures { position: relative; width: min(100cqw, var(--wide) * 1px, 100cqh * var(--wide) / var(--high)); aspect-ratio: var(--wide) / var(--high); outline: 1px solid var(--line); background: #fff; }
+.compare-view canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.compare-view .line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+.compare-view .line::after { content: ""; position: absolute; top: 50%; left: 50%; width: 18px; height: 18px; margin: -9px; border: 2px solid var(--on-accent); border-radius: 50%; background: var(--accent); }
+.compare-view input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.compare-view .pictures:has(:focus-visible) { outline: 2px solid var(--accent); }
+.compare-view .side { position: absolute; bottom: 0; right: 0; padding: 2px 8px; background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--text); font-size: 12px; pointer-events: none; }
+.compare-view .side:nth-last-child(2) { right: auto; left: 0; }
+.compare-view .legend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-height: var(--bar-height); padding: 2px 12px; border-top: 1px solid var(--line); background: var(--panel); font-size: 13px; }
+.compare-view .legend .soft { margin: 0; }
+.compare-view label { display: flex; align-items: center; gap: 6px; min-height: 30px; cursor: pointer; }
+.compare-view label input { margin: 0; accent-color: var(--accent); }
+.legend button { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.legend button:hover { background: var(--hover); }
+.legend i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--line); box-sizing: border-box; }
+/* how close the drawing is: the number, and behind it a bar with a mark at the goal */
+#score { --fill: color-mix(in srgb, var(--comment-mark) 45%, var(--background)); position: relative; align-self: center; flex: none; margin-inline: auto 12px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: linear-gradient(to right, var(--fill) var(--score), var(--background) var(--score)); font-size: 13px; line-height: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#score[hidden], #head [hidden] { display: none; }
+#score.open::after { content: ""; position: absolute; inset-block: 0; left: var(--pass); width: 2px; background: var(--text); }
+#score.solved { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+#head #score { margin-inline-end: 0; }
+#head:has([data-compare]:not([hidden])) { padding-inline: 0 12px; align-items: stretch; }
+#head:has([data-compare]:not([hidden])) > :is(#status, .tool) { align-self: center; }
+#head:has([data-compare]:not([hidden])) #status { margin-inline-start: auto; }
+/* beside the tabs there is no room for how fast it runs */
+#head:has([data-compare]:not([hidden])) #frames, #head #stage-full.unneeded { display: none; }
+#visual #stage-full.unneeded { visibility: hidden; }
+@media (pointer: coarse) { .legend button, .compare-view label { min-height: 40px; } }
+:host([layout="player"]) .openscad { height: var(--codebude-stage-height, 65vh); }
 .web { display: flex; flex-direction: column; width: 100%; height: 420px; overflow: hidden; }
 .web .view { position: relative; flex: 1; min-height: 0; background: #fff; }
 .browser { flex: none; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -300,7 +345,12 @@ td input { width: 100%; background: var(--background); border: 1px solid var(--l
 .web iframe.coming { position: absolute; inset: 0; visibility: hidden; }
 #visual #stage .web { flex: 1; height: auto; min-height: 0; }
 #stage#stage:fullscreen .web, :host([data-full-stage]) #stage#stage .web { grid-area: 1 / 1; width: 100cqw; height: 100cqh; }
-:host([layout="player"]) .web { height: 65vh; }
+:host([layout="player"]) .web { height: var(--codebude-stage-height, 65vh); }
+:host([layout="player"]) .typst { max-height: var(--codebude-stage-height, 65vh); }
+/* small: a page or a model takes the place there is, so that nothing of it is cut off */
+:host(:not([layout="page"], [layout="player"], [data-full-stage])) #stage:has(.web, .openscad):not(:fullscreen) { display: flex; flex-direction: column; flex: 1 1 440px; min-height: 285px; }
+:host(:not([layout="page"], [layout="player"], [data-full-stage])) #stage:not(:fullscreen) :is(.web, .openscad) { flex: 1; min-height: 0; height: auto; }
+:host(:not([layout="page"], [layout="player"])) #stage:has(.web, .openscad) ~ #console { flex: 0 0 auto; min-height: 60px; }
 #console { margin: 0; flex: 1 0 auto; min-height: 90px; padding: 12px 16px; font: var(--code-size)/1.5 var(--code-font); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 #console .asked { width: min(100%, 24em); padding: 2px 8px; border: 1px solid var(--accent); border-radius: 5px; background: var(--background); font: inherit; }
 #console .err { color: var(--error); }
@@ -490,14 +540,15 @@ dialog button.main { background: var(--accent); border-color: var(--accent); col
 [data-show="visual"] #visual { flex: 1; }
 #visual #frames { align-self: center; padding: 0 12px; }
 /* the button for full screen always stays in reach */
-#visual > .bar { container: views / inline-size; }
+:is(#visual > .bar, #output > .bar) { container: views / inline-size; }
 #views { min-width: 0; overflow-x: auto; scrollbar-width: none; }
 #views button { flex: none; }
 #stage-full { flex: none; }
 @container views (max-width: 610px) { #visual #frames { display: none; } }
-@container views (max-width: 440px) { #views button { padding-inline: 8px; font-size: 13px; } }
+@container views (max-width: 640px) { #views:has([data-compare]:not([hidden])) button:nth-child(n) { padding-inline: 8px; font-size: 13px; } #visual #score .more { display: none; } }
+@container views (max-width: 440px) { #views button { padding-inline: 8px; font-size: 13px; } #score .more { display: none; } }
 #visual #stage { flex: 1; min-height: 0; overflow: auto; border: 0; padding: 12px; background: var(--canvas); display: flex; flex-direction: column; }
-#visual #stage:has(.web, .sql, .typst, .robot) { padding: 0; }
+#visual #stage:has(.web, .sql, .typst, .ev3-view, .openscad) { padding: 0; }
 #visual #stage canvas { margin: auto auto 0; }
 #visual #stage .soft { margin-bottom: auto; }
 #stage .empty { margin: auto; max-width: 26em; text-align: center; color: var(--soft); }
@@ -539,7 +590,7 @@ dialog button.main { background: var(--accent); border-color: var(--accent); col
   #ide { overflow: auto; }
   #columns { flex: 1 0 auto; flex-direction: column; }
   #output { flex: 1 1 0; min-height: 200px; }
-  #output:has(#stage:not(:empty)) { flex: 0 0 auto; max-height: 90cqw; min-height: 320px; }
+  #output:has(#stage:not(:empty), #compare:not([hidden])) { flex: 0 0 auto; max-height: 90cqw; min-height: 320px; }
   #work { flex: 1 1 0; min-height: 330px; }
   .splitter { display: none; }
   #project { flex-direction: column; }
