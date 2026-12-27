@@ -2,9 +2,11 @@
 import { explain, explainCrash } from "./texts.js";
 
 /** A worker may only come from the page's own origin: from elsewhere, a small local one imports it. */
-function openWorker(url) {
-  if (url.origin === location.origin) return new Worker(url, { type: "module" });
-  return new Worker(URL.createObjectURL(new Blob([`import ${JSON.stringify(url.href)};`], { type: "text/javascript" })), { type: "module" });
+function openWorker() {
+  const here = new URL(import.meta.url);
+  // written like this, bundlers know that it is a worker, and take along what it needs
+  if (here.origin === location.origin) return new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+  return new Worker(URL.createObjectURL(new Blob([`import ${JSON.stringify(new URL("./worker.js", here).href)};`], { type: "text/javascript" })), { type: "module" });
 }
 
 /** A worker that knows Python. After `run`, it belongs to that program. */
@@ -12,7 +14,7 @@ class Machine {
   #waiting = new Map(); #next = 0; #worker; onEvent = null; ready;
 
   constructor() {
-    this.#worker = openWorker(new URL("./worker.js", import.meta.url));
+    this.#worker = openWorker();
     this.#worker.onmessage = ({ data }) => {
       if (data.event) return this.onEvent?.(data);
       const { resolve, reject } = this.#waiting.get(data.id) ?? {};

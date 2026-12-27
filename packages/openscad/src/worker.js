@@ -1,7 +1,9 @@
 // OpenSCAD and PythonSCAD in a worker. Every task gets a new instance of the program, as every call on a command line would; the compiled code is kept.
+import { files as places } from "./files.js";
+
 const libraries = new Map();
 const read = async (name, as = "arrayBuffer") => {
-  const answer = await fetch(new URL(name, import.meta.url));
+  const answer = await fetch(places[name]);
   if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
   return answer[as]();
 };
@@ -11,15 +13,15 @@ const parts = {}, once = (name, load) => parts[name] ??= load().catch(e => {
 });
 /** The program, its compiled code, the font, and for PythonSCAD its Python library and how it is started. */
 const prepare = engine => Promise.all([
-  once(engine, async () => (await import(new URL(`./${engine}.js`, import.meta.url))).default), once(engine + ".wasm", async () => WebAssembly.compile(await read(`./${engine}.wasm`))), once("font", async () => new Uint8Array(await read("./Roboto-Regular.ttf"))),
+  once(engine, async () => (await import(/* @vite-ignore */ /* webpackIgnore: true */ places[engine + ".js"])).default), once(engine + ".wasm", async () => WebAssembly.compile(await read(engine + ".wasm"))), once("font", async () => new Uint8Array(await read("Roboto-Regular.ttf"))),
   ...engine === "pythonscad" ? [
-    once("data", async () => new Response(new Blob([await read("./pythonscad.data.gz")]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), once("start", () => read("./codebude_scad.py", "text")),
+    once("data", async () => new Response(new Blob([await read("pythonscad.bin")]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), once("start", () => read("codebude_scad.py", "text")),
   ] : [],
 ]);
 /** What `use <BOSL2/std.scad>` needs: { path: text }. */
 const library = name => {
   if (!libraries.has(name)) {
-    const loading = read(`./libraries/${name}.json`, "json");
+    const loading = read(`libraries/${name}.json`, "json");
     libraries.set(name, loading);
     loading.catch(() => libraries.delete(name));
   }

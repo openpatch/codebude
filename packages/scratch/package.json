@@ -1,9 +1,15 @@
 {
   "name": "@code-bude/jaja-scratch",
   "version": "0.1.0",
-  "private": true,
   "description": "Scratch for Java as a library for Jaja",
   "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "homepage": "https://openpatch.github.io/codebude/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openpatch/codebude.git",
+    "directory": "packages/scratch"
+  },
+  "bugs": "https://github.com/openpatch/codebude/issues",
   "type": "module",
   "exports": {
     ".": {
@@ -13,5 +19,8 @@
   },
   "files": [
     "dist"
-  ]
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }

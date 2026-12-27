@@ -1,9 +1,15 @@
 {
   "name": "@code-bude/jaja",
   "version": "0.1.0",
-  "private": true,
   "description": "Compiles and runs Java in the browser, with a debugger and libraries as packages",
   "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "homepage": "https://openpatch.github.io/codebude/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openpatch/codebude.git",
+    "directory": "packages/jaja"
+  },
+  "bugs": "https://github.com/openpatch/codebude/issues",
   "type": "module",
   "exports": {
     ".": {
@@ -14,5 +20,8 @@
   "files": [
     "dist"
   ],
-  "sideEffects": false
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  }
 }
