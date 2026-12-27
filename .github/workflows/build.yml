@@ -23,6 +23,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
@@ -41,7 +44,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: codebude/packages/*/downloads
-          key: downloads-${{ hashFiles('codebude/scripts/downloads.mjs', 'codebude/package-lock.json') }}
+          key: downloads-${{ hashFiles('codebude/scripts/downloads.mjs', 'codebude/pnpm-lock.yaml') }}
           restore-keys: downloads-
       - name: Test Zeichnen mit Java
         working-directory: codebude
@@ -49,8 +52,8 @@ jobs:
       - name: Build the packages and the website
         working-directory: codebude
         run: |
-          npm ci
-          npm run build
+          pnpm install --frozen-lockfile
+          pnpm build
           node scripts/site.mjs
           (cd site/dist/ide && zip -qr "$GITHUB_WORKSPACE/dist-embedded.zip" .)
           mv platform/server/dist codebude-server && tar -czf "$GITHUB_WORKSPACE/codebude-server.tar.gz" codebude-server && mv codebude-server platform/server/dist
@@ -78,11 +81,6 @@ jobs:
         run: |
           node playground/npm-test.mjs
           node playground/npm-test.mjs dev
-          node scripts/npm-publish.mjs --pack "$GITHUB_WORKSPACE/npm"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: npm
-          path: npm
       - uses: actions/upload-pages-artifact@v5
         with:
           path: codebude/site/dist

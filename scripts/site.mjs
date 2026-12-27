@@ -1,4 +1,4 @@
-// node scripts/site.mjs: the website in site/dist (after `npm run build`): documentation, the embeddable IDE, and the IDE to download.
+// node scripts/site.mjs: the website in site/dist (after `pnpm build`): documentation, the embeddable IDE, and the IDE to download.
 // The app is at APP and the documentation at DOCS; the documentation does not contain a copy of the app.
 import fs from "node:fs";
 import path from "node:path";

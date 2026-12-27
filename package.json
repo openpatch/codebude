@@ -2,17 +2,22 @@
   "name": "codebude-workspace",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*", "platform/*"],
+  "engines": {
+    "pnpm": ">=12"
+  },
   "scripts": {
-    "build": "npm run typecheck && node scripts/build.mjs",
-    "typecheck": "npm run typecheck -w @code-bude/server",
+    "preinstall": "npx only-allow pnpm",
+    "build": "pnpm run typecheck && node scripts/build.mjs",
+    "typecheck": "pnpm --filter @code-bude/server run typecheck",
     "dev": "node platform/server/scripts/dev.mjs",
     "start": "node scripts/build.mjs && node playground/server.mjs",
-    "set-version": "node scripts/set-version.mjs",
-    "publish-npm": "node scripts/npm-publish.mjs",
-    "test": "node playground/test.mjs"
+    "test": "node playground/test.mjs",
+    "version-packages": "changeset version",
+    "release": "changeset publish"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "^1.0.1",
+    "@changesets/cli": "^3.0.3",
     "esbuild": "^0.28.0",
     "playwright-core": "1.62.1"
   }

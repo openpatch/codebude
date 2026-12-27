@@ -28,7 +28,7 @@ async function get(folder, [name, url, sha256]) {
 
 /** Python's libraries; returns the folder, the names of the files, and Pyodide's list of packages with only these. */
 export async function pythonPackages() {
-  const folder = path.join(root, "packages/python/downloads"), pyodide = path.join(root, "node_modules/pyodide"), lock = JSON.parse(fs.readFileSync(path.join(pyodide, "pyodide-lock.json"), "utf8")), { version } = JSON.parse(fs.readFileSync(path.join(pyodide, "package.json"), "utf8"));
+  const folder = path.join(root, "packages/python/downloads"), pyodide = path.join(root, "packages/python/node_modules/pyodide"), lock = JSON.parse(fs.readFileSync(path.join(pyodide, "pyodide-lock.json"), "utf8")), { version } = JSON.parse(fs.readFileSync(path.join(pyodide, "package.json"), "utf8"));
   const wanted = new Map(), add = name => {
     if (wanted.has(name)) return;
     const p = lock.packages[name];
