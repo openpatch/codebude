@@ -10,6 +10,26 @@ import { WORLDS } from "@code-bude/ev3/worlds";
 import { askFields, button, gap, make, menuButton } from "./edit-parts.js";
 import { openMenu } from "./menu.js";
 
+/** Blockly's pictures and pointers. It puts their addresses together from a folder and a name; bundlers move and rename files, so the real address is put in afterwards. */
+const MEDIA = "data:,/", PICTURES = {
+  "resize-handle.svg": new URL("./blockly/resize-handle.svg", import.meta.url).href,
+  "delete-icon.svg": new URL("./blockly/delete-icon.svg", import.meta.url).href,
+  "foldout-icon.svg": new URL("./blockly/foldout-icon.svg", import.meta.url).href,
+  "handopen.cur": new URL("./blockly/handopen.cur", import.meta.url).href,
+  "handclosed.cur": new URL("./blockly/handclosed.cur", import.meta.url).href,
+  "handdelete.cur": new URL("./blockly/handdelete.cur", import.meta.url).href,
+};
+const realAddress = text => text.replace(/data:,\/*([\w-]+\.(?:svg|cur))/g, (all, name) => PICTURES[name] ?? all);
+function givePictures(box) {
+  const style = document.getElementById("blockly-common-style");
+  if (style?.textContent.includes(MEDIA.slice(0, -1))) style.textContent = realAddress(style.textContent);
+  const change = root => {
+    for (const image of root.querySelectorAll?.("image") ?? []) if (image.getAttribute("href")?.startsWith("data:,/")) image.setAttribute("href", realAddress(image.getAttribute("href")));
+  };
+  change(box);
+  new MutationObserver(list => { for (const { addedNodes } of list) for (const n of addedNodes) change(n.parentNode ?? n); }).observe(box, { childList: true, subtree: true });
+}
+
 const en = {
   ports: "Connections of the EV3", port: p => `Port ${p}`, nothing: "nothing", empty: "Nothing connected. Click to choose.", choose: "Click to change",
   devices: { color: "Colour sensor", ultrasonic: "Ultrasonic sensor", touch: "Touch sensor", gyro: "Gyro sensor", infrared: "Infrared sensor", large: "Large motor", medium: "Medium motor" },
@@ -132,9 +152,10 @@ export class BlocksEditor {
     const o = this.#o, T = this.#T;
     speak(o.isGerman);
     const ws = this.#ws = Blockly.inject(this.#box, {
-      readOnly: !!o.readOnly, toolbox: o.readOnly ? undefined : toolbox(o.isGerman, this.#p), renderer: "zelos", theme: THEME, media: new URL("./blockly/", import.meta.url).href, sounds: false, trashcan: false, comments: true, maxTrashcanContents: 0,
+      readOnly: !!o.readOnly, toolbox: o.readOnly ? undefined : toolbox(o.isGerman, this.#p), renderer: "zelos", theme: THEME, media: MEDIA, sounds: false, trashcan: false, comments: true, maxTrashcanContents: 0,
       grid: { spacing: 28, length: 2, colour: "#ccc", snap: false }, zoom: { controls: false, wheel: true, pinch: true, startScale: 0.75, maxScale: 2, minScale: 0.3, scaleSpeed: 1.15 }, move: { scrollbars: true, drag: true, wheel: true },
     });
+    givePictures(this.#box);
     if (!o.readOnly) {
       ws.registerButtonCallback("ev3_new_variable", () => this.#newVariable());
       ws.registerButtonCallback("ev3_new_block", () => this.#newBlock());

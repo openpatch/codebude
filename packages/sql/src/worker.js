@@ -1,9 +1,10 @@
 // SQLite in a worker, so that a query that takes too long can be ended.
+import { files } from "./files.js";
 import initSqlJs from "./sqlite.js";
 
 const MOST = 1000; // rows that are shown
 let SQL, db = null;
-const start = initSqlJs({ locateFile: name => new URL("./" + name, import.meta.url).href });
+const start = initSqlJs({ locateFile: name => files[name] });
 
 const quoted = name => `"${name.replaceAll('"', '""')}"`;
 

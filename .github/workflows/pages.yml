@@ -76,6 +76,16 @@ jobs:
           node playground/library-api-test.mjs
           node playground/library-test.mjs
           node playground/live-test.mjs
+      - name: The packages as npm delivers them, in a project with Vite
+        working-directory: codebude
+        run: |
+          node playground/npm-test.mjs
+          node playground/npm-test.mjs dev
+          node scripts/npm-publish.mjs --pack "$GITHUB_WORKSPACE/npm"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm
+          path: npm
       - uses: actions/upload-pages-artifact@v5
         with:
           path: codebude/site/dist
@@ -160,3 +170,24 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker build -t "ghcr.io/openpatch/codebude-server:$GITHUB_REF_NAME" -t ghcr.io/openpatch/codebude-server:latest codebude-server
           docker push --all-tags ghcr.io/openpatch/codebude-server
+
+  # Needs no token: every package names this workflow as its "trusted publisher" on npmjs.com. The variable is set when that is done, see docs/development.md.
+  npm:
+    if: startsWith(github.ref, 'refs/tags/v') && vars.NPM_PUBLISH == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm
+          path: npm
+      - run: node scripts/npm-publish.mjs --from npm

@@ -2,10 +2,11 @@
 import { createTypstCompiler, createTypstRenderer, loadFonts } from "@myriaddreamin/typst.ts";
 import { FetchPackageRegistry } from "@myriaddreamin/typst.ts/dist/esm/fs/package.mjs";
 import { MemoryAccessModel } from "@myriaddreamin/typst.ts/dist/esm/fs/memory.mjs";
+import { files as places } from "./files.js";
 import { withAccessModel, withPackageRegistry } from "@myriaddreamin/typst.ts/dist/esm/options.init.mjs";
 
 const read = async name => {
-  const answer = await fetch(new URL(name, import.meta.url));
+  const answer = await fetch(places[name]);
   if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
   return new Uint8Array(await answer.arrayBuffer());
 };
@@ -36,11 +37,11 @@ class Packages extends FetchPackageRegistry {
 }
 
 async function prepare(fonts) {
-  basics ??= Promise.all(FONTS.map(f => read("./fonts/" + f)));
-  wasm ??= read("./typst-compiler.wasm").then(b => WebAssembly.compile(b));
+  basics ??= Promise.all(FONTS.map(read));
+  wasm ??= read("typst-compiler.wasm").then(b => WebAssembly.compile(b));
   renderer ??= (async () => {
     const r = createTypstRenderer();
-    await r.init({ getModule: () => read("./typst-renderer.wasm") });
+    await r.init({ getModule: () => read("typst-renderer.wasm") });
     return r;
   })();
   // fonts of the project are given at the beginning, so other fonts need another compiler
@@ -51,7 +52,7 @@ async function prepare(fonts) {
   compiler = next;
   fontKey = key;
 }
-const FONTS = ["LibertinusSerif-Regular.otf", "LibertinusSerif-Bold.otf", "LibertinusSerif-Italic.otf", "LibertinusSerif-BoldItalic.otf", "NewCMMath-Regular.otf", "NewCMMath-Bold.otf", "DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf"];
+const FONTS = Object.keys(places).filter(f => f.startsWith("fonts/"));
 
 /** The files are what `files` says: [[path, text or bytes]]. */
 async function load(files, packages) {

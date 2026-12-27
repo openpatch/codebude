@@ -4,16 +4,18 @@ import { explain, explainCrash } from "./python-texts.js";
 import { isMistake, texts, told } from "./texts.js";
 
 /** A worker may only come from the page's own origin: from elsewhere, a small local one imports it. */
-function openWorker(url) {
-  if (url.origin === location.origin) return new Worker(url, { type: "module" });
-  return new Worker(URL.createObjectURL(new Blob([`import ${JSON.stringify(url.href)};`], { type: "text/javascript" })), { type: "module" });
+function openWorker() {
+  const here = new URL(import.meta.url);
+  // written like this, bundlers know that it is a worker, and take along what it needs
+  if (here.origin === location.origin) return new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+  return new Worker(URL.createObjectURL(new Blob([`import ${JSON.stringify(new URL("./worker.js", here).href)};`], { type: "text/javascript" })), { type: "module" });
 }
 /** One is enough for a whole page. It is ended when a model takes too long. */
 const machine = {
   worker: null, waiting: new Map(), next: 0, since: 0,
   ask(task, data = {}) {
     if (!this.worker) {
-      const mine = this.worker = openWorker(new URL("./worker.js", import.meta.url));
+      const mine = this.worker = openWorker();
       mine.onmessage = ({ data: { id, result, failure } }) => {
         const w = this.waiting.get(id);
         this.waiting.delete(id);

@@ -80,7 +80,7 @@ so errors are Java's own messages; a generator of our own writes the JavaScript.
 | [`@code-bude/jaja`](packages/jaja) | the Java runtime |
 | [`@code-bude/jaja-scratch`](packages/scratch), [`jaja-nrw`](packages/nrw), [`jaja-junit`](packages/junit) | its libraries: Scratch for Java, the NRW classes, a subset of JUnit 5 |
 
-The packages are not on npm yet; use the releases until then.
+All but the server are on npm: `npm install @code-bude/ide` brings everything the element needs, see [its README](packages/ide/README.md).
 
 ## What does not work yet
 
@@ -88,7 +88,7 @@ The packages are not on npm yet; use the releases until then.
 - Learner code called from Java's own library, e.g. a lambda in `list.forEach`, cannot be paused.
 - `Thread` works by taking turns; only the common classes of `java.util`, `java.io`, `java.nio.file` and `java.time` are there.
   The IDE names missing ones before the program starts.
-- Not working: the recorder extension, writing PNG files, own mouse cursors, `Window.useFullScreen()` (the button, Alt+Enter and `setFullScreen` do work), `DatabaseConnector`.
+- Not working: the recorder extension, `Window.useFullScreen()` (the button, Alt+Enter and `setFullScreen` do work), `DatabaseConnector`.
 
 ## Development
 
