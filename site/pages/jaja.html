@@ -1,8 +1,10 @@
 <!-- title: Jaja, Java in JavaScript -->
 <h1>Jaja</h1>
-<p><b>Ja</b>va in <b>Ja</b>vaScript: the part of Codebude that compiles and runs Java, without any user interface. Scratch for Java, the NRW Abitur classes, JUnit and Zeichnen mit Java are <a href="libraries.html">libraries</a> for it: <code>jaja-scratch</code>, <code>jaja-nrw</code>, <code>jaja-junit</code>, <code>jaja-zeichnen</code>. Use it for your own editor, for tasks that check themselves, or for animations. It is not on npm yet; the files are in the folder <code>ide</code> of <a href="codebude-ide.zip">codebude-ide.zip</a>.</p>
-<pre><code>import { Jaja } from "%DOCS%ide/jaja/index.js";
-import nrw from "%DOCS%ide/nrw/index.js";
+<p><b>Ja</b>va in <b>Ja</b>vaScript: the part of Codebude that compiles and runs Java, without any user interface. Scratch for Java, the NRW Abitur classes, JUnit and Zeichnen mit Java are <a href="libraries.html">libraries</a> for it: <a href="https://www.npmjs.com/package/@code-bude/jaja-scratch"><code>@code-bude/jaja-scratch</code></a>, <a href="https://www.npmjs.com/package/@code-bude/jaja-nrw"><code>@code-bude/jaja-nrw</code></a>, <a href="https://www.npmjs.com/package/@code-bude/jaja-junit"><code>@code-bude/jaja-junit</code></a> and <code>@code-bude/jaja-zeichnen</code>. Use it for your own editor, for tasks that check themselves, or for animations.</p>
+<p><a href="https://www.npmjs.com/package/@code-bude/jaja"><code>@code-bude/jaja</code></a> and the first three libraries are on npm; Zeichnen mit Java is not on npm yet.</p>
+<pre><code>npm install @code-bude/jaja @code-bude/jaja-nrw</code></pre>
+<pre><code>import { Jaja } from "@code-bude/jaja";
+import nrw from "@code-bude/jaja-nrw";
 
 const jaja = new Jaja({ libraries: [nrw] });
 const program = await jaja.compile({ "Main.java": source });
@@ -15,6 +17,7 @@ if (program.ok) {
 } else {
   for (const m of program.messages) console.log(`${m.file}:${m.line} ${m.text}`);
 }</code></pre>
+<p>Without a bundler, all files are in the folder <code>ide</code> of <a href="codebude-ide.zip">codebude-ide.zip</a>. Replace the two imports above with <code>import { Jaja } from "%DOCS%ide/jaja/index.js";</code> and <code>import nrw from "%DOCS%ide/nrw/index.js";</code>.</p>
 <h2>Try it</h2>
 <textarea id="source" rows="9" spellcheck="false" aria-label="Java program">public class Main {
   public static void main(String[] args) {

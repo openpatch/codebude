@@ -1,17 +1,14 @@
-// node scripts/site.mjs: the website in site/dist (after `npm run build`): documentation, both variants of the IDE, and the IDE to download.
-// APP_URL=https://codebude.openpatch.org/: the app is there, on a server of its own, and the documentation at DOCS. Without it, the website has the app in app/.
+// node scripts/site.mjs: the website in site/dist (after `npm run build`): documentation, the embeddable IDE, and the IDE to download.
+// The app is at APP and the documentation at DOCS; the documentation does not contain a copy of the app.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { zip } from "../packages/ide/src/files.js";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url))), at = (...p) => path.join(root, ...p), dist = at("site/dist");
-const APP = process.env.APP_URL ?? "", DOCS = APP ? "https://openpatch.github.io/codebude/" : "https://codebude.openpatch.org/";
-if (APP && !/^https?:\/\/[^/]+\/$/.test(APP)) throw new Error("APP_URL must be an address that ends with its first /");
+const APP = "https://codebude.openpatch.org/", DOCS = "https://openpatch.github.io/codebude/";
 fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
-// with its own copy of the IDE: without a connection, the app can only use what lies in its folder (a worker is matched by its own address)
-if (!APP) fs.cpSync(at("packages/ide/dist/app"), path.join(dist, "app"), { recursive: true });
 fs.cpSync(at("packages/ide/dist/standalone"), path.join(dist, "ide"), { recursive: true });
 const pages = { "index.html": "Start", "app-guide.html": "Guide", "server.html": "For schools", "embed.html": "Embedding", "examples.html": "Examples", "libraries.html": "Libraries", "jaja.html": "Jaja" };
 for (const name in pages) {
@@ -30,22 +27,21 @@ for (const name in pages) {
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
-<div class="top"><nav aria-label="Pages"><a class="home" href="./"><img src="logo-small.svg" alt="" width="30" height="30">Codebude</a>${nav}<a href="https://github.com/openpatch/codebude">GitHub</a><a class="try" href="app/">Open the IDE</a></nav></div>
+<div class="top"><nav aria-label="Pages"><a class="home" href="./"><img src="logo-small.svg" alt="" width="30" height="30">Codebude</a>${nav}<a href="https://github.com/openpatch/codebude">GitHub</a><a class="try" href="%APP%">Open Codebude</a></nav></div>
 <main>
 ${body}</main>
 <footer>Free software under the GPLv2 with the Classpath Exception: your programs and pages may have any license. <a href="https://github.com/openpatch/codebude/blob/main/THIRD-PARTY.md">Parts by others</a> · <a href="https://openpatch.org">OpenPatch</a></footer>
 ${needsIde ? '<script type="module" src="ide/codebude-ide.js"></script>\n' : ""}</body>
 </html>
-`).replaceAll("%DOCS%", DOCS).replaceAll('href="app/', `href="${APP || "app/"}`));
+`).replaceAll("%DOCS%", DOCS).replaceAll("%APP%", APP));
 }
 for (const f of ["site.css", "app.png"]) fs.copyFileSync(at("site", f), path.join(dist, f));
 for (const f of ["logo.svg", "logo-small.svg", "logo.png"]) fs.copyFileSync(at("platform/server/src/web/public", f), path.join(dist, f));
 
 // what examples.html shows
 const { templates } = await import(at("packages/ide/dist/app/templates.js"));
-// their pictures and sounds lie in the app; without it, beside the pages
+// their pictures and sounds lie in the app build; copy them beside the pages
 const beside = from => {
-  if (!APP) return "app/" + from;
   const file = decodeURIComponent(from), copy = path.join(dist, file);
   fs.mkdirSync(path.dirname(copy), { recursive: true });
   fs.copyFileSync(at("packages/ide/dist/app", file), copy);

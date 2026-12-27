@@ -1,4 +1,4 @@
-// node playground/site-test.mjs [address]: a program in each variant on the website (site/dist, or the published one).
+// node playground/site-test.mjs [address]: the programs and links on the website (site/dist, or the published one).
 import { chromium } from "playwright-core";
 import { serve } from "./server.mjs";
 const address = process.argv[2] ?? `http://127.0.0.1:${(await serve(0)).address().port}/site/`;
@@ -10,6 +10,10 @@ async function visit(page, f) {
   p.on("response", r => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
   try {
     await p.goto(address + page);
+    const localAppLinks = await p.locator('a[href^="app/"], a[href^="/app/"]').count();
+    if (localAppLinks) throw new Error(`${localAppLinks} local app links`);
+    const open = p.locator(".top .try");
+    if (await open.textContent() !== "Open Codebude" || await open.getAttribute("href") !== "https://codebude.openpatch.org/") throw new Error("wrong app link");
     console.log(page || "start", await f(p));
   } catch (e) { problems.push(`${page || "start"}: ${e.message}`); }
 }
@@ -24,13 +28,6 @@ await Promise.all([
     await p.waitForFunction(() => document.querySelector("codebude-ide").state.tests?.filter(t => t.state === "failed").length === 2);
     return "ran, 2 of 4 tests failed as they should";
   }),
-  // the app may be on a server of its own, see scripts/site.mjs
-  ...process.env.APP_URL ? [] : [visit("app/#example=game", async p => {
-    await ready(p);
-    await p.click("#run");
-    await p.waitForFunction(() => /[1-9]/.test(document.querySelector("codebude-ide").state.frames));
-    return p.evaluate(() => document.querySelector("codebude-ide").state.frames);
-  })],
   visit("embed.html", async p => {
     const ide = p.locator("codebude-ide[name=house]");
     await ide.scrollIntoViewIfNeeded();

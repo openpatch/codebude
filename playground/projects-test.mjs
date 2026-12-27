@@ -173,7 +173,7 @@ await check("without a place to keep projects, everything stays on one page", as
   await other.close();
 });
 await check("the app without a connection, with everything it needs to run a game", async () => {
-  const own = await serve(0), address = `http://127.0.0.1:${own.address().port}/site/app/?offline`, other = await browser.newContext({ locale: "en-US" }), q = await other.newPage();
+  const own = await serve(0), address = `http://127.0.0.1:${own.address().port}/app/?offline`, other = await browser.newContext({ locale: "en-US" }), q = await other.newPage();
   q.setDefaultTimeout(10000);
   await q.goto(address);
   await q.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20000 });

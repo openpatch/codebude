@@ -104,7 +104,6 @@ this repository. Keep the private key out of the repository and logs.
 | --- | --- |
 | `DEPLOY_PATH` | `/home/openpatch/projects/codebude` including neither `current` nor a trailing slash. Leave unset for Pages only. |
 | `DEPLOY_HOST` | `codebude.openpatch.org` for the public HTTPS check |
-| `APP_URL` | Once the app is live, set to `https://codebude.openpatch.org/` so Pages builds only the documentation. |
 
 The server job checks configuration and SSH access, then runs
 [`scripts/deploy-server.sh`](../../../scripts/deploy-server.sh). It stages the build,
@@ -134,4 +133,4 @@ Verify the app on the host before switching the public address. Remove the Pages
 custom domain so the documentation can load at `https://openpatch.github.io/codebude/`.
 Point the app hostname at Caddy and check HTTPS. Enable the commented documentation
 redirects in the full Caddyfile only after Pages stops redirecting to the app.
-Set `APP_URL`, run Deploy again and check an old project link and the embedding guide.
+Run Deploy again and check an old project link and the embedding guide. The documentation links to the public app and does not include `/app/`.

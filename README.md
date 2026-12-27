@@ -80,7 +80,7 @@ so errors are Java's own messages; a generator of our own writes the JavaScript.
 | [`@code-bude/jaja`](packages/jaja) | the Java runtime |
 | [`@code-bude/jaja-scratch`](packages/scratch), [`jaja-nrw`](packages/nrw), [`jaja-junit`](packages/junit), [`jaja-zeichnen`](packages/zeichnen) | its libraries: Scratch for Java, the NRW classes, a subset of JUnit 5, and Zeichnen mit Java |
 
-All but the server are on npm: `npm install @code-bude/ide` brings everything the element needs, see [its README](packages/ide/README.md).
+`npm install @code-bude/ide` brings everything the published element needs, see [its README](packages/ide/README.md). The server is distributed separately, and `@code-bude/jaja-zeichnen` is not on npm yet.
 
 ## What does not work yet
 

@@ -61,7 +61,7 @@ const roots = { "/ide/": ide, "/app/": app, "/site/": site, "/demos/": demos, "/
 function find(address) {
   if (address === "/") return path.join(here, "index.html");
   if (address === "/play.js") return path.join(here, "play.js");
-  if (["/app/", "/site/", "/site/app/", "/app/projects/", "/site/app/projects/"].includes(address)) address += "index.html";
+  if (["/app/", "/site/", "/app/projects/"].includes(address)) address += "index.html";
   for (const [prefix, root] of Object.entries(roots)) {
     if (!address.startsWith(prefix)) continue;
     const file = path.resolve(root, address.slice(prefix.length));
