@@ -97,7 +97,7 @@ jobs:
           # the version commit and the tags go over the git CLI
           push-with-git-cli: true
           # one release with the archives below, not one per package
-          createGithubReleases: false
+          create-github-releases: false
       - name: Read the version
         if: steps.changesets.outputs.published == 'true'
         id: version
