@@ -97,7 +97,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 #views, #panels { display: flex; }
 :is(#views, #panels) button { font-size: 14px; border-inline-end: 1px solid var(--line); opacity: .8; }
 :is(#views, #panels) [aria-pressed="true"] { background: var(--background); box-shadow: inset 0 -2px 0 var(--accent); opacity: 1; }
-#show-tree { border-inline-end: 1px solid var(--line); }
+#show-tree { flex: none; width: auto; padding-inline: 10px; border-inline-end: 1px solid var(--line); }
 #show-tree[aria-expanded="true"] { background: var(--background); }
 #tabs .error { color: var(--error); }
 #toggle { font-size: 14px; border-inline-start: 1px solid var(--line); }

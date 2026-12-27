@@ -112,7 +112,7 @@ export class CodebudeIde extends HTMLElement {
 
   #root; #$; #editor = null; #text = texts("en");
   #original = { files: {}, assets: {} }; #assets = {}; #folder = ""; #hidden = new Set(); #locked = new Set();
-  #tree = null; #showTree = null; #sourceOf = new Set(); #opened = []; #urls = new Map(); #previewing = null; #tools = new Map(); #store = undefined; #waiting = false; #opening = 0;
+  #tree = null; #showTree = null; #sourceOf = new Set(); #opened = []; #initialOpen = []; #urls = new Map(); #previewing = null; #tools = new Map(); #store = undefined; #waiting = false; #opening = 0;
   #current = null; #jaja = null; #session = null; #screen = null;
   #isPage = false; #view = "code"; #wanted = "stage"; #arrangement = "both"; #panel = "problems"; #palette = null; #blocks = []; #report = null; #diagram = null; #classes = null; #outdated = false; #pinned = { classes: new Map(), objects: new Map() }; #reading = 0; #objects = null;
   /** Counts what was started; an answer to an older start is ignored. */
@@ -284,6 +284,7 @@ export class CodebudeIde extends HTMLElement {
   /**
    * Files written in the page: <script type="text/x-java" data-file="Main.java">, <script type="text/plain" data-file="notes.md">
    * and <link data-file="bee.png" href="…">, each with `data-hidden` or `data-readonly` if wanted.
+   * `data-open`: the file starts as an open tab; the main file always does.
    * `data-solution`: a file the template for a drawing comes from; <link data-template href="…"> is that picture.
    */
   async #openContent() {
@@ -301,7 +302,7 @@ export class CodebudeIde extends HTMLElement {
     if (!Object.keys(files).some(this.#type.isStart)) Object.assign(files, this.#type.starter);
     const picture = this.querySelector("link[data-template]")?.href, compare = picture ? { picture } : Object.keys(solution).length ? { solution } : null;
     if (compare && this.hasAttribute("pass")) compare.pass = Number(this.getAttribute("pass"));
-    if (this.#current === null && !this.#waiting) this.open({ files, assets, hidden: marked("hidden"), readonly: marked("readonly"), compare });
+    if (this.#current === null && !this.#waiting) this.open({ files, assets, hidden: marked("hidden"), readonly: marked("readonly"), compare, opened: marked("open") });
   }
 
   // ---- the program
@@ -319,9 +320,9 @@ export class CodebudeIde extends HTMLElement {
    * picture: address or bytes, pass: 95, frame: 1 }: what the program draws is compared with that picture, or with what these files draw;
    * `packages`: for Python, names on pypi.org or addresses of wheels; for Typst, { "@local/name:1.0.0": address of its .tar.gz }.
    */
-  open({ files, assets = {}, folder = "", hidden = [], readonly = [], compare = null, packages = null }) {
+  open({ files, assets = {}, folder = "", hidden = [], readonly = [], compare = null, packages = null, opened = null }) {
     if (!this.#editor) {
-      this.#early = { files, assets, folder, hidden, readonly, compare, packages };
+      this.#early = { files, assets, folder, hidden, readonly, compare, packages, opened };
       return;
     }
     if (!this.#waiting) this.#save();
@@ -333,6 +334,7 @@ export class CodebudeIde extends HTMLElement {
     this.#locked = new Set([...hidden, ...readonly]);
     this.#compareWith(compare);
     this.#packages = packages ?? this.getAttribute("packages")?.split(/[\s,]+/).filter(Boolean) ?? null;
+    this.#initialOpen = opened ?? []; // set by `data-open` in the page, see #openContent
     this.#hasStarted = this.#isAuto = false;
     this.#showTree = null;
     if (this.#jaja) this.#status(this.#text.ready);
@@ -370,9 +372,11 @@ export class CodebudeIde extends HTMLElement {
     this.#errors = [];
     this.#current = null;
     this.#editor.open(files);
-    const paths = this.#visible();
+    const paths = this.#visible(), first = this.#first(paths);
     if (this.#isPage) this.view = this.#type.isShown || this.#usesStage() ? "stage" : "classes";
-    this.showFile(this.#first(paths), undefined, undefined, true);
+    // the main file and the files marked `data-open` start as tabs
+    this.#opened = [...new Set([first, ...this.#initialOpen])].filter(p => paths.includes(p));
+    this.showFile(first, undefined, undefined, true);
     this.#schedule(0);
     this.#autorun();
   }
@@ -1452,10 +1456,7 @@ export class CodebudeIde extends HTMLElement {
     comparison?.label(this.#$("score"));
     this.#$("stage-full").classList.toggle("unneeded", isBehind);
     this.#$("stage").classList.toggle("behind", isBehind);
-    if (!this.#isPage) {
-      this.#$("show-tree").hidden = !this.#visible().some(p => p.includes("/"));
-      return;
-    }
+    if (!this.#isPage) return;
     const views = this.views, view = views.includes(this.#wanted) ? this.#wanted : views[0];
     for (const b of this.#root.querySelectorAll("[data-view]")) b.hidden = !views.includes(b.dataset.view);
     // a website is only its page: the little browser around it has what the bar would have
@@ -1482,8 +1483,8 @@ export class CodebudeIde extends HTMLElement {
     if (hasBlocks) this.#palette.show(this.#blocks, this.#text, /\bextends\s+\w*Stage\b/.test(code) ? "Stage" : /\bextends\s+\w*Sprite\b/.test(code) ? "Sprite" : null);
   }
 
-  /** In the compact layout the tree is only needed for folders. */
-  #treeIsOpen() { return this.#isPage ? this.#showFiles : !!this.#showTree && this.#visible().some(p => p.includes("/")); }
+  /** In the compact layout the tree is there when the user has opened it; it holds the actions for the files. */
+  #treeIsOpen() { return this.#isPage ? this.#showFiles : !!this.#showTree; }
 
   #showView() {
     this.#sides();
@@ -1688,9 +1689,10 @@ export class CodebudeIde extends HTMLElement {
       else this.showFile(this.#opened.at(-1));
     };
     openMenu(this.#root, x, y, [
-      ...this.#isPage ? [{ text: T.close, action: () => close(p => p !== path), disabled: this.#opened.length < 2 }, { text: T.menu.closeOthers, action: () => close(p => p === path), disabled: this.#opened.length < 2 }, null] : [],
-      ...at >= 0 ? [{ text: T.menu.renameClass, action: () => this.#renameSymbol(at, path), disabled: isFixed }] : [],
-      { text: T.menu.renameFile, action: () => this.#rename(path), disabled: isFixed || this.#data.has(path) }, { text: T.menu.copyPath, action: () => this.#copy(path) },
+      { text: T.close, action: () => close(p => p !== path), disabled: this.#opened.length < 2 }, { text: T.menu.closeOthers, action: () => close(p => p === path), disabled: this.#opened.length < 2 }, null,
+      // in the compact layout a tab is only closed; renaming is in the tree
+      ...this.#isPage ? [...at >= 0 ? [{ text: T.menu.renameClass, action: () => this.#renameSymbol(at, path), disabled: isFixed }] : [], { text: T.menu.renameFile, action: () => this.#rename(path), disabled: isFixed || this.#data.has(path) }] : [],
+      { text: T.menu.copyPath, action: () => this.#copy(path) },
     ]);
   }
   #codeMenu(x, y) {
@@ -1976,7 +1978,7 @@ export class CodebudeIde extends HTMLElement {
     this.#sides();
     const folder = this.#tree?.folder, chosen = folder ? this.#visible().filter(p => p.startsWith(folder)) : [this.#current];
     for (const [id, may] of Object.entries({ new: this.#may("create"), upload: this.#may("upload"), rename: this.#may("rename"), remove: this.#may("delete"), open: this.#mayReplace })) this.#$(id).hidden = !may;
-    if (!this.#isPage) this.#$("side").firstElementChild.hidden = !this.#may("rename") && !this.#may("delete");
+    if (!this.#isPage) this.#$("side").firstElementChild.hidden = !this.#may("create") && !this.#may("upload") && !this.#may("rename") && !this.#may("delete");
     const free = this.#current !== null && !chosen.some(p => this.#locked.has(p));
     on("rename", free && !chosen.some(p => this.#data.has(p)));
     // one Java file stays
@@ -1999,12 +2001,12 @@ export class CodebudeIde extends HTMLElement {
     this.#buttons();
   }
 
-  /** The tabs, and the list of problems. In the compact layout every file has a tab; "×" deletes it. On a full page "×" closes the tab. */
+  /** The tabs, and the list of problems. In both layouts the tabs are the open files and "×" closes a tab; the tree opens files and changes them. */
   #drawOpened(wrong, remarked = this.#remarked()) {
-    const isPage = this.#isPage, T = this.#text, box = this.#$("open-files"), focused = box.contains(this.#root.activeElement), files = this.files, locked = this.hasAttribute("readonly");
+    const T = this.#text, box = this.#$("open-files"), focused = box.contains(this.#root.activeElement), files = this.files;
     this.#opened = this.#opened.filter(p => this.#exists(p) && !this.#hidden.has(p));
     this.#tidyTools();
-    const paths = isPage ? this.#opened : this.#visible(), names = paths.map(shortName);
+    const paths = this.#opened, names = paths.map(shortName);
     const small = (sign, label, action) => {
       const button = document.createElement("button");
       button.className = "small";
@@ -2029,16 +2031,12 @@ export class CodebudeIde extends HTMLElement {
         e.preventDefault();
         this.#tabMenu(path, e.clientX, e.clientY);
       };
-      if (isPage && paths.length > 1) {
+      if (paths.length > 1) {
         tab.append(small("×", T.closeFile(names[i]), () => {
           this.#opened.splice(i, 1);
           if (isCurrent) this.showFile(this.#opened[Math.min(i, this.#opened.length - 1)]);
           else this.#files();
         }));
-      }
-      if (!isPage && isCurrent && !locked && !this.#locked.has(path)) {
-        if (!this.#data.has(path) && this.#may("rename")) tab.append(small("✎", T.rename, () => this.#rename(path)));
-        if (this.#may("delete") && (!this.#type.isStart(path) || paths.filter(p => this.#type.isStart(p)).length > 1)) tab.append(small("×", T.remove, () => this.#remove(path)));
       }
       return tab;
     }));
@@ -2157,6 +2155,16 @@ export class CodebudeIde extends HTMLElement {
       this.#files();
     });
     click("toggle", () => this.#toggleSource());
+    // the wheel moves the tabs sideways, without Shift; at an end the page scrolls on
+    const tabs = this.#$("open-files");
+    tabs.addEventListener("wheel", e => {
+      const step = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, max = tabs.scrollWidth - tabs.clientWidth;
+      if (e.deltaX || !step || max <= 0) return;
+      const next = Math.max(0, Math.min(max, tabs.scrollLeft + step));
+      if (next === tabs.scrollLeft) return;
+      e.preventDefault();
+      tabs.scrollLeft = next;
+    }, { passive: false });
     click("download", () => this.#download());
     this.#$("save-pdf")?.addEventListener("click", () => this.#exportPdf());
     click("open", () => this.#$("archive").click());
