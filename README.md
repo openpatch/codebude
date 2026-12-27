@@ -98,6 +98,40 @@ All but the server are on npm: `npm install @code-bude/ide` brings everything th
 This needs [scratch-for-java](https://github.com/openpatch/scratch-for-java) in a folder next to this one, and JDK 25 for the compiler (`compiler/setup.sh`, once).
 [Parts of the repository and all tests](docs/development.md) · [Roadmap](docs/roadmap.md)
 
+## Checks
+
+After building, run `node playground/site-test.mjs` for the website and
+`node playground/school-api-test.mjs` for school accounts and permissions.
+`bash playground/deploy-test.sh` exercises the deployment and rollback locally.
+See [development](docs/development.md#checks) for the full suite.
+
+## Deploying
+
+[Deploy](.github/workflows/deploy.yml) runs on pushes to `main` and manual runs on
+`main`. It builds and tests the app once, publishes the website and uploads the
+server over SSH when `DEPLOY_PATH` is configured. The server runs as one Node 24+
+process under PM2. Caddy proxies the whole site to `127.0.0.1:3200`.
+
+### Running the process
+
+Add `codebude` to the [shared PM2 ecosystem](packages/server/deploy/README.md#running-the-process).
+The deployment starts `codebude/current/src/main.js` and keeps the database, libraries
+and backups in `codebude/data/`. See the [Caddyfile](packages/server/deploy/Caddyfile)
+for the reverse proxy and old links.
+
+### Continuous deployment
+
+| GitHub Actions setting | Purpose |
+| --- | --- |
+| Secrets `DEPLOY_SSH_HOST`, `DEPLOY_SSH_USER`, `DEPLOY_SSH_KEY` | SSH access for the PM2 account |
+| Variable `DEPLOY_PATH` | Absolute server directory. Leave unset to skip the server job. |
+| Variable `DEPLOY_HOST` | Public hostname for the HTTPS check at `/api/me` |
+
+A failed health check restores the previous version when available.
+The [deployment guide](packages/server/deploy/README.md) covers setup, the first account
+and backups. [Tagged releases](docs/development.md#releasing) publish downloads, a
+container and optionally npm packages separately from the live deployment.
+
 ## License
 
 GPLv2 with the Classpath Exception, see [LICENSE](LICENSE): programs that Codebude compiles, and pages that embed it, may have any license.

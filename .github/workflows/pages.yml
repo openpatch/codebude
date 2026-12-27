@@ -1,10 +1,8 @@
-name: Build and publish
+name: Publish release
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,138 +13,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          path: codebude
-      - uses: actions/checkout@v7
-        with:
-          repository: openpatch/scratch-for-java
-          path: scratch-for-java
-          ref: 500b87a9248ed4cd6e2006837362c11b5c7dcbff # 7.4.0
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "25"
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-      - name: Reuse the compiler if its source is the same
-        id: compiler
-        uses: actions/cache@v6
-        with:
-          path: |
-            codebude/compiler/build/sdk.zip
-            codebude/compiler/build/generated/teavm/wasm-gc
-          key: compiler-${{ hashFiles('codebude/compiler/**', 'codebude/packages/jaja/src/runtime.js') }}
-      - name: Build the compiler
-        if: steps.compiler.outputs.cache-hit != 'true'
-        run: codebude/compiler/setup.sh
-      - name: Reuse the downloads for Python, Typst, OpenSCAD and PythonSCAD
-        uses: actions/cache@v6
-        with:
-          path: codebude/packages/*/downloads
-          key: downloads-${{ hashFiles('codebude/scripts/downloads.mjs', 'codebude/package-lock.json') }}
-          restore-keys: downloads-
-      - name: Build the packages and the website
-        working-directory: codebude
-        env:
-          # set when the app has moved to its server: then the website is only the documentation
-          APP_URL: ${{ vars.APP_URL }}
-        run: |
-          npm ci
-          npm run build
-          node scripts/site.mjs
-          (cd site/dist/ide && zip -qr "$GITHUB_WORKSPACE/dist-embedded.zip" .)
-          mv packages/server/dist codebude-server && tar -czf "$GITHUB_WORKSPACE/codebude-server.tar.gz" codebude-server && mv codebude-server packages/server/dist
-      - name: Run a program in both variants
-        working-directory: codebude
-        run: |
-          npx playwright-core install --with-deps chromium
-          node playground/site-test.mjs
-          node playground/types-test.mjs
-          node playground/foreign-test.mjs
-          node playground/stage-test.mjs
-          node playground/memory-test.mjs
-          node playground/school-api-test.mjs
-          node playground/school-test.mjs
-          node playground/front-test.mjs
-          node playground/library-api-test.mjs
-          node playground/library-test.mjs
-          node playground/live-test.mjs
-      - name: The packages as npm delivers them, in a project with Vite
-        working-directory: codebude
-        run: |
-          node playground/npm-test.mjs
-          node playground/npm-test.mjs dev
-          node scripts/npm-publish.mjs --pack "$GITHUB_WORKSPACE/npm"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: npm
-          path: npm
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: codebude/site/dist
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release
-          path: |
-            dist-embedded.zip
-            codebude-server.tar.gz
-
-  pages:
-    if: github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v5
-
-  # The app with accounts and gallery, see packages/server/deploy/README.md. Skipped until the variable DEPLOY_PATH is set.
-  deploy:
-    if: github.ref == 'refs/heads/main' && vars.DEPLOY_PATH != ''
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment:
-      name: production
-      url: https://${{ vars.DEPLOY_HOST }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: release
-      - name: Key for the server
-        env:
-          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
-          SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
-        run: |
-          [ -n "$KEY" ] && [ -n "$SSH_HOST" ] && [ -n "$SSH_USER" ] || { echo "::error::Missing secret: DEPLOY_SSH_KEY, DEPLOY_SSH_HOST or DEPLOY_SSH_USER"; exit 1; }
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          (umask 077 && printf '%s\n' "$KEY" > ~/.ssh/deploy_key)
-          ssh-keygen -y -P "" -f ~/.ssh/deploy_key > /dev/null || { echo "::error::DEPLOY_SSH_KEY must be a whole private key without a passphrase"; exit 1; }
-          if [ -n "$KNOWN" ]; then printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts; else ssh-keyscan -H "$SSH_HOST" > ~/.ssh/known_hosts 2> /dev/null; fi
-          [ -s ~/.ssh/known_hosts ] || { echo "::error::The server could not be reached to read its host key"; exit 1; }
-          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" true || { echo "::error::The server does not accept the key: is its public half in ~/.ssh/authorized_keys?"; exit 1; }
-      - name: Upload, restart, check
-        env:
-          DEPLOY_SSH: ssh -i /home/runner/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes
-          DEPLOY_TARGET: ${{ secrets.DEPLOY_SSH_USER }}@${{ secrets.DEPLOY_SSH_HOST }}
-          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
-          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-        run: |
-          tar -xzf codebude-server.tar.gz
-          scripts/deploy-server.sh codebude-server
+    uses: ./.github/workflows/build.yml
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')

@@ -16,9 +16,8 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 - `packages/jaja/src/runtime.js`: the part of Java's library that programs may use, and the debugger hooks.
 - `packages/*/java`: the Java sources of the libraries; NRW and JUnit are written for Jaja.
 - `scripts/build.mjs`: puts the packages together.
-- `site/` and `scripts/site.mjs`: the documentation; with the app in it, unless `APP_URL` says that it has its own server. `.github/workflows/pages.yml` publishes it with every push to `main`;
-  a tag `v…` makes a release: `dist-embedded.zip` (the IDE's folder), `codebude-server.tar.gz` and the server as a container.
-- `scripts/deploy-server.sh`: puts the server on a computer with pm2 and nginx, see [the guide](../packages/server/deploy/README.md).
+- `site/` and `scripts/site.mjs`: the documentation; with the app in it, unless `APP_URL` says that it has its own server. [Deploy](../.github/workflows/deploy.yml) publishes it on pushes to `main` and manual runs.
+- `scripts/deploy-server.sh`: updates just the Codebude app on a shared PM2 host. See the [Caddy and PM2 guide](../packages/server/deploy/README.md).
 - [roadmap.md](roadmap.md): what comes next.
 - `playground/`: the test page and scripts that use it.
 
@@ -62,10 +61,20 @@ Jaja began as [an experiment](experiment.md); its programs are in `spike/`.
 
 ## Releasing
 
-    npm run set-version 0.2.0      # all packages at once; then commit
-    git tag v0.2.0 && git push origin main v0.2.0
+[Deploy](../.github/workflows/deploy.yml) and [Publish release](../.github/workflows/pages.yml) both run
+[Build and test](../.github/workflows/build.yml). Update the Scratch for Java checkout pin there when changing
+the library. The commit must be available on GitHub. Both workflows use the same build and test commands.
 
-The tag makes a GitHub release with `dist-embedded.zip` and the server, and puts the packages on npm, if the variable `NPM_PUBLISH` of the repository is `true`.
+1. For a new npm version, run `npm run set-version 0.2.0` with the intended version and commit the changes.
+2. Push `main` and verify the Deploy run. Pages and the PM2 server consume artifacts from that build.
+   An unset `DEPLOY_PATH` skips the server. A manual Deploy run on `main` repeats the build and deployment.
+3. Tag the verified commit, for example `git tag v0.2.0 <commit>`, then `git push origin v0.2.0`.
+   The tag publishes `dist-embedded.zip`, `codebude-server.tar.gz` and the server container on GHCR.
+   Tag builds leave the running PM2 server alone.
+4. For Hyperbook, publish the embedded archive from the GitHub release to the CDN and verify it before
+   updating the Hyperbook runtime pin.
+
+The tag also publishes npm packages when the repository variable `NPM_PUBLISH` is `true`.
 For that, each package names this repository and the workflow `pages.yml` as its trusted publisher on npmjs.com (Settings → Trusted Publisher, `npm publish` allowed).
 That is only possible for packages that exist, and lapses if nothing is published within two days.
 
