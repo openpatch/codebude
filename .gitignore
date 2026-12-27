@@ -1,4 +1,5 @@
 # build output; compiler/javac/build also holds the downloaded JDK sources
+data/
 build/
 dist/
 .gradle/
