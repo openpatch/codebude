@@ -1,0 +1,96 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/build.yml
+
+  pages:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+  deploy:
+    name: Deploy to the server
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_PATH != ''
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://${{ vars.DEPLOY_HOST }}
+    env:
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+      SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+    steps:
+      - name: Check configuration
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          missing=""
+          [ -n "$DEPLOY_PATH" ] || missing="$missing DEPLOY_PATH(variable)"
+          [ -n "$DEPLOY_HOST" ] || missing="$missing DEPLOY_HOST(variable)"
+          [ -n "$SSH_HOST" ] || missing="$missing DEPLOY_SSH_HOST(secret)"
+          [ -n "$SSH_USER" ] || missing="$missing DEPLOY_SSH_USER(secret)"
+          [ -n "$KEY" ] || missing="$missing DEPLOY_SSH_KEY(secret)"
+          [ -z "$missing" ] || { echo "::error::Not configured. Missing:$missing"; exit 1; }
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+      - name: Add deploy key
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$KEY" > ~/.ssh/deploy_key)
+          if ! why=$(ssh-keygen -y -P "" -f ~/.ssh/deploy_key 2>&1 >/dev/null); then
+            case "$why" in
+              *passphrase*) echo "::error::DEPLOY_SSH_KEY needs a dedicated key with no passphrase." ;;
+              *) echo "::error::DEPLOY_SSH_KEY must contain the entire private key, including BEGIN and END lines." ;;
+            esac
+            exit 1
+          fi
+          if [ -n "$KNOWN" ]; then
+            printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -H "$SSH_HOST" > ~/.ssh/known_hosts || { echo "::error::Could not read the server host key."; exit 1; }
+          fi
+          echo "DEPLOY_SSH=ssh -i $HOME/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes" >> "$GITHUB_ENV"
+      - name: Check the server accepts the key
+        run: |
+          $DEPLOY_SSH "$SSH_USER@$SSH_HOST" true || {
+            echo "::error::Check the host key and the deploy user's authorized_keys file."
+            exit 1
+          }
+      - name: Upload the tested server, restart Codebude and wait for health
+        run: |
+          tar -xzf codebude-server.tar.gz
+          DEPLOY_TARGET="$SSH_USER@$SSH_HOST" scripts/deploy-server.sh codebude-server

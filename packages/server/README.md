@@ -16,7 +16,7 @@ node src/main.js --data ./data reset "Name"   # a new first password, if an admi
 | `--app` | `CODEBUDE_APP` | the folder with the app, if it is not beside `src/` |
 | `--proxy` | `CODEBUDE_PROXY` | a web server in front does HTTPS and sets `X-Forwarded-For` and `X-Forwarded-Proto`. Only with one: otherwise anybody could claim any address |
 
-On the internet it needs HTTPS: `compose.yaml` does it with Caddy; [`deploy/`](deploy/README.md) with pm2 and nginx, also automatically from GitHub. Guide for teachers and admins: https://openpatch.github.io/codebude/server.html
+Use HTTPS in production. Docker Compose includes Caddy. For a shared PM2 host with Caddy or nginx, see the [deployment guide](https://github.com/openpatch/codebude/blob/main/packages/server/deploy/README.md). Guide for teachers and admins: https://openpatch.github.io/codebude/server.html
 
 | File | What it does |
 |---|---|
@@ -31,5 +31,7 @@ The other half is in `packages/ide/app`: `school.js` (pages and panels), `server
 The server never runs a student's program. Tests: `node playground/school-api-test.mjs`, `node playground/school-test.mjs`,
 `node playground/gallery-test.mjs`, `node playground/front-test.mjs`, `node playground/library-api-test.mjs`, `node playground/library-test.mjs`, `node playground/live-test.mjs`. Projects in the gallery are kept as Java and compiled by whoever runs them: JavaScript from students never gets to others.
 
-**Restoring a backup:** stop the server, put the file in place of `codebude.sqlite` in the data folder, delete `codebude.sqlite-wal` and `codebude.sqlite-shm` there, start it. The file
+## Restoring a backup
+
+Stop the server, put the file in place of `codebude.sqlite` in the data folder, delete `codebude.sqlite-wal` and `codebude.sqlite-shm` there, start it. The file
 holds the libraries as well; one that is still in `libraries/` is not replaced, so move that folder away first to get back the one of the backup.

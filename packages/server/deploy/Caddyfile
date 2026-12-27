@@ -1,0 +1,34 @@
+# Host Caddy with the PM2 app in ecosystem.config.cjs.
+# Replace only the matching site block in the server's Caddyfile.
+codebude.openpatch.org {
+	encode zstd gzip
+
+	request_body {
+		max_size 64MiB
+	}
+
+	# Enable these redirects only once GitHub Pages serves the documentation
+	# directly at openpatch.github.io/codebude/ without redirecting back here.
+	# @docs path /app-guide.html /server.html /embed.html /examples.html /libraries.html /jaja.html /ide/*
+	# header /ide/* Access-Control-Allow-Origin "*"
+	# redir @docs https://openpatch.github.io/codebude{uri} 302
+
+	route {
+		# Preserve old project bookmarks and retire the former offline worker.
+		@project {
+			path /app/projects/
+			expression `{query.id}.matches('^[a-zA-Z0-9_-]+$')`
+		}
+		redir @project /projects/{query.id} 302
+		@oldApp path /app /app/ /app/projects/
+		redir @oldApp / 302
+		handle /app/sw.js {
+			header Content-Type text/javascript
+			header Cache-Control no-store
+			respond `addEventListener("install", () => skipWaiting()); addEventListener("activate", e => e.waitUntil(registration.unregister()));`
+		}
+
+		# Node serves the app and its security headers, API and Git endpoints.
+		reverse_proxy 127.0.0.1:3200
+	}
+}

@@ -1,54 +1,137 @@
-# The server on a computer of your own, for example at Hetzner
+# Deploying Codebude with PM2 and Caddy
 
-With pm2 and nginx, as other apps there. (With Docker instead: `compose.yaml`.) `scripts/deploy-server.sh` uploads a version, restarts it,
-and goes back to the version before if the new one does not answer. GitHub does the same after every push to `main`, once it is configured.
+The [Deploy workflow](../../../.github/workflows/deploy.yml) runs on pushes to `main`
+and from **Actions → Deploy → Run workflow** on `main`. It builds the website and server
+once, runs the checks, publishes GitHub Pages and deploys the tested server archive over SSH.
+Tag releases follow the [release guide](../../../docs/development.md#releasing).
 
-## Once on the computer
+## Environment
 
-1. Node 24 or newer, `npm install -g pm2`, `rsync`, and `git` for the task library of teachers. The user of the deployment needs `node` and `pm2` in a login shell.
-2. A folder, for example `/home/openpatch/projects/codebude`. In it, `current/` runs, `previous/` was before, `data/` holds everything that is kept.
-3. `ecosystem.config.cjs` from here goes into that folder: set the folder and a free port in it. The first deployment starts the app with it.
-   (Its entry can also be in the file of your other apps, once pm2 knows `codebude`.)
-4. `nginx.conf` from here with your address and the same port, a DNS entry, and a certificate from certbot.
+Use the same account that runs the other PM2 applications. The login shell needs Node 24
+or newer, PM2, rsync and Git. The archive contains the complete app and server. No package
+installation or environment file is required on the host.
 
-After the first deployment, `pm2 logs codebude --nostream` shows the code for the first account.
+| Path | Purpose |
+| --- | --- |
+| `/home/openpatch/projects/ecosystem.config.js` | Shared PM2 configuration, managed on the host |
+| `codebude/current/` | Running version with `src/main.js` and `app/` |
+| `codebude/next/` | Incoming files. Only this directory is synchronized with `rsync --delete`. |
+| `codebude/previous/` | Previous version for rollback |
+| `codebude/data/` | SQLite database, teacher libraries and backups, kept between versions |
 
-## GitHub
+The relative paths above start in `/home/openpatch/projects/`.
 
-Settings → Secrets and variables → Actions. Without `DEPLOY_PATH` nothing is deployed.
+## Running the process
 
-| Secret | |
-|---|---|
-| `DEPLOY_SSH_HOST` | the computer |
-| `DEPLOY_SSH_USER` | the user that owns the folder and runs pm2 |
-| `DEPLOY_SSH_KEY` | a private key without a passphrase, made only for this: `ssh-keygen -t ed25519 -N '' -C 'codebude deploy' -f codebude_deploy`. The `.pub` half goes into `~/.ssh/authorized_keys` there |
-| `DEPLOY_KNOWN_HOSTS` | optional: the line of `ssh-keyscan <computer>`, checked by you. Without it the key of the computer is asked for each time |
+Add this entry to the existing `apps` array in the shared ecosystem file. Keep one
+process for SQLite and the in-memory live classroom state. Give Node time to close
+connections and the database on shutdown.
 
-| Variable (of the repository) | |
-|---|---|
-| `DEPLOY_PATH` | the folder |
-| `DEPLOY_HOST` | the public address without `https://` |
+```js
+{
+  name: "codebude",
+  cwd: "codebude/current",
+  script: "src/main.js",
+  instances: 1,
+  exec_mode: "fork",
+  kill_timeout: 8000,
+  time: true,
+  env: {
+    NODE_ENV: "production",
+    CODEBUDE_HOST: "127.0.0.1",
+    CODEBUDE_PORT: "3200",
+    CODEBUDE_DATA: "/home/openpatch/projects/codebude/data",
+    CODEBUDE_PROXY: "true",
+  },
+},
+```
 
-## codebude.openpatch.org: from GitHub Pages to the server
+The first deployment creates `current/`, starts only `codebude` from the projects
+directory and saves the PM2 process list. It looks for `ecosystem.config.js` or
+`ecosystem.config.cjs` there. A standalone [ecosystem.config.cjs](ecosystem.config.cjs)
+inside `DEPLOY_PATH` is supported as a fallback.
 
-Until now the website, with the app in `/app/`, is at this address. Afterwards the server is, and the documentation is at
-`openpatch.github.io/codebude`. In this order, so that the app is never away for long:
+Later deployments use `pm2 restart codebude --update-env`. If you change the shared
+configuration itself, reload that entry from its directory after the first deployment.
 
-1. Set up the computer as above for `codebude.openpatch.org`, but with `DEPLOY_HOST` as a second name for now, for example `next.codebude.openpatch.org`
-   (DNS entry, certificate and `server_name` for it). Make the first account and try it.
-2. In `nginx.conf` also `include` [`old-addresses.conf`](old-addresses.conf).
-3. GitHub → Settings → Pages: remove the custom domain. Then change the DNS entry of `codebude.openpatch.org` to the computer, get its certificate,
-   add it to `server_name`, and set `DEPLOY_HOST` to it.
-4. Set the variable `APP_URL` to `https://codebude.openpatch.org/` and run the workflow again: the documentation then links to the server and no longer contains the app.
+```sh
+cd /home/openpatch/projects
+pm2 restart ecosystem.config.js --only codebude --update-env
+pm2 save
+curl -fsS http://127.0.0.1:3200/api/me
+```
 
-Projects that people have in their browser belong to the address and are still there.
+## Reverse proxy
 
-## By hand
+Caddy terminates HTTPS and forwards every route to Node. Node serves the editor with
+its security headers, the API and the teacher Git repositories. Keep port 3200 private.
+`CODEBUDE_PROXY=true` lets the server detect HTTPS and set secure session cookies.
+
+```caddyfile
+codebude.openpatch.org {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3200
+}
+```
+
+The [full Caddyfile](Caddyfile) also handles old project links and the old offline worker.
+Replace only the Codebude site block. If Caddy runs in PM2, find the active file with
+`pm2 describe caddy`. Use that path when validating and reloading Caddy.
+
+```sh
+caddy validate --config /etc/caddy/Caddyfile &&
+caddy reload --config /etc/caddy/Caddyfile
+curl -fsS https://codebude.openpatch.org/api/me
+```
+
+Both API checks should return JSON. For a 502, compare the loopback check with the
+public one and check `pm2 describe codebude`. An nginx [configuration](nginx.conf)
+and [old address rules](old-addresses.conf) are also available.
+
+## Continuous deployment
+
+Use the same GitHub Actions settings as LMS. Organization secrets can be shared with
+this repository. Keep the private key out of the repository and logs.
+
+| Secret | Purpose |
+| --- | --- |
+| `DEPLOY_SSH_HOST` | SSH hostname or IPv4 address |
+| `DEPLOY_SSH_USER` | Account that owns the project and runs PM2 |
+| `DEPLOY_SSH_KEY` | Complete private deployment key without a passphrase |
+| `DEPLOY_KNOWN_HOSTS` | Optional verified SSH host key entry. Otherwise the runner uses ssh-keyscan on each run. |
+
+| Repository variable | Value |
+| --- | --- |
+| `DEPLOY_PATH` | `/home/openpatch/projects/codebude` including neither `current` nor a trailing slash. Leave unset for Pages only. |
+| `DEPLOY_HOST` | `codebude.openpatch.org` for the public HTTPS check |
+| `APP_URL` | Once the app is live, set to `https://codebude.openpatch.org/` so Pages builds only the documentation. |
+
+The server job checks configuration and SSH access, then runs
+[`scripts/deploy-server.sh`](../../../scripts/deploy-server.sh). It stages the build,
+switches directories and restarts Codebude. It checks `/api/me` up to 30 times.
+Redirects and HTML fallbacks fail the check. A failed health check restores the
+previous version if one exists and leaves the workflow red. The first deployment
+has no previous version. Rollback changes program files only.
+
+For a manual deployment from a local build, run this from the repository root.
 
 ```sh
 npm run build
-DEPLOY_TARGET=openpatch@computer DEPLOY_PATH=/home/openpatch/projects/codebude DEPLOY_HOST=school.example.org scripts/deploy-server.sh
+DEPLOY_TARGET=openpatch@server DEPLOY_PATH=/home/openpatch/projects/codebude \
+  DEPLOY_HOST=codebude.openpatch.org scripts/deploy-server.sh
 ```
 
-A restart takes a moment; the app keeps what students write meanwhile and sends it afterwards. Backups lie in `data/backups`, one a day for
-seven days: copy them to another computer too.
+## Accounts and backups
+
+Read the initial administrator code privately with `pm2 logs codebude --nostream`
+and create the first account immediately. Teachers create student access codes.
+Never enter students' real names. Copy daily backups in `data/backups/` to another
+machine and test the [restore procedure](../README.md#restoring-a-backup).
+
+## Moving the app off GitHub Pages
+
+Verify the app on the host before switching the public address. Remove the Pages
+custom domain so the documentation can load at `https://openpatch.github.io/codebude/`.
+Point the app hostname at Caddy and check HTTPS. Enable the commented documentation
+redirects in the full Caddyfile only after Pages stops redirecting to the app.
+Set `APP_URL`, run Deploy again and check an old project link and the embedding guide.
