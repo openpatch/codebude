@@ -16,7 +16,7 @@ for name in DEPLOY_TARGET DEPLOY_PATH DEPLOY_HOST; do [ -n "${!name:-}" ] || mis
   { say "DEPLOY_TARGET must be user@hostname"; exit 1; }
 [[ $DEPLOY_HOST =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]+)?$ ]] ||
   { say "DEPLOY_HOST must be a hostname without a scheme or path"; exit 1; }
-[ -f "$from/src/main.js" ] && [ -f "$from/app/index.html" ] || { say "$from does not hold the server. Run npm run build"; exit 1; }
+[ -f "$from/src/main.js" ] && [ -f "$from/app/index.html" ] || { say "$from does not hold the server. Run pnpm build"; exit 1; }
 
 remote() { "${ssh_command[@]}" "$DEPLOY_TARGET" "bash -l -s -- $DEPLOY_PATH"; }
 echo "Upload to $DEPLOY_PATH/next"

@@ -1,4 +1,4 @@
-// node playground/server.mjs [port]: the test page. Needs `npm run build` and ../scratch-for-java (for its examples).
+// node playground/server.mjs [port]: the test page. Needs `pnpm build` and ../scratch-for-java (for its examples).
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -71,7 +71,7 @@ function find(address) {
 }
 
 export function serve(port, headers = {}) {
-  if (!fs.existsSync(ide)) throw new Error("Run `npm run build` first");
+  if (!fs.existsSync(ide)) throw new Error("Run `pnpm build` first");
   const server = http.createServer((request, response) => {
     const answer = (status, type) => response.writeHead(status, { "content-type": type, "cache-control": "no-cache", ...headers });
     let address;

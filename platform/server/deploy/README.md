@@ -115,7 +115,7 @@ has no previous version. Rollback changes program files only.
 For a manual deployment from a local build, run this from the repository root.
 
 ```sh
-npm run build
+pnpm build
 DEPLOY_TARGET=openpatch@server DEPLOY_PATH=/home/openpatch/projects/codebude \
   DEPLOY_HOST=codebude.openpatch.org scripts/deploy-server.sh
 ```

@@ -111,7 +111,7 @@ await single(at("packages/zeichnen/dist/host.js"), at("packages/zeichnen/dist/pa
 
 // ---- the other languages
 {
-  const dist = start("python"), from = at("node_modules/pyodide"), { folder, files, lock } = await pythonPackages(), to = path.join(dist, "pyodide");
+  const dist = start("python"), from = at("packages/python/node_modules/pyodide"), { folder, files, lock } = await pythonPackages(), to = path.join(dist, "pyodide");
   const isPython = f => f.endsWith(".py");
   fs.writeFileSync(path.join(dist, "modules.json"), JSON.stringify(Object.fromEntries(fs.readdirSync(dist).filter(isPython).map(f => [f, fs.readFileSync(path.join(dist, f), "utf8")]))));
   fs.readdirSync(dist).filter(isPython).forEach(f => fs.rmSync(path.join(dist, f)));
@@ -130,20 +130,20 @@ await single(at("packages/zeichnen/dist/host.js"), at("packages/zeichnen/dist/pa
   fs.writeFileSync(path.join(dist, "files.js"), `// Where the files of this package are. Every address is written out: bundlers only take along what they can read here.\nexport const files = {\n${places.map(([name, file]) => `  ${JSON.stringify(name)}: new URL(${JSON.stringify("./" + file)}, import.meta.url).href,\n`).join("")}};\n`);
 }
 {
-  const dist = start("sql"), from = at("node_modules/sql.js/dist");
-  fs.writeFileSync(path.join(dist, "sqlite.js"), (await build({ stdin: { contents: 'import start from "sql.js/dist/sql-wasm-browser.js"; export default start;', resolveDir: root }, bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none", external: ["fs", "path", "crypto"], write: false })).outputFiles[0].text);
+  const dist = start("sql"), from = at("packages/sql/node_modules/sql.js/dist");
+  fs.writeFileSync(path.join(dist, "sqlite.js"), (await build({ stdin: { contents: 'import start from "sql.js/dist/sql-wasm-browser.js"; export default start;', resolveDir: at("packages/sql") }, bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none", external: ["fs", "path", "crypto"], write: false })).outputFiles[0].text);
   fs.copyFileSync(path.join(from, "sql-wasm-browser.wasm"), path.join(dist, "sql-wasm-browser.wasm"));
 }
 {
   const dist = start("typst"), { folder, files } = await typstFonts();
   await build({ entryPoints: [at("packages/typst/src/worker.js")], outfile: path.join(dist, "worker.js"), allowOverwrite: true, bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none", loader: { ".wasm": "empty" } });
-  fs.copyFileSync(at("node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm"), path.join(dist, "typst-compiler.wasm"));
-  fs.copyFileSync(at("node_modules/@myriaddreamin/typst-ts-renderer/pkg/typst_ts_renderer_bg.wasm"), path.join(dist, "typst-renderer.wasm"));
+  fs.copyFileSync(at("packages/typst/node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm"), path.join(dist, "typst-compiler.wasm"));
+  fs.copyFileSync(at("packages/typst/node_modules/@myriaddreamin/typst-ts-renderer/pkg/typst_ts_renderer_bg.wasm"), path.join(dist, "typst-renderer.wasm"));
   fs.mkdirSync(path.join(dist, "fonts"));
   for (const f of files) fs.copyFileSync(path.join(folder, f), path.join(dist, "fonts", f));
 }
 {
-  const dist = start("p5"), from = at("node_modules/p5");
+  const dist = start("p5"), from = at("packages/p5/node_modules/p5");
   fs.copyFileSync(path.join(from, "lib/p5.min.js"), path.join(dist, "p5.min.js"));
   fs.copyFileSync(path.join(from, "license.txt"), path.join(dist, "p5.license.txt"));
   fs.writeFileSync(path.join(dist, "names.json"), JSON.stringify(p5Names(from)));
@@ -177,7 +177,7 @@ start("ev3");
   const dist = start("ide"), page = path.join(dist, "standalone"), media = path.join(dist, "blockly");
   // what Blockly loads for its blocks
   fs.mkdirSync(media);
-  for (const f of ["resize-handle.svg", "delete-icon.svg", "foldout-icon.svg", "handopen.cur", "handclosed.cur", "handdelete.cur"]) fs.copyFileSync(at("node_modules/blockly/media", f), path.join(media, f));
+  for (const f of ["resize-handle.svg", "delete-icon.svg", "foldout-icon.svg", "handopen.cur", "handclosed.cur", "handdelete.cur"]) fs.copyFileSync(at("packages/ide/node_modules/blockly/media", f), path.join(media, f));
   await single(at("packages/ide/src/player.js"), path.join(dist, "player.js"));
   const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/jaja-zeichnen": "zeichnen", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3" };
   // the editors for pictures, sounds and maps are a file of their own, loaded when they are needed

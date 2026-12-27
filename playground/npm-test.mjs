@@ -1,5 +1,5 @@
 // node playground/npm-test.mjs [dev]: the packages as npm would deliver them, installed in an empty project, bundled by Vite (or served by its
-// development server), and a program of each type. PUBLISHED=1: what is on npm in this version. Needs `npm run build` and the network, for Vite and the dependencies.
+// development server), and a program of each type. PUBLISHED=1: what is on npm in this version. Needs `pnpm build` and the network, for Vite and the dependencies.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
@@ -11,7 +11,7 @@ import { chromium } from "playwright-core";
 import { PACKAGES } from "../scripts/npm-packages.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url))), isDev = process.argv[2] === "dev", isPublished = !!process.env.PUBLISHED;
-const folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-npm-")), npm = (args, cwd) => promisify(execFile)("npm", args, { cwd, maxBuffer: 1e8 });
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-npm-")), npm = (args, cwd) => promisify(execFile)("npm", args, { cwd, maxBuffer: 1e8 }), pnpm = (args, cwd) => promisify(execFile)("pnpm", args, { cwd, maxBuffer: 1e8 });
 const examples = path.join(root, "platform/server/src/web/examples");
 const filesOf = id => Object.fromEntries(fs.readdirSync(path.join(examples, id), { recursive: true }).filter(f => fs.statSync(path.join(examples, id, f)).isFile()).map(f => [f, fs.readFileSync(path.join(examples, id, f), "utf8")]));
 
@@ -39,7 +39,7 @@ try {
   const packed = path.join(folder, "packed"), app = path.join(folder, "app");
   fs.mkdirSync(packed);
   fs.mkdirSync(app);
-  await npm(["pack", "--pack-destination", packed, ...PACKAGES.map(p => "--workspace=packages/" + p)], root);
+  for (const p of PACKAGES) await pnpm(["pack", "--pack-destination", packed], path.join(root, "packages", p));
   const archives = fs.readdirSync(packed);
   assert.equal(archives.length, PACKAGES.length);
   for (const f of archives) console.log(`        ${f} ${(fs.statSync(path.join(packed, f)).size / 1e6).toFixed(1)} MB`);

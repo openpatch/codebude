@@ -92,8 +92,8 @@ so errors are Java's own messages; a generator of our own writes the JavaScript.
 
 ## Development
 
-    npm install
-    npm start        # builds everything, then http://127.0.0.1:4180/
+    pnpm install
+    pnpm start        # builds everything, then http://127.0.0.1:4180/
 
 This needs [scratch-for-java](https://github.com/openpatch/scratch-for-java) in a folder next to this one, and JDK 25 for the compiler (`compiler/setup.sh`, once).
 [Parts of the repository and all tests](docs/development.md) · [Roadmap](docs/roadmap.md)

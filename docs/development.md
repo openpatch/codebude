@@ -1,7 +1,7 @@
 # Working on Codebude
 
-    npm install
-    npm start                                  # builds packages/*/dist, then http://127.0.0.1:4180/
+    pnpm install
+    pnpm start                                   # builds packages/*/dist, then http://127.0.0.1:4180/
 
 The page is `<codebude-ide>` with examples: Scratch for Java's demos and reference, and the Spielwerkstatt.
 The first build downloads Python's libraries, Typst's fonts, OpenSCAD and PythonSCAD (about 80 MB, `scripts/downloads.mjs`, checked by their SHA-256).
@@ -16,9 +16,9 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 - `packages/jaja/src/runtime.js`: the part of Java's library that programs may use, and the debugger hooks.
 - `packages/*/java`: the Java sources of the libraries; NRW and JUnit are written for Jaja.
 - `platform/server/src/server/` contains the Node server. The server and offline worker share page routes in `src/shared/`.
-- `platform/server/src/web/` contains the React and TypeScript browser app. Run `npm run typecheck` to check the TypeScript sources.
-- `npm run build` checks types, bundles the browser app with Vite and the embeddable IDE with esbuild, then assembles the standalone app in `packages/ide/dist/app` and the deployable server in `platform/server/dist`.
-- After building, run `npm run dev -- --data ./data` to watch the server and app. Refresh the browser after the rebuild. The platform tests live in `platform/server/tests/`.
+- `platform/server/src/web/` contains the React and TypeScript browser app. Run `pnpm typecheck` to check the TypeScript sources.
+- `pnpm build` checks types, bundles the browser app with Vite and the embeddable IDE with esbuild, then assembles the standalone app in `packages/ide/dist/app` and the deployable server in `platform/server/dist`.
+- After building, run `pnpm dev -- --data ./data` to watch the server and app. Refresh the browser after the rebuild. The platform tests live in `platform/server/tests/`.
 - `site/` and `scripts/site.mjs`: the documentation. Its app links point to `https://codebude.openpatch.org/`; it does not contain a copy of the app. [Deploy](../.github/workflows/deploy.yml) publishes it on pushes to `main` and manual runs.
 - `scripts/deploy-server.sh`: updates just the Codebude app on a shared PM2 host. See the [Caddy and PM2 guide](../platform/server/deploy/README.md).
 - [roadmap.md](roadmap.md): what comes next.
@@ -64,26 +64,42 @@ Jaja began as [an experiment](experiment.md); its programs are in `spike/`.
 
 ## Releasing
 
-[Deploy](../.github/workflows/deploy.yml) and [Publish release](../.github/workflows/pages.yml) both run
-[Build and test](../.github/workflows/build.yml). Update the Scratch for Java checkout pin there when changing
-the library. The commit must be available on GitHub. Both workflows use the same build and test commands.
+[Releasing](../.github/workflows/changeset-version.yml) runs on every push to `main` and uses
+[Changesets](https://github.com/changesets/changesets). A changeset file in `.changeset/` says what a release
+changes and which packages it moves; the workflow opens a "Version Packages" pull request that bumps the
+versions and writes the changelogs, and merging that pull request publishes.
+[Deploy](../.github/workflows/deploy.yml) still builds, tests and deploys every push to `main` on its own.
+Update the Scratch for Java checkout pin in both workflows when changing the library.
 
-1. For a new npm version, run `npm run set-version 0.2.0` with the intended version and commit the changes.
-2. Push `main` and verify the Deploy run. Pages and the PM2 server consume artifacts from that build.
-   An unset `DEPLOY_PATH` skips the server. A manual Deploy run on `main` repeats the build and deployment.
-3. Tag the verified commit, for example `git tag v0.2.0 <commit>`, then `git push origin v0.2.0`.
-   The tag publishes `dist-embedded.zip`, `codebude-server.tar.gz` and the server container on GHCR.
-   Tag builds leave the running PM2 server alone.
+1. Describe the change in a changeset file (or run `pnpm changeset` to be asked), for example
+   `.changeset/embedded-ide-tabs.md`:
+
+       ---
+       "@code-bude/ide": minor
+       "@code-bude/jaja": minor
+       ---
+
+       What the release changes, as words for the changelog.
+
+   List every package that should move. Codebude releases its packages together, so usually all of them,
+   including `@code-bude/server` (its version tags the server container) and `@code-bude/jaja-zeichnen`
+   whenever the IDE moves, because the IDE depends on it. `patch`, `minor` and `major` set the bump.
+2. Push `main` and verify both runs. The release run opens the Version Packages pull request; review the
+   version bumps and changelogs and merge it. An unset `DEPLOY_PATH` skips the server deployment.
+3. The merge publishes: the npm packages, the GitHub release `v<version>` with `dist-embedded.zip` and
+   `codebude-server.tar.gz`, and the server container on GHCR.
 4. For Hyperbook, publish the embedded archive from the GitHub release to the CDN and verify it before
    updating the Hyperbook runtime pin.
 
-The tag also publishes npm packages when the repository variable `NPM_PUBLISH` is `true`.
-For that, each package names this repository and the workflow `pages.yml` as its trusted publisher on npmjs.com (Settings → Trusted Publisher, `npm publish` allowed).
-That is only possible for packages that exist, and lapses if nothing is published within two days.
+npm publishing needs no secret: each package names this repository and the workflow `changeset-version.yml`
+as its trusted publisher on npmjs.com (Settings → Trusted Publisher, `npm publish` allowed). That is only
+possible for packages that exist, and lapses if nothing is published within two days. The repository variable
+`NPM_PUBLISH` is no longer read and can be deleted. The changelog links to the pull requests need
+`GITHUB_TOKEN`, which the workflow has; a local `pnpm version-packages` leaves them empty.
 
-By hand, for the first release or without the variable:
+By hand, for npm alone:
 
-    npm run build
+    pnpm build
     node playground/npm-test.mjs && node playground/npm-test.mjs dev   # installed in an empty project with Vite: a program of each type
-    npm run publish-npm -- --dry-run
-    npm run publish-npm                                               # asks for the second factor; can be repeated
+    pnpm version-packages   # bumps the versions and writes the changelogs; review and commit them
+    pnpm release            # publishes what is not on npm yet; asks for the second factor, can be repeated

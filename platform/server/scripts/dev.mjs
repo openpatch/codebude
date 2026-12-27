@@ -2,7 +2,7 @@
 // Watches platform/server/src/web, packages/ide/src, packages/ev3/src and platform/server/src. On a change it
 // refreshes packages/ide/dist/app the fast way and restarts the server, which reads the app into memory
 // once at startup (platform/server/src/server/server.js, readApp). Refresh the browser to see the change.
-// Deliberately not done here, still needing the full `npm run build`: downloads, the compiler, other
+// Deliberately not done here, still needing the full `pnpm build`: downloads, the compiler, other
 // packages, templates.js (platform/server/src/web/examples) and player.js.
 import fs from "node:fs";
 import path from "node:path";
@@ -88,7 +88,7 @@ let timer = 0, draining = false, examples = false;
 function changed(kind, file) {
   queue.add(kind);
   if (kind === "app" && file.startsWith("examples/")) examples = true;
-  if (kind === "ide" && file === "player.js") log("player.js changed: run `npm run build` for it");
+  if (kind === "ide" && file === "player.js") log("player.js changed: run `pnpm build` for it");
   clearTimeout(timer);
   timer = setTimeout(drain, 250);
 }
@@ -103,7 +103,7 @@ async function drain() {
       if (kinds.includes("ev3")) { refreshEv3(); log("ev3 copied"); }
       if (kinds.includes("ide")) { await refreshIde(); log("IDE rebundled"); }
       if (kinds.includes("app")) { await refreshApp(); log("app built with Vite"); }
-      if (examples) { log("examples changed: run `npm run build` to regenerate templates.js"); examples = false; }
+      if (examples) { log("examples changed: run `pnpm build` to regenerate templates.js"); examples = false; }
       await restart();
       log(`restarted after ${Date.now() - t0} ms — refresh the browser`);
     } catch (e) {

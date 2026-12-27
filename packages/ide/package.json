@@ -21,17 +21,17 @@
     "dist/package"
   ],
   "dependencies": {
-    "@code-bude/ev3": "0.1.0",
-    "@code-bude/jaja": "0.1.0",
-    "@code-bude/jaja-junit": "0.1.0",
-    "@code-bude/jaja-nrw": "0.1.0",
-    "@code-bude/jaja-scratch": "0.1.0",
-    "@code-bude/jaja-zeichnen": "0.1.0",
-    "@code-bude/openscad": "0.1.0",
-    "@code-bude/p5": "0.1.0",
-    "@code-bude/python": "0.1.0",
-    "@code-bude/sql": "0.1.0",
-    "@code-bude/typst": "0.1.0"
+    "@code-bude/ev3": "workspace:*",
+    "@code-bude/jaja": "workspace:*",
+    "@code-bude/jaja-junit": "workspace:*",
+    "@code-bude/jaja-nrw": "workspace:*",
+    "@code-bude/jaja-scratch": "workspace:*",
+    "@code-bude/jaja-zeichnen": "workspace:*",
+    "@code-bude/openscad": "workspace:*",
+    "@code-bude/p5": "workspace:*",
+    "@code-bude/python": "workspace:*",
+    "@code-bude/sql": "workspace:*",
+    "@code-bude/typst": "workspace:*"
   },
   "devDependencies": {
     "@codemirror/autocomplete": "^6.20.4",
