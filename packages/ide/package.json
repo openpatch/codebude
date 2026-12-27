@@ -1,28 +1,38 @@
 {
   "name": "@code-bude/ide",
   "version": "0.1.0",
-  "private": true,
-  "description": "A Java IDE as a web component: editor, console, stage, tests and debugger, running on Codebude",
+  "description": "An IDE as one HTML element: Java, Python, websites, SQL, p5.js, Typst, OpenSCAD and robots, all in the browser",
   "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "homepage": "https://openpatch.github.io/codebude/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openpatch/codebude.git",
+    "directory": "packages/ide"
+  },
+  "bugs": "https://github.com/openpatch/codebude/issues",
   "type": "module",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./standalone/*": "./dist/standalone/*"
+      "types": "./dist/package/index.d.ts",
+      "default": "./dist/package/index.js"
+    }
   },
   "files": [
-    "dist"
+    "dist/package"
   ],
   "dependencies": {
+    "@code-bude/ev3": "0.1.0",
     "@code-bude/jaja": "0.1.0",
     "@code-bude/jaja-junit": "0.1.0",
     "@code-bude/jaja-nrw": "0.1.0",
     "@code-bude/jaja-scratch": "0.1.0",
+    "@code-bude/openscad": "0.1.0",
+    "@code-bude/p5": "0.1.0",
     "@code-bude/python": "0.1.0",
     "@code-bude/sql": "0.1.0",
-    "@code-bude/typst": "0.1.0",
+    "@code-bude/typst": "0.1.0"
+  },
+  "devDependencies": {
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.8.0",
     "@codemirror/lang-css": "^6.3.1",
@@ -37,14 +47,14 @@
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.38.0",
     "@lezer/highlight": "^1.2.1",
+    "blockly": "^13.5.1",
     "codemirror": "^6.0.2",
     "micromark": "^4.0.3",
     "micromark-extension-gfm-strikethrough": "^2.1.0",
     "micromark-extension-gfm-table": "^2.1.2",
-    "micromark-extension-gfm-task-list-item": "^2.1.0",
-    "blockly": "^13.5.1",
-    "@code-bude/ev3": "0.1.0",
-    "@code-bude/openscad": "0.1.0",
-    "@code-bude/p5": "0.1.0"
+    "micromark-extension-gfm-task-list-item": "^2.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

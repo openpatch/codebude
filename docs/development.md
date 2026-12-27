@@ -59,3 +59,19 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `spike/host/features.mjs`, `interact.mjs`, `live.mjs` | drawing, simulated and real input (after `spike/build-features.sh`) |
 
 Jaja began as [an experiment](experiment.md); its programs are in `spike/`.
+
+## Releasing
+
+    npm run set-version 0.2.0      # all packages at once; then commit
+    git tag v0.2.0 && git push origin main v0.2.0
+
+The tag makes a GitHub release with `dist-embedded.zip` and the server, and puts the packages on npm, if the variable `NPM_PUBLISH` of the repository is `true`.
+For that, each package names this repository and the workflow `pages.yml` as its trusted publisher on npmjs.com (Settings → Trusted Publisher, `npm publish` allowed).
+That is only possible for packages that exist, and lapses if nothing is published within two days.
+
+By hand, for the first release or without the variable:
+
+    npm run build
+    node playground/npm-test.mjs && node playground/npm-test.mjs dev   # installed in an empty project with Vite: a program of each type
+    npm run publish-npm -- --dry-run
+    npm run publish-npm                                               # asks for the second factor; can be repeated

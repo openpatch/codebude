@@ -1,7 +1,13 @@
 // A worker with Python (Pyodide). It looks at programs until it is asked to run one; that is its last task, so every run begins clean.
+import { files as places } from "./files.js";
 import { createTurtleCanvas } from "./turtle-canvas.js";
 
-const BASE = new URL("./pyodide/", import.meta.url).href;
+// Pyodide asks for its files in one folder. Where a bundler has moved and renamed them, they are found by their names.
+const BASE = "https://pyodide.invalid/", load = fetch;
+globalThis.fetch = (what, options) => {
+  const url = String(what?.url ?? what);
+  return url.startsWith(BASE) ? load(places[url.slice(BASE.length)], options) : load(what, options);
+};
 /** What programs can import, and the package it is in. */
 export const PACKAGES = { numpy: "numpy", pandas: "pandas", matplotlib: "matplotlib", PIL: "pillow", pygame: "pygame-ce", sympy: "sympy" };
 const post = postMessage.bind(globalThis), clock = performance.now.bind(performance), later = setTimeout.bind(globalThis);
@@ -167,12 +173,12 @@ function shutIn() {
   for (const name of ["storage", "serviceWorker", "locks", "sendBeacon"]) for (let o = navigator; o; o = Object.getPrototypeOf(o)) if (Object.hasOwn(o, name)) try { delete o[name]; } catch { }
 }
 
-const jsonOf = async (path, from = BASE) => (await fetch(new URL(path, from))).json();
+const jsonOf = async name => (await load(places[name])).json();
 async function start() {
   globalThis.document = page;
   globalThis.screen ??= { width: 1920, height: 1080, availWidth: 1920, availHeight: 1080, orientation: { type: "landscape-primary", addEventListener() { }, removeEventListener() { } } };
-  const [{ loadPyodide }, sources] = await Promise.all([import(BASE + "pyodide.mjs"), jsonOf("./modules.json", import.meta.url)]);
-  py = await loadPyodide({ indexURL: BASE });
+  const [{ loadPyodide }, sources] = await Promise.all([import(/* @vite-ignore */ /* webpackIgnore: true */ places["pyodide.mjs"]), jsonOf("modules.json")]);
+  py = await loadPyodide({ indexURL: BASE, createPyodideModule: (await import(/* @vite-ignore */ /* webpackIgnore: true */ places["pyodide.asm.mjs"])).default });
   py.FS.mkdirTree("/lib/codebude");
   py.FS.mkdirTree("/project");
   for (const [name, text] of Object.entries(sources)) py.FS.writeFile("/lib/codebude/" + name, text);

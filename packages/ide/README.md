@@ -1,10 +1,34 @@
 # @code-bude/ide
 
-An IDE as one HTML element, for Java and for Python, websites, SQL and Typst: files, editor, console, stage, JUnit tests and debugger. Everything runs in the browser.
+An IDE as one HTML element, for Java, Python, websites, SQL, p5.js, Typst, OpenSCAD and robots: files, editor, console, stage, JUnit tests and debugger. Everything runs in the browser.
 Documentation with live examples: https://openpatch.github.io/codebude/embed.html
 
+## With a bundler
+
+    npm install @code-bude/ide
+
+```js
+import "@code-bude/ide"; // defines <codebude-ide>
+```
+
+It is tested with Vite. During development, Vite must leave these packages as they are, otherwise it loses their files:
+
+```js
+// vite.config.js
+export default {
+  optimizeDeps: { exclude: ["@code-bude/ide", "@code-bude/jaja", "@code-bude/jaja-scratch", "@code-bude/jaja-nrw", "@code-bude/jaja-junit", "@code-bude/python", "@code-bude/sql", "@code-bude/typst", "@code-bude/p5", "@code-bude/openscad", "@code-bude/ev3"] },
+};
+```
+
+The build contains the files of all languages, about 100 MB. A page only loads what its project needs.
+
+## Without a bundler
+
+Take `dist-embedded.zip` from the [releases](https://github.com/openpatch/codebude/releases): one folder with everything.
+It must come from a web server, not from `file:`.
+
 ```html
-<script type="module" src="standalone/codebude-ide.js"></script>
+<script type="module" src="codebude/codebude-ide.js"></script>
 
 <codebude-ide lang="de" storage-key="lesson-3" style="height: 600px">
   <script type="text/x-java" data-file="Main.java">
@@ -19,8 +43,7 @@ Documentation with live examples: https://openpatch.github.io/codebude/embed.htm
 </codebude-ide>
 ```
 
-For a plain web page, copy the folder `dist/standalone` (it holds everything). It must come from a web server, not from `file:`.
-With a bundler: `import "@code-bude/ide";`
+With a bundler, leave out the first line.
 
 `libraries` says what a project uses. For Java: `scratch`, `nrw`, `junit`, or all of them without the attribute. `python`, `web`, `sql`, `typst`, `p5`, `openscad`, `pythonscad` and `ev3`
 are the other types of projects; their runners (`packages/python`, `sql`, `typst`, `p5`, `openscad`, `ev3`) are loaded when a project needs them.
