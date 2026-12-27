@@ -1,0 +1,32 @@
+Rechteck       	 (50 | 50) 	 [r=127,g=127,b=127]	sichtbar	200x300	gefuellt
+Oval           	 (100 | 100) 	 braun	sichtbar	300x50	nicht gefuellt
+Linie          	 (0 | 0) 	 rot	unsichtbar	 (500 | 500)
+Dreieck        	 (1 | 2) 	 schwarz	sichtbar	 (3|4) (5|6)	gefuellt
+gruen 0 255 0
+schwarz
+a b c d 
+b c d a 
+d b c a 
+b d c a 
+-1
+3
+Turm
+ * Rechteck       	 (200 | 400) 	 orange	sichtbar	200x100	gefuellt *
+ * Rechteck       	 (200 | 300) 	 rot	sichtbar	200x100	gefuellt *
+ * Rechteck       	 (200 | 500) 	 gruen	sichtbar	200x100	gefuellt *
+3
+Es wurde versucht ein Objekt hinzuzufuegen, bei dem es nichts zu zeichnen gibt. Eventuell wurden die get-Methoden vergessen bei: class Leer
+2
+fertig
+class Quadrat                 	 (50 | 400) 	 gelb	sichtbar	100x100	gefuellt
+null
+ * Oval           	 (300 | 300) 	 rot	sichtbar	200x200	gefuellt *
+ * Oval           	 (350 | 350) 	 gelb	sichtbar	100x100	gefuellt *
+blau
+gruen 120
+braun [r=1,g=2,b=3]
+true
+class Kreuz                   	 (10 | 20) 	 blau	sichtbar
+class Haus
+ * Rechteck       	 (0 | 50) 	 rot	sichtbar	100x100	gefuellt *
+ * Dreieck        	 (0 | 50) 	 braun	sichtbar	 (50|0) (100|50)	gefuellt *

@@ -104,7 +104,7 @@ export interface Program {
 /** A package with Java classes. It is loaded when a program mentions one of its Java packages for the first time. */
 export interface Library {
   name: string;
-  /** JSON: `packages`, `entries` (classes to compile although no program names them), `services`, `classes`, `staticImports`, `resources`. */
+  /** JSON: `packages`, `excluded` (exact class names outside learner code), `entries` (classes to compile although no program names them), `services`, `classes`, `staticImports`, `resources`. */
   manifest: URL | string;
   /** JSON: paths to Java source. */
   sources: URL | string;

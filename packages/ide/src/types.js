@@ -33,7 +33,7 @@ const load = (name, from) => {
 export const types = {
   java: {
     ending: ".java", isSource: isJava, isStart: isJava, isMain: (files, path) => findMains({ [path]: files[path] }).length > 0, findTests,
-    starter: { "Main.java": "public class Main {\n  public static void main(String[] args) {\n    \n  }\n}\n" }, draws: files => Object.values(files).some(text => /\borg\.openpatch\.scratch\b/.test(text)), names: true, hasPause: true, archive: "java",
+    starter: { "Main.java": "public class Main {\n  public static void main(String[] args) {\n    \n  }\n}\n" }, draws: files => Object.values(files).some(text => /\b(?:org\.openpatch\.scratch|zeichnen|turtle|farbmanagment)\b/.test(text)), names: true, hasPause: true, archive: "java",
     isName: text => /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(text) && !JAVA_NAMES.has(text), isFileName: path => /^[\p{L}_][\p{L}\p{N}_]*\.java$/u.test(shortName(path)),
   },
   web: {

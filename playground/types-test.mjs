@@ -135,6 +135,34 @@ const parts = [
     await fine(p, "turtle");
     await shot(p, "ex-turtle");
   }],
+  ["example: zeichnen", async p => {
+    await example(p, "zeichnen");
+    await run(p);
+    const canvas = p.locator("#stage canvas");
+    await canvas.waitFor();
+    await p.waitForFunction(() => {
+      const c = document.querySelector("codebude-ide").shadowRoot.querySelector("#stage canvas");
+      if (!c) return false;
+      const p = c.getContext("2d").getImageData(300, 300, 1, 1).data;
+      return p[0] === 255 && p[1] === 255 && p[2] === 0 && p[3] === 255;
+    });
+    await fine(p, "zeichnen");
+    assert.deepEqual(await p.locator("#stage canvas").evaluate(canvas => [...canvas.getContext("2d").getImageData(300, 300, 1, 1).data]), [255, 255, 0, 255]);
+    await canvas.click();
+    await p.keyboard.press("d");
+    await p.waitForFunction(() => {
+      const c = document.querySelector("codebude-ide").shadowRoot.querySelector("#stage canvas");
+      if (!c) return false;
+      const p = c.getContext("2d").getImageData(125, 475, 1, 1).data;
+      return p[0] === 255 && p[1] === 0 && p[2] === 0 && p[3] === 255;
+    });
+    const before = await canvas.evaluate(c => c.toDataURL());
+    await p.waitForTimeout(350);
+    assert.notEqual(await canvas.evaluate(c => c.toDataURL()), before, "the timer animates the cloud");
+    await fine(p, "zeichnen");
+    await p.evaluate(() => document.querySelector("codebude-ide").stop());
+    await shot(p, "ex-zeichnen");
+  }],
   ["example: pygame", async p => {
     await example(p, "python-pygame");
     await run(p);

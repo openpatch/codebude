@@ -84,7 +84,7 @@ export interface Project {
 }
 
 /**
- * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit"; or the type of a project that is not Java: "python", "web", "sql", "typst", "p5", "openscad", "pythonscad", "ev3"), `pass` (percent, for a template in the page), `packages` (Python: names on pypi.org), `file-actions` (which of "create upload rename delete" readers may do; without it all, "none": none), `autorun` (starts by itself), `storage-key`, `lang` ("de", "en"),
+ * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit", plus opt-in "zeichnen"; or the type of a project that is not Java: "python", "web", "sql", "typst", "p5", "openscad", "pythonscad", "ev3"), `pass` (percent, for a template in the page), `packages` (Python: names on pypi.org), `file-actions` (which of "create upload rename delete" readers may do; without it all, "none": none), `autorun` (starts by itself), `storage-key`, `lang` ("de", "en"),
  * `theme` ("light", "dark", "auto"), `readonly`, `layout` ("page": for an app that fills the window; "player": only Run and what the program shows, with something for `slot="poster"` before the first start), `name` (of an exported project, and the title of the full page).
  * Events: `codebude-ready`, `codebude-change`, `codebude-run`, `codebude-tests` ({ passed, failed, tests: TestResult[] }), `codebude-end` ({ state }), `codebude-compare` (CompareResult), `codebude-comments` ({ comments: Comment[] }: one was written, changed, deleted or done), `codebude-files` ({ shown }: the user hid or showed the files).
  */

@@ -372,7 +372,7 @@ export class Session {
   }
 
   #isLearner(name) {
-    return !/^(java|javax)\./.test(name) && !this.#libraries.some(l => l.packages.some(p => name.startsWith(p + ".")));
+    return !/^(java|javax)\./.test(name) && !this.#libraries.some(l => l.packages.some(p => name.startsWith(p + ".")) || (l.excluded ?? []).includes(name));
   }
 
   /** The declared type of an attribute, looked up in the class and those it extends. */

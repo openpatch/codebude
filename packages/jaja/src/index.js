@@ -76,7 +76,7 @@ export class Jaja {
     return l.loading ??= (async () => {
       const { library, manifest } = l;
       await Promise.all([
-        this.#ask("library", { sources: new URL(library.sources).href, packages: manifest.packages }),
+        this.#ask("library", { sources: new URL(library.sources).href, packages: manifest.packages, excluded: manifest.excluded ?? [] }),
         library.resources && (async () => {
           const all = new Uint8Array(await (l.pack ??= read(library.resources).then(a => a.arrayBuffer())));
           await each(Object.entries(manifest.resources), async ([path, [from, to]]) => {
@@ -162,7 +162,7 @@ export class Jaja {
     if (!program.ok) throw new Error("This program has errors");
     const own = new Map();
     await each(Object.entries(options.assets ?? {}), async ([path, from]) => own.set(path, await this.#asset(path, from)));
-    const session = new Session(program, options, [own, ...program.used.map(l => l.assets)], program.used.map(l => ({ ...l.library, packages: l.manifest.packages, containers: l.manifest.containers })), Object.assign({}, ...program.used.map(l => l.manifest.services ?? {})));
+    const session = new Session(program, options, [own, ...program.used.map(l => l.assets)], program.used.map(l => ({ ...l.library, packages: l.manifest.packages, excluded: l.manifest.excluded ?? [], containers: l.manifest.containers })), Object.assign({}, ...program.used.map(l => l.manifest.services ?? {})));
     await session.start();
     return session;
   }
@@ -179,7 +179,7 @@ export class Jaja {
     return {
       js: program.js, jdk: program.jdk, sources: program.files, main, folder,
       services: Object.assign({}, ...used.map(l => l.manifest.services ?? {})),
-      libraries: used.map((l, i) => ({ name: l.library.name, packages: l.manifest.packages, containers: l.manifest.containers, part: parts[i] })),
+      libraries: used.map((l, i) => ({ name: l.library.name, packages: l.manifest.packages, excluded: l.manifest.excluded ?? [], containers: l.manifest.containers, part: parts[i] })),
       files: [own, ...used.map(l => l.assets)].map(map => [...map].map(([path, { bytes }]) => [path, bytes])),
     };
   }

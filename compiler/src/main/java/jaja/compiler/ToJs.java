@@ -92,9 +92,13 @@ public class ToJs {
       return "_" + v.name;
     });
   }
-  /** The prefix names the learner's packages, or with "!" the packages which are not the learner's ("!a.,b."). */
+  /** The prefix names the learner's packages, or with "!" the packages/classes which are not the learner's ("!a.,b.,Color"). */
   static boolean isLearner(Symbol c) { return isLearner(c.flatName().toString(), learner); }
-  static boolean isLearner(String n, String prefix) { if (!prefix.startsWith("!")) return n.startsWith(prefix); for (String p : prefix.substring(1).split(",")) if (n.startsWith(p)) return false; return true; }
+  static boolean isLearner(String n, String prefix) {
+    if (!prefix.startsWith("!")) return n.startsWith(prefix);
+    for (String p : prefix.substring(1).split(",")) if (p.endsWith(".") ? n.startsWith(p) : n.equals(p)) return false;
+    return true;
+  }
   static Set<String> entryNames = Set.of();
   /** JDK methods the runtime can pause in. */
   static boolean sleeps(MethodSymbol m) {
@@ -144,8 +148,8 @@ public class ToJs {
           MethodSymbol i = resolve(c, v); if (i != null && methods.containsKey(i) && reached.add(i)) { work.add(i); again = true; }
           if (i != null && !mn(i).equals(mn(v))) again |= bridges(c, v); // it has other parameter types: v stands in a generic type
         }
-        // classes whose objects may be saved: everything reflection needs of them
-        if (jdk.contains("java_lang_Class#getDeclaredFields$")) for (var c : new ArrayList<>(live)) if (reflected(c)) for (JCTree d : classes.get(c).defs) {
+        // Classes whose objects may be saved or inspected: everything reflection needs of them.
+        if (jdk.contains("java_lang_Class#getDeclaredFields$") || jdk.contains("java_lang_Class#getMethods$")) for (var c : new ArrayList<>(live)) if (reflected(c)) for (JCTree d : classes.get(c).defs) {
           if (d instanceof JCVariableDecl v && !v.sym.isStatic() && (v.sym.flags() & Flags.PUBLIC) != 0) again |= reflect(v.sym.type);
           if (d instanceof JCMethodDecl m && !reached.contains(m.sym) && reflectedMethod(m.sym)) { reached.add(m.sym); work.add(m.sym); again = true; }
         }
@@ -373,7 +377,7 @@ public class ToJs {
     }
     out.append("}\n");
     out.append("$iface(").append(n).append(",\"").append(c.flatName()).append("\",[").append(String.join(",", ifs)).append("],").append(iface).append(");\n");
-    if (Reach.jdk.contains("java_lang_Class#getDeclaredFields$") && Reach.reflected(c)) meta(c, n);
+    if ((Reach.jdk.contains("java_lang_Class#getDeclaredFields$") || Reach.jdk.contains("java_lang_Class#getMethods$")) && Reach.reflected(c)) meta(c, n);
     if (hasInit(c)) {
       out.append("let $i_" + n + "=false;function $c_" + n + "(){$i_" + n + "=true;");
       if (!iface && sup.hasTag(TypeTag.CLASS) && hasInit((ClassSymbol) sup.tsym)) out.append("if(!$i_" + cn(sup.tsym) + ")$c_" + cn(sup.tsym) + "();");
@@ -672,7 +676,10 @@ public class ToJs {
       MethodSymbol m = base((MethodSymbol) s);
       if (t.meth instanceof JCFieldAccess f && f.selected.type.hasTag(TypeTag.ARRAY)) { if (m.name.toString().equals("clone")) return ex(f.selected) + ".slice()"; }
       List<String> as = args(t.args, m);
-      if (m.owner == syms.objectType.tsym && m.name.toString().equals("getClass") && t.meth instanceof JCFieldAccess f) return "$getClass(" + ex(f.selected) + ")";
+      if (m.owner == syms.objectType.tsym && m.name.toString().equals("getClass")) {
+        if (t.meth instanceof JCFieldAccess f) return "$getClass(" + ex(f.selected) + ")";
+        if (t.meth instanceof JCIdent) return "$getClass(this)";
+      }
       if (m.isStatic()) return call(cref(m.owner), m, as);
       if (t.meth instanceof JCIdent) return call("this", m, as);
       JCFieldAccess f = (JCFieldAccess) t.meth; 
@@ -859,6 +866,9 @@ public class ToJs {
   /** Empty classes for the JDK classes the runtime has not got. */
   static String stubs(String rt) {
     var defined = new HashSet<String>(); var used = new TreeSet<String>();
+    // A library may provide classes in java.* itself (for example a small AWT shim).
+    // They are emitted below, so they must not also get an empty runtime stand-in.
+    for (var c : Reach.live) if (source(c)) defined.add(cn(c));
     jdkNames(rt, (n, a, e) -> {
       if (e >= rt.length() || rt.charAt(e) != ' ' && rt.charAt(e) != '=') return;
       int i = a; while (i > 0 && (rt.charAt(i - 1) == ' ' || rt.charAt(i - 1) == '\t')) i--;
