@@ -32,9 +32,9 @@ export const compact = `
     ${splitter}
     <section id="work" class="card" part="card work">
       ${actions}
-      <div id="tabs" class="bar" part="bar tabs">${tool("show-tree")}<span id="open-files" role="tablist"></span>${tool("new")}${tool("upload")}<button id="toggle" part="tab" hidden></button></div>
+      <div id="tabs" class="bar" part="bar tabs">${tool("show-tree")}<span id="open-files" role="tablist"></span><button id="toggle" part="tab" hidden></button></div>
       <div id="project">
-        <div id="side" part="files" hidden><div class="bar">${tool("rename")}${tool("remove")}</div><div id="tree" role="tree" part="tree"></div></div>
+        <div id="side" part="files" hidden><div class="bar">${tool("new")}${tool("upload")}${tool("rename")}${tool("remove")}</div><div id="tree" role="tree" part="tree"></div></div>
         ${content}
       </div>
       <div id="toolbar" class="bar" part="bar toolbar">${tool("reset")}${tool("open")}${tool("download")}<span class="space"></span><slot name="after"></slot>${tool("full")}</div>

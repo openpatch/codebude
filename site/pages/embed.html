@@ -50,7 +50,7 @@
 &lt;script type="text/plain" data-file="Task.md"&gt;…&lt;/script&gt;           any other text
 &lt;script type="text/x-java" data-file="Bee.java" src="Bee.java"&gt;&lt;/script&gt;
 &lt;link data-file="pictures/bee.png" href="/assets/bee.png"&gt;          pictures, sounds, maps, …</code></pre>
-<p>Each may have <code>data-readonly</code> (visible, but cannot be changed) or <code>data-hidden</code> (part of the program, but not shown). Files from other servers need CORS headers.</p>
+<p>Each may have <code>data-readonly</code> (visible, but cannot be changed), <code>data-hidden</code> (part of the program, but not shown) or <code>data-open</code> (opened as a tab at once; the main file is always open). Files from other servers need CORS headers.</p>
 
 <h2 id="tests">Hidden tests</h2>
 <p>A hidden file with JUnit tests checks a solution. <b>Run tests</b> shows how many passed, and for each test its result, what it printed and what was expected. The names come from <code>@DisplayName</code>. If a test needs a class or method that is not written yet, only that test file fails; the program itself still runs.</p>
