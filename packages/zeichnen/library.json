@@ -1,0 +1,6 @@
+{
+  "packages": ["zeichnen", "turtle", "farbmanagment", "java.awt"],
+  "excluded": ["Color"],
+  "entries": ["zeichnen.internal.ZeichnenHost", "Color"],
+  "containers": true
+}

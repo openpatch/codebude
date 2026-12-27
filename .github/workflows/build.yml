@@ -45,6 +45,9 @@ jobs:
           path: codebude/packages/*/downloads
           key: downloads-${{ hashFiles('codebude/scripts/downloads.mjs', 'codebude/package-lock.json') }}
           restore-keys: downloads-
+      - name: Test Zeichnen mit Java
+        working-directory: codebude
+        run: bash compiler/zeichnen.sh
       - name: Build the packages and the website
         working-directory: codebude
         run: |
@@ -64,6 +67,7 @@ jobs:
           node playground/types-test.mjs
           node playground/foreign-test.mjs
           node playground/stage-test.mjs
+          node playground/zeichnen-test.mjs
           node playground/memory-test.mjs
           node platform/server/tests/school-api-test.mjs
           node platform/server/tests/school-test.mjs

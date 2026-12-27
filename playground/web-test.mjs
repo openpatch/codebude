@@ -60,7 +60,7 @@ const parts = [
     await p.click("#types label:has-text('Website')");
     assert.deepEqual(await p.locator("#kinds label").evaluateAll(l => l.map(n => n.childNodes[1].textContent)), ["Empty website", "Website with several pages", "To-do list", "Catch the stars"]);
     await p.click("#types label:has-text('Java')");
-    assert.equal(await p.locator("#kinds label").count(), 6);
+    assert.equal(await p.locator("#kinds label").count(), 7);
     await p.click("#types label:has-text('Website')");
     if (shots) await p.screenshot({ path: `${shots}/web-new.png` });
     await p.fill("#name", "My site");

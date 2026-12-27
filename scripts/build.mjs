@@ -80,6 +80,7 @@ function library(name, sources, { resources = [], hidden = /\/internal\// } = {}
 // ---- the libraries
 library("nrw", java(at("packages/nrw/java")));
 library("junit", java(at("packages/junit/java")));
+library("zeichnen", java(at("packages/zeichnen/java")));
 {
   const modules = ["core", ...["tiled", "ui", "drawing", "actions", "gamepad", "save"].map(e => "extensions/" + e)];
   const sources = Object.assign({}, ...modules.map(m => java(path.join(scratch, m, "src/main/java"))), java(at("packages/scratch/java")));
@@ -106,6 +107,7 @@ library("junit", java(at("packages/junit/java")));
 /** One module without imports, as text for exported programs. */
 const single = (from, to) => build({ entryPoints: [from], outfile: to, bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none" });
 await single(at("packages/scratch/dist/host.js"), at("packages/scratch/dist/part.js"));
+await single(at("packages/zeichnen/dist/host.js"), at("packages/zeichnen/dist/part.js"));
 
 // ---- the other languages
 {
@@ -177,7 +179,7 @@ start("ev3");
   fs.mkdirSync(media);
   for (const f of ["resize-handle.svg", "delete-icon.svg", "foldout-icon.svg", "handopen.cur", "handclosed.cur", "handdelete.cur"]) fs.copyFileSync(at("node_modules/blockly/media", f), path.join(media, f));
   await single(at("packages/ide/src/player.js"), path.join(dist, "player.js"));
-  const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3" };
+  const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/jaja-zeichnen": "zeichnen", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3" };
   // the editors for pictures, sounds and maps are a file of their own, loaded when they are needed
   // codebude-files is the small part of the IDE that whole pages need at once (files, ZIP, downloads); the IDE itself is loaded only when a project opens, see web/lib/ide-lib.js
   const { metafile } = await build({
@@ -241,7 +243,7 @@ start("ev3");
 
 buildServer(at("packages/ide/dist/app"));
 
-for (const name of ["jaja", "scratch", "nrw", "junit", "python", "sql", "typst", "p5", "openscad", "ev3", "ide"]) {
+for (const name of ["jaja", "scratch", "nrw", "junit", "zeichnen", "python", "sql", "typst", "p5", "openscad", "ev3", "ide"]) {
   const dist = at("packages", name, "dist"), size = list(dist).reduce((sum, f) => sum + fs.statSync(path.join(dist, f)).size, 0);
   console.log(`packages/${name}/dist  ${(size / 1e6).toFixed(1)} MB`);
 }

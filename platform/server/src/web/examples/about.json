@@ -1,6 +1,7 @@
 [
   {"id": "empty", "name": {"en": "Empty project", "de": "Leeres Projekt"}, "about": {"en": "A class with a main method", "de": "Eine Klasse mit main-Methode"}, "isEmpty": true},
   {"id": "game", "name": {"en": "Catch the bees", "de": "Bienen fangen"}, "about": {"en": "A small game with Scratch for Java", "de": "Ein kleines Spiel mit Scratch for Java"}},
+  {"id": "zeichnen", "libraries": ["zeichnen"], "name": {"en": "An interactive house", "de": "Ein interaktives Haus"}, "about": {"en": "Move the ball with W/A/S/D; a timer animates the cloud", "de": "Bewege den Ball mit W/A/S/D; ein Timer bewegt die Wolke"}},
   {"id": "tiled", "name": {"en": "Adventure with a map", "de": "Abenteuer mit Karte"}, "about": {"en": "Folders, pictures and maps made with Tiled", "de": "Ordner, Bilder und Karten aus Tiled"}},
   {"id": "classes", "name": {"en": "Classes and lists", "de": "Klassen und Listen"}, "about": {"en": "Inheritance and polymorphism, good for the diagrams", "de": "Vererbung und Polymorphie, gut für die Diagramme"}},
   {"id": "tests", "name": {"en": "Tests with JUnit", "de": "Tests mit JUnit"}, "about": {"en": "Two of the tests find a mistake", "de": "Zwei der Tests finden einen Fehler"}},

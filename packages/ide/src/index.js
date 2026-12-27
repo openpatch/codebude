@@ -30,6 +30,7 @@ const libraries = new Map([
   ["scratch", () => import("@code-bude/jaja-scratch")],
   ["nrw", () => import("@code-bude/jaja-nrw")],
   ["junit", () => import("@code-bude/jaja-junit")],
+  ["zeichnen", () => import("@code-bude/jaja-zeichnen")],
 ]);
 
 /** Makes another library available. `load` returns the library, or a module that exports it as default. */
@@ -391,7 +392,7 @@ export class CodebudeIde extends HTMLElement {
   #isHiddenTest(path, text) { return this.#hidden.has(path) && this.#findTests({ [path]: text }).length > 0; }
   #findTests(files) { return this.#type.findTests?.(files) ?? []; }
   /** Whether the program will show a window of its own. */
-  #usesStage() { return !!this.#type.draws && (!this.#isJava || this.#libraries.includes("scratch")) && this.#type.draws(this.#sources()); }
+  #usesStage() { return !!this.#type.draws && (!this.#isJava || this.#libraries.includes("scratch") || this.#libraries.includes("zeichnen")) && this.#type.draws(this.#sources()); }
   /** Paths the tree shows. */
   #visible() { return [...new Set([...Object.keys(this.files), ...Object.keys(this.#assets), ...this.#data.keys()])].filter(p => !this.#hidden.has(p)); }
 
@@ -938,7 +939,7 @@ export class CodebudeIde extends HTMLElement {
           main: jaja.mainOf?.(files, null) ?? program.mains[0], onOutput: none, onMissing: none, onFullScreen: none, onFrames: none, onPause: none, onResume: none, onLook: none, onObjects: none, onTest: none, onTests: none,
           askLine: answer => setTimeout(() => answer(""), 20), onEnd: end,
           onScreen: (element, its) => {
-            canvas = element;
+            canvas = element.querySelector?.("canvas") ?? element;
             size = its;
             host.append(element);
           },

@@ -27,10 +27,10 @@ const tasks = {
   },
 
   /** Adds the Java source of a library. Its packages are not the learner's: the debugger does not stop there. */
-  async library({ sources, packages }) {
+  async library({ sources, packages, excluded: extra = [] }) {
     const files = await (await read(sources)).json();
     for (const path in files) compiler.addSource(path, files[path]);
-    excluded.push(...packages.map(p => p + "."));
+    excluded.push(...packages.map(p => p + "."), ...extra);
   },
 
   compile({ files, entries }) {
