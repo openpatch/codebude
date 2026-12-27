@@ -1,4 +1,4 @@
-:root { color-scheme: light dark; --background: light-dark(#fff, #161b22); --panel: light-dark(#f5f8f7, #1f2630); --text: light-dark(#24292f, #e6edf3); --soft: light-dark(#57606a, #a3adb8); --line: light-dark(#cfdcd8, #3a424d); --accent: light-dark(#007864, #b5e3d8); --on-accent: light-dark(#fff, #10201c); }
+:root { color-scheme: light dark; --background: light-dark(#f6f9f8, #181818); --panel: light-dark(#fff, #1e1e1e); --text: light-dark(#24292f, #e6edf3); --soft: light-dark(#57606a, #a3adb8); --line: light-dark(#cfdcd8, #3a424d); --accent: light-dark(#007864, #b5e3d8); --on-accent: light-dark(#fff, #10201c); }
 * { box-sizing: border-box; }
 html { scroll-padding-top: 12px; }
 body { margin: 0; background: var(--background); color: var(--text); font: 17px/1.6 system-ui, sans-serif; }
@@ -31,7 +31,7 @@ a { color: var(--accent); }
 .card { display: grid; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); text-decoration: none; }
 .card:hover { border-color: var(--accent); }
 .card span { color: var(--soft); font-size: 15px; }
-code { font: .9em ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--panel); border-radius: 4px; padding: 1px 5px; }
+code { font: .9em ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--panel); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
 pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-size: 15px; line-height: 1.5; }
 pre code { background: none; padding: 0; }
 #out { min-height: 60px; font: 15px/1.5 ui-monospace, Consolas, monospace; }

@@ -19,7 +19,7 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 - `platform/server/src/web/` contains the React and TypeScript browser app. Run `npm run typecheck` to check the TypeScript sources.
 - `npm run build` checks types, bundles the browser app with Vite and the embeddable IDE with esbuild, then assembles the standalone app in `packages/ide/dist/app` and the deployable server in `platform/server/dist`.
 - After building, run `npm run dev -- --data ./data` to watch the server and app. Refresh the browser after the rebuild. The platform tests live in `platform/server/tests/`.
-- `site/` and `scripts/site.mjs`: the documentation; with the app in it, unless `APP_URL` says that it has its own server. [Deploy](../.github/workflows/deploy.yml) publishes it on pushes to `main` and manual runs.
+- `site/` and `scripts/site.mjs`: the documentation. Its app links point to `https://codebude.openpatch.org/`; it does not contain a copy of the app. [Deploy](../.github/workflows/deploy.yml) publishes it on pushes to `main` and manual runs.
 - `scripts/deploy-server.sh`: updates just the Codebude app on a shared PM2 host. See the [Caddy and PM2 guide](../platform/server/deploy/README.md).
 - [roadmap.md](roadmap.md): what comes next.
 - `playground/`: the test page and scripts that use it.

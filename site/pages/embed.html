@@ -14,6 +14,37 @@
 &lt;/codebude-ide&gt;</code></pre>
 <p>The address above always has the newest version. To keep one version, or to work without other servers, put the folder <code>ide</code> on your own: download <a href="codebude-ide.zip">codebude-ide.zip</a> and unpack it. The page must come from a web server, not from <code>file:</code>. A visitor downloads the compiler once, when a page with the element is opened.</p>
 
+<h2 id="full-page">The full IDE as a web component</h2>
+<p>Without <code>layout</code>, the element is a compact IDE for a task inside a text. With <code>layout="page"</code>, it is the full IDE: file tree, Scratch blocks, class diagram, live objects, tests, debugger and panels. Give it the size of the window, and set <code>layout</code> before the element is on the page.</p>
+<pre><code>&lt;script type="module" src="%DOCS%ide/codebude-ide.js"&gt;&lt;/script&gt;
+&lt;style&gt;
+  html, body { height: 100%; margin: 0; }
+  codebude-ide { display: block; height: 100%; }
+&lt;/style&gt;
+
+&lt;codebude-ide layout="page" lang="en" name="My project" storage-key="my-project"&gt;
+  &lt;script type="text/x-java" data-file="Main.java"&gt;
+    public class Main {
+      public static void main(String[] args) {
+        System.out.println("Hello");
+      }
+    }
+  &lt;/script&gt;
+&lt;/codebude-ide&gt;</code></pre>
+<p>With a bundler, install <a href="https://www.npmjs.com/package/@code-bude/ide"><code>@code-bude/ide</code></a> with npm and use <code>import "@code-bude/ide";</code> instead of the script. It brings everything the element needs; see <a href="#npm-packages">npm packages</a>.</p>
+<p>This is the IDE itself, not the surrounding app with its start page and project list, or the school server with accounts, classes and submissions. <code>storage-key</code> keeps one project in the visitor's browser; the <code>storage</code> property described below can connect it to your own backend.</p>
+
+<h2 id="npm-packages">npm packages</h2>
+<p>Installing <code>@code-bude/ide</code> brings the runners and Java libraries that the element needs. The build contains all languages, about 100 MB; a page loads only what its project needs. You normally do not install the language runners separately: they are parts of the IDE and have no documented interface of their own.</p>
+<table>
+  <tr><th>Package</th><th>Purpose</th></tr>
+  <tr><td><a href="https://www.npmjs.com/package/@code-bude/ide"><code>@code-bude/ide</code></a></td><td>The <code>&lt;codebude-ide&gt;</code> element.</td></tr>
+  <tr><td><a href="https://www.npmjs.com/package/@code-bude/jaja"><code>@code-bude/jaja</code></a></td><td><a href="jaja.html">Jaja</a>: compiles and runs Java without the IDE.</td></tr>
+  <tr><td><a href="https://www.npmjs.com/package/@code-bude/jaja-scratch"><code>@code-bude/jaja-scratch</code></a>, <a href="https://www.npmjs.com/package/@code-bude/jaja-nrw"><code>@code-bude/jaja-nrw</code></a>, <a href="https://www.npmjs.com/package/@code-bude/jaja-junit"><code>@code-bude/jaja-junit</code></a></td><td>Scratch for Java, the NRW Abitur classes and JUnit 5 for Jaja.</td></tr>
+  <tr><td><a href="https://www.npmjs.com/package/@code-bude/python"><code>@code-bude/python</code></a>, <a href="https://www.npmjs.com/package/@code-bude/sql"><code>@code-bude/sql</code></a>, <a href="https://www.npmjs.com/package/@code-bude/typst"><code>@code-bude/typst</code></a>, <a href="https://www.npmjs.com/package/@code-bude/p5"><code>@code-bude/p5</code></a>, <a href="https://www.npmjs.com/package/@code-bude/openscad"><code>@code-bude/openscad</code></a>, <a href="https://www.npmjs.com/package/@code-bude/ev3"><code>@code-bude/ev3</code></a></td><td>The runners loaded by the IDE for Python, SQL, Typst, p5.js, OpenSCAD, PythonSCAD and EV3 robots.</td></tr>
+</table>
+<p><code>@code-bude/jaja-zeichnen</code> (Zeichnen mit Java) is not on npm yet; it is included in <a href="codebude-ide.zip">codebude-ide.zip</a>.</p>
+
 <h2>Files</h2>
 <pre><code>&lt;script type="text/x-java" data-file="Bee.java"&gt;…&lt;/script&gt;          Java
 &lt;script type="text/plain" data-file="Task.md"&gt;…&lt;/script&gt;           any other text
