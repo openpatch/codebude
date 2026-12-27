@@ -1,9 +1,15 @@
 {
   "name": "@code-bude/p5",
   "version": "0.1.0",
-  "private": true,
   "description": "p5.js for the IDE of Codebude: the library as text, and its names for the completion",
   "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "homepage": "https://openpatch.github.io/codebude/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openpatch/codebude.git",
+    "directory": "packages/p5"
+  },
+  "bugs": "https://github.com/openpatch/codebude/issues",
   "type": "module",
   "exports": {
     ".": "./dist/index.js"
@@ -13,5 +19,8 @@
   ],
   "devDependencies": {
     "p5": "2.3.4"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

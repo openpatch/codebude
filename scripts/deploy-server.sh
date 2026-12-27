@@ -50,7 +50,7 @@ fi
 say "The new version does not answer at https://$DEPLOY_HOST/api/me"
 $ssh "$DEPLOY_TARGET" "bash -l -s" <<REMOTE
 cd $DEPLOY_PATH
-pm2 logs codebude --lines 30 --nostream || true
+echo "Check the Codebude logs on the host. They can contain the first account code." >&2
 if [ -e previous ]; then
   mv current failed-new && mv previous current && rm -rf failed-new
   pm2 restart codebude --update-env

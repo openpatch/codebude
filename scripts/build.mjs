@@ -111,9 +111,18 @@ await single(at("packages/scratch/dist/host.js"), at("packages/scratch/dist/part
   fs.writeFileSync(path.join(dist, "modules.json"), JSON.stringify(Object.fromEntries(fs.readdirSync(dist).filter(isPython).map(f => [f, fs.readFileSync(path.join(dist, f), "utf8")]))));
   fs.readdirSync(dist).filter(isPython).forEach(f => fs.rmSync(path.join(dist, f)));
   fs.mkdirSync(to);
-  for (const f of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip"]) fs.copyFileSync(path.join(from, f), path.join(to, f));
+  for (const f of ["pyodide.asm.wasm", "python_stdlib.zip"]) fs.copyFileSync(path.join(from, f), path.join(to, f));
+  // a package that only Node needs: Vite's development server would look for it, and for the source map
+  for (const f of ["pyodide.mjs", "pyodide.asm.mjs"]) {
+    const text = fs.readFileSync(path.join(from, f), "utf8");
+    if (!/import\("ws"\)/.test(text)) throw new Error(f + " has changed: does it still need this?");
+    fs.writeFileSync(path.join(to, f), text.replaceAll('import("ws")', "Promise.reject()").replace(/\n\/\/# sourceMappingURL=.*/, ""));
+  }
   for (const f of files) fs.copyFileSync(path.join(folder, f), path.join(to, f));
   fs.writeFileSync(path.join(to, "pyodide-lock.json"), JSON.stringify(lock));
+  // the names of the wheels change with Pyodide, so this one is not written by hand as in the other packages
+  const places = [["modules.json", "modules.json"], ...fs.readdirSync(to).sort().map(f => [f, "pyodide/" + f])];
+  fs.writeFileSync(path.join(dist, "files.js"), `// Where the files of this package are. Every address is written out: bundlers only take along what they can read here.\nexport const files = {\n${places.map(([name, file]) => `  ${JSON.stringify(name)}: new URL(${JSON.stringify("./" + file)}, import.meta.url).href,\n`).join("")}};\n`);
 }
 {
   const dist = start("sql"), from = at("node_modules/sql.js/dist");
@@ -144,7 +153,7 @@ await single(at("packages/scratch/dist/host.js"), at("packages/scratch/dist/part
     // pip is never installed: nothing instead of it, the places of the other files stay
     for (const [f, from, to] of places) if (f.includes("/ensurepip/_bundled/")) data.fill(0, from, to);
     for (const f of ["pythonscad.js", "pythonscad.wasm"]) fs.writeFileSync(path.join(dist, f), all.get(f));
-    fs.writeFileSync(path.join(dist, "pythonscad.data.gz"), gzipSync(data, { level: 9 }));
+    fs.writeFileSync(path.join(dist, "pythonscad.bin"), gzipSync(data, { level: 9 }));
   }
   for (const [f, bytes] of await open("openscad.zip")) if (/^openscad\.(js|wasm)$/.test(f)) fs.writeFileSync(path.join(dist, f), bytes);
   fs.copyFileSync(path.join(folder, "Roboto-Regular.ttf"), path.join(dist, "Roboto-Regular.ttf"));
@@ -181,16 +190,25 @@ start("ev3");
       },
     }],
   });
-  const used = new Set(Object.keys(metafile.inputs).map(f => /^.*node_modules\/(?:@[^/]+\/)?[^/]+/.exec(f)?.[0]).filter(Boolean));
-  fs.writeFileSync(path.join(page, "codebude-ide.licenses.txt"), [...used].sort().map(folder => {
-    const file = fs.readdirSync(folder).find(f => /^licen[sc]e/i.test(f));
-    if (!file) throw new Error(folder + " has no license file");
-    return `${folder.replace(/^.*node_modules\//, "")}\n\n${fs.readFileSync(path.join(folder, file), "utf8")}`;
-  }).join("\n----\n\n"));
+  const licenses = inputs => {
+    const used = new Set(Object.keys(inputs).map(f => /^.*node_modules\/(?:@[^/]+\/)?[^/]+/.exec(f)?.[0]).filter(Boolean));
+    return [...used].sort().map(folder => {
+      const file = fs.readdirSync(folder).find(f => /^licen[sc]e/i.test(f));
+      if (!file) throw new Error(folder + " has no license file");
+      return `${folder.replace(/^.*node_modules\//, "")}\n\n${fs.readFileSync(path.join(folder, file), "utf8")}`;
+    }).join("\n----\n\n");
+  };
+  fs.writeFileSync(path.join(page, "codebude-ide.licenses.txt"), licenses(metafile.inputs));
   for (const f of ["LICENSE", "THIRD-PARTY.md"]) fs.copyFileSync(at(f), path.join(page, f));
   fs.cpSync(media, path.join(page, "blockly"), { recursive: true });
   fs.copyFileSync(path.join(dist, "player.js"), path.join(page, "player.js"));
   for (const name of Object.values(names)) fs.cpSync(at("packages", name, "dist"), path.join(page, name), { recursive: true, filter: f => !/\.d\.ts$/.test(f) });
+
+  // for npm: the editor's own libraries are inside, because Vite's development server cannot use some of them as they are; the languages stay packages
+  const forNpm = path.join(dist, "package"), { metafile: npm } = await build({ entryPoints: [path.join(dist, "index.js")], outdir: forNpm, bundle: true, splitting: true, format: "esm", minify: true, target: "es2023", legalComments: "none", metafile: true, external: ["@code-bude/*"], chunkNames: "part-[hash]" });
+  fs.writeFileSync(path.join(forNpm, "licenses.txt"), licenses(npm.inputs));
+  for (const f of ["index.d.ts", "LICENSE", "THIRD-PARTY.md", "player.js"]) fs.copyFileSync(path.join(dist, f), path.join(forNpm, f));
+  fs.cpSync(media, path.join(forNpm, "blockly"), { recursive: true });
 }
 
 // ---- the full-page app: dist/app, a folder that can be served as it is
