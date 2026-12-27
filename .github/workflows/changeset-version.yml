@@ -38,7 +38,7 @@ jobs:
     env:
       # build.mjs, site.mjs and compiler/setup.sh read this; the default
       # ../scratch-for-java does not exist when the repo is at the workspace root
-      SCRATCH_FOR_JAVA: ${{ runner.temp }}/scratch-for-java
+      SCRATCH_FOR_JAVA: ${{ github.workspace }}/scratch-for-java
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v7
@@ -49,7 +49,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: openpatch/scratch-for-java
-          path: ${{ runner.temp }}/scratch-for-java
+          path: scratch-for-java
           ref: 500b87a9248ed4cd6e2006837362c11b5c7dcbff # 7.4.0
       - uses: pnpm/action-setup@v4
         with:
