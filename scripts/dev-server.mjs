@@ -18,7 +18,7 @@ const port = values.port ?? "8080";
 const log = what => console.log(`[dev ${new Date().toLocaleTimeString("en-GB")}] ${what}`);
 
 // what scripts/build.mjs copies from packages/ide/app into dist/app
-const APP = ["index.html", "app.css", "app.js", "folder.js", "sb3.js", "store.js", "server-store.js", "unit-test.js", "shell.js", "types.js", "routes.js", "school.js", "school-words.js", "school-library.js", "school-live.js", "school.css", "logo.svg", "logo-small.svg", "logo.png", "icon-192.png", "icon-512.png", "app.webmanifest"];
+const APP = ["index.html", "theme.js", "app.css", "app.js", "folder.js", "sb3.js", "store.js", "server-store.js", "unit-test.js", "shell.js", "types.js", "routes.js", "school.js", "school-words.js", "school-library.js", "school-live.js", "school.css", "logo.svg", "logo-small.svg", "logo.png", "icon-192.png", "icon-512.png", "app.webmanifest"];
 
 // the standalone bundle, as scripts/build.mjs makes it; @code-bude/* stays external, next to the bundle
 const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3" };
