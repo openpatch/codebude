@@ -6,7 +6,10 @@ import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import { blocks } from "./blocks.mjs";
 import { openscadParts, pythonPackages, typstFonts } from "./downloads.mjs";
+import { buildServer } from "../platform/server/scripts/build-server.mjs";
+import { buildWeb } from "../platform/server/scripts/web.mjs";
 import { writeWorker } from "./offline.mjs";
+import { writeVersion } from "./version.mjs";
 import { p5Names } from "./p5-names.mjs";
 import { scadNames } from "./scad-names.mjs";
 import { reference } from "./reference.mjs";
@@ -176,8 +179,9 @@ start("ev3");
   await single(at("packages/ide/src/player.js"), path.join(dist, "player.js"));
   const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3" };
   // the editors for pictures, sounds and maps are a file of their own, loaded when they are needed
+  // codebude-files is the small part of the IDE that whole pages need at once (files, ZIP, downloads); the IDE itself is loaded only when a project opens, see web/lib/ide-lib.js
   const { metafile } = await build({
-    entryPoints: { "codebude-ide": path.join(dist, "index.js"), "codebude-editors": path.join(dist, "editors.js"), "codebude-explain": path.join(dist, "explain.js"), "codebude-designer": path.join(dist, "designer.js"), "codebude-edit-blocks": path.join(dist, "edit-blocks.js") }, outdir: page,
+    entryPoints: { "codebude-ide": path.join(dist, "index.js"), "codebude-files": path.join(dist, "files.js"), "codebude-editors": path.join(dist, "editors.js"), "codebude-explain": path.join(dist, "explain.js"), "codebude-designer": path.join(dist, "designer.js"), "codebude-edit-blocks": path.join(dist, "edit-blocks.js") }, outdir: page,
     bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none", metafile: true,
     plugins: [{
       name: "packages next to the IDE",
@@ -213,9 +217,8 @@ start("ev3");
 
 // ---- the full-page app: dist/app, a folder that can be served as it is
 {
-  const from = at("packages/ide/app"), app = at("packages/ide/dist/app");
-  fs.mkdirSync(app);
-  for (const f of ["index.html", "theme.js", "app.css", "app.js", "folder.js", "sb3.js", "store.js", "server-store.js", "unit-test.js", "shell.js", "types.js", "routes.js", "school.js", "school-words.js", "school-library.js", "school-live.js", "school.css", "logo.svg", "logo-small.svg", "logo.png", "icon-192.png", "icon-512.png", "app.webmanifest"]) fs.copyFileSync(path.join(from, f), path.join(app, f));
+  const from = at("platform/server/src/web"), app = at("packages/ide/dist/app");
+  await buildWeb(app);
   fs.cpSync(at("packages/ide/dist/standalone"), path.join(app, "standalone"), { recursive: true });
   const demos = path.join(scratch, "examples/src/main/java/demos");
   const templates = JSON.parse(fs.readFileSync(path.join(from, "examples/about.json"), "utf8")).map(about => {
@@ -232,22 +235,12 @@ start("ev3");
     return { ...about, files, assets };
   });
   fs.writeFileSync(path.join(app, "templates.js"), `export const templates = ${JSON.stringify(templates)};\n`);
-  // where a server has a strict Content-Security-Policy, web projects run in this
-  fs.writeFileSync(path.join(app, "web-frame.html"), (await import("../packages/ide/src/web-boot.js")).frameDocument);
-  // the page of a project, see routes.js
-  fs.mkdirSync(path.join(app, "projects"));
-  fs.writeFileSync(path.join(app, "projects/index.html"), fs.readFileSync(path.join(from, "index.html"), "utf8").replace(/(href|src)="(?=\w)/g, '$1="../'));
+  writeVersion(app, root); // before writeWorker, so that the service worker keeps it too
   writeWorker(app);
 }
 
-// ---- the server for schools: dist/ holds all it needs
-{
-  const dist = start("server");
-  fs.mkdirSync(path.join(dist, "src"));
-  for (const f of fs.readdirSync(at("packages/server/src"))) fs.renameSync(path.join(dist, f), path.join(dist, "src", f));
-  for (const f of ["package.json", "README.md", "Dockerfile", "compose.yaml", "Caddyfile"]) fs.copyFileSync(at("packages/server", f), path.join(dist, f));
-  fs.cpSync(at("packages/ide/dist/app"), path.join(dist, "app"), { recursive: true });
-}
+buildServer(at("packages/ide/dist/app"));
+
 for (const name of ["jaja", "scratch", "nrw", "junit", "python", "sql", "typst", "p5", "openscad", "ev3", "ide"]) {
   const dist = at("packages", name, "dist"), size = list(dist).reduce((sum, f) => sum + fs.statSync(path.join(dist, f)).size, 0);
   console.log(`packages/${name}/dist  ${(size / 1e6).toFixed(1)} MB`);

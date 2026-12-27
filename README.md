@@ -1,4 +1,4 @@
-<img src="packages/ide/app/logo.svg" alt="" width="96">
+<img src="platform/server/src/web/public/logo.svg" alt="" width="96">
 
 # Codebude
 
@@ -61,7 +61,7 @@ tar -xzf codebude-server.tar.gz
 node codebude-server/src/main.js --port 8080 --data ./data   # prints the code for the first account
 ```
 
-There is also a container, `ghcr.io/openpatch/codebude-server`. [Guide for teachers and admins](https://openpatch.github.io/codebude/server.html), [settings](packages/server/README.md).
+There is also a container, `ghcr.io/openpatch/codebude-server`. [Guide for teachers and admins](https://openpatch.github.io/codebude/server.html), [settings](platform/server/README.md).
 
 ## Jaja, the Java runtime
 
@@ -73,10 +73,10 @@ so errors are Java's own messages; a generator of our own writes the JavaScript.
 
 | Package | |
 |---|---|
-| [`@code-bude/ide`](packages/ide) | `<codebude-ide>`, and in `app/` the full-page app |
+| [`@code-bude/ide`](packages/ide) | the embeddable `<codebude-ide>` element |
 | [`@code-bude/python`](packages/python), [`sql`](packages/sql), [`typst`](packages/typst), [`p5`](packages/p5), [`openscad`](packages/openscad) | the languages of the IDE, with [Pyodide](https://pyodide.org), [sql.js](https://sql.js.org), [typst.ts](https://github.com/Myriad-Dreamin/typst.ts), [p5.js](https://p5js.org), [OpenSCAD](https://openscad.org) and [PythonSCAD](https://pythonscad.org) |
 | [`@code-bude/ev3`](packages/ev3) | robots: blocks to programs for the original firmware of LEGO MINDSTORMS EV3, a simulated robot, the connection to a real one |
-| [`@code-bude/server`](packages/server) | the server for schools |
+| [`@code-bude/server`](platform/server) | the [full-page app](platform/server/src/web) and the server for schools |
 | [`@code-bude/jaja`](packages/jaja) | the Java runtime |
 | [`@code-bude/jaja-scratch`](packages/scratch), [`jaja-nrw`](packages/nrw), [`jaja-junit`](packages/junit) | its libraries: Scratch for Java, the NRW classes, a subset of JUnit 5 |
 
@@ -101,7 +101,7 @@ This needs [scratch-for-java](https://github.com/openpatch/scratch-for-java) in 
 ## Checks
 
 After building, run `node playground/site-test.mjs` for the website and
-`node playground/school-api-test.mjs` for school accounts and permissions.
+`node platform/server/tests/school-api-test.mjs` for school accounts and permissions.
 `bash playground/deploy-test.sh` exercises the deployment and rollback locally.
 See [development](docs/development.md#checks) for the full suite.
 
@@ -114,9 +114,9 @@ process under PM2. Caddy proxies the whole site to `127.0.0.1:3200`.
 
 ### Running the process
 
-Add `codebude` to the [shared PM2 ecosystem](packages/server/deploy/README.md#running-the-process).
+Add `codebude` to the [shared PM2 ecosystem](platform/server/deploy/README.md#running-the-process).
 The deployment starts `codebude/current/src/main.js` and keeps the database, libraries
-and backups in `codebude/data/`. See the [Caddyfile](packages/server/deploy/Caddyfile)
+and backups in `codebude/data/`. See the [Caddyfile](platform/server/deploy/Caddyfile)
 for the reverse proxy and old links.
 
 ### Continuous deployment
@@ -128,7 +128,7 @@ for the reverse proxy and old links.
 | Variable `DEPLOY_HOST` | Public hostname for the HTTPS check at `/api/me` |
 
 A failed health check restores the previous version when available.
-The [deployment guide](packages/server/deploy/README.md) covers setup, the first account
+The [deployment guide](platform/server/deploy/README.md) covers setup, the first account
 and backups. [Tagged releases](docs/development.md#releasing) publish downloads, a
 container and optionally npm packages separately from the live deployment.
 

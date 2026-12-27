@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Deploy packages/server/dist or an unpacked release. See packages/server/deploy/README.md.
+# Deploy platform/server/dist or an unpacked release. See platform/server/deploy/README.md.
 set -euo pipefail
 
-from=${1:-$(dirname "$0")/../packages/server/dist}
+from=${1:-$(dirname "$0")/../platform/server/dist}
 read -ra ssh_command <<< "${DEPLOY_SSH:-ssh}"
 say() { if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error::$*"; else echo "$*" >&2; fi; }
 

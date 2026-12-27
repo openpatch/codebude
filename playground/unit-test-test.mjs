@@ -1,7 +1,7 @@
 // node playground/unit-test-test.mjs [folder for pictures]: unit tests that Codebude writes, tasks with tests, and choosing libraries.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
-import { testFor, testTasks, testable } from "../packages/ide/app/unit-test.js";
+import { testFor, testTasks, testable } from "../platform/server/src/web/lib/unit-test.js";
 import { serve } from "./server.mjs";
 
 const server = await serve(0), browser = await chromium.launch(), p = await (await browser.newContext({ locale: "en-US", viewport: { width: 1400, height: 860 } })).newPage(), problems = [], shots = process.argv[2];

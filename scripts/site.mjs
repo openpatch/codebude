@@ -39,7 +39,7 @@ ${needsIde ? '<script type="module" src="ide/codebude-ide.js"></script>\n' : ""}
 `).replaceAll("%DOCS%", DOCS).replaceAll('href="app/', `href="${APP || "app/"}`));
 }
 for (const f of ["site.css", "app.png"]) fs.copyFileSync(at("site", f), path.join(dist, f));
-for (const f of ["logo.svg", "logo-small.svg", "logo.png"]) fs.copyFileSync(at("packages/ide/app", f), path.join(dist, f));
+for (const f of ["logo.svg", "logo-small.svg", "logo.png"]) fs.copyFileSync(at("platform/server/src/web/public", f), path.join(dist, f));
 
 // what examples.html shows
 const { templates } = await import(at("packages/ide/dist/app/templates.js"));

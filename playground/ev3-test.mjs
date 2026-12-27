@@ -11,7 +11,7 @@ import { WORLDS } from "../packages/ev3/src/worlds.js";
 import { randomProject, told } from "./ev3/random.mjs";
 import { open } from "./ide-parts.mjs";
 
-const example = id => fs.readFileSync(new URL(`../packages/ide/app/examples/${id}/main.blocks`, import.meta.url), "utf8");
+const example = id => fs.readFileSync(new URL(`../platform/server/src/web/examples/${id}/main.blocks`, import.meta.url), "utf8");
 /** Runs a project without a browser for up to so many seconds; `each(robot, seconds)` may interfere. */
 function simulate(text, seconds, each = () => { }) {
   const project = readProject(text), { bytes, problems } = compile(project);

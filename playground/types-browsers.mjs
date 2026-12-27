@@ -41,6 +41,7 @@ if (isWebkit) {
 /** Runs in the page: a project, what is typed when it asks, and what its state must match in the end. */
 const attempt = async ({ type, files, lines = [], wanted, tests, canvas, frame, picture, blocks, compare }) => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  await import("./standalone/codebude-ide.js");
   document.body.innerHTML = "";
   const ide = document.createElement("codebude-ide");
   ide.setAttribute("libraries", type);
@@ -90,7 +91,7 @@ const PARTS = [
   ["openscad, compared", { type: "openscad", files: { "main.scad": SCAD }, wanted: "built", canvas: true, compare: { solution: { "main.scad": SCAD } } }],
   ["pythonscad, compared", { type: "pythonscad", files: { "main.py": PYSCAD }, wanted: "built", canvas: true, compare: { solution: { "main.py": PYSCAD } } }],
   ["turtle, compared", { type: "python", files: { "main.py": TURTLE }, canvas: true, compare: { solution: { "main.py": TURTLE } } }],
-  ["ev3", { type: "ev3", files: { "main.blocks": fs.readFileSync(new URL("../packages/ide/app/examples/ev3-line/main.blocks", import.meta.url), "utf8") }, canvas: true, blocks: true }],
+  ["ev3", { type: "ev3", files: { "main.blocks": fs.readFileSync(new URL("../platform/server/src/web/examples/ev3-line/main.blocks", import.meta.url), "utf8") }, canvas: true, blocks: true }],
   ["web", { type: "web", files: { "index.html": "<!doctype html><h1>Hi</h1><script src='a.js'></script>", "a.js": "console.log('from the page', document.querySelector('h1').textContent);" }, wanted: "from the page Hi", frame: true }],
 ];
 let failed = 0;

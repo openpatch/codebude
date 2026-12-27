@@ -173,6 +173,15 @@ export function zip(files) {
   return new Blob([...parts, ...directory, numbers([4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, listed], [4, at], [2, 0])], { type: "application/zip" });
 }
 
+/** Offers a blob as a download under `name`. Kept here, beside the other file helpers, so that pages can use it without the whole IDE. */
+export function saveAs(blob, name) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
 /** The files of a ZIP archive: [[path, Uint8Array]]. */
 export async function unzip(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), found = [];

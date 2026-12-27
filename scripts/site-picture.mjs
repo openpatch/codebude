@@ -12,12 +12,12 @@ await p.click("#run");
 await p.waitForTimeout(3500);
 await p.screenshot({ path: "site/app.png" });
 const icon = await browser.newPage({ viewport: { width: 180, height: 180 } });
-await icon.setContent(`<style>body { margin: 0; padding: 14px; background: #fff } svg { display: block }</style>${fs.readFileSync("packages/ide/app/logo.svg", "utf8").replace("<svg", '<svg width="152" height="152"')}`);
-await icon.screenshot({ path: "packages/ide/app/logo.png" });
+await icon.setContent(`<style>body { margin: 0; padding: 14px; background: #fff } svg { display: block }</style>${fs.readFileSync("platform/server/src/web/public/logo.svg", "utf8").replace("<svg", '<svg width="152" height="152"')}`);
+await icon.screenshot({ path: "platform/server/src/web/public/logo.png" });
 // for the installed app: the block alone on the brand's green, small enough for round masks
 for (const size of [192, 512]) {
   await icon.setViewportSize({ width: size, height: size });
   await icon.setContent(`<style>body { margin: 0; height: 100vh; display: grid; place-items: center; background: #007864 }</style>${fs.readFileSync("docs/logo/codebude-plain.svg", "utf8").replace("<svg", `<svg width="${size * 0.66}"`)}`);
-  await icon.screenshot({ path: `packages/ide/app/icon-${size}.png` });
+  await icon.screenshot({ path: `platform/server/src/web/public/icon-${size}.png` });
 }
 process.exit();

@@ -15,9 +15,12 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
   [teavm-javac](https://github.com/konsoletyper/teavm-javac) (Apache 2.0 file headers). Design: [compiler-plan.md](compiler-plan.md).
 - `packages/jaja/src/runtime.js`: the part of Java's library that programs may use, and the debugger hooks.
 - `packages/*/java`: the Java sources of the libraries; NRW and JUnit are written for Jaja.
-- `scripts/build.mjs`: puts the packages together.
+- `platform/server/src/server/` contains the Node server. The server and offline worker share page routes in `src/shared/`.
+- `platform/server/src/web/` contains the React and TypeScript browser app. Run `npm run typecheck` to check the TypeScript sources.
+- `npm run build` checks types, bundles the browser app with Vite and the embeddable IDE with esbuild, then assembles the standalone app in `packages/ide/dist/app` and the deployable server in `platform/server/dist`.
+- After building, run `npm run dev -- --data ./data` to watch the server and app. Refresh the browser after the rebuild. The platform tests live in `platform/server/tests/`.
 - `site/` and `scripts/site.mjs`: the documentation; with the app in it, unless `APP_URL` says that it has its own server. [Deploy](../.github/workflows/deploy.yml) publishes it on pushes to `main` and manual runs.
-- `scripts/deploy-server.sh`: updates just the Codebude app on a shared PM2 host. See the [Caddy and PM2 guide](../packages/server/deploy/README.md).
+- `scripts/deploy-server.sh`: updates just the Codebude app on a shared PM2 host. See the [Caddy and PM2 guide](../platform/server/deploy/README.md).
 - [roadmap.md](roadmap.md): what comes next.
 - `playground/`: the test page and scripts that use it.
 
@@ -37,16 +40,16 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `playground/ev3-test.mjs [folder or -] [part]` | robots: the compiler against what LEGO's own interpreter did (`ev3/lego.json`), the simulation, a pretended EV3 at USB and Bluetooth, the blocks |
 | `playground/ev3/lego.sh <ev3sources> <program>`, `playground/ev3/compare.mjs <program> [how many]` | builds LEGO's interpreter for a PC and compares random programs with it (needs `gcc -m32`) |
 | `playground/types-browsers.mjs firefox \| webkit` | all types in Firefox and in WebKit (`xvfb-run -a`) |
-| `playground/school-types-test.mjs [folder]` | all types on the server for schools: security rules, gallery, a task in Python |
+| `platform/server/tests/school-types-test.mjs [folder]` | all types on the server for schools: security rules, gallery, a task in Python |
 | `playground/projects-test.mjs`, `site-test.mjs`, `export-test.mjs`, `unit-test-test.mjs`, `context-test.mjs`, `help-test.mjs` | versions, folders, working offline; the website; exported games; written tests; menus of files; completion and explanations |
 | `playground/stage-test.mjs` | what a game asks the browser for: saving pictures, copy and paste, its own mouse pointer |
 | `playground/designer-test.mjs [figures \| stage \| program] [folder]`, `playground/stage-code-test.mjs` | the stage designer: with the mouse; how it reads and changes Java |
 | `playground/rename-test.mjs` | renaming classes, methods and variables everywhere |
-| `playground/school-api-test.mjs`, `playground/school-test.mjs` | the server for schools: its rules, and the app with a teacher and a student |
-| `playground/gallery-test.mjs [folder]` | the gallery: the studio of the class, deciding who sees a project, studios, playing |
-| `playground/library-api-test.mjs`, `playground/library-test.mjs [folder]` | the task library of teachers: with the real git, and in the browser |
-| `playground/live-test.mjs [folder]` | the solution of a task beside what students get, and the live view while a class works |
-| `playground/front-test.mjs [folder]` | the server without an account: front page, projects in the browser, logging in, taking projects along |
+| `platform/server/tests/school-api-test.mjs`, `platform/server/tests/school-test.mjs` | the server for schools: its rules, and the app with a teacher and a student |
+| `platform/server/tests/gallery-test.mjs [folder]` | the gallery: the studio of the class, deciding who sees a project, studios, playing |
+| `platform/server/tests/library-api-test.mjs`, `platform/server/tests/library-test.mjs [folder]` | the task library of teachers: with the real git, and in the browser |
+| `platform/server/tests/live-test.mjs [folder]` | the solution of a task beside what students get, and the live view while a class works |
+| `platform/server/tests/front-test.mjs [folder]` | the server without an account: front page, projects in the browser, logging in, taking projects along |
 | `playground/input-test.mjs [webkit]` | programs that wait for typed input |
 | `playground/sb3-test.mjs [file.sb3 …]` | the import from Scratch, or these projects |
 | `playground/edit-test.mjs [picture \| layers \| sound \| map \| more] [folder]` | the editors, used with mouse and keys |

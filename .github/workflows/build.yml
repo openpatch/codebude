@@ -52,7 +52,7 @@ jobs:
           npm run build
           node scripts/site.mjs
           (cd site/dist/ide && zip -qr "$GITHUB_WORKSPACE/dist-embedded.zip" .)
-          mv packages/server/dist codebude-server && tar -czf "$GITHUB_WORKSPACE/codebude-server.tar.gz" codebude-server && mv codebude-server packages/server/dist
+          mv platform/server/dist codebude-server && tar -czf "$GITHUB_WORKSPACE/codebude-server.tar.gz" codebude-server && mv codebude-server platform/server/dist
       - name: Test deployment and rollback
         working-directory: codebude
         run: bash playground/deploy-test.sh
@@ -65,12 +65,12 @@ jobs:
           node playground/foreign-test.mjs
           node playground/stage-test.mjs
           node playground/memory-test.mjs
-          node playground/school-api-test.mjs
-          node playground/school-test.mjs
-          node playground/front-test.mjs
-          node playground/library-api-test.mjs
-          node playground/library-test.mjs
-          node playground/live-test.mjs
+          node platform/server/tests/school-api-test.mjs
+          node platform/server/tests/school-test.mjs
+          node platform/server/tests/front-test.mjs
+          node platform/server/tests/library-api-test.mjs
+          node platform/server/tests/library-test.mjs
+          node platform/server/tests/live-test.mjs
       - name: The packages as npm delivers them, in a project with Vite
         working-directory: codebude
         run: |

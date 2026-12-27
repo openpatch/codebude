@@ -1,4 +1,5 @@
 // The full-page app without a connection: a service worker that keeps all files of one version, and never mixes two.
+import { PAGES } from "../platform/server/src/shared/routes.js";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -27,7 +28,7 @@ addEventListener("fetch", e => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   const path = e.request.url.split(/[?#]/)[0].slice(registration.scope.length);
   // the pages, see routes.js
-  const page = e.request.mode !== "navigate" ? null : path === "" || /^((projects|classes|tasks|submissions|gallery|studios)\\/[\\w-]+|classes\\/[\\w-]+\\/tasks\\/new|live\\/[\\w-]+(\\/[\\w-]+)?|admin|gallery|login|library(\\/task)?)$/.test(path) ? "index.html" : path === "projects/" ? "projects/index.html" : null;
+  const page = e.request.mode !== "navigate" ? null : path === "" || ${PAGES}.test("/" + path) ? "index.html" : path === "projects/" ? "projects/index.html" : null;
   const wanted = page ? new URL(page, registration.scope).href : e.request;
   e.respondWith(caches.open(CACHE).then(c => c.match(wanted, { ignoreSearch: true, ignoreVary: true })).then(async found => {
     if (found) return found;

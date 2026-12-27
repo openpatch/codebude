@@ -55,7 +55,7 @@ type("sql", { files: { "main.sql": "SELECT 41 + 1 AS n;" } }, `${shows("td")}?.t
 type("typst", { files: { "main.typ": "= Hello" } }, `${shows("img")}?.naturalWidth > 100`);
 type("openscad", { files: { "main.scad": "include <BOSL2/std.scad>\ncuboid(10); echo(\"built\");" } }, says("built"));
 type("pythonscad", { files: { "main.py": "from pythonscad import *\ncube(3).show()\nprint('built')" } }, says("built"));
-type("ev3", { files: { "main.blocks": fs.readFileSync(new URL("../packages/ide/app/examples/ev3-line/main.blocks", import.meta.url), "utf8") } }, shows("canvas"));
+type("ev3", { files: { "main.blocks": fs.readFileSync(new URL("../platform/server/src/web/examples/ev3-line/main.blocks", import.meta.url), "utf8") } }, shows("canvas"));
 
 parts.push(["readers may only do what the page allows", async p => {
   const files = { "main.py": "print(1)\n", "helper.py": "x = 1\n" }, seen = () => p.evaluate(`["new", "upload", "rename", "remove", "open"].filter(i => !${E}.shadowRoot.getElementById(i).hidden)`);
