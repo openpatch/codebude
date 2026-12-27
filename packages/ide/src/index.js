@@ -6,7 +6,7 @@ import { lineOf } from "./comments.js";
 import { card, describe, plainCard, javaCompletion } from "./complete.js";
 import { Editor } from "./editor.js";
 import { gamePage } from "./game-page.js";
-import { WrittenFiles, difference, droppedFiles, folderOf, fromBase64, isJava, isText, kindOf, localStore, shortName, toBase64, toText, unzip, withChanges, zip } from "./files.js";
+import { WrittenFiles, difference, droppedFiles, folderOf, fromBase64, isJava, isText, kindOf, localStore, saveAs, shortName, toBase64, toText, unzip, withChanges, zip } from "./files.js";
 import { compact, page, player } from "./markup.js";
 import { Palette } from "./palette.js";
 import { pathCompletion } from "./paths.js";
@@ -2563,14 +2563,6 @@ function projectFiles(files) {
   const top = files[0]?.[0].split("/")[0] + "/";
   if (files.length && files.every(([path]) => path.startsWith(top)) && top !== "src/") files = files.map(([path, bytes]) => [path.slice(top.length), bytes]);
   return files.map(([path, bytes]) => [path.replace(/^src\/(main|test)\/(java|resources)\/|^src\/(?=.*\.java$)/, ""), bytes]);
-}
-
-function saveAs(blob, name) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
 /** Code in a page is indented with the page: takes off what all lines share. */

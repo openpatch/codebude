@@ -12,7 +12,7 @@ import { PACKAGES } from "../scripts/npm-packages.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url))), isDev = process.argv[2] === "dev", isPublished = !!process.env.PUBLISHED;
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-npm-")), npm = (args, cwd) => promisify(execFile)("npm", args, { cwd, maxBuffer: 1e8 });
-const examples = path.join(root, "packages/ide/app/examples");
+const examples = path.join(root, "platform/server/src/web/examples");
 const filesOf = id => Object.fromEntries(fs.readdirSync(path.join(examples, id), { recursive: true }).filter(f => fs.statSync(path.join(examples, id, f)).isFile()).map(f => [f, fs.readFileSync(path.join(examples, id, f), "utf8")]));
 
 const PROGRAMS = {

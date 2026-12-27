@@ -24,7 +24,8 @@ const html = (body, head = "") => `<!doctype html>\n<html>\n<head>${head}</head>
 const start = async (p, files, assets = {}, layout = "") => {
   await p.goto(base);
   await p.waitForSelector("html[data-ready]");
-  await p.evaluate(([files, assets, layout]) => {
+  await p.evaluate(async ([files, assets, layout]) => {
+    await import("./standalone/codebude-ide.js");
     document.body.innerHTML = "";
     const ide = document.createElement("codebude-ide");
     ide.setAttribute("libraries", "web");

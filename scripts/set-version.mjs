@@ -10,6 +10,7 @@ if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version ?? "")) {
   process.exit(1);
 }
 const files = fs.readdirSync(path.join(root, "packages")).map(p => path.join(root, "packages", p, "package.json")).filter(f => fs.existsSync(f));
+files.push(path.join(root, "platform/server/package.json"));
 for (const file of files) {
   const about = JSON.parse(fs.readFileSync(file, "utf8"));
   about.version = version;

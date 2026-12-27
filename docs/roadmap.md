@@ -75,15 +75,15 @@ without an account; the server only adds to it.
 
 **How it is built**
 
-- Its own package, `packages/server`: Node, SQLite, one container, no other service. A school can run it on a small machine.
+- Its own package, `platform/server`: Node, SQLite, one container, no other service. A school can run it on a small machine.
 - Programs still run in the student's browser. The server never runs a student's code. Test results from a browser can be
   faked, so a teacher's browser runs the tests again when a submission is opened; it only counts what comes out there.
-- The app talks to `packages/ide/app/store.js`: `projects`, `put`, `delete`, `versions`, `addVersion`. A second store
+- The app talks to `platform/server/src/web/lib/store.js`: `projects`, `put`, `delete`, `versions`, `addVersion`. A second store
   speaks to the server, and keeps a copy in the browser for when the connection is lost.
 - Privacy: the server never learns who a student is: it invents a pseudonym, and the list of real names stays in the teacher's browser or a file. No tracking, nothing from other servers.
   A class can be exported and deleted as a whole. Logging in through the school's system (OpenID Connect) comes later.
 
-**Done** (`packages/server`): 1. accounts, and own projects on several devices; 2. classes and tasks; 3. submissions, comments, overview.
+**Done** (`platform/server`): 1. accounts, and own projects on several devices; 2. classes and tasks; 3. submissions, comments, overview.
 **Not yet**: 4. school login (OpenID Connect).
 
 **Decided**: if a project was changed on two devices, the later one wins and the other becomes a version. The server has the license of the

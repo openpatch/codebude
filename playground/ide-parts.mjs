@@ -32,7 +32,8 @@ export async function open(name) {
     async start(p, files, { assets = {}, layout = "page", run = true, lang = "en", hidden = [] } = {}) {
       await p.goto(base);
       await p.waitForSelector("html[data-ready]");
-      await p.evaluate(([files, assets, layout, lang, type, hidden]) => {
+      await p.evaluate(async ([files, assets, layout, lang, type, hidden]) => {
+        await import("./standalone/codebude-ide.js");
         document.body.innerHTML = "";
         const ide = document.createElement("codebude-ide");
         for (const [k, v] of Object.entries({ libraries: type, layout, lang })) ide.setAttribute(k, v);

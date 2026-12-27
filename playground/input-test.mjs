@@ -24,7 +24,8 @@ await Promise.all([process.argv[2] === "webkit" ? webkit : chromium].map(async k
   p.on("pageerror", e => { failed++; console.log(`FAILED  ${name}: ${e.message}`); });
   await p.goto(`http://127.0.0.1:${server.address().port}/app/`);
   await p.waitForSelector("html[data-ready]");
-  await p.evaluate(() => {
+  await p.evaluate(async () => {
+    await import("./standalone/codebude-ide.js");
     document.body.innerHTML = "";
     const ide = document.createElement("codebude-ide");
     ide.setAttribute("libraries", "");

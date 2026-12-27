@@ -52,7 +52,7 @@ There are three layouts:
 
 - without `layout`: small, for a task inside a text. Files are tabs, the output is beside them, hidden tests give a report.
 - `layout="player"`: only Run and what the program shows, stage or console; something with `slot="poster"` is seen before the first start.
-- `layout="page"`: fills a window. File tree, Scratch blocks, class diagram, live objects, panels. `app/` builds an app with a
+- `layout="page"`: fills a window. File tree, Scratch blocks, class diagram, live objects, panels. `platform/server/src/web/` builds an app with a
   start page, menus and stored projects around it (`dist/app`, https://codebude.openpatch.org/).
 
 On a page that gives tasks, `file-actions="create rename"` says what readers may do with files (`create`, `upload`, `rename`, `delete`; `none` for nothing;

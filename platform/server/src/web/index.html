@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codebude</title>
+  <meta name="description" content="Programs, websites, databases and documents in the browser: Java with Scratch, Python, HTML, SQL and Typst. Nothing to install.">
+  <link rel="icon" href="/logo-small.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/logo.png">
+  <link rel="manifest" href="/app.webmanifest">
+  <meta name="theme-color" content="#007864">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="./app.css">
+</head>
+<body>
+  <div id="boot" inert><header class="top"><span class="home"><img src="/logo-small.svg" alt=""><span>Codebude</span></span><div class="right"></div></header><div class="spinner"></div><footer class="bottom"></footer></div>
+  <div id="start" hidden></div>
+  <div id="work" hidden></div>
+  <dialog><form method="dialog">
+    <h1></h1><p></p>
+    <fieldset id="types"></fieldset>
+    <label id="name-row"><span></span><input id="name" autocomplete="off" maxlength="60"></label>
+    <fieldset id="kinds"></fieldset>
+    <div id="content"></div>
+    <div class="choices"><button type="button" id="cancel"></button><button value="ok" id="ok"></button></div>
+  </form></dialog>
+  <input id="zip" type="file" accept=".zip,.sb3,application/zip" hidden>
+  <div id="toast" role="status"></div>
+  <script type="module" src="./main.tsx"></script>
+</body>
+</html>
