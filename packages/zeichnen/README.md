@@ -5,9 +5,20 @@ APIs to Jaja. It includes the small `java.awt.Graphics` and `java.awt.Color`
 subset used by those APIs. Drawing is rendered on a shared stage canvas;
 without a DOM, the host records drawing operations for headless tests.
 
-Add the library to a program with `libraries="zeichnen"` (or load
-`@code-bude/jaja-zeichnen` through the Jaja API). The old packages are not
-imported implicitly.
+```sh
+npm install @code-bude/jaja-zeichnen
+```
+
+```js
+import { Jaja } from "@code-bude/jaja";
+import zeichnen from "@code-bude/jaja-zeichnen";
+
+const jaja = new Jaja({ libraries: [zeichnen] });
+```
+
+The IDE `@code-bude/ide` already contains it. In a page, add the library to a
+program with `libraries="zeichnen"`. The old packages are not imported
+implicitly.
 
 ```java
 import zeichnen.*;
