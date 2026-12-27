@@ -197,7 +197,7 @@ start("ev3");
 {
   const from = at("packages/ide/app"), app = at("packages/ide/dist/app");
   fs.mkdirSync(app);
-  for (const f of ["index.html", "app.css", "app.js", "folder.js", "sb3.js", "store.js", "server-store.js", "unit-test.js", "shell.js", "types.js", "routes.js", "school.js", "school-words.js", "school-library.js", "school-live.js", "school.css", "logo.svg", "logo-small.svg", "logo.png", "icon-192.png", "icon-512.png", "app.webmanifest"]) fs.copyFileSync(path.join(from, f), path.join(app, f));
+  for (const f of ["index.html", "theme.js", "app.css", "app.js", "folder.js", "sb3.js", "store.js", "server-store.js", "unit-test.js", "shell.js", "types.js", "routes.js", "school.js", "school-words.js", "school-library.js", "school-live.js", "school.css", "logo.svg", "logo-small.svg", "logo.png", "icon-192.png", "icon-512.png", "app.webmanifest"]) fs.copyFileSync(path.join(from, f), path.join(app, f));
   fs.cpSync(at("packages/ide/dist/standalone"), path.join(app, "standalone"), { recursive: true });
   const demos = path.join(scratch, "examples/src/main/java/demos");
   const templates = JSON.parse(fs.readFileSync(path.join(from, "examples/about.json"), "utf8")).map(about => {
