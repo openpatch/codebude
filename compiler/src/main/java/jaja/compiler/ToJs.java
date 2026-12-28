@@ -225,10 +225,18 @@ public class ToJs {
           MethodSymbol i = resolve(c, v); if (i != null && methods.containsKey(i) && reached.add(i)) { work.add(i); again = true; }
           if (i != null && !mn(i).equals(mn(v))) again |= bridges(c, v); // it has other parameter types: v stands in a generic type
         }
-        // Classes whose objects may be saved or inspected: everything reflection needs of them.
-        if (jdk.contains("java_lang_Class#getDeclaredFields$") || jdk.contains("java_lang_Class#getMethods$")) for (var c : new ArrayList<>(live)) if (reflected(c)) for (JCTree d : classes.get(c).defs) {
-          if (d instanceof JCVariableDecl v && !v.sym.isStatic() && (v.sym.flags() & Flags.PUBLIC) != 0) again |= reflect(v.sym.type);
-          if (d instanceof JCMethodDecl m && !reached.contains(m.sym) && reflectedMethod(m.sym)) { reached.add(m.sym); work.add(m.sym); again = true; }
+        // A field lookup via object.getClass() can reach any live class. Keep field types
+        // even when a private field is the only reference to its declared type.
+        boolean fields = fieldLookup(), members = methodLookup();
+        if (fields || members) for (var c : new ArrayList<>(live)) {
+          boolean inspectMethods = members && reflected(c);
+          if (!fields && !inspectMethods) continue;
+          for (JCTree d : classes.get(c).defs) {
+            if (d instanceof JCVariableDecl v && (v.sym.flags() & Flags.SYNTHETIC) == 0) again |= reflect(v.sym.type);
+            if (inspectMethods && d instanceof JCMethodDecl m && !reached.contains(m.sym) && reflectedMethod(m.sym)) {
+              reached.add(m.sym); work.add(m.sym); again = true;
+            }
+          }
         }
         // JDK code may call any method that overrides a JDK method
         for (var c : new ArrayList<>(live)) for (JCTree d : classes.get(c).defs) if (d instanceof JCMethodDecl m && !reached.contains(m.sym) && !m.sym.isStatic() && !m.sym.isConstructor() && overridesJdk(m.sym, c)) { reached.add(m.sym); work.add(m.sym); again = true; }
@@ -242,6 +250,13 @@ public class ToJs {
         if (x instanceof MethodSymbol y && (y.flags() & Flags.BRIDGE) != 0 && mn(y).equals(mn(v)) && methods.containsKey(y) && reached.add(y)) { work.add(y); r = true; }
       return r;
     }
+    static boolean fieldLookup() {
+      return jdk.contains("java_lang_Class#getDeclaredField$String") || jdk.contains("java_lang_Class#getField$String")
+          || jdk.contains("java_lang_Class#getFields$") || jdk.contains("java_lang_Class#getDeclaredFields$");
+    }
+    static boolean methodLookup() {
+      return jdk.contains("java_lang_Class#getMethods$") || jdk.contains("java_lang_Class#getDeclaredFields$");
+    }
     static boolean reflected(ClassSymbol c) { return !c.isInterface() && (isLearner(c) || literals.contains(c)); }
     static boolean reflectedMethod(MethodSymbol m) {
       String n = m.name.toString(); int k = m.externalType(types).getParameterTypes().size();
@@ -251,7 +266,7 @@ public class ToJs {
     boolean reflect(Type t) {
       if (t.hasTag(TypeTag.ARRAY)) return reflect(types.elemtype(t));
       boolean r = false; for (Type a : t.getTypeArguments()) r |= reflect(a);
-      if (t.tsym instanceof ClassSymbol c && source(c) && !c.isInterface() && (!live.contains(c) || !reflected(c))) { literals.add(c); live(c); r = true; }
+      if (t.tsym instanceof ClassSymbol c && source(c) && (!live.contains(c) || !c.isInterface() && !reflected(c))) { literals.add(c); live(c); r = true; }
       return r;
     }
     static boolean overridesJdk(MethodSymbol m, ClassSymbol c) {
@@ -438,6 +453,12 @@ public class ToJs {
     boolean iface = c.isInterface();
     out.append("class ").append(n).append(" extends ").append(iface ? "java_lang_Object" : cn(sup.tsym)).append("{\n");
     if (!iface) {
+      // ObjectInputStream allocates without running constructors or field initializers.
+      List<String> transientFields = new ArrayList<>();
+      for (JCTree t : d.defs) if (t instanceof JCVariableDecl v && !v.sym.isStatic() && (v.sym.flags() & Flags.TRANSIENT) != 0)
+        transientFields.add(str(fn(v.sym)) + ":" + zero(v.sym.type));
+      if (!transientFields.isEmpty())
+        out.append("static $transient={...super.$transient,").append(String.join(",", transientFields)).append("};\n");
       out.append("constructor(){super();");
       for (JCTree t : d.defs) if (t instanceof JCVariableDecl v && !v.sym.isStatic()) out.append("this.").append(fn(v.sym)).append("=").append(zero(v.sym.type)).append(";");
       out.append("}\n");
@@ -454,7 +475,7 @@ public class ToJs {
     }
     out.append("}\n");
     out.append("$iface(").append(n).append(",\"").append(c.flatName()).append("\",[").append(String.join(",", ifs)).append("],").append(iface).append(");\n");
-    if ((Reach.jdk.contains("java_lang_Class#getDeclaredFields$") || Reach.jdk.contains("java_lang_Class#getMethods$")) && Reach.reflected(c)) meta(c, n);
+    if (Reach.fieldLookup() || Reach.methodLookup() && Reach.reflected(c)) meta(c, n);
     if (hasInit(c)) {
       out.append("let $i_" + n + "=false;function $c_" + n + "(){$i_" + n + "=true;");
       if (!iface && sup.hasTag(TypeTag.CLASS) && hasInit((ClassSymbol) sup.tsym)) out.append("if(!$i_" + cn(sup.tsym) + ")$c_" + cn(sup.tsym) + "();");

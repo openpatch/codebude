@@ -52,6 +52,8 @@ export class Session {
     this.#options = options;
     this.#libraries = libraries;
     this.host = {
+      properties: options.properties,
+      clipboard: options.clipboard,
       resources: new Lookup(assets, options.folder, "bytes"),
       images: new Lookup(assets, options.folder, "image"),
       files: new ProgramFiles(options.files ?? new Map(), assets[0], options.folder),

@@ -164,6 +164,10 @@ export type EndState = "finished" | "error" | "stopped";
 export type Step = "over" | "into" | "out";
 
 export interface RunOptions {
+  /** Initial values for System.getProperty. */
+  properties?: Record<string, string>;
+  /** Synchronous text clipboard, typically backed by paste events. */
+  clipboard?: { read(): string | undefined; write(text: string): void };
   /** The class to start; without it, the first one with a main method. */
   main?: string;
   /** Runs the JUnit tests instead of a main method. */

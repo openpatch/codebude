@@ -28,7 +28,7 @@ class java_lang_Object {
 let $hashSeed = 42;
 const $names = new Map();
 function $iface(C, name, ifs, isIface) {
-  C.$name = name; C.$isIface = !!isIface; const cn = name.replaceAll(".", "_"); $names.set(name, C);
+  C.$interfaces = ifs; C.$name = name; C.$isIface = !!isIface; const cn = name.replaceAll(".", "_"); $names.set(name, C);
   const p = C.prototype; Object.defineProperty(p, C.$tag = "$t_" + cn, { value: true });
   for (const I of ifs) {
     for (const k of Object.getOwnPropertyNames(I.prototype)) if (k !== "constructor" && !(k in p)) Object.defineProperty(p, k, { value: I.prototype[k], writable: true });
@@ -44,7 +44,12 @@ class java_lang_Class extends java_lang_Object {
   isInstance$Object(o) { return o != null && o[this.c.$tag] === true; }
   cast$Object(o) { return $cast(o, this.c); }
   getClassLoader$() { return $loader; }
-  getResourceAsStream$String(p) { return $resource(p); }
+  getResource$String(p) {
+    $nn(p);
+    const pkg = this.getPackageName$().replaceAll(".", "/");
+    return $loader.getResource$String(p.startsWith("/") ? p.slice(1) : pkg ? pkg + "/" + p : p);
+  }
+  getResourceAsStream$String(p) { return this.getResource$String(p)?.openStream$() ?? null; }
   static forName$String$boolean$ClassLoader(n, init) { const c = $names.get(n); if (!c) throw new java_lang_ClassNotFoundException().$msg(n); if (init) c.$clinit?.(); return $classOf(c); }
   toString$() { return "class " + this.n; }
   getDeclaredConstructor$Class_A(ps) { const begin = "$init$" + ps.map(p => $simple(p.n)).join("$") + "$c$", m = Object.getOwnPropertyNames(this.c.prototype).find(k => k.startsWith(begin)); if (!m) throw new java_lang_NoSuchMethodException().$msg(this.n); return new java_lang_reflect_Constructor(this.c, m, ps); }
@@ -56,8 +61,23 @@ $iface(java_lang_Class, "java.lang.Class", []);
 const $classes = new Map();
 function $classOf(c) { let k = $classes.get(c); if (!k) $classes.set(c, k = new java_lang_Class(c, typeof c === "string" ? c : c.$name)); return k; }
 let $getClass = function (o) { switch (typeof o) { case "string": return $classOf(java_lang_String); case "number": return $classOf(java_lang_Integer); case "bigint": return $classOf(java_lang_Long); case "boolean": return $classOf(java_lang_Boolean); } return $classOf(o.constructor); };
-function $resource(p) { const b = $N.resources.get(p.replace(/^\//, "")); return b ? new java_io_InputStream(b) : null; }
-class java_lang_ClassLoader extends java_lang_Object { getResourceAsStream$String(p) { return $resource(p); } }
+class java_net_URL extends java_lang_Object {
+  constructor(path, bytes) { super(); this.path = path; this.bytes = bytes; }
+  openStream$() { return new java_io_InputStream(this.bytes); }
+  getPath$() { return "/" + this.path; }
+  getFile$() { return this.getPath$(); }
+  getProtocol$() { return "resource"; }
+  toExternalForm$() { return "resource:/" + this.path; }
+  toString$() { return this.toExternalForm$(); }
+}
+$iface(java_net_URL, "java.net.URL", []);
+class java_lang_ClassLoader extends java_lang_Object {
+  static getSystemClassLoader$() { return $loader; }
+  static getSystemResource$String(p) { return $loader.getResource$String(p); }
+  static getSystemResourceAsStream$String(p) { return $loader.getResourceAsStream$String(p); }
+  getResource$String(p) { const b = $N.resources.get($nn(p)); return b ? new java_net_URL(p, b) : null; }
+  getResourceAsStream$String(p) { return this.getResource$String(p)?.openStream$() ?? null; }
+}
 $iface(java_lang_ClassLoader, "java.lang.ClassLoader", []);
 const $loader = new java_lang_ClassLoader();
 class java_lang_Record extends java_lang_Object {} $iface(java_lang_Record, "java.lang.Record", []);
@@ -209,7 +229,7 @@ $iface(java_lang_StringBuilder, "java.lang.StringBuilder", [java_lang_CharSequen
 // ---- enums, records, pattern switches
 class java_lang_Enum extends java_lang_Object {
   $init$String$int$c$java_lang_Enum(n, o) { this.$n = n; this.$o = o; return this; }
-  name$() { return this.$n; } ordinal$() { return this.$o; } toString$() { return this.$n; } compareTo$Object(o) { return this.$o - o.$o; } compareTo$Enum(o) { return this.$o - o.$o; } getDeclaringClass$() { return $getClass(this); }
+  name$() { return this.$n; } ordinal$() { return this.$o; } toString$() { return this.$n; } compareTo$Object(o) { return this.$o - o.$o; } compareTo$Enum(o) { return this.$o - o.$o; } getDeclaringClass$() { const c = $getClass(this); return c.isEnum$() ? c : c.getSuperclass$(); }
   static valueOf$Class$String(c, n) { for (const e of $enums(c)) if (e.$n === n) return e; throw new java_lang_IllegalArgumentException().$msg("No enum constant " + c.n.replaceAll("$", ".") + "." + n); }
 }
 $iface(java_lang_Enum, "java.lang.Enum", [java_lang_Comparable]);
@@ -281,7 +301,7 @@ class $View extends java_util_AbstractCollection { constructor(m, f) { super(); 
 const $map = (n, extra = {}) => { const C = class extends java_util_HashMap {}; $iface(C, n, []); C.prototype["$init$$c$" + n.replaceAll(".", "_")] = function () { return this; }; Object.assign(C.prototype, extra); return C; };
 java_util_HashMap.prototype.$init$$c$java_util_HashMap = function () { return this; }; java_util_HashMap.prototype.$init$Map$c$java_util_HashMap = function (m) { this.putAll$Map(m); return this; };
 const java_util_LinkedHashMap = $map("java.util.LinkedHashMap", { $init$int$float$boolean$c$java_util_LinkedHashMap(a, b, o) { this.access = o; return this; }, $init$Map$c$java_util_LinkedHashMap(m) { this.putAll$Map(m); return this; } }), java_util_WeakHashMap = $map("java.util.WeakHashMap"), java_util_IdentityHashMap = $map("java.util.IdentityHashMap", { $key(k) { return k; } }), java_util_concurrent_ConcurrentHashMap = $map("java.util.concurrent.ConcurrentHashMap"),
-  java_util_EnumMap = $map("java.util.EnumMap", { $init$Class$c$java_util_EnumMap() { return this; }, put$Enum$Object(k, v) { return this.put$Object$Object(k, v); }, $es() { return [...this.m.values()].sort((a, b) => a.k.$o - b.k.$o); } }), java_util_Properties = $map("java.util.Properties", { getProperty$String(k) { return this.get$Object(k); }, getProperty$String$String(k, d) { return this.get$Object(k) ?? d; }, load$InputStream(s) { for (const l of new TextDecoder().decode(s.b).split("\n")) { const m = /^\s*([^#=:\s]+)\s*[=:]\s*(.*)$/.exec(l); if (m) this.put$Object$Object(m[1], m[2]); } } });
+  java_util_EnumMap = $map("java.util.EnumMap", { $init$Class$c$java_util_EnumMap() { return this; }, put$Enum$Object(k, v) { return this.put$Object$Object(k, v); }, $es() { return [...this.m.values()].sort((a, b) => a.k.$o - b.k.$o); } });
 java_util_Map.of$ = () => new java_util_HashMap(); for (let i = 1; i <= 10; i++) java_util_Map["of$" + Array(2 * i).fill("Object").join("$")] = (...a) => { const m = new java_util_HashMap(); for (let j = 0; j < a.length; j += 2) m.put$Object$Object(a[j], a[j + 1]); return m; };
 class java_util_HashSet extends java_util_AbstractCollection {
   constructor() { super(); this.m = new java_util_HashMap(); } $init$$c$java_util_HashSet() { return this; } $init$Collection$c$java_util_HashSet(c) { this.addAll$Collection(c); return this; }
@@ -302,12 +322,23 @@ for (const t of ["int", "double", "byte", "float"]) { java_util_Arrays[`copyOf$$
 // ---- the rest of the JDK that is used
 class java_util_concurrent_atomic_AtomicBoolean extends java_lang_Object { constructor() { super(); this.v = false; } $init$$c$java_util_concurrent_atomic_AtomicBoolean() { return this; } get$() { return this.v; } set$boolean(v) { this.v = v; } compareAndSet$boolean$boolean(a, b) { if (this.v !== a) return false; this.v = b; return true; } }
 class java_util_concurrent_atomic_AtomicInteger extends java_lang_Object { constructor() { super(); this.v = 0; } $init$$c$java_util_concurrent_atomic_AtomicInteger() { return this; } $init$int$c$java_util_concurrent_atomic_AtomicInteger(v) { this.v = v; return this; } get$() { return this.v; } getAndSet$int(v) { const o = this.v; this.v = v; return o; } incrementAndGet$() { return ++this.v; } getAndIncrement$() { return this.v++; } }
-class java_io_InputStream extends java_lang_Object { constructor(b) { super(); this.b = b; } readAllBytes$() { return new Int8Array(this.b.buffer, this.b.byteOffset, this.b.byteLength); } close$() {} } $iface(java_io_InputStream, "java.io.InputStream", [java_io_Closeable]);
+class java_io_InputStream extends java_lang_Object {
+  constructor(bytes) { super(); this.b = bytes; this.i = 0; }
+  close$() {}
+  available$() { return this.b.length - this.i; }
+  readAllBytes$() { const b = new Int8Array(this.b.subarray(this.i)); this.i = this.b.length; return b; }
+  read$() { return this.i < this.b.length ? this.b[this.i++] & 255 : -1; }
+  read$byte_A(b) { return this.read$byte_A$int$int(b, 0, b.length); }
+  read$byte_A$int$int(b, off, len) { const n = Math.min(len, this.b.length - this.i); if (n <= 0) return len ? -1 : 0; b.set(this.b.subarray(this.i, this.i + n), off); this.i += n; return n; }
+  skip$long(n) { const k = Math.max(0, Math.min(Number(n), this.b.length - this.i)); this.i += k; return BigInt(k); }
+}
+$iface(java_io_InputStream, "java.io.InputStream", [java_io_Closeable]);
 class java_lang_StackTraceElement extends java_lang_Object { constructor(f) { super(); this.f = { name: f.name, file: f.file, line: f.line }; } getClassName$() { return this.f.name.slice(0, this.f.name.lastIndexOf(".")); } getMethodName$() { return this.f.name.slice(this.f.name.lastIndexOf(".") + 1); } getFileName$() { return this.f.file; } getLineNumber$() { return this.f.line; } toString$() { return `${this.f.name}(${this.f.file}:${this.f.line})`; } } $iface(java_lang_StackTraceElement, "java.lang.StackTraceElement", []);
 const $print = (k, s, nl) => { if ($N.write) $N.write(k, nl ? s + "\n" : s); else $N[k](s); };
 class java_io_PrintStream extends java_lang_Object { constructor(k) { super(); this.k = k; } println$() { $print(this.k, "", true); } printf$String$Object_A(f, a) { $print(this.k, $format(f, a), false); return this; } format$String$Object_A(f, a) { return this.printf$String$Object_A(f, a); } flush$() {} }
 for (const [t, f] of [["String", $str], ["Object", $str], ["int", String], ["long", String], ["boolean", String], ["double", x => $dstr(x)], ["float", x => $fstr(x)], ["char", c => String.fromCharCode(c)], ["char_A", a => String.fromCharCode(...a)]]) { java_io_PrintStream.prototype["println$" + t] = function (x) { $print(this.k, f(x), true); }; java_io_PrintStream.prototype["print$" + t] = function (x) { $print(this.k, f(x), false); }; }
-class java_lang_System { static nanoTime$() { return BigInt(Math.round(performance.now() * 1e6)); } static currentTimeMillis$() { return BigInt(Date.now()); } static getProperty$String(k) { return $props[k] ?? null; } static getProperty$String$String(k, d) { return $props[k] ?? d; } static identityHashCode$Object(o) { return java_lang_Object.prototype.hashCode$.call(o); }
+class java_lang_System { static nanoTime$() { return BigInt(Math.round(performance.now() * 1e6)); } static currentTimeMillis$() { return BigInt(Date.now()); } static getProperty$String(k) { return this.getProperty$String$String(k, null); }
+  static getProperty$String$String(k, d) { if (!$nn(k)) throw new java_lang_IllegalArgumentException(); return $props.getProperty$String$String(k, d); } static identityHashCode$Object(o) { return java_lang_Object.prototype.hashCode$.call(o); }
   static arraycopy$Object$int$Object$int$int(a, i, b, j, n) { if (i < 0 || j < 0 || n < 0 || i + n > a.length || j + n > b.length) $oob(i, a.length); if (a !== b && a.subarray) b.set(a.subarray(i, i + n), j); else if (a !== b || i > j) for (let k = 0; k < n; k++) b[j + k] = a[i + k]; else for (let k = n - 1; k >= 0; k--) b[j + k] = a[i + k]; } }
 java_lang_System._out = new java_io_PrintStream("out"); java_lang_System._err = new java_io_PrintStream("err");
 class java_lang_Thread extends java_lang_Object { static currentThread$() { return $thread; } static sleep$long() { throw new java_lang_UnsupportedOperationException().$msg("Thread.sleep is not possible here"); } static *sleep$long$$g(ms) { yield Number(ms); } interrupt$() {} getContextClassLoader$() { return $loader; } } const $thread = new java_lang_Thread();
@@ -356,7 +387,7 @@ class java_util_Random extends java_lang_Object {
   nextGaussian$() { if (this.g !== null) { const g = this.g; this.g = null; return g; } let a, b, s; do { a = 2 * this.nextDouble$() - 1; b = 2 * this.nextDouble$() - 1; s = a * a + b * b; } while (s >= 1 || s === 0); const m = Math.sqrt(-2 * Math.log(s) / s); this.g = b * m; return a * m; }
 }
 $iface(java_util_Random, "java.util.Random", []);
-class java_util_Locale {} java_util_Locale._ROOT = null;
+
 class java_util_regex_Matcher extends java_lang_Object { constructor(r, s) { super(); this.r = new RegExp(r.source, "g"); this.s = s; } find$() { this.m = this.r.exec(this.s); return this.m !== null; } group$int(i) { return this.m[i] ?? null; } group$() { return this.m[0]; } }
 class java_util_regex_Pattern extends java_lang_Object { static compile$String(s) { const p = new java_util_regex_Pattern(); p.r = new RegExp(s); return p; } matcher$CharSequence(s) { return new java_util_regex_Matcher(this.r, $str(s)); } }
 // used by the extensions
@@ -533,7 +564,7 @@ $def(java_util_HashMap.prototype, {
   containsValue$Object(v) { return [...this.m.values()].some(e => $eq(v, e.v)); }, $setOr(k, v) { if (v === null) this.remove$Object(k); else this.put$Object$Object(k, v); return v; }, merge$Object$Object$BiFunction(k, v, f) { const o = this.get$Object(k); return this.$setOr(k, o === null ? v : f.apply$Object$Object(o, v)); }, compute$Object$BiFunction(k, f) { return this.$setOr(k, f.apply$Object$Object(k, this.get$Object(k))); }, computeIfPresent$Object$BiFunction(k, f) { const o = this.get$Object(k); return o === null ? null : this.$setOr(k, f.apply$Object$Object(k, o)); },
   replaceAll$BiFunction(f) { for (const e of this.$es()) e.v = f.apply$Object$Object(e.k, e.v); }, replace$Object$Object(k, v) { return this.containsKey$Object(k) ? this.put$Object$Object(k, v) : null; }, remove$Object$Object(k, v) { if (!this.containsKey$Object(k) || !$eq(this.get$Object(k), v)) return false; this.remove$Object(k); return true; },
   equals$Object(o) { return o === this || $is(o, java_util_Map) && o.size$() === this.size$() && this.$es().every(e => o.containsKey$Object(e.k) && $eq(e.v, o.get$Object(e.k))); }, hashCode$() { let h = 0; for (const e of this.$es()) h = h + e.hashCode$() | 0; return h; }, $init$int$c$java_util_HashMap(n) { this.cap = $table(n); return this; }, $init$Map$c$java_util_HashMap(m) { this.cap = $table(Math.floor(m.size$() / 0.75 + 1)); this.putAll$Map(m); return this; } });
-for (const C of [java_util_LinkedHashMap, java_util_WeakHashMap, java_util_IdentityHashMap, java_util_Properties]) $def(C.prototype, { $linked: true }); $def(java_util_LinkedHashMap.prototype, { $init$int$c$java_util_LinkedHashMap() { return this; } });
+for (const C of [java_util_LinkedHashMap, java_util_WeakHashMap, java_util_IdentityHashMap]) $def(C.prototype, { $linked: true }); $def(java_util_LinkedHashMap.prototype, { $init$int$c$java_util_LinkedHashMap() { return this; } });
 $def(java_util_concurrent_ConcurrentHashMap.prototype, { $calm: true }); // it may change while a program walks through it
 for (const C of [java_util_WeakHashMap, java_util_IdentityHashMap, java_util_concurrent_ConcurrentHashMap]) for (const p of ["int", "Map"]) $def(C.prototype, { ["$init$" + p + "$c$" + C.$name.replaceAll(".", "_")]: java_util_HashMap.prototype[`$init$${p}$c$java_util_HashMap`] });
 /** What Map.of and Set.of give: no changes allowed. Java's order is random there, here it is the given one. */
@@ -629,7 +660,7 @@ $def(java_util_Random.prototype, { nextInt$int$int(a, b) { if (a >= b) throw new
 class java_util_concurrent_ThreadLocalRandom extends java_util_Random { static current$() { return $tlr ??= new java_util_concurrent_ThreadLocalRandom().$init$$c$java_util_Random(); } } let $tlr = null; $iface(java_util_concurrent_ThreadLocalRandom, "java.util.concurrent.ThreadLocalRandom", []);
 $def(java_util_concurrent_atomic_AtomicInteger.prototype, { set$int(v) { this.v = v; }, addAndGet$int(d) { return this.v = this.v + d | 0; }, getAndAdd$int(d) { const o = this.v; this.v = o + d | 0; return o; }, decrementAndGet$() { return this.v = this.v - 1 | 0; }, getAndDecrement$() { const o = this.v; this.v = o - 1 | 0; return o; }, intValue$() { return this.v; }, toString$() { return "" + this.v; } });
 Object.assign(java_lang_System, { lineSeparator$: () => "\n", exit$int() { throw new $Stop("exit"); }, getenv$String: () => null });
-const $props = { "java.version": "25", "os.name": "Browser", "user.home": "/home/user", "user.dir": "/", "user.name": "user", "line.separator": "\n", "file.separator": "/" };
+const $initialProperties = { "java.version": "25", "os.name": "Browser", "user.home": "/home/user", "user.dir": "/", "user.name": "user", "line.separator": "\n", "file.separator": "/", ...$N.properties };
 java_lang_Long.parseLong$String$int = (s, r) => { const neg = s.startsWith("-"), t = s.replace(/^[+-]/, "").toLowerCase(); if (!t) $nfe(s); let v = 0n; for (const c of t) { const d = parseInt(c, 36); if (!(d < r)) $nfe(s); v = v * BigInt(r) + BigInt(d); } return neg ? -v : v; };
 const $enumOf = (n, names, extra = {}) => { const C = class extends java_lang_Enum { getValue$() { return this.$o + 1; } }; $iface(C, n, []); C._$VALUES = names.map((x, i) => C["_" + x] = new C().$init$String$int$c$java_lang_Enum(x, i)); C.values$ = () => C._$VALUES.slice(); C.valueOf$String = s => java_lang_Enum.valueOf$Class$String($classOf(C), s); return C; };
 const java_time_Month = $enumOf("java.time.Month", "JANUARY FEBRUARY MARCH APRIL MAY JUNE JULY AUGUST SEPTEMBER OCTOBER NOVEMBER DECEMBER".split(" ")), java_time_DayOfWeek = $enumOf("java.time.DayOfWeek", "MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY SATURDAY SUNDAY".split(" "));
@@ -660,7 +691,7 @@ class $PType extends java_lang_Object { constructor(r, a) { super(); this.r = r;
 class $GArr extends java_lang_Object { constructor(t) { super(); this.t = t; } getGenericComponentType$() { return this.t; } } $iface($GArr, "java.lang.reflect.GenericArrayTypeImpl", [java_lang_reflect_GenericArrayType]);
 const $ptype = (r, a) => new $PType(r, a), $garr = t => new $GArr(t);
 $def(java_lang_Class.prototype, {
-  $meta() { return typeof this.c !== "string" && Object.hasOwn(this.c, "$meta") ? this.c.$info ??= this.c.$meta() : { mods: 1, enclosing: null, fields: [], methods: [] }; },
+  $meta() { return typeof this.c !== "string" && Object.hasOwn(this.c, "$meta") ? this.$info ??= this.c.$meta() : { mods: 1, enclosing: null, fields: [], methods: [] }; },
   isArray$() { return typeof this.c === "string" && this.c.endsWith("[]"); }, isPrimitive$() { return typeof this.c === "string" && !this.c.endsWith("[]"); }, isInterface$() { return !!this.c.$isIface; }, isEnum$() { return Object.getPrototypeOf(this.c) === java_lang_Enum; }, isRecord$() { return Object.getPrototypeOf(this.c) === java_lang_Record; },
   getEnumConstants$() { return this.isEnum$() ? $enums(this).slice() : null; }, getComponentType$() { return this.isArray$() ? $byName(this.c.slice(0, -2)) : null; }, isAssignableFrom$Class(o) { return o === this || typeof o.c !== "string" && typeof this.c !== "string" && (this.c === java_lang_Object || o.c.prototype[this.c.$tag] === true); },
   getModifiers$() { return this.$meta().mods; }, getEnclosingClass$() { const e = this.$meta().enclosing; return e ? $classOf(e) : null; }, getSuperclass$() { if (typeof this.c === "string" || this.c === java_lang_Object || this.c.$isIface) return null; const s = Object.getPrototypeOf(this.c); return s.$name ? $classOf(s) : null; },
@@ -669,8 +700,77 @@ $def(java_lang_Class.prototype, {
 class java_lang_reflect_Modifier {} for (const [n, b] of Object.entries({ Public: 1, Private: 2, Protected: 4, Static: 8, Final: 16, Transient: 128, Abstract: 1024 })) java_lang_reflect_Modifier[`is${n}$int`] = m => (m & b) !== 0;
 const $boxAs = (t, v) => typeof t.c === "string" && t.c in $prims ? $prims[t.c][1](v) : v, $rawOf = t => t instanceof $PType ? t.r : t instanceof $GArr ? $classOf($rawOf(t.t).n + "[]") : t;
 class $Member extends java_lang_Object { constructor(c, m) { super(); this.c = c; this.m = m; } getName$() { return this.m[0]; } getModifiers$() { return this.m[2]; } getDeclaringClass$() { return this.c; } setAccessible$boolean() {} isSynthetic$() { return false; } }
-class java_lang_reflect_Field extends $Member { getGenericType$() { return this.m[3]; } getType$() { return $rawOf(this.m[3]); } $o(o) { return this.m[2] & 8 ? this.c.c : $nn(o); } get$Object(o) { return $boxAs(this.getType$(), this.$o(o)[this.m[1]]); }
-  set$Object$Object(o, v) { const t = this.getType$(); if (t.isPrimitive$()) v = $unbox($nn(v)); else if (v !== null && !$fits(t, v)) throw new java_lang_IllegalArgumentException().$msg(`Can not set ${t.n} field ${this.c.n}.${this.m[0]} to ${$getClass(v).n}`); this.$o(o)[this.m[1]] = v; } }
+const java_lang_NoSuchFieldException = $ex("java.lang.NoSuchFieldException", java_lang_ReflectiveOperationException);
+const java_lang_IllegalAccessException = $ex("java.lang.IllegalAccessException", java_lang_ReflectiveOperationException);
+$def(java_lang_Class.prototype, {
+  getDeclaredField$String(name) { return this.$findField(name, this.getDeclaredFields$()); },
+  getField$String(name) { return this.$findField(name, this.getFields$()); },
+  $findField(name, fields) {
+    $nn(name);
+    for (const f of fields) if (f.getName$() === name) return f;
+    throw new java_lang_NoSuchFieldException().$msg(name);
+  },
+  getFields$() {
+    const out = [], seen = new Set();
+    function visit(c) {
+      if (!c || seen.has(c)) return;
+      seen.add(c);
+      for (const f of c.getDeclaredFields$()) if (f.getModifiers$() & 1) out.push(f);
+      for (const i of c.c.$interfaces ?? []) visit($classOf(i));
+      visit(c.getSuperclass$());
+    }
+    visit(this);
+    return out;
+  },
+});
+const $widenTo = {
+  byte: ["short", "int", "long", "float", "double"], short: ["int", "long", "float", "double"],
+  char: ["int", "long", "float", "double"], int: ["long", "float", "double"],
+  long: ["float", "double"], float: ["double"], double: [], boolean: [],
+};
+function $widen(value, from, to) {
+  if (from === to) return value;
+  if (!Object.hasOwn($widenTo, from) || !$widenTo[from].includes(to)) throw new java_lang_IllegalArgumentException();
+  if (to === "long") return BigInt(value);
+  return to === "float" ? Math.fround(Number(value)) : Number(value);
+}
+class java_lang_reflect_Field extends $Member {
+  getGenericType$() { return this.m[3]; }
+  getType$() { return $rawOf(this.m[3]); }
+  setAccessible$boolean(flag) { this.accessible = flag; }
+  trySetAccessible$() { this.accessible = true; return true; }
+  isAccessible$() { return !!this.accessible; }
+  canAccess$Object() { return this.accessible || !(this.m[2] & 2); }
+  $target(o, write = false) {
+    const mods = this.m[2];
+    if (!this.canAccess$Object(o) || write && (mods & 16) && (!this.accessible || mods & 8 || this.c.isRecord$()))
+      throw new java_lang_IllegalAccessException().$msg(this.m[0]);
+    if (mods & 8) { this.c.c.$clinit?.(); return this.c.c; }
+    if (!this.c.isInstance$Object($nn(o))) throw new java_lang_IllegalArgumentException();
+    return o;
+  }
+  get$Object(o) { return $boxAs(this.getType$(), this.$target(o)[this.m[1]]); }
+  set$Object$Object(o, v) {
+    const target = this.$target(o, true), t = this.getType$();
+    if (t.isPrimitive$()) {
+      if (v == null) throw new java_lang_IllegalArgumentException();
+      const from = typeof v === "number" ? "int" : typeof v === "bigint" ? "long" : typeof v === "boolean" ? "boolean"
+        : v instanceof java_lang_Character ? "char" : v instanceof java_lang_Float ? "float" : v instanceof java_lang_Double ? "double" : null;
+      v = $widen($unbox(v), from, t.n);
+    } else if (v !== null && !$fits(t, v)) throw new java_lang_IllegalArgumentException().$msg("Invalid value for " + this.m[0]);
+    target[this.m[1]] = v;
+  }
+}
+$iface(java_lang_reflect_Field, "java.lang.reflect.Field", []);
+for (const kind of Object.keys($widenTo)) {
+  const name = kind[0].toUpperCase() + kind.slice(1);
+  java_lang_reflect_Field.prototype["get" + name + "$Object"] = function (o) {
+    return $widen(this.$target(o)[this.m[1]], this.getType$().n, kind);
+  };
+  java_lang_reflect_Field.prototype["set" + name + "$Object$" + kind] = function (o, value) {
+    this.$target(o, true)[this.m[1]] = $widen(value, kind, this.getType$().n);
+  };
+}
 class java_lang_reflect_Method extends $Member { getGenericReturnType$() { return this.m[3]; } getReturnType$() { return $rawOf(this.m[3]); } getParameterCount$() { return this.m[4].length; } getParameterTypes$() { return this.m[4].map($rawOf); } getGenericParameterTypes$() { return this.m[4]; }
   invoke$Object$Object_A(o, a) { const args = (a ?? []).map((x, i) => $rawOf(this.m[4][i]).isPrimitive$() ? $unbox($nn(x)) : x); const r = this.m[2] & 8 ? this.c.c[this.m[1]](...args) : $nn(o)[this.m[1]](...args); return r === undefined ? null : $boxAs(this.getReturnType$(), r); } }
 const $fits = (t, v) => typeof t.c === "string" ? Array.isArray(v) || ArrayBuffer.isView(v) : t.c === java_lang_Object || v[t.c.$tag] === true;
@@ -714,7 +814,7 @@ function $inflate(b, i) {
     for (;;) { const s = next(lit); if (s < 256) out.push(s); else if (s === 256) break; else { const len = LB[s - 257] + bits(LX[s - 257]), d = next(dist), back = DB[d] + bits(d < 4 ? 0 : (d >> 1) - 1); if (back > out.length) bad(); for (let k = 0; k < len; k++) out.push(out[out.length - back]); } }
   } return Int8Array.from(out);
 }
-class java_io_ByteArrayInputStream extends java_io_InputStream { $init$byte_A$c$java_io_ByteArrayInputStream(b) { this.b = b; return this; } } $iface(java_io_ByteArrayInputStream, "java.io.ByteArrayInputStream", []);
+
 class java_util_zip_InflaterInputStream extends java_io_InputStream { $init$InputStream$c$java_util_zip_InflaterInputStream(s) { this.b = $inflate(s.readAllBytes$(), 2); return this; } } $iface(java_util_zip_InflaterInputStream, "java.util.zip.InflaterInputStream", []);
 class java_util_zip_GZIPInputStream extends java_util_zip_InflaterInputStream { $init$InputStream$c$java_util_zip_GZIPInputStream(s) { const b = s.readAllBytes$(), f = b[3]; let i = 10; if (f & 4) i += 2 + (b[i] & 255) + (b[i + 1] & 255) * 256; for (const bit of [8, 16]) if (f & bit) while (b[i++] !== 0); if (f & 2) i += 2; this.b = $inflate(b, i); return this; } } $iface(java_util_zip_GZIPInputStream, "java.util.zip.GZIPInputStream", []);
 const java_nio_BufferUnderflowException = $ex("java.nio.BufferUnderflowException", java_lang_RuntimeException);
@@ -748,18 +848,39 @@ class $FileOutputStream extends java_io_OutputStream {
   close$() { this.flush$(); }
 }
 
-/** Reads a file of the virtual file system; missing files raise NoSuchFileException, as in Java. */
-class $FileInputStream extends java_io_InputStream {
-  constructor(bytes) { super(bytes); this.i = 0; }
-  read$() { return this.i < this.b.length ? this.b[this.i++] & 255 : -1; }
-  read$byte_A(b) { return this.read$byte_A$int$int(b, 0, b.length); }
-  read$byte_A$int$int(b, off, len) { const n = Math.min(len, this.b.length - this.i); if (n <= 0) return -1; b.set(this.b.subarray(this.i, this.i + n), off); this.i += n; return n; }
-  skip$long(n) { const k = Math.max(0, Math.min(Number(n), this.b.length - this.i)); this.i += k; return BigInt(k); }
+class java_io_ByteArrayInputStream extends java_io_InputStream {
+  $init$byte_A$c$java_io_ByteArrayInputStream(b) { this.b = $nn(b); return this; }
 }
+$iface(java_io_ByteArrayInputStream, "java.io.ByteArrayInputStream", []);
+class java_io_ByteArrayOutputStream extends java_io_OutputStream {
+  $init$$c$java_io_ByteArrayOutputStream() { this.bytes = []; return this; }
+  write$int(b) { this.bytes.push(b); }
+  write$byte_A(b) { for (const x of b) this.bytes.push(x); }
+  size$() { return this.bytes.length; }
+  reset$() { this.bytes.length = 0; }
+  toByteArray$() { return Int8Array.from(this.bytes); }
+  toString$() { return this.toString$Charset(java_nio_charset_StandardCharsets._UTF_8); }
+  toString$Charset(cs) { return $decode(this.toByteArray$(), cs); }
+}
+$iface(java_io_ByteArrayOutputStream, "java.io.ByteArrayOutputStream", []);
 java_nio_file_Files.newOutputStream$Path$OpenOption_A = p => new $FileOutputStream($norm(p.s));
-java_nio_file_Files.newInputStream$Path$OpenOption_A = p => new $FileInputStream($readFile(p.s));
+java_nio_file_Files.newInputStream$Path$OpenOption_A = p => new java_io_InputStream($readFile(p.s));
 
 const $serTag = () => { const S = $names.get("java.io.Serializable"); return S ? S.$tag : "$t_java_io_Serializable"; };
+
+// JSON numbers lose signed zero and non-finite values. Keep ordinary numbers numeric.
+function $wireNumber(n) {
+  return Object.is(n, -0) ? "-0" : Number.isFinite(n) ? n : String(n);
+}
+function $readNumber(n) {
+  if (typeof n === "number") return n;
+  if (n === "-0" || n === "NaN" || n === "Infinity" || n === "-Infinity") return Number(n);
+  throw new java_io_InvalidClassException().$msg("bad number");
+}
+function $readLong(n) {
+  if (typeof n !== "string" || !/^[+-]?\d+$/.test(n)) throw new java_io_InvalidClassException().$msg("bad long");
+  return BigInt(n);
+}
 
 /** One value as JSON: ["z"] null, ["s"]/["n"]/["l"]/["b"] string/number/long/boolean, ["e"] enum,
  *  ["r"] reference, ["a"]/["t"] object/primitive array, ["y"]/["q"]/["m"] list/set/map,
@@ -768,7 +889,7 @@ function $serWrite(o, ctx) {
   if (o === null || o === undefined) return ["z"];
   const t = typeof o;
   if (t === "string") return ["s", o];
-  if (t === "number") return ["n", o];
+  if (t === "number") return ["n", $wireNumber(o)];
   if (t === "bigint") return ["l", o.toString()];
   if (t === "boolean") return ["b", o];
   if (t === "function") throw new java_io_NotSerializableException().$msg("function");
@@ -777,7 +898,10 @@ function $serWrite(o, ctx) {
   const C = o.constructor, name = C.$name ?? C.name, reg = () => { const i = ctx.nextId++; ctx.seen.set(o, i); return i; };
   if (o instanceof java_lang_Enum) return ["e", reg(), name, o.name$()];
   if (Array.isArray(o)) { const i = reg(); return ["a", i, o.map(x => $serWrite(x, ctx))]; }
-  if (ArrayBuffer.isView(o)) { const i = reg(); return ["t", i, o.constructor.name, Array.from(o)]; }
+  if (ArrayBuffer.isView(o)) {
+    const encode = o instanceof BigInt64Array || o instanceof BigUint64Array ? String : $wireNumber;
+    return ["t", reg(), o.constructor.name, Array.from(o, encode)];
+  }
   if (o instanceof java_util_ArrayList) { const i = reg(); return ["y", i, name, o.a.map(x => $serWrite(x, ctx))]; }
   // EnumSet travels as its serialization proxy, like Java writes it, so class filters written for
   // real Java streams accept it
@@ -789,7 +913,7 @@ function $serWrite(o, ctx) {
   if (!name.startsWith("java.") && o[$serTag()] !== true) throw new java_io_NotSerializableException().$msg(name);
   const i = reg(), props = {};
   for (const k of Object.keys(o)) {
-    if (k.startsWith("$")) continue;
+    if (k.startsWith("$") || (C.$transient && Object.hasOwn(C.$transient, k))) continue;
     const v = o[k];
     if (typeof v !== "function") props[k] = $serWrite(v, ctx);
   }
@@ -812,24 +936,45 @@ function $serKind(C) {
   return "o";
 }
 
-function $serRead(v, ctx, depth) {
+function $serRead(v, ctx, depth, field = false) {
   // A node is an array whose first element is the tag; anything else is stream corruption.
   if (!Array.isArray(v) || typeof v[0] !== "string") throw new java_io_InvalidClassException().$msg("bad node");
-  if (ctx.filter?.maxdepth !== undefined && depth > ctx.filter.maxdepth) throw new java_io_InvalidClassException().$msg("maxdepth");
-  if (v[0] !== "z") { // every value but null counts as a reference, like Java's filter counts them
+  // Primitive fields are inline data, not another level of the object graph.
+  const primitive = field && (v[0] === "n" || v[0] === "b" || v[0] === "l");
+  if (!primitive && v[0] !== "z") {
     ctx.refs++;
     if (ctx.filter?.maxrefs !== undefined && ctx.refs > ctx.filter.maxrefs) throw new java_io_InvalidClassException().$msg("maxrefs");
+    if (ctx.filter?.maxdepth !== undefined && depth > ctx.filter.maxdepth) throw new java_io_InvalidClassException().$msg("maxdepth");
   }
   switch (v[0]) {
     case "z": return null;
     case "s": if (typeof v[1] !== "string") throw new java_io_InvalidClassException().$msg("bad string"); return v[1];
-    case "n": if (typeof v[1] !== "number") throw new java_io_InvalidClassException().$msg("bad number"); return v[1];
+    case "n": return $readNumber(v[1]);
     case "b": if (typeof v[1] !== "boolean") throw new java_io_InvalidClassException().$msg("bad boolean"); return v[1];
-    case "l": if (typeof v[1] !== "string" || !/^[+-]?\d+$/.test(v[1])) throw new java_io_InvalidClassException().$msg("bad long"); return BigInt(v[1]);
-    case "r": { const o = ctx.ids.get(v[1]); if (o === undefined) throw new java_io_InvalidClassException().$msg("bad reference " + v[1]); return o; }
+    case "l": return $readLong(v[1]);
+    case "r": {
+      const o = ctx.ids.get(v[1]);
+      if (o === undefined) throw new java_io_InvalidClassException().$msg("bad reference " + v[1]);
+      ctx.$check(null, -1, depth);
+      return o;
+    }
     case "e": { if (typeof v[3] !== "string") throw new java_io_InvalidClassException().$msg("bad enum"); const C = ctx.$class(v[2], depth, "e"), e = C.valueOf$String ? C.valueOf$String(v[3]) : java_lang_Enum.valueOf$Class$String($classOf(C), v[3]); return ctx.$reg(v[1], e); }
-    case "a": { if (!Array.isArray(v[2])) throw new java_io_InvalidClassException().$msg("bad array"); ctx.$array(v[2].length, depth); const a = []; ctx.$reg(v[1], a); for (const x of v[2]) a.push($serRead(x, ctx, depth + 1)); return a; }
-    case "t": { if (!Array.isArray(v[3])) throw new java_io_InvalidClassException().$msg("bad array"); ctx.$array(v[3].length, depth); const T = $typedArrays[v[2]]; if (!T) throw new java_io_InvalidClassException().$msg("array type " + v[2]); return ctx.$reg(v[1], new T(v[3])); }
+    case "a": {
+      if (!Array.isArray(v[2])) throw new java_io_InvalidClassException().$msg("bad array");
+      const type = v[2][0]?.[0] === "b" ? "boolean[]" : "java.lang.Object[]";
+      ctx.$array($classOf(type), v[2].length, depth);
+      const a = ctx.$reg(v[1], []);
+      for (const x of v[2]) a.push($serRead(x, ctx, depth + 1));
+      return a;
+    }
+    case "t": {
+      if (!Array.isArray(v[3]) || typeof v[2] !== "string" || !Object.hasOwn($typedArrays, v[2]))
+        throw new java_io_InvalidClassException().$msg("bad typed array");
+      const T = $typedArrays[v[2]];
+      ctx.$array($classOf(($typedNames.get(T) ?? "java.lang.Object") + "[]"), v[3].length, depth);
+      const decode = T === BigInt64Array || T === BigUint64Array ? $readLong : $readNumber;
+      return ctx.$reg(v[1], T.from(v[3], decode));
+    }
     case "y": { if (!Array.isArray(v[3])) throw new java_io_InvalidClassException().$msg("bad list"); const C = ctx.$class(v[2], depth, "y"), l = Object.create(C.prototype); ctx.$reg(v[1], l); l.a = v[3].map(x => $serRead(x, ctx, depth + 1)); return l; }
     case "q": { if (!Array.isArray(v[3])) throw new java_io_InvalidClassException().$msg("bad set"); const C = ctx.$class(v[2], depth, "q"), s = Object.create(C.prototype); ctx.$reg(v[1], s); s.m = new java_util_HashMap(); for (const x of v[3]) s.m.put$Object$Object($serRead(x, ctx, depth + 1), true); return s; }
     case "m": { if (!Array.isArray(v[3])) throw new java_io_InvalidClassException().$msg("bad map"); const C = ctx.$class(v[2], depth, "m"), m = Object.create(C.prototype); ctx.$reg(v[1], m); m.m = new Map(); m.h = null; m.access = false; m.o = null; for (const e of v[3]) { if (!Array.isArray(e) || e.length !== 2) throw new java_io_InvalidClassException().$msg("bad map entry"); m.put$Object$Object($serRead(e[0], ctx, depth + 1), $serRead(e[1], ctx, depth + 1)); } if (m.$end) m.$end(); return m; }
@@ -839,16 +984,18 @@ function $serRead(v, ctx, depth) {
       const C = ctx.$class(v[2], depth, "o");
       if (Object.getPrototypeOf(C) === java_lang_Record) {
         // records are rebuilt through their canonical constructor, like Java deserialization does
-        const vals = Object.keys(v[3]).map(k => $serRead(v[3][k], ctx, depth + 1));
+        const vals = Object.keys(v[3]).map(k => $serRead(v[3][k], ctx, depth + 1, true));
         const init = Object.getOwnPropertyNames(C.prototype).find(k => k.startsWith("$init$") && !k.endsWith("$$g"));
         if (!init) throw new java_io_InvalidClassException().$msg("no canonical constructor for " + v[2]);
         return ctx.$reg(v[1], new C()[init](...vals));
       }
-      const o = Object.create(C.prototype);
+      const o = Object.assign(Object.create(C.prototype), C.$transient);
       ctx.$reg(v[1], o);
       for (const k of Object.keys(v[3])) {
         if (k === "__proto__" || k === "constructor") continue; // a stream must not rewire the object
-        o[k] = $serRead(v[3][k], ctx, depth + 1);
+        // Old saves may contain transient values. Decode them to preserve shared handles.
+        const value = $serRead(v[3][k], ctx, depth + 1, true);
+        if (!C.$transient || !Object.hasOwn(C.$transient, k)) o[k] = value;
       }
       return o;
     }
@@ -866,7 +1013,16 @@ class java_io_ObjectOutputStream extends java_io_OutputStream {
   writeBoolean$boolean(v) { this.$raw(new Int8Array([v ? 1 : 0])); }
   writeDouble$double(v) { const b = new Int8Array(8); new DataView(b.buffer).setFloat64(0, v); this.$raw(b); }
   writeObject$Object(o) { const bytes = $utf8(JSON.stringify($serWrite(o, this))), len = new Int8Array(4); new DataView(len.buffer).setInt32(0, bytes.length); this.$raw(len); this.$raw(bytes); }
-  flush$() { if (!this.chunks.length) return; const n = this.chunks.reduce((s, c) => s + c.length, 0), all = new Int8Array(n); let at = 0; for (const c of this.chunks) { all.set(c, at); at += c.length; } this.chunks = []; this.out.write$byte_A(all); }
+  flush$() {
+    if (this.chunks.length) {
+      const all = new Int8Array(this.chunks.reduce((n, c) => n + c.length, 0));
+      let at = 0;
+      for (const c of this.chunks) { all.set(c, at); at += c.length; }
+      this.out.write$byte_A(all);
+      this.chunks = [];
+    }
+    this.out.flush$();
+  }
   close$() { this.flush$(); this.out.close$(); }
 }
 $iface(java_io_ObjectOutputStream, "java.io.ObjectOutputStream", [java_io_Closeable]);
@@ -883,11 +1039,12 @@ class java_io_ObjectInputStream extends java_io_InputStream {
   readObject$() {
     const len = this.readInt$(), b = this.$bytes();
     if (len < 0 || this.pos + len > b.length) throw new java_io_EOFException();
-    const json = new TextDecoder().decode(b.subarray(this.pos, this.pos + len));
+    const start = this.pos;
     this.pos += len;
     if (this.filter?.maxbytes !== undefined && this.pos > this.filter.maxbytes) throw new java_io_InvalidClassException().$msg("maxbytes");
     try {
-      return $serRead(JSON.parse(json), this, 0);
+      const json = new TextDecoder().decode(b.subarray(start, this.pos));
+      return $serRead(JSON.parse(json), this, 1);
     } catch (e) {
       if (e instanceof $Stop) throw e;
       if (e instanceof java_io_IOException || e instanceof java_lang_ClassNotFoundException) throw e;
@@ -902,21 +1059,31 @@ class java_io_ObjectInputStream extends java_io_InputStream {
   close$() { this.input.close$(); }
   /** Registers a fresh object's identity handle; the reference count is taken at every node in $serRead. */
   $reg(id, o) { this.ids.set(id, o); return o; }
-  /** Resolves a class name, initializes the class like Java deserialization does, checks that its
-   *  kind matches the wire tag it travels with, and runs the input filter over the written name. */
+  $array(c, length, depth) {
+    // Java checks the class descriptor once per stream, then each allocation.
+    if (!this.filter) return;
+    this.arrayClasses ??= new Set();
+    if (!this.arrayClasses.has(c)) {
+      this.$check(c, -1, depth);
+      this.arrayClasses.add(c);
+    }
+    this.$check(c, length, depth);
+  }
+  $check(c, length, depth) {
+    if (!this.filter) return;
+    const info = new java_io_ObjectInputFilter$FilterInfo(c, length, this.refs, depth, this.pos);
+    const status = this.filter.checkInput$FilterInfo(info);
+    if (status == null || status === java_io_ObjectInputFilter$Status._REJECTED)
+      throw new java_io_InvalidClassException().$msg(c?.getName$() ?? "reference");
+  }
   $class(name, depth, kind) {
     const C = $names.get($serNames[name] ?? name);
     if (!C) throw new java_lang_ClassNotFoundException().$msg(name);
+    if ($serKind(C) !== kind) throw new java_io_InvalidClassException().$msg("tag " + kind + " does not match class " + name);
+    this.$check(C.$name === name ? $classOf(C) : new java_lang_Class(C, name), -1, depth);
     C.$clinit?.();
-    if (kind !== undefined && $serKind(C) !== kind) throw new java_io_InvalidClassException().$msg("tag " + kind + " does not match class " + name);
-    if (this.filter) {
-      if (this.filter.maxdepth !== undefined && depth > this.filter.maxdepth) throw new java_io_InvalidClassException().$msg("maxdepth");
-      const st = this.filter.checkInput$FilterInfo(new java_io_ObjectInputFilter$FilterInfo(new java_lang_Class(C, name), -1, this.refs, depth, this.pos));
-      if (st === java_io_ObjectInputFilter$Status._REJECTED) throw new java_io_InvalidClassException().$msg(name);
-    }
     return C;
   }
-  $array(n, depth) { if (this.filter?.maxarray !== undefined && n > this.filter.maxarray) throw new java_io_InvalidClassException().$msg("maxarray"); }
 }
 $iface(java_io_ObjectInputStream, "java.io.ObjectInputStream", [java_io_Closeable]);
 
@@ -925,37 +1092,45 @@ const java_io_ObjectInputFilter = $I("java.io.ObjectInputFilter", { checkInput$F
 
 class java_io_ObjectInputFilter$FilterInfo extends java_lang_Object {
   constructor(c, arr, refs, depth, bytes) { super(); this.c = c; this.arr = arr; this.refs = refs; this.depth = depth; this.bytes = bytes; }
-  getSerialClass$() { return this.c; } getArrayLength$() { return BigInt(this.arr); } getNumberOfReferences$() { return BigInt(this.refs); } getDepth$() { return BigInt(this.depth); } getStreamBytes$() { return BigInt(this.bytes); }
+  serialClass$() { return this.c; } arrayLength$() { return BigInt(this.arr); } references$() { return BigInt(this.refs); } depth$() { return BigInt(this.depth); } streamBytes$() { return BigInt(this.bytes); }
 }
 $iface(java_io_ObjectInputFilter$FilterInfo, "java.io.ObjectInputFilter$FilterInfo", []);
 
 /** The pattern language of ObjectInputFilter.Config.createFilter: limits and class patterns,
- *  first match wins, "!" rejects, and what no pattern accepts is rejected. */
+ *  first match wins, "!" rejects, and unmatched classes remain undecided. */
 function $patternFilter(pattern) {
   const limits = {}, patterns = [];
   for (const seg of pattern.split(";")) {
     if (!seg) continue;
     const m = /^(maxdepth|maxrefs|maxbytes|maxarray)=(\d+)$/.exec(seg);
     if (m) { limits[m[1]] = +m[2]; continue; }
+    if (seg.includes("=") || seg === "!") throw new java_lang_IllegalArgumentException().$msg(seg);
     let reject = false, p = seg;
     if (p.startsWith("!")) { reject = true; p = p.slice(1); }
     patterns.push({ reject, p });
   }
+  if (!patterns.length && !Object.keys(limits).length) return null;
   const f = Object.create(java_io_ObjectInputFilter.prototype);
   Object.assign(f, limits);
   f.checkInput$FilterInfo = info => {
-    const C = info.getSerialClass$();
+    if (info.arrayLength$() > limits.maxarray || info.depth$() > limits.maxdepth ||
+        info.references$() > limits.maxrefs || info.streamBytes$() > limits.maxbytes)
+      return java_io_ObjectInputFilter$Status._REJECTED;
+    let C = info.serialClass$();
+    while (C?.isArray$()) C = C.getComponentType$();
+    if (C?.isPrimitive$()) return java_io_ObjectInputFilter$Status._UNDECIDED;
     if (C == null) return java_io_ObjectInputFilter$Status._UNDECIDED;
     const n = C.getName$();
     for (const { reject, p } of patterns) {
       let match;
       if (p === "*") match = true;
       else if (p.endsWith("**")) match = n.startsWith(p.slice(0, -2)); // keeps the dot: "pkg.**" -> "pkg."
-      else if (p.endsWith("*")) { const b = p.slice(0, -1); match = n.startsWith(b) && !n.slice(b.length).includes("."); }
+      else if (p.endsWith(".*")) { const b = p.slice(0, -1); match = n.startsWith(b) && !n.slice(b.length).includes("."); }
+      else if (p.endsWith("*")) match = n.startsWith(p.slice(0, -1));
       else match = n === p;
       if (match) return reject ? java_io_ObjectInputFilter$Status._REJECTED : java_io_ObjectInputFilter$Status._ALLOWED;
     }
-    return java_io_ObjectInputFilter$Status._REJECTED;
+    return java_io_ObjectInputFilter$Status._UNDECIDED;
   };
   return f;
 }
@@ -967,3 +1142,395 @@ $iface(java_io_ObjectInputFilter$Config, "java.io.ObjectInputFilter$Config", [])
 
 
 // ------------------------------------------------------------------ generated from Java
+
+// ---- System properties and random numbers
+java_lang_System.setProperty$String$String = (k, v) => {
+  if (!$nn(k)) throw new java_lang_IllegalArgumentException();
+  return $props.setProperty$String$String(k, v);
+};
+java_lang_System.clearProperty$String = k => {
+  if (!$nn(k)) throw new java_lang_IllegalArgumentException();
+  return $props.remove$Object(k);
+};
+function $integerProperty(k, fallback = null) {
+  const s = k && $props.getProperty$String(k);
+  if (!s || !/^[+-]?(?:(?:0[xX]|#)[a-fA-F0-9]+|0[0-7]*|[1-9]\d*)$/.test(s)) return fallback;
+  const digits = s.replace(/^[+-]/, "").replace(/^#/, "0x");
+  const n = parseInt(digits, /^0\d/.test(digits) ? 8 : 0) * (s.startsWith("-") ? -1 : 1);
+  return n === (n | 0) ? n | 0 : fallback;
+}
+Object.assign(java_lang_Integer, { getInteger$String: $integerProperty, getInteger$String$int: $integerProperty, getInteger$String$Integer: $integerProperty });
+
+java_util_EnumSet.copyOf$Collection = c => {
+  const a = $all($nn(c));
+  if (!a.length && !(c instanceof java_util_EnumSet)) throw new java_lang_IllegalArgumentException().$msg("Collection is empty");
+  for (const e of a) if ($nn(e).getDeclaringClass$() !== a[0].getDeclaringClass$()) throw new java_lang_ClassCastException();
+  return $fill(new java_util_EnumSet(), a);
+};
+java_util_EnumSet.copyOf$EnumSet = java_util_EnumSet.copyOf$Collection;
+
+class java_security_SecureRandom extends java_util_Random {
+  $init$$c$java_security_SecureRandom() { this.g = null; return this; }
+  $next(bits) {
+    const word = globalThis.crypto.getRandomValues(new Int32Array(1))[0];
+    return bits === 32 ? word : word >>> (32 - bits);
+  }
+  nextBytes$byte_A(bytes) {
+    // Web Crypto limits each request to 65536 bytes.
+    for (let i = 0; i < bytes.length; i += 65536) globalThis.crypto.getRandomValues(bytes.subarray(i, i + 65536));
+  }
+  generateSeed$int(n) { const bytes = new Int8Array($len(n)); this.nextBytes$byte_A(bytes); return bytes; }
+}
+$iface(java_security_SecureRandom, "java.security.SecureRandom", []);
+
+// ---- Decimal formatting. Keep the unscaled integer exact through rounding.
+const java_math_RoundingMode = $enumOf("java.math.RoundingMode", ["UP", "DOWN", "CEILING", "FLOOR", "HALF_UP", "HALF_DOWN", "HALF_EVEN", "UNNECESSARY"]);
+class java_math_BigDecimal extends java_lang_Number {
+  constructor(n, scale) { super(); this.n = n; this.scale = scale; }
+  static valueOf$long(n) { return new java_math_BigDecimal(n, 0); }
+  static valueOf$long$int(n, scale) { return new java_math_BigDecimal(n, scale); }
+  static valueOf$double(x) {
+    if (!Number.isFinite(x)) throw new java_lang_NumberFormatException();
+    // Java chooses at least two significant digits for tiny subnormal doubles.
+    const decimal = x && Math.abs(x) < 1e-322 && !x.toExponential().includes(".") ? x.toExponential(1).replace("e", "E") : $dstr(x);
+    const [mantissa, exponent = 0] = decimal.split("E");
+    return new java_math_BigDecimal(BigInt(mantissa.replace(".", "")), mantissa.length - mantissa.indexOf(".") - 1 - Number(exponent));
+  }
+  scale$() { return this.scale; }
+  setScale$int(scale) { return this.setScale$int$RoundingMode(scale, java_math_RoundingMode._UNNECESSARY); }
+  setScale$int$int(scale, mode) { return this.setScale$int$RoundingMode(scale, java_math_RoundingMode.values$()[mode]); }
+  setScale$int$RoundingMode(scale, mode) {
+    const delta = scale - this.scale;
+    if (!mode) throw new java_lang_IllegalArgumentException();
+    if (!delta || !this.n) return new java_math_BigDecimal(this.n, scale);
+    const factor = 10n ** BigInt(Math.abs(delta));
+    if (delta > 0) return new java_math_BigDecimal(this.n * factor, scale);
+    const q = this.n / factor, sign = this.n < 0n ? -1n : 1n, twice = 2n * sign * (this.n % factor);
+    if (!twice) return new java_math_BigDecimal(q, scale);
+    const R = java_math_RoundingMode;
+    if (mode === R._UNNECESSARY) throw new java_lang_ArithmeticException().$msg("Rounding necessary");
+    const up = mode === R._UP || mode === R._CEILING && sign > 0n || mode === R._FLOOR && sign < 0n ||
+      mode === R._HALF_UP && twice >= factor || mode === R._HALF_DOWN && twice > factor ||
+      mode === R._HALF_EVEN && (twice > factor || twice === factor && q % 2n !== 0n);
+    return new java_math_BigDecimal(up ? q + sign : q, scale);
+  }
+  stripTrailingZeros$() {
+    let n = this.n, scale = this.scale;
+    while (n && n % 10n === 0n) { n /= 10n; scale--; }
+    return new java_math_BigDecimal(n, n ? scale : 0);
+  }
+  toPlainString$() {
+    if (this.scale <= 0) return this.n ? String(this.n) + "0".repeat(-this.scale) : "0";
+    const digits = String(this.n < 0n ? -this.n : this.n).padStart(this.scale + 1, "0");
+    return (this.n < 0n ? "-" : "") + digits.slice(0, -this.scale) + "." + digits.slice(-this.scale);
+  }
+  toString$() {
+    const digits = String(this.n).replace("-", ""), e = digits.length - 1 - this.scale;
+    if (this.scale >= 0 && e >= -6) return this.toPlainString$();
+    return (this.n < 0n ? "-" : "") + digits[0] + (digits.length > 1 ? "." + digits.slice(1) : "") + "E" + (e >= 0 ? "+" : "") + e;
+  }
+}
+$iface(java_math_BigDecimal, "java.math.BigDecimal", []);
+
+// ---- Character files and properties
+java_nio_charset_StandardCharsets._ISO_8859_1 = {};
+const $latin1 = java_nio_charset_StandardCharsets._ISO_8859_1;
+function $decode(bytes, charset) {
+  if (charset !== $latin1) return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  // TextDecoder's "latin1" is Windows-1252.
+  return Array.from(bytes, b => String.fromCharCode(b & 255)).join("");
+}
+function $encode(text, charset) {
+  if (charset !== $latin1) return $utf8(text);
+  return Int8Array.from(text, c => c.charCodeAt(0) <= 255 ? c.charCodeAt(0) : 63);
+}
+class java_io_Reader extends java_lang_Object {
+  $start(text) { this.text = text; this.pos = 0; return this; }
+  $check() { if (this.text === null) throw new java_io_IOException().$msg("Stream closed"); }
+  read$() { this.$check(); return this.pos < this.text.length ? this.text.charCodeAt(this.pos++) : -1; }
+  read$char_A(a) { return this.read$char_A$int$int(a, 0, a.length); }
+  read$char_A$int$int(a, off, len) {
+    this.$check();
+    const n = Math.min(len, this.text.length - this.pos);
+    for (let i = 0; i < n; i++) a[off + i] = this.read$();
+    return n || (len ? -1 : 0);
+  }
+  $remaining() { this.$check(); const s = this.text.slice(this.pos); this.pos = this.text.length; return s; }
+  close$() { this.text = null; }
+}
+$iface(java_io_Reader, "java.io.Reader", [java_io_Closeable]);
+class java_io_StringReader extends java_io_Reader {
+  $init$String$c$java_io_StringReader(s) { return this.$start($nn(s)); }
+}
+$iface(java_io_StringReader, "java.io.StringReader", []);
+class java_io_InputStreamReader extends java_io_Reader {
+  $init$InputStream$c$java_io_InputStreamReader(s) { return this.$init$InputStream$Charset$c$java_io_InputStreamReader(s); }
+  $init$InputStream$Charset$c$java_io_InputStreamReader(s, cs) {
+    this.stream = s;
+    const bytes = s.readAllBytes$();
+    return this.$start(cs === $latin1 ? $decode(bytes, cs) : new TextDecoder().decode(bytes));
+  }
+  close$() { super.close$(); this.stream.close$(); }
+}
+$iface(java_io_InputStreamReader, "java.io.InputStreamReader", []);
+class java_io_BufferedReader extends java_io_Reader {
+  $init$Reader$c$java_io_BufferedReader(r) { this.source = r; return this.$start(r.$remaining()); }
+  readLine$() {
+    this.$check();
+    if (this.pos === this.text.length) return null;
+    const start = this.pos;
+    while (this.pos < this.text.length && !"\r\n".includes(this.text[this.pos])) this.pos++;
+    const line = this.text.slice(start, this.pos);
+    if (this.text[this.pos] === "\r") this.pos++;
+    if (this.text[this.pos] === "\n") this.pos++;
+    return line;
+  }
+  close$() { super.close$(); this.source?.close$(); }
+}
+$iface(java_io_BufferedReader, "java.io.BufferedReader", []);
+class java_io_Writer extends java_lang_Object {
+  text = "";
+  write$String(s) { if (this.closed) throw new java_io_IOException().$msg("Stream closed"); this.text += $nn(s); }
+  write$String$int$int(s, off, len) { this.write$String(s.slice(off, off + len)); }
+  write$int(c) { this.write$String(String.fromCharCode(c)); }
+  write$char_A(a) { this.write$char_A$int$int(a, 0, a.length); }
+  write$char_A$int$int(a, off, len) { this.write$String(Array.from(a.slice(off, off + len), c => String.fromCharCode(c)).join("")); }
+  flush$() {}
+  close$() {}
+}
+$iface(java_io_Writer, "java.io.Writer", [java_io_Closeable]);
+class java_io_StringWriter extends java_io_Writer {
+  $init$$c$java_io_StringWriter() { return this; }
+  toString$() { return this.text; }
+}
+$iface(java_io_StringWriter, "java.io.StringWriter", []);
+class java_io_BufferedWriter extends java_io_Writer {
+  $init$Writer$c$java_io_BufferedWriter(w) { this.sink = w; return this; }
+  newLine$() { this.write$String("\n"); }
+  flush$() {
+    if (this.closed) throw new java_io_IOException().$msg("Stream closed");
+    if (this.sink) { this.sink.write$String(this.text); this.sink.flush$(); }
+    else {
+      const bytes = $encode(this.text, this.cs), old = $files().get(this.path);
+      const start = this.append ? old.length : this.pos;
+      const out = new Int8Array(Math.max(start + bytes.length, old.length));
+      out.set(old); out.set(bytes, start); this.pos = start + bytes.length;
+      $writeFile(this.path, out);
+    }
+    this.text = "";
+  }
+  close$() { if (!this.closed) { this.flush$(); this.sink?.close$(); this.closed = true; } }
+}
+$iface(java_io_BufferedWriter, "java.io.BufferedWriter", []);
+java_nio_file_Files.newBufferedReader$Path = p => java_nio_file_Files.newBufferedReader$Path$Charset(p, java_nio_charset_StandardCharsets._UTF_8);
+java_nio_file_Files.newBufferedReader$Path$Charset = (p, cs) => {
+  const bytes = $readFile(p.s);
+  try { return new java_io_BufferedReader().$start($decode(bytes, cs)); }
+  catch { throw new java_io_IOException().$msg("Invalid encoding"); }
+};
+java_nio_file_Files.newBufferedWriter$Path$OpenOption_A = (p, opts) => java_nio_file_Files.newBufferedWriter$Path$Charset$OpenOption_A(p, java_nio_charset_StandardCharsets._UTF_8, opts);
+java_nio_file_Files.newBufferedWriter$Path$Charset$OpenOption_A = (p, cs, opts) => {
+  const O = java_nio_file_StandardOpenOption, path = $norm(p.s), exists = $files().has(path);
+  const append = opts.includes(O._APPEND), truncate = !opts.length || opts.includes(O._TRUNCATE_EXISTING);
+  if (append && truncate || opts.includes(O._READ)) throw new java_lang_IllegalArgumentException();
+  if (exists && opts.includes(O._CREATE_NEW)) throw new java_nio_file_FileAlreadyExistsException().$msg(p.s);
+  if (!exists && opts.length && !opts.includes(O._CREATE) && !opts.includes(O._CREATE_NEW)) throw new java_nio_file_NoSuchFileException().$msg(p.s);
+  if (!exists || truncate) $writeFile(path, new Int8Array());
+  return Object.assign(new java_io_BufferedWriter(), { path, cs, append, pos: 0 });
+};
+
+function $unescapeProperty(s) {
+  return s.replace(/\\(u[0-9a-fA-F]{4}|.)/gs, (_, c) => {
+    if (c === "u") throw new java_lang_IllegalArgumentException().$msg("Malformed \\uxxxx encoding.");
+    if (c.length > 1) return String.fromCharCode(parseInt(c.slice(1), 16));
+    return ({ t: "\t", r: "\r", n: "\n", f: "\f" })[c] ?? c;
+  });
+}
+function $escapeProperty(s, key, ascii) {
+  return s.replace(/[\s\S]/g, (c, i) => {
+    if ("\\#!=:".includes(c) || c === " " && (key || !i)) return "\\" + c;
+    if ("\t\r\n\f".includes(c)) return "\\" + "trnf"["\t\r\n\f".indexOf(c)];
+    if (ascii && (c < " " || c > "~")) return "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0").toUpperCase();
+    return c;
+  });
+}
+class java_util_Properties extends java_util_HashMap {
+  $init$$c$java_util_Properties() { return this; }
+  $init$int$c$java_util_Properties() { return this; }
+  $init$Properties$c$java_util_Properties(defaults) { this.defaults = defaults; return this; }
+  setProperty$String$String(k, v) { return this.put$Object$Object($nn(k), $nn(v)); }
+  getProperty$String(k) { return this.getProperty$String$String(k, null); }
+  getProperty$String$String(k, d) {
+    const v = this.get$Object($nn(k));
+    return typeof v === "string" ? v : this.defaults?.getProperty$String(k) ?? d;
+  }
+  stringPropertyNames$() {
+    const keys = this.defaults?.stringPropertyNames$() ?? new java_util_HashSet();
+    for (const [k, e] of this.m) if (typeof k === "string" && typeof e.v === "string") keys.add$Object(k);
+    return keys;
+  }
+  load$Reader(r) { this.$load(r.$remaining()); }
+  load$InputStream(s) { this.$load($decode(s.readAllBytes$(), $latin1)); }
+  $load(text) {
+    const lines = text.split(/\r\n?|\n/);
+    for (let i = 0; i < lines.length; i++) {
+      let line = lines[i].replace(/^[ \t\f]+/, "");
+      if (!line || /^[#!]/.test(line)) continue;
+      while (line.endsWith("\\")) {
+        let j = line.length;
+        while (line[j - 1] === "\\") j--;
+        if ((line.length - j) % 2 === 0) break;
+        line = line.slice(0, -1) + (lines[++i] ?? "").replace(/^[ \t\f]+/, "");
+      }
+      let k = 0;
+      while (k < line.length && !" \t\f=:".includes(line[k])) k += line[k] === "\\" ? 2 : 1;
+      const value = line.slice(k).replace(/^[ \t\f]*[=:]?[ \t\f]*/, "");
+      this.setProperty$String$String($unescapeProperty(line.slice(0, k)), $unescapeProperty(value));
+    }
+  }
+  $store(comment, ascii) {
+    let s = comment == null ? "" : "#" + comment.replace(/\r\n?|\n/g, "\n#").replace(/[^\x00-\xff]/g, c => $escapeProperty(c, false, true)) + "\n";
+    s += "#" + new Date().toString() + "\n";
+    for (const k of [...this.m.keys()].sort()) {
+      const v = this.get$Object(k);
+      if (typeof k !== "string" || typeof v !== "string") throw new java_lang_ClassCastException();
+      s += $escapeProperty(k, true, ascii) + "=" + $escapeProperty(v, false, ascii) + "\n";
+    }
+    return s;
+  }
+  store$Writer$String(w, comment) { w.write$String(this.$store(comment, false)); w.flush$(); }
+  store$OutputStream$String(s, comment) { s.write$byte_A($encode(this.$store(comment, true), $latin1)); s.flush$(); }
+}
+$iface(java_util_Properties, "java.util.Properties", []);
+let $props;
+java_lang_System.getProperties$ = () => $props;
+java_lang_System.setProperties$Properties = p => {
+  $props = p ?? new java_util_Properties();
+  if (!p) for (const [k, v] of Object.entries($initialProperties)) $props.setProperty$String$String(k, v);
+};
+java_lang_System.setProperties$Properties(null);
+
+// ---- Property resource bundles
+class java_util_Locale extends java_lang_Object {
+  constructor(language = "", country = "", variant = "") { super(); this.$init$String$String$String$c$java_util_Locale(language, country, variant); }
+  $init$String$c$java_util_Locale(l) { return this.$init$String$String$String$c$java_util_Locale(l, "", ""); }
+  $init$String$String$c$java_util_Locale(l, c) { return this.$init$String$String$String$c$java_util_Locale(l, c, ""); }
+  $init$String$String$String$c$java_util_Locale(l, c, v) { this.language = l.toLowerCase(); this.country = c.toUpperCase(); this.variant = v; return this; }
+  static of$String(l) { return new java_util_Locale(l); }
+  static of$String$String(l, c) { return new java_util_Locale(l, c); }
+  static of$String$String$String(l, c, v) { return new java_util_Locale(l, c, v); }
+  static forLanguageTag$String(s) { return new java_util_Locale(...s.split("-")); }
+  static getDefault$() { return this.current ??= new java_util_Locale($props.getProperty$String("user.language") ?? "en", $props.getProperty$String("user.country") ?? ""); }
+  static setDefault$Locale(l) { this.current = $nn(l); }
+  getLanguage$() { return this.language; }
+  getCountry$() { return this.country; }
+  toString$() { return this.language + (this.country || this.variant ? "_" + this.country : "") + (this.variant ? "_" + this.variant : ""); }
+  toLanguageTag$() { return this.toString$().replaceAll("_", "-") || "und"; }
+  equals$Object(o) { return o instanceof java_util_Locale && this.toString$() === o.toString$(); }
+  hashCode$() { return this.toString$().hashCode$(); }
+}
+$iface(java_util_Locale, "java.util.Locale", []);
+for (const [k, tag] of Object.entries({ ROOT: "", ENGLISH: "en", GERMAN: "de", FRENCH: "fr", GERMANY: "de-DE", FRANCE: "fr-FR", US: "en-US", UK: "en-GB" }))
+  java_util_Locale["_" + k] = java_util_Locale.forLanguageTag$String(tag);
+const java_util_MissingResourceException = $ex("java.util.MissingResourceException", java_lang_RuntimeException);
+class java_util_ResourceBundle extends java_lang_Object {
+  static getBundle$String(name) { return this.getBundle$String$Locale(name, java_util_Locale.getDefault$()); }
+  static getBundle$String$Locale(name, locale) { return this.getBundle$String$Locale$ClassLoader(name, locale, $loader); }
+  static getBundle$String$Locale$ClassLoader(name, locale, loader) {
+    const base = name.replaceAll(".", "/");
+    function load(l, parent) {
+      const suffix = l.toString$();
+      const stream = loader.getResourceAsStream$String(base + (suffix ? "_" + suffix : "") + ".properties");
+      if (!stream) return parent;
+      const b = new java_util_PropertyResourceBundle().$init$InputStream$c$java_util_PropertyResourceBundle(stream);
+      return Object.assign(b, { name, locale: l, parent });
+    }
+    const root = load(java_util_Locale._ROOT, null);
+    for (const l of [locale, java_util_Locale.getDefault$()]) {
+      if (!l.toString$() && root) return root;
+      let b = root;
+      if (l.language) b = load(new java_util_Locale(l.language), b);
+      if (l.country) b = load(new java_util_Locale(l.language, l.country), b);
+      if (l.variant) b = load(l, b);
+      if (b !== root) return b;
+    }
+    if (root) return root;
+    throw new java_util_MissingResourceException().$msg("Can't find bundle for base name " + name + ", locale " + locale.toString$());
+  }
+  getLocale$() { return this.locale ?? null; }
+  getBaseBundleName$() { return this.name ?? null; }
+  containsKey$String(k) { return this.props.containsKey$Object($nn(k)) || !!this.parent?.containsKey$String(k); }
+  getObject$String(k) { return this.getString$String(k); }
+  getString$String(k) {
+    const v = this.props.getProperty$String(k) ?? this.parent?.getString$String(k);
+    if (v == null) throw new java_util_MissingResourceException().$msg("Missing resource " + k);
+    return v;
+  }
+  keySet$() { const keys = this.props.stringPropertyNames$(); if (this.parent) keys.addAll$Collection(this.parent.keySet$()); return keys; }
+  getKeys$() {
+    const it = this.keySet$().iterator$();
+    return { hasMoreElements$: () => it.hasNext$(), nextElement$: () => it.next$() };
+  }
+}
+$iface(java_util_ResourceBundle, "java.util.ResourceBundle", []);
+class java_util_PropertyResourceBundle extends java_util_ResourceBundle {
+  props = new java_util_Properties();
+  $init$Reader$c$java_util_PropertyResourceBundle(r) { this.props.load$Reader(r); return this; }
+  $init$InputStream$c$java_util_PropertyResourceBundle(stream) {
+    const bytes = stream.readAllBytes$();
+    let text;
+    try { text = $decode(bytes); } catch { text = $decode(bytes, $latin1); }
+    this.props.$load(text);
+    return this;
+  }
+}
+$iface(java_util_PropertyResourceBundle, "java.util.PropertyResourceBundle", []);
+
+// ---- Text clipboard. The host can keep a synchronous snapshot from browser paste events.
+const java_awt_datatransfer_Transferable = $I("java.awt.datatransfer.Transferable");
+const java_awt_datatransfer_ClipboardOwner = $I("java.awt.datatransfer.ClipboardOwner");
+const java_awt_datatransfer_UnsupportedFlavorException = $ex("java.awt.datatransfer.UnsupportedFlavorException", java_lang_Exception);
+const java_awt_HeadlessException = $ex("java.awt.HeadlessException", java_lang_UnsupportedOperationException);
+class java_awt_datatransfer_DataFlavor extends java_lang_Object {}
+$iface(java_awt_datatransfer_DataFlavor, "java.awt.datatransfer.DataFlavor", []);
+const $stringFlavor = java_awt_datatransfer_DataFlavor._stringFlavor = new java_awt_datatransfer_DataFlavor();
+class java_awt_datatransfer_StringSelection extends java_lang_Object {
+  $init$String$c$java_awt_datatransfer_StringSelection(s) { this.text = s; return this; }
+  getTransferDataFlavors$() { return [$stringFlavor]; }
+  isDataFlavorSupported$DataFlavor(f) { return f === $stringFlavor; }
+  getTransferData$DataFlavor(f) { if (f !== $stringFlavor) throw new java_awt_datatransfer_UnsupportedFlavorException(); return this.text; }
+  lostOwnership$Clipboard$Transferable() {}
+}
+$iface(java_awt_datatransfer_StringSelection, "java.awt.datatransfer.StringSelection", [java_awt_datatransfer_Transferable, java_awt_datatransfer_ClipboardOwner]);
+class java_awt_datatransfer_Clipboard extends java_lang_Object {
+  $init$String$c$java_awt_datatransfer_Clipboard(name) { this.name = name; return this; }
+  getName$() { return this.name; }
+  setContents$Transferable$ClipboardOwner(data, owner) {
+    const old = this.data, previous = this.owner;
+    this.data = data; this.owner = owner;
+    if (previous && previous !== owner) previous.lostOwnership$Clipboard$Transferable(this, old);
+    if (this === $systemClipboard && data?.isDataFlavorSupported$DataFlavor($stringFlavor)) {
+      const text = data.getTransferData$DataFlavor($stringFlavor);
+      if ($N.clipboard) $N.clipboard.write(text);
+      else globalThis.navigator?.clipboard?.writeText?.(text).catch(() => {});
+    }
+  }
+  getContents$Object() {
+    const text = this === $systemClipboard ? $N.clipboard?.read() : undefined;
+    return text == null ? this.data ?? null : new java_awt_datatransfer_StringSelection().$init$String$c$java_awt_datatransfer_StringSelection(text);
+  }
+  getData$DataFlavor(f) {
+    const data = this.getContents$Object(null);
+    if (!data) throw new java_awt_datatransfer_UnsupportedFlavorException();
+    return data.getTransferData$DataFlavor(f);
+  }
+  isDataFlavorAvailable$DataFlavor(f) { return !!this.getContents$Object(null)?.isDataFlavorSupported$DataFlavor(f); }
+  getAvailableDataFlavors$() { return this.getContents$Object(null)?.getTransferDataFlavors$() ?? []; }
+}
+$iface(java_awt_datatransfer_Clipboard, "java.awt.datatransfer.Clipboard", []);
+class java_awt_Toolkit extends java_lang_Object {
+  static getDefaultToolkit$() { return $toolkit; }
+  getSystemClipboard$() { return $systemClipboard; }
+}
+$iface(java_awt_Toolkit, "java.awt.Toolkit", []);
+const $toolkit = new java_awt_Toolkit(), $systemClipboard = new java_awt_datatransfer_Clipboard().$init$String$c$java_awt_datatransfer_Clipboard("System");
