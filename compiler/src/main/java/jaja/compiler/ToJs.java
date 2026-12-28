@@ -42,6 +42,7 @@ public class ToJs {
       JCClassDecl c = p.snd; classes.put(c.sym, c); units.put(c.sym, p.fst.toplevel);
       for (JCTree d : c.defs) if (d instanceof JCMethodDecl m) { methods.put(m.sym, m); ownerOf.put(m.sym, c.sym); }
     }
+    trace.accept("packages"); packetFamilies();
     trace.accept("reach"); new Reach().run(entries);
     trace.accept("colours"); Colors.run();
     trace.accept("write"); emitAll();
@@ -55,6 +56,7 @@ public class ToJs {
   private static void reset() {
     types = null; syms = null; out.setLength(0);
     classes.clear(); units.clear(); methods.clear(); ownerOf.clear(); warnings.clear(); fieldNames.clear(); emitted.clear();
+    packet.clear(); closures.clear();
     Reach.live.clear(); Reach.reached.clear(); Reach.virtuals.clear(); Reach.jdk.clear(); Reach.learnerJdk.clear(); Reach.literals.clear(); Reach.samImpl.clear(); Reach.calls.clear(); Reach.lambdaIfaces.clear();
     Colors.gen.clear(); Colors.family.clear(); Colors.genFamilies.clear();
   }
@@ -79,9 +81,84 @@ public class ToJs {
     s.append('$');
     boolean f = true;
     for (Type p : m.externalType(types).getParameterTypes()) { if (!f) s.append('$'); f = false; s.append(tn(p)); }
-    if (!m.isConstructor() && (m.flags() & Flags.PRIVATE) != 0 && !m.isStatic() && !m.name.toString().startsWith("lambda$")) s.append("$p$").append(cn(m.owner));
+    if (!m.isConstructor() && !m.isStatic() && !m.name.toString().startsWith("lambda$")) {
+      if ((m.flags() & Flags.PRIVATE) != 0) s.append("$p$").append(cn(m.owner));
+      else { String q = packet.get(m); if (q != null) s.append("$k$").append(q); }
+    }
     if (m.isConstructor()) s.append("$c$").append(cn(m.owner));
     return s.toString();
+  }
+
+  // ---- package-private method families -------------------------------------------------------
+  /** The package qualifier of a method, or null: override components (methods linked by
+   *  overriding, which share one JS name on the prototype chain) that contain a package-private
+   *  source method get that package, like private methods get their owner's. */
+  static final Map<MethodSymbol, String> packet = new HashMap<>();
+  /** Supertype lists per class, for the family walk. */
+  static final Map<ClassSymbol, java.util.List<Type>> closures = new HashMap<>();
+
+  static boolean packetPrivate(MethodSymbol m) {
+    return (m.flags() & (Flags.PUBLIC | Flags.PROTECTED | Flags.PRIVATE)) == 0;
+  }
+
+  /** The package of a class as a JS name part; the default package is the empty string. */
+  static String packetName(Symbol s) {
+    while (s != null && !(s instanceof PackageSymbol)) s = s.owner;
+    return s == null ? "" : s.flatName().toString().replace('.', '_').replace('$', '_');
+  }
+
+  static MethodSymbol packetRoot(Map<MethodSymbol, MethodSymbol> up, MethodSymbol m) {
+    MethodSymbol r = m, p;
+    while ((p = up.get(r)) != null && p != r) r = p;
+    up.put(m, r); // path compression
+    return r;
+  }
+
+  /**
+   * Package-private methods are inherited only within their package, so two same-named ones in
+   * different packages are different methods, but on one JS prototype chain they would shadow
+   * each other. Every override component that contains a package-private source method therefore
+   * gets that package as a name qualifier. (All package-private members of one component share a
+   * single package: such methods are overridden only within their package, and visibility cannot
+   * narrow.) Components that reach a class-file method stay plain: the runtime provides those
+   * under their plain names.
+   */
+  static void packetFamilies() {
+    Map<MethodSymbol, MethodSymbol> up = new HashMap<>();
+    Map<MethodSymbol, String> pkg = new HashMap<>();      // component root -> package
+    Set<MethodSymbol> anchored = new HashSet<>();         // component roots reaching a class-file method
+    Set<MethodSymbol> foreign = new HashSet<>();          // class-file methods met on the walks
+    for (MethodSymbol m : methods.keySet()) {
+      if (m.isStatic() || m.isConstructor() || !(m.owner instanceof ClassSymbol c)) continue;
+      for (Type s : closures.computeIfAbsent(c, k -> types.closure(k.type))) {
+        if (s.tsym == c) continue;
+        for (Symbol x : s.tsym.members().getSymbolsByName(m.name)) {
+          if (x instanceof MethodSymbol y && !y.isStatic() && !y.isConstructor()
+              && (m.overrides(y, c, types, false) || (m.flags() & Flags.BRIDGE) != 0
+                  && types.isSameTypes(m.erasure(types).getParameterTypes(), y.erasure(types).getParameterTypes()))) {
+            MethodSymbol ra = packetRoot(up, m), rb = packetRoot(up, y);
+            if (ra != rb) {
+              up.put(ra, rb);
+              String pa = pkg.remove(ra), pb = pkg.remove(rb);
+              if (pa != null) pkg.put(rb, pa); else if (pb != null) pkg.put(rb, pb);
+              if (anchored.remove(ra) | anchored.remove(rb)) anchored.add(rb);
+            }
+            if (!source(y.owner)) foreign.add(y);
+          }
+        }
+      }
+    }
+    for (MethodSymbol m : methods.keySet()) {
+      if (m.isStatic() || m.isConstructor()) continue;
+      if (packetPrivate(m)) pkg.merge(packetRoot(up, m), packetName(m.owner), (a, b) -> a);
+    }
+    for (MethodSymbol y : foreign) anchored.add(packetRoot(up, y));
+    for (MethodSymbol m : methods.keySet()) {
+      if (m.isStatic() || m.isConstructor()) continue;
+      MethodSymbol root = packetRoot(up, m);
+      String q = pkg.get(root);
+      if (q != null && !anchored.contains(root)) packet.put(m, q);
+    }
   }
   static final Map<VarSymbol, String> fieldNames = new HashMap<>();
   static String fn(VarSymbol v) {
