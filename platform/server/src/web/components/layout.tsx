@@ -128,12 +128,14 @@ export function clearShell() {
   listeners.forEach(listener => listener());
 }
 
-function PageContent({ nodes, children }: Page) {
+function PageContent({ nodes, children, path }: Page) {
   const main = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     main.current!.prepend(...nodes);
     return () => { for (const node of nodes) node.parentNode?.removeChild(node); };
   }, [nodes]);
+  // The frame scrolls as a whole and stays across pages; a new page begins at its top.
+  useLayoutEffect(() => { document.getElementById("start")!.scrollTop = 0; }, [path]);
   return <main className="page" ref={main}>{Children.toArray(children)}</main>;
 }
 
