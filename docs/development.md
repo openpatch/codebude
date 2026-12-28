@@ -88,8 +88,17 @@ Update the Scratch for Java checkout pin in both workflows when changing the lib
    version bumps and changelogs and merge it. An unset `DEPLOY_PATH` skips the server deployment.
 3. The merge publishes: the npm packages, the GitHub release `v<version>` with `dist-embedded.zip` and
    `codebude-server.tar.gz`, and the server container on GHCR.
-4. For Hyperbook, publish the embedded archive from the GitHub release to the CDN and verify it before
-   updating the Hyperbook runtime pin.
+4. Wait for the `publish-cdn` job to pass before updating the Hyperbook runtime pin. It checks the
+   GitHub digest of `dist-embedded.zip`, publishes the runtime under
+   `https://cdn.openpatch.org/codebude/v<version>/include/` and verifies the public files,
+   checksums, MIME types, CORS and immutable caching.
+
+The CDN job uses the Actions secret `CLOUDFLARE_R2_CDN` with object read and write access to the
+`cdn` bucket and the variable or secret `CLOUDFLARE_ACCOUNT_ID`. The shared bucket already allows
+cross-origin reads. To retry or backfill a release, run **Create Pull Request or Release** on
+`main` with `cdn_release_tag` set to the existing GitHub tag, such as `v0.2.0`. This only runs the
+CDN job. It resumes matching uploads and refuses to replace changed files. The version's
+`manifest.json` is written last. Run `pnpm test:cdn` to test locally without credentials.
 
 npm publishing needs no secret: each package names this repository and the workflow `changeset-version.yml`
 as its trusted publisher on npmjs.com (Settings → Trusted Publisher, `npm publish` allowed). That is only

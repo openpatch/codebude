@@ -19,6 +19,12 @@ name: Create Pull Request or Release
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      cdn_release_tag:
+        description: Publish an existing GitHub release to the CDN (e.g. v0.2.0)
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -27,12 +33,15 @@ permissions:
   packages: write
 
 concurrency:
-  group: release
+  group: release-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
   release:
     name: Release
+    if: github.event_name == 'push'
+    outputs:
+      cdn_release_tag: ${{ steps.archives.outputs.tag }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -103,10 +112,14 @@ jobs:
         id: version
         run: echo "version=$(node -p "require('./platform/server/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Publish the release with the archives
+        id: archives
         if: steps.changesets.outputs.published == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v${{ steps.version.outputs.version }}" dist-embedded.zip codebude-server.tar.gz --repo "$GITHUB_REPOSITORY" --generate-notes
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$TAG" dist-embedded.zip codebude-server.tar.gz --repo "$GITHUB_REPOSITORY" --generate-notes
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: The server as a container
         if: steps.changesets.outputs.published == 'true'
         env:
@@ -116,3 +129,47 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker build -t "ghcr.io/openpatch/codebude-server:v${{ steps.version.outputs.version }}" -t ghcr.io/openpatch/codebude-server:latest codebude-server
           docker push --all-tags ghcr.io/openpatch/codebude-server
+
+  publish-cdn:
+    needs: release
+    # The archive is ready even if the subsequent container push failed.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.release.outputs.cdn_release_tag || inputs.cdn_release_tag)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    concurrency:
+      group: cdn-codebude-${{ needs.release.outputs.cdn_release_tag || inputs.cdn_release_tag }}
+      cancel-in-progress: false
+    env:
+      RELEASE_TAG: ${{ needs.release.outputs.cdn_release_tag || inputs.cdn_release_tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm test:cdn
+      - name: Download and verify the published archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/fetch-cdn-release.mjs codebude "$RELEASE_TAG"
+      - run: npm install --global wrangler@4.152.0
+      - name: Publish immutable files to R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_CDN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_R2_CDN secret"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID variable or secret"; exit 1; }
+          node scripts/publish-cdn.mjs codebude "$RELEASE_TAG" .cache/cdn-release
+      - name: Verify the public CDN files
+        run: node scripts/verify-cdn.mjs codebude "$RELEASE_TAG" .cache/cdn-release

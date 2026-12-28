@@ -32,10 +32,10 @@ Open **https://codebude.openpatch.org/**. Without an account, projects stay in t
 
 ### 2. In your own web page
 
-Download `dist-embedded.zip` from the [releases](https://github.com/openpatch/codebude/releases), unpack it on your web server, and write:
+Load a pinned version from the OpenPatch CDN. To self-host, unpack `dist-embedded.zip` from the [releases](https://github.com/openpatch/codebude/releases) on your web server and point `src` at the unpacked `codebude-ide.js`. Keep the other files alongside it.
 
 ```html
-<script type="module" src="codebude/codebude-ide.js"></script>
+<script type="module" src="https://cdn.openpatch.org/codebude/v0.2.0/include/codebude-ide.js"></script>
 
 <codebude-ide lang="en" storage-key="lesson-3" style="height: 600px">
   <script type="text/x-java" data-file="Main.java">

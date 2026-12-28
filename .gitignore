@@ -16,3 +16,4 @@ downloads/
 # release archives the CI builds at the repo root
 /dist-embedded.zip
 /codebude-server.tar.gz
+/.cache/cdn-release/

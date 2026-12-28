@@ -12,6 +12,7 @@
     "dev": "node platform/server/scripts/dev.mjs",
     "start": "node scripts/build.mjs && node playground/server.mjs",
     "test": "node playground/test.mjs",
+    "test:cdn": "node --test scripts/publish-cdn.test.mjs scripts/fetch-cdn-release.test.mjs",
     "version-packages": "changeset version",
     "release": "changeset publish"
   },
@@ -19,6 +20,7 @@
     "@changesets/changelog-github": "^1.0.1",
     "@changesets/cli": "^3.0.3",
     "esbuild": "^0.28.0",
+    "jszip": "3.10.1",
     "playwright-core": "1.62.1"
   }
 }

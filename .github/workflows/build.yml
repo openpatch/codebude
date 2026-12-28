@@ -53,6 +53,7 @@ jobs:
         working-directory: codebude
         run: |
           pnpm install --frozen-lockfile
+          pnpm test:cdn
           pnpm build
           node scripts/site.mjs
           (cd site/dist/ide && zip -qr "$GITHUB_WORKSPACE/dist-embedded.zip" .)
