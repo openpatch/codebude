@@ -129,6 +129,18 @@ await check("a push: new and changed tasks, and git says what is wrong", async (
   const { files, solution, roles } = await own("python/würfel");
   assert.deepEqual([files, solution, roles], [{ "main.py": "print(1)\n" }, { files: { "main.py": "print(6)\n" }, assets: {} }, {}]);
 });
+await check("sprites with blocks, a collection and a tutorial: blocks are text", async () => {
+  put(here, { "bloecke/meer/task.md": "---\ntitle: Meer\ntype: blockflow\n---\n", "bloecke/meer/start/Fisch/code.scratch": "{}", "bloecke/meer/given/media/sprites/Meer/Krabbe/code.scratch": "{}", "bloecke/meer/given/media/sprites/Meer/Krabbe/krabbe.svg": "<svg/>", "bloecke/meer/given/tutorial.md": "# Los\n" });
+  await gitOk(here, "add", "-A");
+  await gitOk(here, "commit", "-m", "meer");
+  await gitOk(here, "push", "origin", "main");
+  const { files, assets, roles } = await own("bloecke/meer");
+  assert.deepEqual([Object.keys(files).sort(), Object.keys(assets)], [["Fisch/code.scratch", "media/sprites/Meer/Krabbe/code.scratch", "tutorial.md"], ["media/sprites/Meer/Krabbe/krabbe.svg"]]);
+  assert.deepEqual([roles["tutorial.md"], roles["media/sprites/Meer/Krabbe/krabbe.svg"]], ["readonly", "readonly"]);
+  await gitOk(here, "rm", "-rq", "bloecke");
+  await gitOk(here, "commit", "-m", "ohne meer");
+  await gitOk(here, "push", "origin", "main");
+});
 await check("a picture in template/: the template for a drawing, through git and back", async () => {
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   put(here, { "modelle/rad/task.md": "---\ntitle: Rad\ntype: openscad\n---\n\nBaue es nach.\n", "modelle/rad/start/main.scad": "cube(1);\n", "modelle/rad/template/rad.png": png });

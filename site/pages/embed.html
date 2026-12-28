@@ -52,8 +52,8 @@
 <p>Each may have <code>data-readonly</code> (visible, but cannot be changed), <code>data-hidden</code> (part of the program, but not shown) or <code>data-open</code> (opened as a tab at once; the main file is always open). Files from other servers need CORS headers.</p>
 
 <h2 id="tutorial">A tutorial, step by step</h2>
-<p>A file <code>tutorial.md</code> appears as a card that shows one step at a time; every heading with <code>##</code> begins a step. This works with all types of projects. <code>tutorial.de.md</code> and <code>tutorial.en.md</code> are for one language.</p>
-<pre><code>&lt;script type="text/plain" data-file="tutorial.md" data-readonly&gt;
+<p>A file <code>tutorial.md</code> appears as a card that shows one step at a time; every heading with <code>##</code> begins a step. This works with all types of projects. <code>tutorial.de.md</code> and <code>tutorial.en.md</code> are for one language. With <code>data-hidden</code>, readers see only the card, not the file. <code>src</code> loads the text from an address.</p>
+<pre><code>&lt;script type="text/plain" data-file="tutorial.md" data-hidden&gt;
 # Bees
 
 Make a game with bees.

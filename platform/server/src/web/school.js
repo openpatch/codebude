@@ -8,7 +8,7 @@ import { saveAs, withChanges, zip } from "./standalone/codebude-files.js";
 import { ideLib, loadIde } from "./lib/ide-lib.js";
 import { Problem, decodeProject, decodeSolution, encodeProject, located, serverStore, talkTo } from "./lib/server-store.js";
 import { schoolWords } from "./school-words.js";
-import { TYPES, hasEntry, hasSprites, isCollected } from "./lib/types.js";
+import { TYPES, hasEntry, hasSprites, isCollected, isTutorial } from "./lib/types.js";
 import { testTasks } from "./lib/unit-test.js";
 import { addressOf, routeOf, root } from "./routes";
 import { gitDialog } from "./components/git-dialog.js";
@@ -970,12 +970,13 @@ export class School {
       else task.roles[p] = role;
       if (role === "target" || was === "target") ide.compareWith(template());
     };
-    /** The folder media/: many files, of which there is only one thing to say. */
-    const collectionLine = () => {
+    /** The folder media/ and the tutorial: there is nothing to choose for them. */
+    const fixedLines = () => {
       const n = [...Object.keys(ide.files), ...Object.keys(ide.assets)].filter(isInMedia).length;
-      return n ? [make("p", { className: "collected" }, make("b", { textContent: T.collection(n) }), make("small", { className: "soft", textContent: T.collectionText }))] : [];
+      const line = (title, about) => make("p", { className: "collected" }, make("b", { textContent: title }), make("small", { className: "soft", textContent: about }));
+      return [...n ? [line(T.collection(n), T.collectionText)] : [], ...Object.keys(ide.files).filter(isTutorial).sort().map(p => line(p, T.tutorialText))];
     };
-    const hasSolution = p => Object.hasOwn(edit.solution.files, p) || Object.hasOwn(edit.solution.assets, p), files = make("div", { className: "roles" }), isInMedia = p => hasSprites(edit.project.libraries) && isCollected(p), drawFiles = () => files.replaceChildren(...collectionLine(), ...[...Object.keys(ide.files), ...Object.keys(ide.assets)].filter(p => !isInMedia(p)).sort().map(p => this.#labelled({ label: hasSolution(p) ? T.withSolution(p) : p }, this.#input({ value: task.roles[p] ?? "edit", options: Object.entries(T.roles).filter(([value]) => value !== "target" || canCompare && p in ide.assets && /\.(png|jpe?g|gif|webp|svg)$/i.test(p)).map(([value, text]) => ({ value, text })), onchange: e => {
+    const hasSolution = p => Object.hasOwn(edit.solution.files, p) || Object.hasOwn(edit.solution.assets, p), files = make("div", { className: "roles" }), isInMedia = p => hasSprites(edit.project.libraries) && isCollected(p), drawFiles = () => files.replaceChildren(...fixedLines(), ...[...Object.keys(ide.files), ...Object.keys(ide.assets)].filter(p => !isInMedia(p) && !isTutorial(p)).sort().map(p => this.#labelled({ label: hasSolution(p) ? T.withSolution(p) : p }, this.#input({ value: task.roles[p] ?? "edit", options: Object.entries(T.roles).filter(([value]) => value !== "target" || canCompare && p in ide.assets && /\.(png|jpe?g|gif|webp|svg)$/i.test(p)).map(([value, text]) => ({ value, text })), onchange: e => {
       setRole(p, e.target.value);
       touch();
     } }))));
@@ -1010,8 +1011,8 @@ export class School {
     let known = "";
     const watch = () => {
       const paths = [...Object.keys(ide.files), ...Object.keys(ide.assets)].sort(), now = paths.join("\n");
-      // a collection is for the students, but they cannot change it
-      for (const p of paths) if (isInMedia(p)) task.roles[p] = "readonly";
+      // a collection or a tutorial is for the students, but they cannot change it
+      for (const p of paths) if (isInMedia(p) || isTutorial(p)) task.roles[p] = "readonly";
       // a new file of the solution is for nobody else
       if (edit.isSolution && now !== known && known) for (const p of paths) if (!Object.hasOwn(edit.start.files, p) && !Object.hasOwn(edit.start.assets, p)) task.roles[p] ??= "teacher";
       if (now !== known) drawFiles();

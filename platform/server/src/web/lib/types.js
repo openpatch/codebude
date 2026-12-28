@@ -37,6 +37,8 @@ export const hasEntry = (type, name) => !SOME.has(name) || TYPES[type].has.inclu
 export const typeOfLibraries = libraries => (libraries ?? []).find(l => l !== "java" && Object.hasOwn(TYPES, l)) ?? "java";
 
 export const hasSprites = libraries => typeOfLibraries(libraries) === "blockflow";
+/** The tutorial of a project, which is shown as a card. */
+export const isTutorial = path => /^tutorial(\.(de|en))?\.md$/i.test(path);
 /** In a project with sprites: a file of the folder media/, a collection of costumes, sounds and sprites to choose from. */
 export const isCollected = path => /^media\/[^/]+\/./i.test(path);
 

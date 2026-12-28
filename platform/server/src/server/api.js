@@ -65,12 +65,13 @@ const fromItem = ({ files, assets, libraries, solution }) => ({ files, assets, .
 
 /** The folder media/ of a project with sprites: costumes, sounds and sprites to choose from. */
 const isCollected = (p, libraries) => !!libraries?.includes("blockflow") && /^media\/[^/]+\/./i.test(p);
+const isTutorial = p => /^tutorial(\.(de|en))?\.md$/i.test(p);
 /** The project a student gets: without the files that are only for teachers. */
 const forStudent = ({ files, assets, libraries }, r) => {
   const mine = o => Object.fromEntries(Object.entries(o).filter(([p]) => r[p] !== "teacher"));
-  const found = { files: mine(files), assets: mine(assets), libraries }, collected = Object.keys({ ...found.files, ...found.assets }).filter(p => isCollected(p, libraries));
-  // of a collection, students only see what they choose from it
-  return { ...found, roles: { ...Object.fromEntries(Object.entries(r).filter(([, x]) => x !== "teacher")), ...Object.fromEntries(collected.map(p => [p, "hidden"])) } };
+  const found = { files: mine(files), assets: mine(assets), libraries }, unseen = Object.keys({ ...found.files, ...found.assets }).filter(p => isCollected(p, libraries) || isTutorial(p));
+  // of a collection, students only see what they choose from it; a tutorial is a card
+  return { ...found, roles: { ...Object.fromEntries(Object.entries(r).filter(([, x]) => x !== "teacher")), ...Object.fromEntries(unseen.map(p => [p, "hidden"])) } };
 };
 
 /** Slows down whoever tries passwords. A whole school may have one address, so names count, too. */

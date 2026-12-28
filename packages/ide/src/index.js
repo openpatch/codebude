@@ -2182,6 +2182,8 @@ export class CodebudeIde extends HTMLElement {
       this.#changed();
     }
     if (this.step === 0) this.step = 1;
+    // of a task, the reader has only the card
+    if (this.#hidden.has(path)) return;
     this.#sourceOf.add(path);
     this.showFile(path);
     this.#editor.focus();
