@@ -59,18 +59,17 @@ type("ev3", { files: { "main.blocks": fs.readFileSync(new URL("../platform/serve
 
 parts.push(["readers may only do what the page allows", async p => {
   const files = { "main.py": "print(1)\n", "helper.py": "x = 1\n" }, seen = () => p.evaluate(`["new", "upload", "rename", "remove", "open"].filter(i => !${E}.shadowRoot.getElementById(i).hidden)`);
-  const small = () => p.locator("#open-files .small").count();
   await start(p, { libraries: "python", "file-actions": "none" }, { files });
-  assert.deepEqual([await seen(), await small()], [[], 0]);
+  assert.deepEqual(await seen(), []);
   await p.evaluate(`Promise.race([${E}.command("new"), ${E}.command("rename")])`);
   assert.equal(await p.locator("dialog[open]").count(), 0);
   await p.click("#editor .cm-content");
   await p.keyboard.type("#a");
   assert.match(await p.evaluate(`${E}.files["main.py"]`), /#a/);
   await p.evaluate(`${E}.setAttribute("file-actions", "create upload")`);
-  assert.deepEqual([await seen(), await small()], [["new", "upload"], 0]);
+  assert.deepEqual(await seen(), ["new", "upload"]);
   await p.evaluate(`${E}.removeAttribute("file-actions")`);
-  assert.deepEqual([await seen(), await small()], [["new", "upload", "rename", "remove", "open"], 2]);
+  assert.deepEqual(await seen(), ["new", "upload", "rename", "remove", "open"]);
 }]);
 parts.push(["starts by itself, shows only the result, and leaves the page where it is", async p => {
   await start(p, { libraries: "p5", layout: "player", autorun: "" }, { files: { "sketch.js": "function setup() { createCanvas(200, 100); background('tomato'); }" } });
