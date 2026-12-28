@@ -25,10 +25,10 @@ Use HTTPS in production. Docker Compose includes Caddy. For a shared PM2 host wi
 | `src/server/api.js` | who may do what; checks everything that comes in |
 | `src/server/pseudonyms.js` | names for students: the server never gets the real ones, see `#names` in `school.js` |
 | `src/server/library.js`, `src/server/hook.js` | the task library: one git repository for each teacher, read and written for the browser, and served to `git` at `/git/library.git` |
-| `src/server/data.js` | SQLite, passwords (scrypt), packed contents, backups |
+| `src/server/data.js` | SQLite, passwords (scrypt), packed contents with their pictures and sounds kept once each, backups |
 
 The browser app lives in `src/web`. Vite builds the React entry point in `main.tsx`. React Router handles navigation in `router.tsx` and keeps the layout mounted while the next page loads. The TypeScript views in `pages/` use `school.js` for school actions and `lib/server-store.js` for project synchronization.
-The server never runs a student's program. Tests: `node platform/server/tests/school-api-test.mjs`, `node platform/server/tests/school-test.mjs`,
+The server never runs a student's program. Tests: `node platform/server/tests/school-api-test.mjs`, `node platform/server/tests/storage-test.mjs`, `node platform/server/tests/school-test.mjs`,
 `node platform/server/tests/gallery-test.mjs`, `node platform/server/tests/front-test.mjs`, `node platform/server/tests/library-api-test.mjs`, `node platform/server/tests/library-test.mjs`, `node platform/server/tests/live-test.mjs`. Projects in the gallery are kept as Java and compiled by whoever runs them: JavaScript from students never gets to others.
 
 ## Restoring a backup

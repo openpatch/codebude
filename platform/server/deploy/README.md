@@ -110,7 +110,13 @@ The server job checks configuration and SSH access, then runs
 switches directories and restarts Codebude. It checks `/api/me` up to 30 times.
 Redirects and HTML fallbacks fail the check. A failed health check restores the
 previous version if one exists and leaves the workflow red. The first deployment
-has no previous version. Rollback changes program files only.
+has no previous version.
+
+If a new version changes the database tables, it first writes
+`data/backups/before-update.sqlite`. Rollback puts this copy back, because the previous
+version cannot read newer tables. The database of the failed version stays in
+`data/backups/failed-update.sqlite`. Both are deleted by the daily tidying after seven
+days. Without a change of the tables, rollback leaves the database alone.
 
 For a manual deployment from a local build, run this from the repository root.
 

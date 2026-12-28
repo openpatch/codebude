@@ -46,6 +46,7 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `playground/designer-test.mjs [figures \| stage \| program] [folder]`, `playground/stage-code-test.mjs` | the stage designer: with the mouse; how it reads and changes Java |
 | `playground/rename-test.mjs` | renaming classes, methods and variables everywhere |
 | `platform/server/tests/school-api-test.mjs`, `platform/server/tests/school-test.mjs` | the server for schools: its rules, and the app with a teacher and a student |
+| `platform/server/tests/storage-test.mjs` | how the server keeps contents: pictures once, older data, quota, tidying, the copy before an update |
 | `platform/server/tests/gallery-test.mjs [folder]` | the gallery: the studio of the class, deciding who sees a project, studios, playing |
 | `platform/server/tests/library-api-test.mjs`, `platform/server/tests/library-test.mjs [folder]` | the task library of teachers: with the real git, and in the browser |
 | `platform/server/tests/live-test.mjs [folder]` | the solution of a task beside what students get, and the live view while a class works |

@@ -1,10 +1,10 @@
-// What the server keeps: one SQLite file. Contents (files, changes) lie once each, packed, under their hash.
+// What the server keeps: one SQLite file. Contents (files, changes) lie once each, packed, under their hash; and so do the pictures and sounds in them.
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
-import { gunzip, gzip } from "node:zlib";
+import { gunzip, gzip, gzipSync } from "node:zlib";
 import { Libraries } from "./library.js";
 
 const pack = promisify(gzip), unpack = promisify(gunzip), derive = promisify(scrypt);
@@ -26,6 +26,30 @@ const NOBODY = `${"A".repeat(22)}.${"A".repeat(43)}`;
 export async function isPassword(password, kept) {
   const [salt, key] = (kept ?? NOBODY).split(".").map(x => Buffer.from(x, "base64url"));
   return timingSafeEqual(await derive(password.normalize("NFKC"), salt, 32, COST), key) && !!kept;
+}
+
+/** Shorter ones stay where they are. */
+const SMALLEST_PART = 1000;
+const isObject = o => o !== null && typeof o === "object" && !Array.isArray(o);
+/** Takes pictures, sounds and what programs have written out of a content: { rest, parts: [{ path, hash, bytes }] }. The value itself stays as it is. */
+function split(value) {
+  const parts = [];
+  const take = (text, path) => {
+    if (typeof text !== "string" || text.length < SMALLEST_PART) return text;
+    const bytes = Buffer.from(text, "base64");
+    if (bytes.toString("base64") !== text) return text; // it has to come back exactly as it was
+    parts.push({ path, hash: createHash("sha256").update("part:").update(bytes).digest("base64url"), bytes });
+    return "";
+  };
+  const each = (o, job) => Object.fromEntries(Object.entries(o).map(([p, x]) => [p, job(x, p)]));
+  const without = (o, path) => ({
+    ...o, ...isObject(o.assets) ? { assets: each(o.assets, (a, p) => isObject(a) ? { ...a, data: take(a.data, [...path, "assets", p, "data"]) } : a) } : {},
+    ...isObject(o.written) ? { written: each(o.written, (text, p) => take(text, [...path, "written", p])) } : {},
+  });
+  if (!isObject(value)) return { rest: value, parts };
+  const rest = without(value, []);
+  if (isObject(value.solution)) rest.solution = without(value.solution, ["solution"]);
+  return { rest, parts };
 }
 
 const SCHEMA = [`
@@ -87,7 +111,13 @@ const SCHEMA = [`
   -- for the live view of a task: when the last change came in, by the server's clock, and the last run of the tests: { passed, all, at }
   ALTER TABLE projects ADD COLUMN received INTEGER;
   ALTER TABLE projects ADD COLUMN progress TEXT;
+`, `
+  -- pictures and sounds of a content lie in blobs of their own. A content that is in here is kept as [content without them, [[path, part], …]], all others as they are
+  CREATE TABLE parts (content TEXT NOT NULL REFERENCES blobs ON DELETE CASCADE, part TEXT NOT NULL REFERENCES blobs, PRIMARY KEY (content, part)) WITHOUT ROWID;
+  CREATE INDEX parts_part ON parts (part);
 `];
+/** The copy from before an update of the tables: scripts/deploy-server.sh puts it back if the new version does not start. */
+const BEFORE_UPDATE = "before-update.sqlite";
 
 export class Data {
   #statements = new Map();
@@ -98,13 +128,24 @@ export class Data {
     this.database.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;");
     const { user_version: version } = this.get("PRAGMA user_version");
     if (version > SCHEMA.length) throw new Error("These data belong to a newer version of Codebude");
-    for (let i = version; i < SCHEMA.length; i++) this.all_or_nothing(() => this.database.exec(`${SCHEMA[i]}; PRAGMA user_version = ${i + 1};`));
+    if (version && version < SCHEMA.length) this.#copyBeforeUpdate();
+    if (version < SCHEMA.length) this.all_or_nothing(() => { for (let i = version; i < SCHEMA.length; i++) this.database.exec(`${SCHEMA[i]}; PRAGMA user_version = ${i + 1};`); });
     this.libraries = new Libraries(path.join(folder, "libraries"));
     // the file is a backup that has been put in place
     if (this.libraries.isAvailable) for (const { user, data } of this.all("SELECT * FROM bundles")) {
       this.libraries.restore(user, data);
       this.run("DELETE FROM bundles WHERE user = ?", user);
     }
+  }
+
+  /** An older version of Codebude cannot read the tables of a newer one. */
+  #copyBeforeUpdate() {
+    const folder = path.join(this.folder, "backups"), file = path.join(folder, BEFORE_UPDATE), unfinished = file + ".new";
+    fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+    fs.rmSync(unfinished, { force: true });
+    this.database.prepare("VACUUM INTO ?").run(unfinished);
+    fs.chmodSync(unfinished, 0o600);
+    fs.renameSync(unfinished, file); // so there is never half a copy under this name
   }
 
   #prepare(sql) {
@@ -134,24 +175,39 @@ export class Data {
   /** Packs a value; `keep` it in the same transaction as what refers to it. */
   async pack(value) {
     if (value === null || value === undefined) return null;
-    const text = JSON.stringify(value);
-    return { hash: hashOf(text), data: await pack(text) };
+    // the hash is always the one of the whole content, however it is kept
+    const text = JSON.stringify(value), { rest, parts } = split(value), data = await pack(parts.length ? JSON.stringify([rest, parts.map(p => [p.path, p.hash])]) : text), own = new Map();
+    for (const { hash, bytes } of parts) if (!own.has(hash)) own.set(hash, { hash, bytes, data: this.get("SELECT 1 FROM blobs WHERE hash = ?", hash) ? null : await pack(bytes) });
+    return { hash: hashOf(text), data, parts: [...own.values()], size: [...own.values()].reduce((sum, p) => sum + (p.data?.length ?? 0), data.length) };
   }
   keep(packed) {
-    if (packed) this.run("INSERT OR IGNORE INTO blobs VALUES (?, ?)", packed.hash, packed.data);
-    return packed?.hash ?? null;
+    if (!packed) return null;
+    const { hash, data, parts } = packed;
+    if (this.get("SELECT 1 FROM blobs WHERE hash = ?", hash)) return hash;
+    // one that was there when this was packed may have been tidied away since
+    for (const p of parts) if (!this.get("SELECT 1 FROM blobs WHERE hash = ?", p.hash)) this.run("INSERT INTO blobs VALUES (?, ?)", p.hash, p.data ?? gzipSync(p.bytes));
+    this.run("INSERT INTO blobs VALUES (?, ?)", hash, data);
+    for (const p of parts) this.run("INSERT INTO parts VALUES (?, ?)", hash, p.hash);
+    return hash;
   }
   async content(hash) {
     if (!hash) return null;
     const row = this.get("SELECT data FROM blobs WHERE hash = ?", hash);
-    return row ? JSON.parse(await unpack(row.data)) : null;
+    if (!row) return null;
+    // all of it is read before anything is waited for: it may be tidied away meanwhile
+    const parts = this.all("SELECT hash, data FROM parts JOIN blobs ON blobs.hash = parts.part WHERE parts.content = ?", hash), found = JSON.parse(await unpack(row.data));
+    if (!parts.length) return found;
+    const [content, places] = found, texts = new Map(await Promise.all(parts.map(async p => [p.hash, (await unpack(p.data)).toString("base64")])));
+    for (const [at, part] of places) at.slice(0, -1).reduce((o, name) => o[name], content)[at.at(-1)] = texts.get(part);
+    return content;
   }
 
   /** Bytes of everything a person keeps. */
   spaceOf(user) {
-    return this.get(`SELECT coalesce(sum(length(data)), 0) AS size FROM blobs WHERE hash IN (
+    return this.get(`WITH mine (hash) AS (
       SELECT base FROM projects WHERE user = ?1 UNION SELECT changes FROM projects WHERE user = ?1 UNION SELECT changes FROM versions WHERE user = ?1 UNION SELECT changes FROM submissions WHERE user = ?1 UNION SELECT content FROM exhibits WHERE user = ?1
-      UNION SELECT base FROM tasks WHERE class IN (SELECT id FROM classes WHERE teacher = ?1))`, user).size;
+      UNION SELECT base FROM tasks WHERE class IN (SELECT id FROM classes WHERE teacher = ?1))
+      SELECT coalesce(sum(length(data)), 0) AS size FROM blobs WHERE hash IN (SELECT hash FROM mine UNION SELECT part FROM parts WHERE content IN (SELECT hash FROM mine))`, user).size;
   }
 
   /** One consistent file with everything, also while others write. */
@@ -170,14 +226,17 @@ export class Data {
     this.all_or_nothing(() => {
       this.run("DELETE FROM sessions WHERE ends < ?", now);
       if (months) this.run("DELETE FROM users WHERE role = 'student' AND seen < ?", now - months * 30.5 * 864e5);
-      this.run(`DELETE FROM blobs WHERE hash NOT IN (SELECT base FROM projects WHERE base NOT NULL UNION SELECT changes FROM projects WHERE changes NOT NULL UNION SELECT changes FROM versions WHERE changes NOT NULL
-        UNION SELECT base FROM tasks UNION SELECT base FROM submissions UNION SELECT changes FROM submissions WHERE changes NOT NULL UNION SELECT content FROM exhibits)`);
+      this.run(`WITH used (hash) AS (SELECT base FROM projects WHERE base NOT NULL UNION SELECT changes FROM projects WHERE changes NOT NULL UNION SELECT changes FROM versions WHERE changes NOT NULL
+        UNION SELECT base FROM tasks UNION SELECT base FROM submissions UNION SELECT changes FROM submissions WHERE changes NOT NULL UNION SELECT content FROM exhibits)
+        DELETE FROM blobs WHERE hash NOT IN (SELECT hash FROM used UNION SELECT part FROM parts WHERE content IN (SELECT hash FROM used))`);
     });
     await this.libraries.tidy(user => !!this.get("SELECT 1 FROM users WHERE id = ?", user));
     const folder = path.join(this.folder, "backups");
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
     await this.backup(path.join(folder, `codebude-${new Date(now).toISOString().slice(0, 10)}.sqlite`));
     for (const f of fs.readdirSync(folder).filter(f => /^codebude-\d{4}-\d\d-\d\d\.sqlite$/.test(f)).sort().slice(0, -7)) fs.rmSync(path.join(folder, f));
+    // the copies around an update hold what has been deleted since, so they do not stay longer than the others
+    for (const f of fs.readdirSync(folder).filter(f => /^(before|failed)-update\.sqlite/.test(f))) if (now - fs.statSync(path.join(folder, f)).mtimeMs > 7 * 864e5) fs.rmSync(path.join(folder, f));
   }
   close() { this.database.close(); }
 }

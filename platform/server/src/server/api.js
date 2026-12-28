@@ -108,7 +108,7 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
     db.run("INSERT INTO users VALUES (?, ?, ?, ?, ?, ?, ?, ?)", user.id, n, folded(n), role, hash, +fresh, now, now);
     return user;
   };
-  const checkSpace = (user, packed) => { if (db.spaceOf(user.id) + (packed?.data.length ?? 0) > SPACE) no(413, "space"); };
+  const checkSpace = (user, packed) => { if (db.spaceOf(user.id) + (packed?.size ?? 0) > SPACE) no(413, "space"); };
 
   // ---- whose is it?
   const classOf = (user, wanted) => db.get("SELECT * FROM classes WHERE id = ? AND teacher = ?", id(wanted), user.id) ?? no(404, "missing");

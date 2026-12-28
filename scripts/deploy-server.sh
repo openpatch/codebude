@@ -50,6 +50,21 @@ if ! pm2 describe codebude >/dev/null 2>&1; then
   [ -n "$config" ] || { echo "Add codebude to the shared PM2 ecosystem or provide $1/ecosystem.config.cjs" >&2; exit 1; }
 fi
 
+restore_data() {
+  # Only a copy made since this deployment began: the new version had updated the tables.
+  [ data/backups/before-update.sqlite -nt data/.deploying ] || return 0
+  echo "Restore the database from before the update"
+  pm2 stop codebude
+  cp data/backups/before-update.sqlite data/codebude.sqlite.restored
+  chmod 600 data/codebude.sqlite.restored
+  for end in "" -wal -shm; do
+    rm -f "data/backups/failed-update.sqlite$end"
+    if [ -e "data/codebude.sqlite$end" ]; then mv "data/codebude.sqlite$end" "data/backups/failed-update.sqlite$end"; fi
+  done
+  mv data/codebude.sqlite.restored data/codebude.sqlite
+}
+
+touch data/.deploying
 rm -rf previous
 if [ -d current ]; then mv current previous; fi
 mv next current
@@ -61,6 +76,7 @@ elif ! pm2 restart codebude --update-env; then
   if [ -d previous ]; then
     mv current next
     mv previous current
+    restore_data
     pm2 restart codebude --update-env
   fi
   exit 1
@@ -95,8 +111,22 @@ remote <<'REMOTE'
 set -eu
 cd "$1"
 [ -d previous ] || { echo "No previous deployment to restore" >&2; exit 1; }
+restore_data() {
+  # Only a copy made since this deployment began: the new version had updated the tables.
+  [ data/backups/before-update.sqlite -nt data/.deploying ] || return 0
+  echo "Restore the database from before the update"
+  pm2 stop codebude
+  cp data/backups/before-update.sqlite data/codebude.sqlite.restored
+  chmod 600 data/codebude.sqlite.restored
+  for end in "" -wal -shm; do
+    rm -f "data/backups/failed-update.sqlite$end"
+    if [ -e "data/codebude.sqlite$end" ]; then mv "data/codebude.sqlite$end" "data/backups/failed-update.sqlite$end"; fi
+  done
+  mv data/codebude.sqlite.restored data/codebude.sqlite
+}
 mv current next
 mv previous current
+restore_data
 pm2 restart codebude --update-env
 REMOTE
 if answers; then echo "Restored the previous version"; else say "The previous version also failed its health check"; fi
