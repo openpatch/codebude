@@ -1,0 +1,31 @@
+{
+  "name": "@code-bude/calliope",
+  "version": "0.2.1",
+  "description": "Calliope mini for the IDE of Codebude: the blocks, the compiler and the simulator of Microsoft MakeCode, without its editor and without its servers",
+  "license": "MIT",
+  "homepage": "https://openpatch.github.io/codebude/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openpatch/codebude.git",
+    "directory": "packages/calliope"
+  },
+  "bugs": "https://github.com/openpatch/codebude/issues",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js",
+    "./blocks": "./dist/blocks.js",
+    "./project": "./dist/project.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "@blockly/field-grid-dropdown": "13.1.0",
+    "@blockly/plugin-workspace-search": "13.1.0",
+    "blockly": "13.1.1",
+    "lzma": "2.3.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

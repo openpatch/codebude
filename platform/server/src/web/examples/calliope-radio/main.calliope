@@ -1,0 +1,62 @@
+<xml xmlns="http://www.w3.org/1999/xhtml">
+  <block id="9q8umYSBPNYrAVrRuShE" type="radio_on_number_drag" x="0" y="410">
+    <value name="HANDLER_DRAG_PARAM_receivedNumber">
+      <block type="argument_reporter_number">
+        <mutation duplicateondrag="true" />
+        <field name="VALUE">receivedNumber</field>
+      </block>
+    </value>
+    <statement name="HANDLER">
+      <block id="xGORE|wOXARh!c(2(Z/(" type="device_show_number">
+        <value name="number">
+          <block type="argument_reporter_number">
+            <field name="VALUE">receivedNumber</field>
+          </block>
+        </value>
+      </block>
+    </statement>
+  </block>
+  <block id="H[4DF{_4yD~Q4%0?C3;m" type="device_button_selected_event" x="0" y="220">
+    <field name="NAME">Button.A</field>
+    <value name="eventType">
+      <shadow type="control_button_event_click">
+      </shadow>
+    </value>
+    <statement name="HANDLER">
+      <block id="BjCNSW@4Mmb*F$)b;q}D" type="variables_change">
+        <field name="VAR">count</field>
+        <value name="VALUE">
+          <shadow type="math_number">
+            <field name="NUM">1</field>
+          </shadow>
+        </value>
+        <next>
+          <block id="_]:P5AG(rMa{Et;z=!^|" type="radio_datagram_send">
+            <value name="value">
+              <block type="variables_get">
+                <field name="VAR">count</field>
+              </block>
+            </value>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+  <block id="xRRgvHNlG#rZ^u`HECiY" type="pxt-on-start" x="0" y="0">
+    <statement name="HANDLER">
+      <block id="0nkD):0?^.v!gS8))~5," type="radio_set_group">
+        <value name="ID">
+          <shadow type="math_number_minmax">
+            <mutation min="0" max="255" label="Id" />
+            <field name="SLIDER">1</field>
+          </shadow>
+        </value>
+        <next>
+          <block id="J;DCzuZ8.##5Tx:kM3D(" type="basic_show_icon">
+            <field name="i">IconNames.SmallHeart</field>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+</xml>

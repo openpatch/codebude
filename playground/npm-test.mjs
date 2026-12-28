@@ -27,6 +27,7 @@ const PROGRAMS = {
   openscad: [{ "main.scad": "include <BOSL2/std.scad>\ncuboid(10, rounding=2); echo(\"done\");" }, s => /"done"/.test(s.console)],
   pythonscad: [{ "main.py": "from openscad import *\nprint(\"made\")\nshow(cube(5))" }, s => s.console.includes("made")],
   ev3: [filesOf("ev3-line"), (s, seen) => seen.robot],
+  calliope: [{ "main.calliope": "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"pxt-on-start\" id=\"a\" x=\"0\" y=\"0\"><statement name=\"HANDLER\"><block type=\"serial_writeline\" id=\"b\"><value name=\"text\"><shadow type=\"text\"><field name=\"TEXT\">from the board</field></shadow></value></block></statement></block></xml>" }, s => s.console.includes("from the board")],
 };
 const TYPE = { scratch: "scratch", junit: "junit", java: "java" };
 

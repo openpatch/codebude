@@ -11,6 +11,7 @@ export const paths = {
   openscad: '<path d="m12 2.500 8.500 4.700v9.600L12 21.500l-8.500-4.700V7.200zM12 12v9.500M12 12l8.500-4.800M12 12 3.500 7.200"/>',
   pythonscad: '<path d="m9 2.500 6.500 3.700v7.600L9 17.500l-6.500-3.700V6.200zM9 10v7.500M9 10l6.500-3.800M9 10 2.500 6.200"/><path d="m18 14 3.500 3.500L18 21"/>',
   ev3: '<path d="M9 2h6v3H9zM6 5h12v11H6zM9 8.500h.01M15 8.500h.01M9.500 12h5"/><circle cx="7" cy="19.500" r="2.500"/><circle cx="17" cy="19.500" r="2.500"/>',
+  calliope: '<path d="M12 2l3 4h5v5l2 1-2 1v5h-5l-3 4-3-4H4v-5l-2-1 2-1V6h5z"/><path d="M9 10h.01M12 10h.01M15 10h.01M9 13h.01M12 14h.01M15 13h.01"/>',
 };
 
 /** In this order everywhere. `has`: menu entries, or groups of them, that not every type has. */
@@ -24,6 +25,7 @@ export const TYPES = {
   openscad: { has: ["model"] },
   pythonscad: { has: ["model"] },
   ev3: { has: [] },
+  calliope: { has: [] },
 };
 const SOME = new Set(Object.values(TYPES).flatMap(t => t.has));
 /** Whether projects of this type have a menu entry. */

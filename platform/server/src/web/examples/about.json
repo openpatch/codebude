@@ -34,5 +34,9 @@
   {"id": "ev3-empty", "isEmpty": true, "libraries": ["ev3"], "name": {"en": "Empty robot", "de": "Leerer Roboter"}, "about": {"en": "A start block and five connections", "de": "Ein Startblock und die Anschlüsse"}},
   {"id": "ev3-table", "libraries": ["ev3"], "name": {"en": "To the edge of the table", "de": "Bis zur Tischkante"}, "about": {"en": "Stop at a box, then stand straight at the edge", "de": "Vor einer Kiste halten, dann gerade an die Kante"}},
   {"id": "ev3-line", "libraries": ["ev3"], "name": {"en": "Follow the line", "de": "Linie folgen"}, "about": {"en": "One colour sensor and a little arithmetic", "de": "Ein Farbsensor und etwas Rechnen"}},
-  {"id": "ev3-maze", "libraries": ["ev3"], "name": {"en": "Out of the maze", "de": "Aus dem Labyrinth"}, "about": {"en": "Distance, angle and blocks of your own", "de": "Abstand, Winkel und eigene Blöcke"}}
+  {"id": "ev3-maze", "libraries": ["ev3"], "name": {"en": "Out of the maze", "de": "Aus dem Labyrinth"}, "about": {"en": "Distance, angle and blocks of your own", "de": "Abstand, Winkel und eigene Blöcke"}},
+  {"id": "calliope-empty", "isEmpty": true, "libraries": ["calliope"], "name": {"en": "Empty Calliope", "de": "Leerer Calliope"}, "about": {"en": "On start and forever", "de": "Beim Start und dauerhaft"}},
+  {"id": "calliope-face", "libraries": ["calliope"], "name": {"en": "Face", "de": "Gesicht"}, "about": {"en": "Buttons, pictures and the coloured light", "de": "Knöpfe, Bilder und das bunte Licht"}},
+  {"id": "calliope-dice", "libraries": ["calliope"], "name": {"en": "Dice", "de": "Würfel"}, "about": {"en": "Shake it: a random number, and a sound for a six", "de": "Schütteln: eine Zufallszahl, und ein Ton bei einer Sechs"}},
+  {"id": "calliope-radio", "libraries": ["calliope"], "name": {"en": "Counting by radio", "de": "Zählen über Funk"}, "about": {"en": "Send numbers from one Calliope to the others", "de": "Zahlen von einem Calliope an die anderen senden"}}
 ]

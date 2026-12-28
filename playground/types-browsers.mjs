@@ -92,6 +92,7 @@ const PARTS = [
   ["pythonscad, compared", { type: "pythonscad", files: { "main.py": PYSCAD }, wanted: "built", canvas: true, compare: { solution: { "main.py": PYSCAD } } }],
   ["turtle, compared", { type: "python", files: { "main.py": TURTLE }, canvas: true, compare: { solution: { "main.py": TURTLE } } }],
   ["ev3", { type: "ev3", files: { "main.blocks": fs.readFileSync(new URL("../platform/server/src/web/examples/ev3-line/main.blocks", import.meta.url), "utf8") }, canvas: true, blocks: true }],
+  ["calliope", { type: "calliope", files: { "main.calliope": "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"pxt-on-start\" id=\"a\" x=\"0\" y=\"0\"><statement name=\"HANDLER\"><block type=\"serial_writeline\" id=\"b\"><value name=\"text\"><shadow type=\"text\"><field name=\"TEXT\">from the board</field></shadow></value></block></statement></block></xml>" }, wanted: "from the board", frame: true }],
   ["web", { type: "web", files: { "index.html": "<!doctype html><h1>Hi</h1><script src='a.js'></script>", "a.js": "console.log('from the page', document.querySelector('h1').textContent);" }, wanted: "from the page Hi", frame: true }],
 ];
 let failed = 0;

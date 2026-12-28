@@ -7,8 +7,9 @@ import { card, describe, plainCard, javaCompletion } from "./complete.js";
 import { Editor } from "./editor.js";
 import { codebude, scratch } from "./runtime-licenses.js";
 import { gamePage } from "./game-page.js";
+import { blocksStyle } from "./edit-blocks-style.js";
 import { WrittenFiles, difference, droppedFiles, folderOf, fromBase64, isJava, isText, kindOf, localStore, saveAs, shortName, toBase64, toText, unzip, withChanges, zip } from "./files.js";
-import { compact, page, player } from "./markup.js";
+import { action, compact, page, player } from "./markup.js";
 import { Palette } from "./palette.js";
 import { pathCompletion } from "./paths.js";
 import { markdown, preview } from "./preview.js";
@@ -21,7 +22,7 @@ import { texts } from "./text.js";
 import { isTouch, keyPad, keysOf } from "./touch.js";
 import { icon } from "./icons.js";
 import { FileTree } from "./tree.js";
-import { typeOf, typeOfFiles, types } from "./types.js";
+import { typeOf, typeOfFiles, typeWithEditor, types } from "./types.js";
 import { isPage } from "./web.js";
 import { withoutPage } from "./p5.js";
 import { closeMenu, onContext, openMenu } from "./menu.js";
@@ -95,14 +96,8 @@ const loadTools = () => tools ??= import("./editors.js").catch(e => {
   throw e;
 });
 
-let blocks = null;
-/** Loads the editor for blocks. */
-const loadBlocks = () => blocks ??= import("./edit-blocks.js").catch(e => {
-  blocks = null;
-  throw e;
-});
 /** Files that are blocks have no other look, in no layout. */
-const isBlocks = path => kindOf(path) === "robot";
+const isBlocks = path => !!typeWithEditor(path);
 
 /** Files with a preview and a text to edit. */
 const hasBoth = path => ["markdown", "map", "palette", "shader"].includes(kindOf(path));
@@ -659,7 +654,7 @@ export class CodebudeIde extends HTMLElement {
   }
 
   async #blocksTool(path) {
-    const [{ BlocksEditor, blocksStyle }, { editorStyle }] = await Promise.all([loadBlocks(), loadTools()]), content = this.#content(path), isGerman = this.#text.isGerman, readOnly = this.hasAttribute("readonly") || this.#locked.has(path), old = this.#tools.get(path);
+    const type = typeWithEditor(path), [BlocksEditor, { editorStyle }] = await Promise.all([type.editor(), loadTools()]), content = this.#content(path), isGerman = this.#text.isGerman, readOnly = this.hasAttribute("readonly") || this.#locked.has(path), old = this.#tools.get(path);
     if (old && old.content === content && old.isGerman === isGerman && old.readOnly === readOnly) {
       old.tool.refresh();
       return old.tool;
@@ -674,7 +669,7 @@ export class CodebudeIde extends HTMLElement {
     old?.tool.destroy();
     const entry = { content, isGerman, readOnly };
     entry.tool = new BlocksEditor(content, {
-      host: this, isGerman, readOnly, runner: () => this.#jaja?.brick ? this.#jaja : null, name: () => this.getAttribute("name") || shortName(path).replace(/\.\w+$/, ""),
+      host: this, isGerman, readOnly, runner: () => this.#type === type ? this.#jaja : null, name: () => this.getAttribute("name") || shortName(path).replace(/\.\w+$/, ""),
       onChange: next => {
         if (this.#tools.get(path) !== entry) return;
         entry.content = next;
@@ -1648,7 +1643,7 @@ export class CodebudeIde extends HTMLElement {
   async #insertAsset(kind) {
     if (this.#current === null || !isJava(this.#current) || this.#locked.has(this.#current) || this.hasAttribute("readonly")) return;
     const path = this.#current, { choose, textFor, pictures } = await this.#designerParts();
-    const found = await choose(this.#root.lastElementChild, { kind, isGerman: this.#text.isGerman, pictures, own: this.#ownFiles(kind === "sound" ? "sound" : "image"), urlOf: at => this.#url(this.#folder + at) });
+    const found = await choose(this.#$("ide"), { kind, isGerman: this.#text.isGerman, pictures, own: this.#ownFiles(kind === "sound" ? "sound" : "image"), urlOf: at => this.#url(this.#folder + at) });
     if (found && path === this.#current) this.#editor.insertText(textFor(found.path));
   }
 
@@ -2061,6 +2056,7 @@ export class CodebudeIde extends HTMLElement {
     const running = !!this.#session, paused = !!this.#session?.paused, files = this.#sources(true), start = this.#jaja && !this.#busy && this.#current !== null;
     on("run", start);
     on("test", start);
+    for (const { id, isEnabled } of this.actions) on(id, isEnabled);
     on("stop", running || this.#busy);
     on("pause", running && !paused);
     this.#$("test").hidden = this.#findTests(files).length === 0;
@@ -2068,7 +2064,6 @@ export class CodebudeIde extends HTMLElement {
     const isPicture = this.getAttribute("layout") === "player" && this.hasAttribute("autorun") && this.#type.isLive && !this.#type.isWeb;
     if (isPicture) for (const id of ["run", "stop"]) this.#$(id).hidden = true;
     this.#$("status").classList.toggle("unneeded", isPicture && running);
-    this.#$("save-pdf")?.toggleAttribute("hidden", typeOf(this.#libraries) !== "typst");
     if (!this.#isPage) this.#$("debugger").hidden = !paused;
     for (const b of this.#root.querySelectorAll('[data-panel="debugger"]')) b.hidden = !paused;
     this.#$("pause").hidden = !this.#type.hasPause || this.#isPage && !running;
@@ -2164,6 +2159,46 @@ export class CodebudeIde extends HTMLElement {
     this.#$("problems").replaceChildren(...list);
   }
 
+  /** What only this type of project has: buttons, and entries for a menu. Their ids are names for `command`. */
+  get actions() {
+    const isReady = !!this.#jaja && !this.#busy && this.#current !== null && !this.#isActing;
+    return (this.#type.actions ?? []).filter(a => a.isPossible?.() ?? true).map(({ id, isWithOutput = false }) => ({ id, text: this.#text.actions[id][0], isWithOutput, isEnabled: isWithOutput || isReady }));
+  }
+  #isActing = false;
+  #drawActions() {
+    for (const b of this.#root.querySelectorAll("button.own")) b.remove();
+    for (const { id, isWithOutput, isEnabled } of this.actions) {
+      // on a full page, what belongs to the output is in the menu; a player has only that
+      const next = isWithOutput ? this.#root.querySelector("#head #stage-full") : this.#root.querySelector("#actions #test");
+      if (!next) continue;
+      next.insertAdjacentHTML("beforebegin", action(id));
+      const button = next.previousElementSibling, [text, about] = this.#text.actions[id];
+      button.className = "own";
+      button.lastElementChild.textContent = button.ariaLabel = text;
+      if (about) button.title = about;
+      button.disabled = !isEnabled;
+      button.onclick = () => this.command(id);
+    }
+  }
+  /** Lets the editor of this type do something. It also says how it went, so it is shown. */
+  async #inEditor(method) {
+    const all = this.#visible().filter(this.#type.isSource), path = all.includes(this.#current) ? this.#current : all.find(p => this.#type.isMain(this.files, p)) ?? all[0];
+    if (!path || !this.#jaja || this.#busy || this.#isActing) return;
+    this.#isActing = true;
+    this.#buttons();
+    try {
+      if (path !== this.#current) this.showFile(path);
+      else if (this.#arrangement === "visual") this.arrangement = "both";
+      await (await this.#tool(path))[method]();
+    } catch (e) {
+      console.error(e);
+      this.#status(String(e.message ?? e));
+    } finally {
+      this.#isActing = false;
+      this.#buttons();
+    }
+  }
+
   #label() {
     const T = this.#text = texts(this.getAttribute("lang") ?? this.closest("[lang]")?.lang ?? navigator.language, typeOf(this.#libraries));
     const write = (id, text) => { this.#$(id).textContent = text; };
@@ -2171,6 +2206,7 @@ export class CodebudeIde extends HTMLElement {
       this.#$(id).lastElementChild.textContent = T[id];
       this.#$(id).title = T[id];
     }
+    this.#drawActions();
     write("cancel", T.cancel);
     write("files-title", T.files);
     write("keys", T.keys);
@@ -2265,7 +2301,6 @@ export class CodebudeIde extends HTMLElement {
       tabs.scrollLeft = next;
     }, { passive: false });
     click("download", () => this.#download());
-    this.#$("save-pdf")?.addEventListener("click", () => this.#exportPdf());
     click("open", () => this.#$("archive").click());
     this.#$("archive").onchange = async e => {
       const [file] = e.target.files;
@@ -2498,8 +2533,10 @@ export class CodebudeIde extends HTMLElement {
     } else movable(this.#$("splitter"), this.#$("columns"), this.#$("output"), "--split", false);
   }
 
-  /** For menus: "new", "new-picture", "new-sound", "new-map", "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "export-pdf" (Typst), "export-database" (SQL), "reset", "full", "undo", "redo", "find", "comment", "quick-open", "goto-line", "search-files". */
+  /** For menus: "new", "new-picture", "new-sound", "new-map", "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "export-pdf" (Typst), "export-database" (SQL), "reset", "full", "undo", "redo", "find", "comment", "quick-open", "goto-line", "search-files"; and the ids of `actions`. */
   async command(name) {
+    const own = this.#type.actions?.find(a => a.id === name && a.inEditor);
+    if (own) return void await this.#inEditor(own.inEditor);
     const run = {
       new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#upload(null), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
       "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), "export-stl": () => this.#exportModel(), "export-pdf": () => this.#exportPdf(), "export-database": () => this.#exportDatabase(), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),

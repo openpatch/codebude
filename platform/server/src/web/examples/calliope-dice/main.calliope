@@ -1,0 +1,106 @@
+<xml xmlns="http://www.w3.org/1999/xhtml">
+  <block id="P1J|bvl!;FU))RTu{jAv" type="device_gesture_event" x="0" y="170">
+    <field name="NAME">Gesture.Shake</field>
+    <statement name="HANDLER">
+      <block id="!$~8E2hBx:4YQ_j|r16}" type="variables_set">
+        <field name="VAR">dice</field>
+        <value name="VALUE">
+          <shadow type="math_number">
+            <field name="NUM">0</field>
+          </shadow>
+          <block type="device_random">
+            <value name="min">
+              <shadow type="math_number">
+                <field name="NUM">1</field>
+              </shadow>
+            </value>
+            <value name="limit">
+              <shadow type="math_number">
+                <field name="NUM">6</field>
+              </shadow>
+            </value>
+          </block>
+        </value>
+        <next>
+          <block id="gT5A%BKAB[8J1Yn89fP5" type="device_show_number">
+            <value name="number">
+              <block type="variables_get">
+                <field name="VAR">dice</field>
+              </block>
+            </value>
+            <next>
+              <block id="c#JSwyOb*oz(zrA.0xA#" type="serial_writevalue">
+                <value name="name">
+                  <shadow type="text">
+                    <field name="TEXT">dice</field>
+                  </shadow>
+                </value>
+                <value name="value">
+                  <block type="variables_get">
+                    <field name="VAR">dice</field>
+                  </block>
+                </value>
+                <next>
+                  <block id="a.P$M0.TxsF|HH1d=p;Y" type="controls_if">
+                    <mutation elseif="0" else="0" />
+                    <value name="IF0">
+                      <shadow type="logic_boolean">
+                        <field name="BOOL">TRUE</field>
+                      </shadow>
+                      <block type="logic_compare">
+                        <field name="OP">EQ</field>
+                        <value name="A">
+                          <shadow type="math_number">
+                            <field name="NUM">0</field>
+                          </shadow>
+                          <block type="variables_get">
+                            <field name="VAR">dice</field>
+                          </block>
+                        </value>
+                        <value name="B">
+                          <shadow type="math_number">
+                            <field name="NUM">6</field>
+                          </shadow>
+                        </value>
+                      </block>
+                    </value>
+                    <statement name="DO0">
+                      <block id="#2fF;jj=DQp6pH!i+x(s" type="device_play_note">
+                        <value name="note">
+                          <shadow type="device_note">
+                            <field name="name">523</field>
+                          </shadow>
+                        </value>
+                        <value name="duration">
+                          <shadow type="device_beat">
+                            <field name="fraction">BeatFraction.Half</field>
+                          </shadow>
+                        </value>
+                        <next>
+                          <block id="g?.5Wwr0Do121E-EUtZ`" type="basic_show_icon">
+                            <field name="i">IconNames.Happy</field>
+                          </block>
+                        </next>
+                      </block>
+                    </statement>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+  <block id="xRRgvHNlG#rZ^u`HECiY" type="pxt-on-start" x="0" y="0">
+    <statement name="HANDLER">
+      <block id="RuRIfy2yy[BGjfBZ%GNj" type="device_print_message">
+        <value name="text">
+          <shadow type="text">
+            <field name="TEXT">?</field>
+          </shadow>
+        </value>
+      </block>
+    </statement>
+  </block>
+</xml>

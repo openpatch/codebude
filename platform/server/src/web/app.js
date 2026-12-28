@@ -25,9 +25,9 @@ const settings = {
 };
 const words = {
   en: {
-    types: { java: ["Java", "Programs, and games with Scratch for Java"], python: ["Python", "Programs, turtle, pygame, diagrams"], web: ["Website", "HTML, CSS and JavaScript"], p5: ["p5.js", "Drawings and animations with JavaScript"], sql: ["SQL", "Tables and queries"], typst: ["Typst", "Reports and worksheets as PDF"], openscad: ["OpenSCAD", "3D models from code, for the 3D printer"], pythonscad: ["PythonSCAD", "3D models with Python, for the 3D printer"], ev3: ["EV3 robot", "Blocks for LEGO MINDSTORMS EV3, with a simulated robot"] },
+    types: { java: ["Java", "Programs, and games with Scratch for Java"], python: ["Python", "Programs, turtle, pygame, diagrams"], web: ["Website", "HTML, CSS and JavaScript"], p5: ["p5.js", "Drawings and animations with JavaScript"], sql: ["SQL", "Tables and queries"], typst: ["Typst", "Reports and worksheets as PDF"], openscad: ["OpenSCAD", "3D models from code, for the 3D printer"], pythonscad: ["PythonSCAD", "3D models with Python, for the 3D printer"], ev3: ["EV3 robot", "Blocks for LEGO MINDSTORMS EV3, with a simulated robot"], calliope: ["Calliope mini", "Blocks for the Calliope mini, with a simulator"] },
     make: "What do you want to make?", newOf: t => `New project: ${t}`, everything: "All", searchProjects: "Search projects", nothingFound: "Nothing found.",
-    subtitle: "Programs, websites, databases, documents and 3D models, in your browser. Nothing to install.", openCard: "ZIP from Codebude, BlueJ, VS Code or any folder, or .sb3 from Scratch",
+    subtitle: "Programs, websites, databases, documents and 3D models, in your browser. Nothing to install.", openCard: "ZIP from Codebude, BlueJ, VS Code or any folder, .sb3 from Scratch, or .hex from the Calliope mini",
     footerTagline: "Programs, websites, databases and documents in the browser", builtWith: "Built with", byOpenPatch: "by OpenPatch",
     yours: "Your projects", examples: "Examples", changed: time => `Last changed ${time}`,
     file: "File", editMenu: "Edit", run: "Run", view: "View", help: "Help",
@@ -47,12 +47,12 @@ const words = {
     versionText: "You can go back to this version later. What is it called?", saveIt: "Save", unnamed: "Version", versionSaved: "The version is saved.", versionsText: "Going back keeps the current state as a version, too.", noVersions: "There are no versions yet. Codebude keeps one every ten minutes while you work, or choose \"Save version\".", automatic: "Automatic", goBack: "Go back", same: "as it is now", different: p => `different: ${p.slice(0, 3).join(", ")}${p.length > 3 ? ` and ${p.length - 3} more` : ""}`, deleteVersion: "Delete version", wentBack: "The project is as it was. The state before is among the versions.",
     blocked: "Please close Codebude in the other tabs, it was updated.",
     importing: "The Scratch project is being translated to Java …", noScratch: "This is not a project of Scratch 3.", imported: (n, t) => `${n === 1 ? "One script is" : `${n} scripts are`} Java now.${t ? ` ${t === 1 ? "One place needs" : `${t} places need`} your help: look for "TODO Scratch".` : ""}`,
-    noArchive: "There is no project in this file.", saved: "Your projects are saved in this browser by themselves.", noProject: "This project is not in this browser, or it was deleted.", notHere: "This project is on the server, and there is no connection.", notDeleted: "This needs a connection to the server.", noStore: "This browser does not keep projects. Export yours before you close the page.",
+    noArchive: "There is no project in this file.", noHex: "This file holds no blocks for the Calliope mini.", hexExtensions: names => `This program needs extensions that Codebude does not have: ${names}`, saved: "Your projects are saved in this browser by themselves.", noProject: "This project is not in this browser, or it was deleted.", notHere: "This project is on the server, and there is no connection.", notDeleted: "This needs a connection to the server.", noStore: "This browser does not keep projects. Export yours before you close the page.",
   },
   de: {
-    types: { java: ["Java", "Programme und Spiele mit Scratch for Java"], python: ["Python", "Programme, Turtle, pygame, Diagramme"], web: ["Website", "HTML, CSS und JavaScript"], p5: ["p5.js", "Zeichnungen und Animationen mit JavaScript"], sql: ["SQL", "Tabellen und Abfragen"], typst: ["Typst", "Berichte und Arbeitsblätter als PDF"], openscad: ["OpenSCAD", "3D-Modelle aus Code, für den 3D-Drucker"], pythonscad: ["PythonSCAD", "3D-Modelle mit Python, für den 3D-Drucker"], ev3: ["EV3-Roboter", "Blöcke für LEGO MINDSTORMS EV3, mit simuliertem Roboter"] },
+    types: { java: ["Java", "Programme und Spiele mit Scratch for Java"], python: ["Python", "Programme, Turtle, pygame, Diagramme"], web: ["Website", "HTML, CSS und JavaScript"], p5: ["p5.js", "Zeichnungen und Animationen mit JavaScript"], sql: ["SQL", "Tabellen und Abfragen"], typst: ["Typst", "Berichte und Arbeitsblätter als PDF"], openscad: ["OpenSCAD", "3D-Modelle aus Code, für den 3D-Drucker"], pythonscad: ["PythonSCAD", "3D-Modelle mit Python, für den 3D-Drucker"], ev3: ["EV3-Roboter", "Blöcke für LEGO MINDSTORMS EV3, mit simuliertem Roboter"], calliope: ["Calliope mini", "Blöcke für den Calliope mini, mit Simulator"] },
     make: "Was möchtest du machen?", newOf: t => `Neues Projekt: ${t}`, everything: "Alle", searchProjects: "Projekte suchen", nothingFound: "Nichts gefunden.",
-    subtitle: "Programme, Websites, Datenbanken, Dokumente und 3D-Modelle, in deinem Browser. Nichts zu installieren.", openCard: "ZIP aus Codebude, BlueJ, VS Code oder von einem Ordner, oder .sb3 aus Scratch",
+    subtitle: "Programme, Websites, Datenbanken, Dokumente und 3D-Modelle, in deinem Browser. Nichts zu installieren.", openCard: "ZIP aus Codebude, BlueJ, VS Code oder von einem Ordner, .sb3 aus Scratch oder .hex vom Calliope mini",
     footerTagline: "Programme, Websites, Datenbanken und Dokumente im Browser", builtWith: "Entwickelt mit", byOpenPatch: "von OpenPatch",
     yours: "Deine Projekte", examples: "Beispiele", changed: time => `Zuletzt geändert: ${time}`,
     file: "Datei", editMenu: "Bearbeiten", run: "Ausführen", view: "Ansicht", help: "Hilfe",
@@ -72,7 +72,7 @@ const words = {
     versionText: "Zu dieser Version kannst du später zurückkehren. Wie heißt sie?", saveIt: "Speichern", unnamed: "Version", versionSaved: "Die Version ist gespeichert.", versionsText: "Beim Zurückgehen bleibt auch der jetzige Stand als Version erhalten.", noVersions: "Es gibt noch keine Versionen. Codebude behält alle zehn Minuten eine, während du arbeitest, oder wähle „Version speichern“.", automatic: "Automatisch", goBack: "Zurückgehen", same: "wie jetzt", different: p => `anders: ${p.slice(0, 3).join(", ")}${p.length > 3 ? ` und ${p.length - 3} weitere` : ""}`, deleteVersion: "Version löschen", wentBack: "Das Projekt ist wieder wie damals. Der Stand davor ist bei den Versionen.",
     blocked: "Bitte schließe Codebude in den anderen Tabs, es wurde aktualisiert.",
     importing: "Das Scratch-Projekt wird in Java übersetzt …", noScratch: "Das ist kein Projekt von Scratch 3.", imported: (n, t) => `${n === 1 ? "Ein Skript ist" : `${n} Skripte sind`} jetzt Java.${t ? ` ${t === 1 ? "Eine Stelle braucht" : `${t} Stellen brauchen`} deine Hilfe: Suche nach "TODO Scratch".` : ""}`,
-    noArchive: "In dieser Datei ist kein Projekt.", saved: "Deine Projekte werden in diesem Browser von selbst gespeichert.", noProject: "Dieses Projekt gibt es in diesem Browser nicht, oder es wurde gelöscht.", notHere: "Dieses Projekt liegt auf dem Server, und es gibt keine Verbindung.", notDeleted: "Dafür ist eine Verbindung zum Server nötig.", noStore: "Dieser Browser bewahrt keine Projekte auf. Exportiere dein Projekt, bevor du die Seite schließt.",
+    noArchive: "In dieser Datei ist kein Projekt.", noHex: "In dieser Datei sind keine Blöcke für den Calliope mini.", hexExtensions: names => `Dieses Programm braucht Erweiterungen, die Codebude nicht hat: ${names}`, saved: "Deine Projekte werden in diesem Browser von selbst gespeichert.", noProject: "Dieses Projekt gibt es in diesem Browser nicht, oder es wurde gelöscht.", notHere: "Dieses Projekt liegt auf dem Server, und es gibt keine Verbindung.", notDeleted: "Dafür ist eine Verbindung zum Server nötig.", noStore: "Dieser Browser bewahrt keine Projekte auf. Exportiere dein Projekt, bevor du die Seite schließt.",
   },
 };
 let language = settings.get("language", /^de\b/i.test(navigator.language) ? "de" : "en"), theme = settings.get("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"), size = Number(settings.get("size", matchMedia("(pointer: coarse)").matches ? 16 : 14)), T = words[language];
@@ -244,7 +244,20 @@ async function openScratch(file) {
     toast(T.noScratch);
   }
 }
+/** A program for the Calliope mini, from here or from MakeCode: its blocks are in the file. */
+async function openHex(file) {
+  try {
+    const calliope = await import(new URL("./standalone/calliope/index.js", root).href), found = await calliope.openHex(new Uint8Array(await file.arrayBuffer()));
+    if (!found) return toast(T.noHex);
+    if (found.others.length) toast(T.hexExtensions(found.others.join(", ")));
+    await addProject(found.name.slice(0, 60) || file.name.replace(/\.hex$/i, "") || T.untitled, { files: { "main.calliope": found.xml }, libraries: ["calliope"] });
+  } catch (e) {
+    console.error(e);
+    toast(T.noHex);
+  }
+}
 async function openArchive(file) {
+  if (/\.hex$/i.test(file.name)) return openHex(file);
   if (/\.sb3$/i.test(file.name)) return openScratch(file);
   const all = await unzip(new Uint8Array(await file.arrayBuffer())).catch(() => []), about = all.find(([path]) => path === BACKUP);
   if (about) return openBackup(all, JSON.parse(toText(about[1])));
@@ -543,7 +556,7 @@ const menus = () => {
       await keep(project);
     }], ...canUseFolders() && !current.isLoose && !current.task ? [["openFolder", leaving(openFolder)], [folder ? isConnected ? "unlink" : "relink" : "linkFolder", linkFolder]] : [], ["backUp", backUp], null, ["saveVersion", saveVersion, "", null, !current.isLoose], ["versions", showVersions, "", null, !current.isLoose], null, ["pdf", command("export-pdf")], ["model", command("export-stl")], ["database", command("export-database")], ["gameHtml", game("html")], ["gameZip", game("zip")], ["share", share], ...school?.hasAccount && !current.isLoose ? [["gallery", () => school.askGallery(current)]] : [], null, ["libraries", chooseLibraries, "", null, !current.isLoose && !current.task], ["reset", command("reset")], ["delete", remove, "", null, !current.isLoose]]),
     editMenu: forType([["undo", command("undo"), "Ctrl+Z"], ["redo", command("redo"), "Ctrl+Y"], ["find", command("find"), "Ctrl+F"], null, ["newFile", command("new")], ["newPicture", command("new-picture")], ["newSound", command("new-sound")], ["newMap", command("new-map")], ["newTest", newTest], ["insertPicture", command("insert-picture")], ["insertSound", command("insert-sound")], ["upload", command("upload")], ["renameSymbol", command("rename-symbol"), "F2"], ["renameFile", command("rename")], ["removeFile", command("remove")]]),
-    run: forType([["start", () => ide.run(), "F5"], ["test", () => ide.test()], ...hasEntry(type, "pause") ? [["pause", () => ide.pause()], ["resume", step(null)], ["over", step("over")], ["into", step("into")], ["out", step("out")]] : [], ["stop", () => ide.stop()]].map(m => [...m, ...m.length < 3 ? [""] : [], null, enabled[m[0]] ?? true]).concat(ide.views.includes("stage") ? [null, ["debugMode", command("debug-mode"), "F12", null, running && !paused]] : [])),
+    run: forType([["start", () => ide.run(), "F5"], ...ide.actions.filter(a => !a.isWithOutput).map(a => [a.id, command(a.id), "", null, a.isEnabled, a.text]), ["test", () => ide.test()], ...hasEntry(type, "pause") ? [["pause", () => ide.pause()], ["resume", step(null)], ["over", step("over")], ["into", step("into")], ["out", step("out")]] : [], ["stop", () => ide.stop()]].map(m => [...m, ...m.length < 3 ? [""] : [], null, enabled[m[0]] ?? true]).concat(ide.views.includes("stage") ? [null, ["debugMode", command("debug-mode"), "F12", null, running && !paused]] : [])),
     view: [...["code", "both", "visual"].map(a => [a, () => { ide.arrangement = a; }, "", ide.arrangement === a]), null, ...ide.views.map(v => [v, () => { ide.view = v; }, "", ide.view === v, true, names[v]]), ...ide.panels.filter(p => p === "classes" || p === "objects").map(p => [p, () => { ide.panel = p; }, "", ide.panel === p, true, names[p]]), null,
       ["showFiles", () => {
         ide.showFiles = !ide.showFiles;

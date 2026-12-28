@@ -22,10 +22,15 @@
 | Roboto | `openscad/Roboto-Regular.ttf`, unchanged | Apache License 2.0 |
 | The comparison of pictures, from [Hyperbook](https://github.com/openpatch/hyperbook) | `codebude-ide.js` | MIT |
 | [Blockly](https://github.com/google/blockly) 13.5.1 | `codebude-edit-blocks.js`, `blockly/` | Apache License 2.0 |
+| [MakeCode](https://github.com/microsoft/pxt) 13.3.1 and [MakeCode for the Calliope mini](https://github.com/microsoft/pxt-calliope) 9.1.2: compiler, blocks, simulator, libraries and their German translation | `calliope/`, and what `board.js` tells the chips at the USB cable; without the editor, changed as `scripts/calliope.mjs` says | MIT, texts in `makecode.license.txt` |
+| [Blockly](https://github.com/google/blockly) 13.1.1 with two of its plugins | `calliope/blocks.js` | Apache License 2.0, text in `blockly.license.txt` |
+| [LZMA-JS](https://github.com/LZMA-JS/LZMA-JS) 2.3.2 | `calliope/worker.js` | MIT, text in `lzma.license.txt` |
+| The firmware of the Calliope mini, as MakeCode compiled it | `calliope/firmware/`, unchanged; a part of every `.hex` file | MIT (runtime of the micro:bit and CODAL, Lancaster University) and others; it contains Nordic Semiconductor's SoftDevice, under Nordic's own license: only for chips by Nordic, as in the Calliope mini |
 | Libertinus Serif, New Computer Modern, DejaVu Sans Mono | `typst/`, unchanged | SIL Open Font License 1.1, GUST Font License, DejaVu's license |
 
 The robot projects (`ev3/`) hold no code by LEGO. Their instructions follow the sources of the EV3 firmware that LEGO published, and tests compare with them.
 LEGO, MINDSTORMS and EV3 are trademarks of the LEGO Group, which does not sponsor, authorize or endorse Codebude.
+Microsoft and MakeCode are trademarks of Microsoft, and the Calliope mini is a product of Calliope gGmbH; neither sponsors, authorizes or endorses Codebude.
 
 The file `Patches.java` and others in `compiler/` replace parts of javac or TeaVM. The complete source of `compiler.wasm` is this
 repository together with the JDK's `jdk.compiler` module of the revision named in `compiler/gradle.properties`.

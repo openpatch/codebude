@@ -4,6 +4,8 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+packageExtensionsChecksum: sha256-R4PmLmD1zd1xCEt/3r7HnVLaJNPZyHgkHFlIFL0uPVs=
+
 importers:
 
   .:
@@ -24,10 +26,28 @@ importers:
         specifier: 1.62.1
         version: 1.62.1
 
+  packages/calliope:
+    devDependencies:
+      '@blockly/field-grid-dropdown':
+        specifier: 13.1.0
+        version: 13.1.0(blockly@13.1.1)
+      '@blockly/plugin-workspace-search':
+        specifier: 13.1.0
+        version: 13.1.0(blockly@13.1.1)
+      blockly:
+        specifier: 13.1.1
+        version: 13.1.1
+      lzma:
+        specifier: 2.3.2
+        version: 2.3.2
+
   packages/ev3: {}
 
   packages/ide:
     dependencies:
+      '@code-bude/calliope':
+        specifier: workspace:*
+        version: link:../calliope
       '@code-bude/ev3':
         specifier: workspace:*
         version: link:../ev3
@@ -208,6 +228,16 @@ packages:
   '@babel/runtime@7.29.20':
     resolution: {integrity: sha512-Q7uQeXR2XfuvErVZpkPQR71QDIuQ7jNCDgERD8JWLWyREcNj3MGHnt8DMstJPlCnwx5SwNcDsg7ZB/5GqcW+LQ==}
     engines: {node: '>=6.9.0'}
+
+  '@blockly/field-grid-dropdown@13.1.0':
+    resolution: {integrity: sha512-wwOzcp3i5bTWLwAgdOjFulm0qVzh+duBhk8tLaXQCAxUtefCh6LFtD7cInw5k2rIvK7wyV6Fr7IbEpI0SlY5wg==}
+    peerDependencies:
+      blockly: ^13.1.0
+
+  '@blockly/plugin-workspace-search@13.1.0':
+    resolution: {integrity: sha512-1pleY75kKVXabrpXPuZxj1CeZYCYC5jdWIeae1dcDHH2CKFJ3V6gKjomJUT51A2P0buDKdCW4Ml1p4Y9YLl3ww==}
+    peerDependencies:
+      blockly: ^13.1.0
 
   '@changesets/apply-release-plan@8.2.0':
     resolution: {integrity: sha512-ZtItaDXkswepcTn4U8smOs66iRvsIzqhTLAe3YmMA7rgmqr2DYsIFk83PZP8mbjGRtDQS8FQLskYwle17VLA7A==}
@@ -732,6 +762,15 @@ packages:
   bcp-47@3.0.1:
     resolution: {integrity: sha512-yQfnwU37ZGoP8z+g4rKCp9JtsrFWlWxI3xJXo/M47HX5YBibBzFjlYUUho7gtaOdZ+mtEqEpbJbw68nI6WoKqA==}
 
+  blockly@13.1.1:
+    resolution: {integrity: sha512-0h3YDzlGclLKaZi9VHxyPjRJ9OFV6vw2+TMcolLZO1ZlgfY1Q79qDlGpH2nUYnTNiEVuJu9K6u6NHxqiPeRYOA==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      jsdom: ^27.4.0
+    peerDependenciesMeta:
+      jsdom:
+        optional: true
+
   blockly@13.5.1:
     resolution: {integrity: sha512-rZ2ZT2y3D6LUyt2ZdmgWQ95FQBBWPObnl/kyZVT2UPdInc6ZJioyn4+nWbU90fjKCW296Qug5g+GletnvXBavA==}
     engines: {node: '>=22'}
@@ -994,6 +1033,10 @@ packages:
   lru-cache@11.6.8:
     resolution: {integrity: sha512-i5hM0ZXY5JtjWdztpdosleuUR+K6aeGoSVFH/Z7lDjIqUnnBtE/2HtDUvlunLvWM1o/iGRUmjzV6mN1iDgtCyA==}
     engines: {node: 20 || >=22}
+
+  lzma@2.3.2:
+    resolution: {integrity: sha512-DcfiawQ1avYbW+hsILhF38IKAlnguc/fjHrychs9hdxe4qLykvhT5VTGNs5YRWgaNePh7NTxGD4uv4gKsRomCQ==}
+    hasBin: true
 
   micromark-core-commonmark@2.0.4:
     resolution: {integrity: sha512-wxEeE8v8XVvOrxn1TZj74qYhAtTQsSqufHVS3uNVyT1MupXxhyaHk8/9xDNPh9BmL77QNDgWTkZ3RsYHB2ry7w==}
@@ -1338,6 +1381,14 @@ packages:
 snapshots:
 
   '@babel/runtime@7.29.20': {}
+
+  '@blockly/field-grid-dropdown@13.1.0(blockly@13.1.1)':
+    dependencies:
+      blockly: 13.1.1
+
+  '@blockly/plugin-workspace-search@13.1.0(blockly@13.1.1)':
+    dependencies:
+      blockly: 13.1.1
 
   '@changesets/apply-release-plan@8.2.0':
     dependencies:
@@ -1827,6 +1878,8 @@ snapshots:
       is-alphanumerical: 2.0.1
       is-decimal: 2.0.1
 
+  blockly@13.1.1: {}
+
   blockly@13.5.1(jsdom@31.3.0):
     dependencies:
       jsdom: 31.3.0
@@ -2079,6 +2132,8 @@ snapshots:
       lightningcss-win32-x64-msvc: 1.33.0
 
   lru-cache@11.6.8: {}
+
+  lzma@2.3.2: {}
 
   micromark-core-commonmark@2.0.4:
     dependencies:

@@ -20,7 +20,7 @@ const fine = async (p, id) => {
   return s;
 };
 const run = p => p.evaluate(() => void document.querySelector("codebude-ide").run());
-const TYPES = [["java", "Main.java"], ["python", "main.py"], ["web", "index.html"], ["sql", "setup.sql"], ["typst", "main.typ"], ["p5", "sketch.js"], ["openscad", "main.scad"], ["pythonscad", "main.py"], ["ev3", "main.blocks"]];
+const TYPES = [["java", "Main.java"], ["python", "main.py"], ["web", "index.html"], ["sql", "setup.sql"], ["typst", "main.typ"], ["p5", "sketch.js"], ["openscad", "main.scad"], ["pythonscad", "main.py"], ["ev3", "main.blocks"], ["calliope", "main.calliope"]];
 
 const parts = [
   ["the files can be hidden, and stay hidden", async p => {
@@ -108,7 +108,7 @@ const parts = [
   ["start page: tiles, chips, one column when narrow", async p => {
     await home(p);
     assert.equal(await p.title(), "Codebude");
-    assert.deepEqual(await p.locator(".tiles b").allTextContents(), ["Java", "Python", "Website", "p5.js", "SQL", "Typst", "OpenSCAD", "PythonSCAD", "EV3 robot"]);
+    assert.deepEqual(await p.locator(".tiles b").allTextContents(), ["Java", "Python", "Website", "p5.js", "SQL", "Typst", "OpenSCAD", "PythonSCAD", "EV3 robot", "Calliope mini"]);
     await shot(p, "app-start");
     const before = await p.locator(".examples > *").count();
     await p.click(".chips button:has-text('SQL')");

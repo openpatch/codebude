@@ -93,6 +93,16 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 #frames { margin: 0; white-space: nowrap; }
 #actions button { flex: 1; min-width: 0; padding: 0 8px; background: var(--background); border-inline-end: 1px solid var(--line); white-space: nowrap; }
 #actions button:last-child { border-inline-end: 0; }
+#work > #actions { container: actions / inline-size; }
+/* What only this type of project has beside Run (actions in types.js): narrow, they are icons, the first one last. */
+@container actions (max-width: 620px) {
+  #work > #actions:has(.own) :is(.own ~ .own, #pause, #stop) { flex: 0 0 44px; }
+  #work > #actions:has(.own) :is(.own ~ .own, #pause, #stop) span { display: none; }
+}
+@container actions (max-width: 330px) {
+  #work > #actions .own { flex: 0 0 44px; }
+  #work > #actions .own span { display: none; }
+}
 #actions .icon { width: 16px; height: 16px; }
 #views, #panels { display: flex; }
 :is(#views, #panels) button { font-size: 14px; border-inline-end: 1px solid var(--line); opacity: .8; }
@@ -629,6 +639,14 @@ dialog.search-panel .match mark { border-radius: 2px; background: color-mix(in s
 .block .square { border-radius: 3px; }
 .block .pointed { background: rgb(0 0 0 / .25); padding: 1px 12px; }
 
+@container codebude (max-width: 1150px) {
+  #header #actions .own ~ .own { padding: 0 9px; }
+  #header .own ~ .own span { display: none; }
+}
+@container codebude (max-width: 960px) {
+  #header #actions .own { padding: 0 9px; }
+  #header .own span { display: none; }
+}
 @container codebude (max-width: 960px) {
   #header { grid-template-columns: auto minmax(0, 1fr) auto; }
   #title { text-align: center; }

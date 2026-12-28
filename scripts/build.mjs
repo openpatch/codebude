@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import { blocks } from "./blocks.mjs";
+import { buildCalliope } from "./calliope.mjs";
 import { openscadParts, pythonPackages, typstFonts } from "./downloads.mjs";
 import { buildServer } from "../platform/server/scripts/build-server.mjs";
 import { buildWeb } from "../platform/server/scripts/web.mjs";
@@ -171,6 +172,7 @@ await single(at("packages/zeichnen/dist/host.js"), at("packages/zeichnen/dist/pa
 }
 
 start("ev3");
+await buildCalliope(start("calliope"));
 
 // ---- the IDE: as modules for bundlers, and in one folder for plain web pages
 {
@@ -183,11 +185,11 @@ start("ev3");
   fs.mkdirSync(media);
   for (const f of ["resize-handle.svg", "delete-icon.svg", "foldout-icon.svg", "handopen.cur", "handclosed.cur", "handdelete.cur"]) fs.copyFileSync(at("packages/ide/node_modules/blockly/media", f), path.join(media, f));
   await single(at("packages/ide/src/player.js"), path.join(dist, "player.js"));
-  const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/jaja-zeichnen": "zeichnen", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3" };
+  const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/jaja-zeichnen": "zeichnen", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3", "@code-bude/calliope": "calliope" };
   // the editors for pictures, sounds and maps are a file of their own, loaded when they are needed
   // codebude-files is the small part of the IDE that whole pages need at once (files, ZIP, downloads); the IDE itself is loaded only when a project opens, see web/lib/ide-lib.js
   const { metafile } = await build({
-    entryPoints: { "codebude-ide": path.join(dist, "index.js"), "codebude-files": path.join(dist, "files.js"), "codebude-editors": path.join(dist, "editors.js"), "codebude-explain": path.join(dist, "explain.js"), "codebude-designer": path.join(dist, "designer.js"), "codebude-edit-blocks": path.join(dist, "edit-blocks.js") }, outdir: page,
+    entryPoints: { "codebude-ide": path.join(dist, "index.js"), "codebude-files": path.join(dist, "files.js"), "codebude-editors": path.join(dist, "editors.js"), "codebude-explain": path.join(dist, "explain.js"), "codebude-designer": path.join(dist, "designer.js"), "codebude-edit-blocks": path.join(dist, "edit-blocks.js"), "codebude-edit-calliope": path.join(dist, "edit-calliope.js") }, outdir: page,
     bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none", metafile: true,
     plugins: [{
       name: "packages next to the IDE",
@@ -196,7 +198,7 @@ start("ev3");
           const [scope, name, part = "index"] = p.split("/");
           return { path: `./${names[`${scope}/${name}`]}/${part}.js`, external: true };
         });
-        b.onResolve({ filter: /^\.\/(editors|explain|designer|edit-blocks)\.js$/ }, ({ kind, path: p }) => kind === "dynamic-import" ? { path: "./codebude-" + p.slice(2), external: true } : undefined);
+        b.onResolve({ filter: /^\.\/(editors|explain|designer|edit-blocks|edit-calliope)\.js$/ }, ({ kind, path: p }) => kind === "dynamic-import" ? { path: "./codebude-" + p.slice(2), external: true } : undefined);
       },
     }],
   });
@@ -230,7 +232,7 @@ start("ev3");
   const templates = JSON.parse(fs.readFileSync(path.join(from, "examples/about.json"), "utf8")).map(about => {
     const folder = about.id === "tiled" ? path.join(demos, "tiled") : path.join(from, "examples", about.id), files = {}, assets = {};
     for (const f of list(folder)) {
-      if (/\.(java|md|tmx|tsx|txt|json|html|css|js|py|sql|csv|typ|bib|blocks|scad)$/.test(f)) files[f] = fs.readFileSync(path.join(folder, f), "utf8").replace(/^package demos\.tiled;\s*/, "").replaceAll("demos/tiled/", "").replaceAll("demos.tiled.", "");
+      if (/\.(java|md|tmx|tsx|txt|json|html|css|js|py|sql|csv|typ|bib|blocks|calliope|scad)$/.test(f)) files[f] = fs.readFileSync(path.join(folder, f), "utf8").replace(/^package demos\.tiled;\s*/, "").replaceAll("demos/tiled/", "").replaceAll("demos.tiled.", "");
       else {
         const copy = path.join(app, "examples", about.id, f);
         fs.mkdirSync(path.dirname(copy), { recursive: true });
@@ -247,7 +249,7 @@ start("ev3");
 
 buildServer(at("packages/ide/dist/app"));
 
-for (const name of ["jaja", "scratch", "nrw", "junit", "zeichnen", "python", "sql", "typst", "p5", "openscad", "ev3", "ide"]) {
+for (const name of ["jaja", "scratch", "nrw", "junit", "zeichnen", "python", "sql", "typst", "p5", "openscad", "ev3", "calliope", "ide"]) {
   const dist = at("packages", name, "dist"), size = list(dist).reduce((sum, f) => sum + fs.statSync(path.join(dist, f)).size, 0);
   console.log(`packages/${name}/dist  ${(size / 1e6).toFixed(1)} MB`);
 }

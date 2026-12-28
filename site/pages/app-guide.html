@@ -15,6 +15,7 @@
   <tr><td><b>OpenSCAD</b></td><td>3D models from code (<a href="https://openscad.org">OpenSCAD</a>), with the libraries BOSL2 and MCAD. Turn the model with the mouse. Variables at the top of the file become sliders, as OpenSCAD's customizer reads them: <code>width = 40; // [10:5:80]</code>. <b>STL</b> and <b>3MF</b> save it for a 3D printer, <b>SVG</b> and <b>DXF</b> a flat drawing for a laser cutter.</td></tr>
   <tr><td><b>PythonSCAD</b></td><td>the same with <a href="https://pythonscad.org">PythonSCAD</a>: models in Python, with <code>cube(10).color("red").show()</code>, loops, functions and classes. Sliders come from <code>add_parameter("width", 40, range=range(10, 81))</code>, and <code>osuse("part.scad")</code> uses OpenSCAD files. It has Python's standard library, but not numpy.</td></tr>
   <tr><td><b>EV3 robot</b></td><td>blocks for LEGO MINDSTORMS EV3, with a simulated robot. See <a href="#ev3">Robots</a>.</td></tr>
+  <tr><td><b>Calliope mini</b></td><td>blocks for the Calliope mini, with a simulator. See <a href="#calliope">Calliope mini</a>.</td></tr>
 </table>
 <h2 id="ev3">Robots</h2>
 <p>Above the blocks are the eight connections of the EV3 with what they measure at this moment. Click on one to say what is connected there. <b>Run</b> lets the simulated robot drive. You can drag it and the box, turn it at the small circle, and choose another place, for example a line or a maze, at <b>Simulation</b>. <b>Robot …</b> in the same menu asks for the wheels, so that centimetres and degrees fit your robot. The blocks that run have a yellow border; a right click on a block adds a note.</p>
@@ -25,6 +26,15 @@
   <li><b>Save for the EV3's drive</b>, in every browser: with firmware 1.10E or newer the EV3 appears as a USB drive. Copy the file there.</li>
 </ul>
 <p>This part is new: the programs were compared with LEGO's own interpreter, but the connection has not been tried with a real EV3 yet. Please <a href="https://github.com/openpatch/codebude/issues">tell us</a> how it goes. LEGO, MINDSTORMS and EV3 are trademarks of the LEGO Group, which does not sponsor or endorse Codebude.</p>
+<h2 id="calliope">Calliope mini</h2>
+<p>The blocks, the simulator and the compiler are those of <a href="https://github.com/microsoft/pxt-calliope">Microsoft MakeCode</a>, and they work without its servers. <b>Run</b> shows the Calliope: press its buttons, shake it, or set what its sensors measure. What the program writes to the serial port is in the console.</p>
+<p>Connect a real Calliope with a USB cable. There are two ways for a program to get there, beside <b>Run</b>:</p>
+<ul>
+  <li><b>To the Calliope</b> (Edge and Chrome): sends the program and starts it. The browser asks once which device it is.</li>
+  <li><b>Save as a file</b>, in every browser: a <code>.hex</code> file for all versions of the board. Copy it to the drive <code>MINI</code>.</li>
+</ul>
+<p>The <code>.hex</code> file holds the blocks too. You can open it on the start page, and also in <a href="https://makecode.calliope.cc">MakeCode</a>; files from there can be opened here. Extensions are missing: a program that uses blocks of one is not changed, but cannot be shown or run.</p>
+<p>This part is new, and neither way has been tried with a real Calliope yet. Please <a href="https://github.com/openpatch/codebude/issues">tell us</a> how it goes. Microsoft and Calliope gGmbH do not sponsor or endorse Codebude.</p>
 <h2>Projects</h2>
 <p>The button with the folder, left of the tabs, hides the files and shows them again; so does <b>View → Files</b>.</p>
 <p>The start page lists your projects and some examples. Everything you change is saved in this browser at once; there is no save button. Clearing the browser's data deletes the projects, so keep a copy of what matters:</p>

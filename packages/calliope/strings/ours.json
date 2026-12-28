@@ -1,0 +1,29 @@
+{
+ "editor": {},
+ "blocks": {
+  "radio|block": "Funk",
+  "radio": "Daten zwischen mehreren Calliope mini über Funk austauschen",
+  "{id:category}Radio": "Funk",
+  "{id:group}Volume": "Lautstärke",
+  "{id:group}I2C": "I²C",
+  "{id:group}Group": "Gruppe",
+  "{id:group}Broadcast": "Rundruf",
+  "{id:group}Send": "Senden",
+  "{id:group}Receive": "Empfangen",
+  "RadioPacketProperty.SignalStrength|block": "Signalstärke",
+  "RadioPacketProperty.Time|block": "Zeit",
+  "RadioPacketProperty.SerialNumber|block": "Seriennummer",
+  "radio.setGroup|block": "setze Funkgruppe auf %ID",
+  "radio.onReceivedNumber|block": "wenn Zahl über Funk empfangen",
+  "radio.onReceivedValue|block": "wenn Name und Wert über Funk empfangen",
+  "radio.onReceivedString|block": "wenn Text über Funk empfangen",
+  "radio.receivedPacket|block": "%type=radio_packet_property des empfangenen Pakets",
+  "radio.sendNumber|block": "sende Zahl %value über Funk",
+  "radio.sendValue|block": "sende über Funk|Wert %name|= %value",
+  "radio.sendString|block": "sende Text %msg über Funk",
+  "radio.setTransmitPower|block": "setze Sendestärke auf %power",
+  "radio.setTransmitSerialNumber|block": "Seriennummer mitsenden %transmit",
+  "radio.setFrequencyBand|block": "setze Frequenzband auf %band",
+  "radio.raiseEvent|block": "Ereignis über Funk senden|von Quelle %src=control_event_source_id|mit Wert %value=control_event_value_id"
+ }
+}

@@ -4,3 +4,9 @@ packages:
 
 allowBuilds:
   esbuild: true
+# only for Node, and packages/calliope is for browsers: without this, the IDE's own Blockly gets the older jsdom too
+packageExtensions:
+  blockly@13.1.1:
+    peerDependenciesMeta:
+      jsdom:
+        optional: true

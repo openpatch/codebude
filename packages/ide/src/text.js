@@ -51,7 +51,7 @@ const en = {
       asks: "SQL, then Enter", clear: "Clear the console", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "SQL", fileName: "Name of the file, like queries.sql or people.csv. Folders end with /", noArchive: "There is no SQL file in this ZIP archive.", diagramHint: "Drag a box, or the empty space to move everything. Double-click a table to see where it is created. Ctrl + mouse wheel zooms.",
     },
     typst: {
-      loading: "Loading Typst …", compiling: "Typesetting …", running: "Follows what you type", stage: "Document", noMain: "There is no document: a project needs a file main.typ.", noStage: "Press \"Run\" to see your document here. It then follows what you type.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "Typst",
+      actions: { "export-pdf": ["PDF"] }, loading: "Loading Typst …", compiling: "Typesetting …", running: "Follows what you type", stage: "Document", noMain: "There is no document: a project needs a file main.typ.", noStage: "Press \"Run\" to see your document here. It then follows what you type.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "Typst",
       fileName: "Name of the file, like chapter.typ or sources.bib. Folders end with /", noArchive: "There is no Typst file in this ZIP archive.", nothingToExport: "The document has errors, so there is no PDF yet.",
     },
     p5: {
@@ -69,6 +69,11 @@ const en = {
     ev3: {
       loading: "Loading the robot …", compiling: "One moment …", arrangements: { code: "Blocks", both: "Both", visual: "Simulation" }, problemAt: file => `${file}:`, onlyPreview: "This file is damaged and cannot be shown as blocks.", stage: "Simulation", noMain: "There is no robot program: a project needs a file main.blocks.", noStage: "Press \"Run\" to see the robot drive here.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Z undo · Delete removes a block", code: "Blocks",
       fileName: "Name of the program, like follow-line. Folders end with /", noArchive: "There is no robot program in this ZIP archive.",
+    },
+    calliope: {
+      actions: { "to-board": ["To the Calliope", "Send the program over the USB cable and start it"], "to-file": ["Save as a file", "Save the program as a .hex file for the Calliope's drive"] },
+      loading: "Loading the Calliope …", compiling: "One moment …", arrangements: { code: "Blocks", both: "Both", visual: "Simulator" }, problemAt: file => `${file}:`, onlyPreview: "This file is damaged and cannot be shown as blocks.", stage: "Simulator", noMain: "There is no program for the Calliope: a project needs a file main.calliope.", noStage: "Press \"Run\" to see the Calliope here.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Z undo · Delete removes a block", code: "Blocks",
+      fileName: "Name of the program, like step-counter. Folders end with /", noArchive: "There is no program for the Calliope in this ZIP archive.",
     },
   },
   compare: {
@@ -161,7 +166,7 @@ const de = {
       asks: "SQL, dann Enter", clear: "Konsole leeren", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "SQL", fileName: "Name der Datei, zum Beispiel abfragen.sql oder personen.csv. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist keine SQL-Datei.", diagramHint: "Ziehe einen Kasten, oder die leere Fläche, um alles zu verschieben. Ein Doppelklick auf eine Tabelle zeigt, wo sie angelegt wird. Strg + Mausrad ändert die Größe.",
     },
     typst: {
-      loading: "Typst wird geladen …", compiling: "Wird gesetzt …", running: "Folgt dem, was du schreibst", stage: "Dokument", noMain: "Es gibt kein Dokument: Ein Projekt braucht eine Datei main.typ.", noStage: "Drücke auf „Starten“, um dein Dokument hier zu sehen. Danach folgt es dem, was du schreibst.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "Typst",
+      actions: { "export-pdf": ["PDF"] }, loading: "Typst wird geladen …", compiling: "Wird gesetzt …", running: "Folgt dem, was du schreibst", stage: "Dokument", noMain: "Es gibt kein Dokument: Ein Projekt braucht eine Datei main.typ.", noStage: "Drücke auf „Starten“, um dein Dokument hier zu sehen. Danach folgt es dem, was du schreibst.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "Typst",
       fileName: "Name der Datei, zum Beispiel kapitel.typ oder quellen.bib. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist keine Typst-Datei.", nothingToExport: "Das Dokument hat Fehler, deshalb gibt es noch kein PDF.",
     },
     p5: {
@@ -179,6 +184,11 @@ const de = {
     ev3: {
       loading: "Der Roboter wird geladen …", compiling: "Einen Moment …", arrangements: { code: "Blöcke", both: "Beides", visual: "Simulation" }, problemAt: file => `${file}:`, onlyPreview: "Diese Datei ist beschädigt und lässt sich nicht als Blöcke zeigen.", stage: "Simulation", noMain: "Es gibt kein Roboterprogramm: Ein Projekt braucht eine Datei main.blocks.", noStage: "Drücke auf „Starten“, um den Roboter hier fahren zu sehen.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Z rückgängig · Entf löscht einen Block", code: "Blöcke",
       fileName: "Name des Programms, zum Beispiel linie-folgen. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist kein Roboterprogramm.",
+    },
+    calliope: {
+      actions: { "to-board": ["Auf den Calliope", "Das Programm über das USB-Kabel übertragen und starten"], "to-file": ["Als Datei sichern", "Das Programm als .hex-Datei für das Laufwerk des Calliope sichern"] },
+      loading: "Der Calliope wird geladen …", compiling: "Einen Moment …", arrangements: { code: "Blöcke", both: "Beides", visual: "Simulator" }, problemAt: file => `${file}:`, onlyPreview: "Diese Datei ist beschädigt und lässt sich nicht als Blöcke zeigen.", stage: "Simulator", noMain: "Es gibt kein Programm für den Calliope: Ein Projekt braucht eine Datei main.calliope.", noStage: "Drücke auf „Starten“, um den Calliope hier zu sehen.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Z rückgängig · Entf löscht einen Block", code: "Blöcke",
+      fileName: "Name des Programms, zum Beispiel schritte-zaehlen. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist kein Programm für den Calliope.",
     },
   },
   compare: {

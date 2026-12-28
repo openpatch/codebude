@@ -38,6 +38,7 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `playground/foreign-test.mjs [folder]` | the element on a page of another server: all types, what readers may do with files, packages, starting by itself |
 | `playground/memory-test.mjs` | a program started again and again: the page lets go of the earlier ones |
 | `playground/ev3-test.mjs [folder or -] [part]` | robots: the compiler against what LEGO's own interpreter did (`ev3/lego.json`), the simulation, a pretended EV3 at USB and Bluetooth, the blocks |
+| `playground/calliope-test.mjs [folder or -] [part]` | the Calliope mini: every block of MakeCode drawn and compiled, `.hex` files and back, the simulator, a pretended Calliope at USB (DAPLink and J-Link), the editor |
 | `playground/ev3/lego.sh <ev3sources> <program>`, `playground/ev3/compare.mjs <program> [how many]` | builds LEGO's interpreter for a PC and compares random programs with it (needs `gcc -m32`) |
 | `playground/types-browsers.mjs firefox \| webkit` | all types in Firefox and in WebKit (`xvfb-run -a`) |
 | `platform/server/tests/school-types-test.mjs [folder]` | all types on the server for schools: security rules, gallery, a task in Python |

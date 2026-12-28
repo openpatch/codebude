@@ -21,6 +21,7 @@
     "dist/package"
   ],
   "dependencies": {
+    "@code-bude/calliope": "workspace:*",
     "@code-bude/ev3": "workspace:*",
     "@code-bude/jaja": "workspace:*",
     "@code-bude/jaja-junit": "workspace:*",

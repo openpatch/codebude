@@ -20,7 +20,7 @@ const port = values.port ?? "8080";
 const log = what => console.log(`[dev ${new Date().toLocaleTimeString("en-GB")}] ${what}`);
 
 // the standalone bundle, as scripts/build.mjs makes it; @code-bude/* stays external, next to the bundle
-const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/jaja-zeichnen": "zeichnen", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3" };
+const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/jaja-zeichnen": "zeichnen", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3", "@code-bude/calliope": "calliope" };
 
 const copy = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); };
 const copyDir = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const f of fs.readdirSync(from)) if (fs.statSync(path.join(from, f)).isFile()) copy(path.join(from, f), path.join(to, f)); };
@@ -42,7 +42,7 @@ async function refreshIde() {
   fs.mkdirSync(dist, { recursive: true });
   for (const f of fs.readdirSync(at("packages/ide/src"))) if (f !== "player.js") copy(at("packages/ide/src", f), path.join(dist, f)); // player.js is a bundle in dist
   await build({
-    entryPoints: { "codebude-ide": path.join(dist, "index.js"), "codebude-files": path.join(dist, "files.js"), "codebude-editors": path.join(dist, "editors.js"), "codebude-explain": path.join(dist, "explain.js"), "codebude-designer": path.join(dist, "designer.js"), "codebude-edit-blocks": path.join(dist, "edit-blocks.js") },
+    entryPoints: { "codebude-ide": path.join(dist, "index.js"), "codebude-files": path.join(dist, "files.js"), "codebude-editors": path.join(dist, "editors.js"), "codebude-explain": path.join(dist, "explain.js"), "codebude-designer": path.join(dist, "designer.js"), "codebude-edit-blocks": path.join(dist, "edit-blocks.js"), "codebude-edit-calliope": path.join(dist, "edit-calliope.js") },
     outdir: path.join(dist, "standalone"), bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none",
     plugins: [{
       name: "packages next to the IDE",
@@ -51,7 +51,7 @@ async function refreshIde() {
           const [scope, name, part = "index"] = p.split("/");
           return { path: `./${names[`${scope}/${name}`]}/${part}.js`, external: true };
         });
-        b.onResolve({ filter: /^\.\/(editors|explain|designer|edit-blocks)\.js$/ }, ({ kind, path: p }) => kind === "dynamic-import" ? { path: "./codebude-" + p.slice(2), external: true } : undefined);
+        b.onResolve({ filter: /^\.\/(editors|explain|designer|edit-blocks|edit-calliope)\.js$/ }, ({ kind, path: p }) => kind === "dynamic-import" ? { path: "./codebude-" + p.slice(2), external: true } : undefined);
       },
     }],
   });

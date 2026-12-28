@@ -1,4 +1,4 @@
-// The types of projects. A project says which one it is with its libraries: "web", "python", "sql", "typst", "p5", "openscad", "pythonscad" or "ev3"; anything else is Java.
+// The types of projects. A project says which one it is with its libraries: "web", "python", "sql", "typst", "p5", "openscad", "pythonscad", "ev3" or "calliope"; anything else is Java.
 import { findMains, findTests } from "@code-bude/jaja";
 import { isJava, shortName } from "./files.js";
 import { SketchRunner, isSketch } from "./p5.js";
@@ -6,7 +6,7 @@ import { drawsInPython, findPythonTests } from "./python.js";
 import { WebRunner, isPage, isWebSource } from "./web.js";
 
 const is = pattern => path => pattern.test(path);
-const isPython = is(/\.py$/i), isSql = is(/\.sql$/i), isTypst = is(/\.typ$/i), isRobot = is(/\.blocks$/i), isModel = is(/\.scad$/i);
+const isPython = is(/\.py$/i), isSql = is(/\.sql$/i), isTypst = is(/\.typ$/i), isRobot = is(/\.blocks$/i), isModel = is(/\.scad$/i), isCalliope = is(/\.calliope$/i);
 const JAVA_NAMES = new Set("abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new null package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false".split(" "));
 
 /** A runner of its own package, loaded when a project needs it. */
@@ -28,6 +28,9 @@ const load = (name, from) => {
  * `isQuiet`: programs do not write to the console, so that it stays closed.
  * `idle()` of a runner: what the stage shows before the first run.
  * `isLight`: loads nothing, so that it need not be announced. `isWeb`: runs as a page in a frame; `isSolid`: a model with light and shadow; `hasBrowser`: with an address bar of its own.
+ * `editor()`: the class of an editor that shows the sources as blocks, in every layout and never as text; it is asked for with a file, not with a project. It gets this type's runner.
+ * `actions`: buttons that only this type has, with texts in text.js (`actions`) and a symbol in icons.js. `id`: also its name for `command`; `isPossible()`: whether this browser can do it;
+ * `inEditor`: the method of `editor` that does it and says how it went; without it, `command` of the IDE does it. `isWithOutput`: above the output instead of beside Run.
  * `capture(files, options)` of a runner: { canvas, width, height }, a picture of what these files show, for comparing with a template.
  */
 export const types = {
@@ -57,6 +60,7 @@ export const types = {
   },
   typst: {
     ending: ".typ", isSource: isTypst, isStart: isTypst, isMain: (files, path) => path === "main.typ", starter: { "main.typ": "\n" }, isShown: true, isLive: true, archive: "typst",
+    actions: [{ id: "export-pdf", isWithOutput: true }],
     runner: async options => new (await load("typst", () => import("@code-bude/typst")))(options),
   },
   openscad: {
@@ -69,14 +73,26 @@ export const types = {
   },
   ev3: {
     ending: ".blocks", isSource: isRobot, isStart: isRobot, isMain: (files, path) => path === "main.blocks", starter: { "main.blocks": "" }, isShown: true, isQuiet: true, archive: "ev3",
+    editor: () => load("edit-blocks", async () => ({ default: (await import("./edit-blocks.js")).BlocksEditor })),
     runner: async options => new (await load("ev3", () => import("@code-bude/ev3")))(options),
+  },
+  calliope: {
+    ending: ".calliope", isSource: isCalliope, isStart: isCalliope, isMain: (files, path) => path === "main.calliope", starter: { "main.calliope": "" }, isShown: true, isQuiet: true, archive: "calliope",
+    // its blocks are made with another Blockly
+    editor: () => load("edit-calliope", async () => ({ default: (await import("./edit-calliope.js")).BlocksEditor })),
+    // only browsers made from Chromium can send it
+    actions: [{ id: "to-board", inEditor: "toBoard", isPossible: () => !!navigator.usb }, { id: "to-file", inEditor: "toFile" }],
+    // the simulator is a page: it runs where websites run
+    runner: async options => new (await load("calliope", () => import("@code-bude/calliope")))({ ...options, page: new WebRunner(options) }),
   },
 };
 
 /** The type of a project with these libraries. */
 export const typeOf = libraries => (libraries ?? []).find(l => l !== "java" && Object.hasOwn(types, l)) ?? "java";
+/** The type whose editor shows this file as blocks, or undefined. */
+export const typeWithEditor = path => Object.values(types).find(t => t.editor && t.isSource(path));
 /** The type of a project with these files, or null. `wanted` comes first if there is a file for it. */
 export function typeOfFiles(paths, wanted = null) {
-  const order = [wanted, "java", "python", "web", "typst", "sql", "openscad", "p5", "ev3"].filter(Boolean);
+  const order = [wanted, "java", "python", "web", "typst", "sql", "openscad", "p5", "ev3", "calliope"].filter(Boolean);
   return order.find(t => paths.some(types[t].isStart)) ?? null;
 }
