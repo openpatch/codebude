@@ -721,5 +721,213 @@ const java_nio_BufferUnderflowException = $ex("java.nio.BufferUnderflowException
 class java_nio_ByteBuffer extends java_lang_Object { static wrap$byte_A(b) { const r = new java_nio_ByteBuffer(); r.v = new DataView(b.buffer, b.byteOffset, b.byteLength); r.i = 0; r.le = false; return r; } order$ByteOrder(o) { this.le = o === java_nio_ByteOrder._LITTLE_ENDIAN; return this; } $t(n) { const i = this.i; if (i + n > this.v.byteLength) throw new java_nio_BufferUnderflowException(); this.i += n; return i; } getInt$() { return this.v.getInt32(this.$t(4), this.le); } getShort$() { return this.v.getInt16(this.$t(2), this.le); } get$() { return this.v.getInt8(this.$t(1)); } getLong$() { return this.v.getBigInt64(this.$t(8), this.le); } getFloat$() { return this.v.getFloat32(this.$t(4), this.le); } getDouble$() { return this.v.getFloat64(this.$t(8), this.le); }
   position$() { return this.i; } position$int(i) { if (i < 0 || i > this.v.byteLength) throw new java_lang_IllegalArgumentException(); this.i = i; return this; } limit$() { return this.v.byteLength; } remaining$() { return this.v.byteLength - this.i; } hasRemaining$() { return this.remaining$() > 0; } get$byte_A(b) { const i = this.$t(b.length); for (let k = 0; k < b.length; k++) b[k] = this.v.getInt8(i + k); return this; } }
 class java_nio_ByteOrder { } java_nio_ByteOrder._LITTLE_ENDIAN = { toString$: () => "LITTLE_ENDIAN" }; java_nio_ByteOrder._BIG_ENDIAN = { toString$: () => "BIG_ENDIAN" };
-Object.assign($N, { classOf: $classOf, str: $str, Double: java_lang_Double });
+Object.assign($N, { classOf: $classOf, str: $str, Double: java_lang_Double, names: $names });
+
+// ---- Java object serialization: java.io.ObjectOutputStream / ObjectInputStream -------------------
+// An API-compatible subset over a Jaja-native JSON format (not Java's wire protocol): default field
+// serialization with identity handles, enums by name, records through their canonical constructor,
+// lists, deques, maps and sets by content, Random and LocalDate by their state. Classes outside
+// java.* must implement Serializable, as in Java; the input filter enforces its patterns and limits.
+
+const java_io_NotSerializableException = $ex("java.io.NotSerializableException", java_io_IOException),
+  java_io_InvalidClassException = $ex("java.io.InvalidClassException", java_io_IOException),
+  java_io_EOFException = $ex("java.io.EOFException", java_io_IOException);
+
+class java_io_OutputStream extends java_lang_Object {
+  write$int(b) {} write$byte_A(b) {} write$byte_A$int$int(b, off, len) { this.write$byte_A(b.slice(off, off + len)); } flush$() {} close$() {}
+}
+$iface(java_io_OutputStream, "java.io.OutputStream", [java_io_Closeable]);
+
+/** A file of the virtual file system, (re)written in full on every flush, so appends stay correct. */
+class $FileOutputStream extends java_io_OutputStream {
+  constructor(path) { super(); this.path = path; this.chunks = []; }
+  write$int(b) { this.chunks.push(new Int8Array([b & 255])); }
+  write$byte_A(b) { this.chunks.push(new Int8Array(b)); }
+  flush$() { if (!this.chunks.length) return; const n = this.chunks.reduce((s, c) => s + c.length, 0), all = new Int8Array(n); let at = 0; for (const c of this.chunks) { all.set(c, at); at += c.length; } $writeFile(this.path, all); }
+  close$() { this.flush$(); }
+}
+
+/** Reads a file of the virtual file system; missing files raise NoSuchFileException, as in Java. */
+class $FileInputStream extends java_io_InputStream {
+  constructor(bytes) { super(bytes); this.i = 0; }
+  read$() { return this.i < this.b.length ? this.b[this.i++] & 255 : -1; }
+  read$byte_A(b) { return this.read$byte_A$int$int(b, 0, b.length); }
+  read$byte_A$int$int(b, off, len) { const n = Math.min(len, this.b.length - this.i); if (n <= 0) return -1; b.set(this.b.subarray(this.i, this.i + n), off); this.i += n; return n; }
+  skip$long(n) { const k = Math.max(0, Math.min(Number(n), this.b.length - this.i)); this.i += k; return BigInt(k); }
+}
+java_nio_file_Files.newOutputStream$Path$OpenOption_A = p => new $FileOutputStream($norm(p.s));
+java_nio_file_Files.newInputStream$Path$OpenOption_A = p => new $FileInputStream($readFile(p.s));
+
+const $serTag = () => { const S = $names.get("java.io.Serializable"); return S ? S.$tag : "$t_java_io_Serializable"; };
+
+/** One value as JSON: ["z"] null, ["s"]/["n"]/["l"]/["b"] string/number/long/boolean, ["e"] enum,
+ *  ["r"] reference, ["a"]/["t"] object/primitive array, ["y"]/["q"]/["m"] list/set/map,
+ *  ["d"] date, ["o"] ordinary object with its fields. */
+function $serWrite(o, ctx) {
+  if (o === null || o === undefined) return ["z"];
+  const t = typeof o;
+  if (t === "string") return ["s", o];
+  if (t === "number") return ["n", o];
+  if (t === "bigint") return ["l", o.toString()];
+  if (t === "boolean") return ["b", o];
+  if (t === "function") throw new java_io_NotSerializableException().$msg("function");
+  const id = ctx.seen.get(o);
+  if (id !== undefined) return ["r", id];
+  const C = o.constructor, name = C.$name ?? C.name, reg = () => { const i = ctx.nextId++; ctx.seen.set(o, i); return i; };
+  if (o instanceof java_lang_Enum) return ["e", reg(), name, o.name$()];
+  if (Array.isArray(o)) { const i = reg(); return ["a", i, o.map(x => $serWrite(x, ctx))]; }
+  if (ArrayBuffer.isView(o)) { const i = reg(); return ["t", i, o.constructor.name, Array.from(o)]; }
+  if (o instanceof java_util_ArrayList) { const i = reg(); return ["y", i, name, o.a.map(x => $serWrite(x, ctx))]; }
+  // EnumSet travels as its serialization proxy, like Java writes it, so class filters written for
+  // real Java streams accept it
+  if (o instanceof java_util_EnumSet) { const i = reg(); return ["q", i, "java.util.EnumSet$SerializationProxy", o.$list().map(x => $serWrite(x, ctx))]; }
+  if (o instanceof java_util_HashSet) { const i = reg(); return ["q", i, name, o.$list().map(x => $serWrite(x, ctx))]; }
+  if (o instanceof java_util_HashMap) { const i = reg(); return ["m", i, name, o.$es().map(e => [$serWrite(e.k, ctx), $serWrite(e.v, ctx)])]; }
+  if (o instanceof $When) { const i = reg(); return ["d", i, name, +o.d]; }
+  if (!C.$name) throw new java_io_NotSerializableException().$msg(C.name ?? "object");
+  if (!name.startsWith("java.") && o[$serTag()] !== true) throw new java_io_NotSerializableException().$msg(name);
+  const i = reg(), props = {};
+  for (const k of Object.keys(o)) {
+    if (k.startsWith("$")) continue;
+    const v = o[k];
+    if (typeof v !== "function") props[k] = $serWrite(v, ctx);
+  }
+  return ["o", i, name, props];
+}
+
+const $typedArrays = { Int8Array, Uint8Array, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array, BigInt64Array, BigUint64Array };
+
+/** Wire names that stand for another runtime class, as real Java streams name them. */
+const $serNames = { "java.util.EnumSet$SerializationProxy": "java.util.EnumSet", "java.util.RegularEnumSet": "java.util.EnumSet" };
+
+function $serRead(v, ctx, depth) {
+  switch (v[0]) {
+    case "z": return null;
+    case "s": case "n": case "b": return v[1];
+    case "l": return BigInt(v[1]);
+    case "r": { const o = ctx.ids.get(v[1]); if (o === undefined) throw new java_io_InvalidClassException().$msg("bad reference " + v[1]); return o; }
+    case "e": { const C = ctx.$class(v[2], depth), e = C.valueOf$String ? C.valueOf$String(v[3]) : java_lang_Enum.valueOf$Class$String($classOf(C), v[3]); return ctx.$reg(v[1], e); }
+    case "a": { ctx.$array(v[2].length, depth); const a = []; ctx.$reg(v[1], a); for (const x of v[2]) a.push($serRead(x, ctx, depth + 1)); return a; }
+    case "t": { ctx.$array(v[3].length, depth); const T = $typedArrays[v[2]]; if (!T) throw new java_io_InvalidClassException().$msg("array type " + v[2]); return ctx.$reg(v[1], new T(v[3])); }
+    case "y": { const C = ctx.$class(v[2], depth), l = Object.create(C.prototype); ctx.$reg(v[1], l); l.a = v[3].map(x => $serRead(x, ctx, depth + 1)); return l; }
+    case "q": { const C = ctx.$class(v[2], depth), s = Object.create(C.prototype); ctx.$reg(v[1], s); s.m = new java_util_HashMap(); for (const x of v[3]) s.m.put$Object$Object($serRead(x, ctx, depth + 1), true); return s; }
+    case "m": { const C = ctx.$class(v[2], depth), m = Object.create(C.prototype); ctx.$reg(v[1], m); m.m = new Map(); m.h = null; m.access = false; m.o = null; for (const e of v[3]) m.put$Object$Object($serRead(e[0], ctx, depth + 1), $serRead(e[1], ctx, depth + 1)); if (m.$end) m.$end(); return m; }
+    case "d": { const C = ctx.$class(v[2], depth), d = Object.create(C.prototype); ctx.$reg(v[1], d); d.d = new Date(v[3]); return d; }
+    case "o": {
+      const C = ctx.$class(v[2], depth);
+      if (Object.getPrototypeOf(C) === java_lang_Record) {
+        // records are rebuilt through their canonical constructor, like Java deserialization does
+        const vals = Object.keys(v[3]).map(k => $serRead(v[3][k], ctx, depth + 1));
+        const init = Object.getOwnPropertyNames(C.prototype).find(k => k.startsWith("$init$") && !k.endsWith("$$g"));
+        if (!init) throw new java_io_InvalidClassException().$msg("no canonical constructor for " + v[2]);
+        return ctx.$reg(v[1], new C()[init](...vals));
+      }
+      const o = Object.create(C.prototype);
+      ctx.$reg(v[1], o);
+      for (const k of Object.keys(v[3])) o[k] = $serRead(v[3][k], ctx, depth + 1);
+      return o;
+    }
+    default: throw new java_io_InvalidClassException().$msg("bad tag " + v[0]);
+  }
+}
+
+class java_io_ObjectOutputStream extends java_io_OutputStream {
+  $init$OutputStream$c$java_io_ObjectOutputStream(out) { this.out = out; this.chunks = []; this.seen = new Map(); this.nextId = 1; return this; }
+  $raw(b) { this.chunks.push(b); }
+  write$int(b) { this.$raw(new Int8Array([b & 255])); }
+  write$byte_A(b) { this.$raw(new Int8Array(b)); }
+  writeInt$int(v) { const b = new Int8Array(4); new DataView(b.buffer).setInt32(0, v); this.$raw(b); }
+  writeLong$long(v) { const b = new Int8Array(8); new DataView(b.buffer).setBigInt64(0, BigInt(v)); this.$raw(b); }
+  writeBoolean$boolean(v) { this.$raw(new Int8Array([v ? 1 : 0])); }
+  writeDouble$double(v) { const b = new Int8Array(8); new DataView(b.buffer).setFloat64(0, v); this.$raw(b); }
+  writeObject$Object(o) { const bytes = $utf8(JSON.stringify($serWrite(o, this))), len = new Int8Array(4); new DataView(len.buffer).setInt32(0, bytes.length); this.$raw(len); this.$raw(bytes); }
+  flush$() { if (!this.chunks.length) return; const n = this.chunks.reduce((s, c) => s + c.length, 0), all = new Int8Array(n); let at = 0; for (const c of this.chunks) { all.set(c, at); at += c.length; } this.chunks = []; this.out.write$byte_A(all); }
+  close$() { this.flush$(); this.out.close$(); }
+}
+$iface(java_io_ObjectOutputStream, "java.io.ObjectOutputStream", [java_io_Closeable]);
+
+class java_io_ObjectInputStream extends java_io_InputStream {
+  $init$InputStream$c$java_io_ObjectInputStream(input) { this.input = input; this.buf = null; this.pos = 0; this.filter = null; this.ids = new Map(); this.refs = 0; return this; }
+  $bytes() { if (this.buf === null) this.buf = this.input.readAllBytes$(); return this.buf; }
+  read$() { const b = this.$bytes(); return this.pos < b.length ? b[this.pos++] & 255 : -1; }
+  read$byte_A(b) { const n = Math.min(b.length, this.$bytes().length - this.pos); if (n <= 0) return -1; b.set(this.$bytes().subarray(this.pos, this.pos + n)); this.pos += n; return n; }
+  readInt$() { const b = this.$bytes(); if (this.pos + 4 > b.length) throw new java_io_EOFException(); const v = new DataView(b.buffer, b.byteOffset + this.pos, 4).getInt32(0); this.pos += 4; return v; }
+  readLong$() { const b = this.$bytes(); if (this.pos + 8 > b.length) throw new java_io_EOFException(); const v = new DataView(b.buffer, b.byteOffset + this.pos, 8).getBigInt64(0); this.pos += 8; return v; }
+  readBoolean$() { const r = this.read$(); if (r < 0) throw new java_io_EOFException(); return r !== 0; }
+  readDouble$() { const b = this.$bytes(); if (this.pos + 8 > b.length) throw new java_io_EOFException(); const v = new DataView(b.buffer, b.byteOffset + this.pos, 8).getFloat64(0); this.pos += 8; return v; }
+  readObject$() {
+    const len = this.readInt$(), b = this.$bytes();
+    if (len < 0 || this.pos + len > b.length) throw new java_io_EOFException();
+    const json = new TextDecoder().decode(b.subarray(this.pos, this.pos + len));
+    this.pos += len;
+    if (this.filter?.maxbytes !== undefined && this.pos > this.filter.maxbytes) throw new java_io_InvalidClassException().$msg("maxbytes");
+    return $serRead(JSON.parse(json), this, 0);
+  }
+  setObjectInputFilter$ObjectInputFilter(f) { this.filter = f; }
+  close$() { this.input.close$(); }
+  /** Registers a fresh object: identity handle, reference count, reference limit. */
+  $reg(id, o) { this.ids.set(id, o); this.refs++; if (this.filter?.maxrefs !== undefined && this.refs > this.filter.maxrefs) throw new java_io_InvalidClassException().$msg("maxrefs"); return o; }
+  /** Resolves a class name, initializes the class like Java deserialization does, and runs the
+   *  input filter over the name as it was written. */
+  $class(name, depth) {
+    const C = $names.get($serNames[name] ?? name);
+    if (!C) throw new java_lang_ClassNotFoundException().$msg(name);
+    C.$clinit?.();
+    if (this.filter) {
+      if (this.filter.maxdepth !== undefined && depth > this.filter.maxdepth) throw new java_io_InvalidClassException().$msg("maxdepth");
+      const st = this.filter.checkInput$FilterInfo(new java_io_ObjectInputFilter$FilterInfo(new java_lang_Class(C, name), -1, this.refs, depth, this.pos));
+      if (st === java_io_ObjectInputFilter$Status._REJECTED) throw new java_io_InvalidClassException().$msg(name);
+    }
+    return C;
+  }
+  $array(n, depth) { if (this.filter?.maxarray !== undefined && n > this.filter.maxarray) throw new java_io_InvalidClassException().$msg("maxarray"); }
+}
+$iface(java_io_ObjectInputStream, "java.io.ObjectInputStream", [java_io_Closeable]);
+
+const java_io_ObjectInputFilter$Status = $enumOf("java.io.ObjectInputFilter$Status", ["UNDECIDED", "ALLOWED", "REJECTED"]);
+const java_io_ObjectInputFilter = $I("java.io.ObjectInputFilter", { checkInput$FilterInfo(info) { return java_io_ObjectInputFilter$Status._UNDECIDED; } });
+
+class java_io_ObjectInputFilter$FilterInfo extends java_lang_Object {
+  constructor(c, arr, refs, depth, bytes) { super(); this.c = c; this.arr = arr; this.refs = refs; this.depth = depth; this.bytes = bytes; }
+  getSerialClass$() { return this.c; } getArrayLength$() { return BigInt(this.arr); } getNumberOfReferences$() { return BigInt(this.refs); } getDepth$() { return BigInt(this.depth); } getStreamBytes$() { return BigInt(this.bytes); }
+}
+$iface(java_io_ObjectInputFilter$FilterInfo, "java.io.ObjectInputFilter$FilterInfo", []);
+
+/** The pattern language of ObjectInputFilter.Config.createFilter: limits and class patterns,
+ *  first match wins, "!" rejects, and what no pattern accepts is rejected. */
+function $patternFilter(pattern) {
+  const limits = {}, patterns = [];
+  for (const seg of pattern.split(";")) {
+    if (!seg) continue;
+    const m = /^(maxdepth|maxrefs|maxbytes|maxarray)=(\d+)$/.exec(seg);
+    if (m) { limits[m[1]] = +m[2]; continue; }
+    let reject = false, p = seg;
+    if (p.startsWith("!")) { reject = true; p = p.slice(1); }
+    patterns.push({ reject, p });
+  }
+  const f = Object.create(java_io_ObjectInputFilter.prototype);
+  Object.assign(f, limits);
+  f.checkInput$FilterInfo = info => {
+    const C = info.getSerialClass$();
+    if (C == null) return java_io_ObjectInputFilter$Status._UNDECIDED;
+    const n = C.getName$();
+    for (const { reject, p } of patterns) {
+      let match;
+      if (p === "*") match = true;
+      else if (p.endsWith("**")) match = n.startsWith(p.slice(0, -2)); // keeps the dot: "pkg.**" -> "pkg."
+      else if (p.endsWith("*")) { const b = p.slice(0, -1); match = n.startsWith(b) && !n.slice(b.length).includes("."); }
+      else match = n === p;
+      if (match) return reject ? java_io_ObjectInputFilter$Status._REJECTED : java_io_ObjectInputFilter$Status._ALLOWED;
+    }
+    return java_io_ObjectInputFilter$Status._REJECTED;
+  };
+  return f;
+}
+
+class java_io_ObjectInputFilter$Config {
+  static createFilter$String(pattern) { return $patternFilter(pattern); }
+}
+$iface(java_io_ObjectInputFilter$Config, "java.io.ObjectInputFilter$Config", []);
+
+
 // ------------------------------------------------------------------ generated from Java
