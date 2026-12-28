@@ -51,6 +51,7 @@ const source = (path = "Main.java") => p.evaluate(path => document.querySelector
 const set = (text, path = "Main.java") => p.evaluate(([path, text]) => document.querySelector("codebude-ide").setFile(path, text), [path, text]);
 const exists = (path, is = true) => until(([path, is]) => path in document.querySelector("codebude-ide").files === is, [path, is]);
 const tabs = () => p.$$eval("#open-files [role=tab]", t => t.map(x => x.textContent));
+const paths = () => p.$$eval("#tree [role=treeitem]", t => t.map(x => x.dataset.path));
 const main = body => `public class Main {\n  public static void main(String[] args) {\n    ${body}\n  }\n}\n`;
 
 await p.goto(base + "/one");
@@ -89,6 +90,9 @@ await check("typing works, Ctrl+Enter runs", async () => {
   await until(() => /typed/.test(document.querySelector("codebude-ide").state.console));
 });
 await check("new class, rename, delete", async () => {
+  // the buttons for files are in the tree, which is closed at first
+  assert.equal(await p.locator("#new").isVisible(), false);
+  await p.click("#show-tree");
   await p.click("#new");
   await p.fill("dialog input", "1x");
   await p.click("#ok");
@@ -100,9 +104,24 @@ await check("new class, rename, delete", async () => {
   await p.keyboard.press("Enter");
   await p.click('#open-files button:has-text("Dog.java")');
   await set("public class Cat { public String toString() { return \"miau\"; } }\n", "Dog.java");
-  await p.click('#open-files .current [title="Rename"]');
+  await p.click("#rename");
   await p.fill("dialog input", "Cat");
   await p.click("#ok");
+  await exists("Cat.java");
+  assert.deepEqual(await paths(), ["Cat.java", "Main.java"]);
+  // "×" closes a tab, and the file stays
+  await p.click('#open-files .current [title="Close Cat.java"]');
+  assert.deepEqual(await tabs(), ["Main.java"]);
+  await exists("Cat.java");
+  // the bin deletes one
+  await p.click("#new");
+  await p.fill("dialog input", "Mouse");
+  await p.click("#ok");
+  await exists("Mouse.java");
+  await p.click("#remove");
+  await p.click("#ok");
+  await exists("Mouse.java", false);
+  assert.deepEqual(await paths(), ["Cat.java", "Main.java"]);
   await set(main("System.out.println(new Cat());"));
   await p.click("#run");
   await ended();
@@ -134,13 +153,16 @@ await check("changes survive a reload, starting over removes them", async () => 
   await p.waitForTimeout(600);
   await p.reload();
   await ready();
-  assert.deepEqual(await tabs(), ["Main.java", "Cat.java", "words.txt"]);
+  // only the main file is open again; the others are in the tree
+  assert.deepEqual(await tabs(), ["Main.java"]);
+  await p.click("#show-tree");
+  assert.deepEqual(await paths(), ["Cat.java", "Main.java", "words.txt"]);
   await p.click("#run");
   await ended();
   assert.equal((await state()).console, "[one, two]\n");
   await p.click("#reset");
   await p.click("#ok");
-  await until(() => document.querySelector("codebude-ide").shadowRoot.querySelectorAll("#open-files [role=tab]").length === 1);
+  await until(() => document.querySelector("codebude-ide").shadowRoot.querySelectorAll("#tree [role=treeitem]").length === 1);
   assert.match(await source(), /"Hello"/);
   assert.equal(await p.evaluate(() => Object.keys(localStorage).length), 0);
 });
@@ -206,7 +228,7 @@ await check("hidden tests: not shown, reported, and no obstacle when they do not
   const open = files => p.evaluate(files => document.querySelector("codebude-ide").open({ files, hidden: ["AccountTest.java", "Fits.java"] }), files);
   const files = { "Account.java": Account, "Main.java": main('System.out.println("runs");'), "AccountTest.java": hiddenTest };
   await open(files);
-  assert.deepEqual(await tabs(), ["Account.java", "Main.java"]);
+  assert.deepEqual(await paths(), ["Account.java", "Main.java"]);
   await p.click("#test");
   await until(() => document.querySelector("codebude-ide").state.tests?.[0].state === "passed");
   assert.equal(await p.textContent("#report .title"), "The test passed");
@@ -240,15 +262,15 @@ await check("folders, pictures, Markdown and maps in the compact layout; paths a
   assert.equal(await p.textContent("#preview td"), "1");
   assert.equal(await p.locator("#preview b").count(), 0); // HTML in Markdown stays text
   await until(() => document.querySelector("codebude-ide").shadowRoot.querySelector("#preview img")?.naturalWidth === 16);
-  await p.click('#open-files button:has-text("one.tmx")');
+  await p.click('#tree [data-path="maps/one.tmx"]');
   await until(() => {
     const canvas = document.querySelector("codebude-ide").shadowRoot.querySelector("#preview canvas");
     return canvas && canvas.getContext("2d").getImageData(Math.floor(canvas.width * .75), Math.floor(canvas.height / 2), 1, 1).data[0] === 255;
   });
   assert.match(await p.textContent("#preview"), /ground.*things.*door.*Warp/s);
-  await p.click('#open-files button:has-text("red.png")');
+  await p.click('#tree [data-path="pictures/red.png"]');
   await p.locator("#preview img").waitFor();
-  await p.click('#open-files button:has-text("broken.wav")');
+  await p.click('#tree [data-path="broken.wav"]');
   await p.locator("#preview audio").waitFor();
   await p.click('#open-files button:has-text("Main.java")');
   await p.locator(".cm-line").nth(2).click();
