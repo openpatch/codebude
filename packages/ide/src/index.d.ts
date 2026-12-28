@@ -93,7 +93,7 @@ export interface Project {
 export class CodebudeIde extends HTMLElement {
   /** Opens a project, with the changes that were kept. */
   open(project: Project): void;
-  /** The costumes, backdrops, sounds and sprites to choose from in projects with sprites and blocks: the address of a JSON file, or its content. Also the attribute `media`. */
+  /** The costumes, backdrops, sounds and sprites to choose from in projects with sprites and blocks: the address of a JSON file, or its content. Also the attribute `media`. If the project has files in media/costumes/, media/backdrops/, media/sounds/ or media/sprites/, these are the collection instead. */
   media: string | Media | null;
   /** Where changes are kept; with `storage-key`, this browser's localStorage. Set it before the element is on the page. */
   storage: Storage | null;
@@ -178,7 +178,11 @@ export interface Media {
   sounds?: MediaFile[] | MediaList<MediaFile>;
   sprites?: MediaSprite[] | MediaList<MediaSprite>;
 }
-export interface MediaSprite { name: MediaName; costumes: MediaFile[]; sounds?: MediaFile[]; tags?: string[] }
+export interface MediaSprite {
+  name: MediaName; costumes: MediaFile[]; sounds?: MediaFile[]; tags?: string[];
+  /** The address of its code.scratch, with blocks. It names the costumes and sounds as their files are called. */
+  code?: string;
+}
 export type ProjectType = "java" | "python" | "web" | "sql" | "typst" | "p5" | "openscad" | "pythonscad" | "ev3" | "calliope" | "blockflow";
 export function typeOfProject(libraries?: string[] | null): ProjectType;
 /** Whether there are unit tests: JUnit, or Python's `test_….py`. */

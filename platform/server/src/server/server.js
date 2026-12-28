@@ -49,8 +49,8 @@ async function readBody(request) {
   throw new Refused(400, "invalid");
 }
 
-/** `isBehindProxy`: a web server in front does HTTPS and says who asks; `media`: the folder with the collection of costumes and sounds, if there is one. */
-export function createServer({ data, app, media = null, isBehindProxy = false, setupCode = null, log = console }) {
+/** `isBehindProxy`: a web server in front does HTTPS and says who asks; `media`: the folder with the collection of costumes and sounds, if there is one; `isMediaOnly`: without the small collection of the app. */
+export function createServer({ data, app, media = null, isMediaOnly = false, isBehindProxy = false, setupCode = null, log = console }) {
   const files = readApp(app), api = createApi(data, { setupCode, appFile: address => {
     try { return files.get("/" + decodeURIComponent(address))?.bytes; } catch { }
   } });
@@ -110,11 +110,12 @@ export function createServer({ data, app, media = null, isBehindProxy = false, s
     let file;
     try { file = files.get(PAGES.test(url.pathname) ? "/" : decodeURIComponent(url.pathname)); } catch { }
     if (request.method !== "GET" && request.method !== "HEAD") return response.writeHead(405, COMMON).end();
-    if (url.pathname.startsWith("/media/") && media && fs.existsSync(media)) {
-      // the server's own collection takes the place of the one that comes with the app
+    if (url.pathname.startsWith("/media/") && (isMediaOnly || media && fs.existsSync(media))) {
+      // the server's own collection comes before the one of the app
       let found = null;
-      try { found = mediaFile(media, decodeURIComponent(url.pathname.slice(7))); } catch (e) { if (!(e instanceof URIError)) log.error(e); }
-      file = found && { ...found, tag: `"${createHash("sha256").update(found.bytes).digest("base64url").slice(0, 22)}"`, isMedia: true };
+      const small = isMediaOnly ? null : files.get("/media/library.json");
+      try { found = media && fs.existsSync(media) && mediaFile(media, decodeURIComponent(url.pathname.slice(7)), small && JSON.parse(small.bytes)); } catch (e) { if (!(e instanceof URIError)) log.error(e); }
+      file = !found ? isMediaOnly ? null : file : { ...found, tag: `"${createHash("sha256").update(found.bytes).digest("base64url").slice(0, 22)}"`, isMedia: true };
     }
     if (!file) return response.writeHead(404, { ...COMMON, "content-type": TYPES.txt }).end("not found");
     const isFrame = file === files.get("/web-frame.html"), headers = { ...COMMON, ...isFrame ? { "content-security-policy": FRAME_POLICY } : file.isMedia ? { "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'" } : {}, "content-type": file.type, "cache-control": isFrame ? "max-age=604800" : "no-cache", etag: file.tag, vary: "accept-encoding" };

@@ -213,3 +213,5 @@ fieldset small { grid-column: 2; color: var(--soft); }
 .pending { position: fixed; inset: 0 0 auto; z-index: 110; height: 3px; background: #72dfc4; animation: pending 2s .18s both; transform-origin: left; }
 @keyframes pending { from { transform: scaleX(0); } to { transform: scaleX(.9); } }
 @media (prefers-reduced-motion: reduce) { .pending { animation: none; } }
+.collected { margin: 0 0 12px; }
+.collected small { display: block; }

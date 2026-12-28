@@ -195,6 +195,9 @@ document.body.append(ide);</code></pre>
   "sounds": [{ "name": "Bark", "url": "bark.mp3" }],
   "sprites": [{ "name": "Dog", "costumes": [{ "name": "dog 1", "url": "dog.svg" }], "sounds": [] }]
 }</code></pre>
+<p>A sprite can have <code>"code": "dog/code.scratch"</code>, the address of its blocks. They name costumes and sounds as their files are called.</p>
+<p>Without JSON: files of the project in <code>media/costumes/</code>, <code>media/backdrops/</code>, <code>media/sounds/</code> and <code>media/sprites/Dog/</code> are the collection, and then the attribute does not count. A folder in between is a category. With <code>data-hidden</code>, readers see them only when they choose:</p>
+<pre><code>&lt;link data-file="media/costumes/Animals/Dog.svg" href="dog.svg" data-hidden&gt;</code></pre>
 <h2 id="look">Changing the look</h2>
 <p>Set CSS variables on the element or anywhere above it. The IDE follows at once.</p>
 <codebude-ide id="styled" lang="en" libraries="" style="height: 330px">

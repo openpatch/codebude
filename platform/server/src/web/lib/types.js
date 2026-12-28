@@ -36,6 +36,10 @@ export const hasEntry = (type, name) => !SOME.has(name) || TYPES[type].has.inclu
 /** The type of a project with these libraries: the same rule as the IDE's types.js, but against the list above, so that a page need not load the IDE for it. */
 export const typeOfLibraries = libraries => (libraries ?? []).find(l => l !== "java" && Object.hasOwn(TYPES, l)) ?? "java";
 
+export const hasSprites = libraries => typeOfLibraries(libraries) === "blockflow";
+/** In a project with sprites: a file of the folder media/, a collection of costumes, sounds and sprites to choose from. */
+export const isCollected = path => /^media\/[^/]+\/./i.test(path);
+
 /** The type's symbol on its colour. */
 export function typeIcon(type) {
   const box = document.createElement("span");

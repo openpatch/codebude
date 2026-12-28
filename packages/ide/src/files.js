@@ -6,6 +6,8 @@ const KINDS = {
   text: /\.(txt|csv|tsv|json|xml|html?|css|m?js|yaml|yml|properties|ini|vert|log|tmj|tsj|fnt|atlas|sql|gitignore|py|typ|scad|bib|toml|cfg|sh|ts|jsonl)$/i, palette: /\.gpl$/i, robot: /\.blocks$/i, calliope: /\.calliope$/i, sprite: /\.scratch$/i, shader: /\.(frag|glsl)$/i,
 };
 export const kindOf = path => Object.keys(KINDS).find(k => KINDS[k].test(path)) ?? "other";
+/** A file of a collection: media/costumes/…, media/sprites/Dog/code.scratch. In projects with sprites, it can be chosen, but is no part of the program. */
+export const isCollected = path => /^media\/[^/]+\/./i.test(path) && (!/\/code\.scratch$/i.test(path) || /^media\/[^/]+\/.+\/code\.scratch$/i.test(path));
 /** Files that open in the editor. */
 export const isText = path => ["java", "markdown", "map", "text", "palette", "shader", "robot", "calliope", "sprite"].includes(kindOf(path));
 export const isJava = path => KINDS.java.test(path);

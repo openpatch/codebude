@@ -1,12 +1,12 @@
 // The types of projects. A project says which one it is with its libraries: "web", "python", "sql", "typst", "p5", "openscad", "pythonscad", "ev3", "calliope" or "blockflow"; anything else is Java.
 import { findMains, findTests } from "@code-bude/jaja";
-import { isJava, shortName } from "./files.js";
+import { isCollected, isJava, shortName } from "./files.js";
 import { SketchRunner, isSketch } from "./p5.js";
 import { drawsInPython, findPythonTests } from "./python.js";
 import { WebRunner, isPage, isWebSource } from "./web.js";
 
 const is = pattern => path => pattern.test(path);
-const isPython = is(/\.py$/i), isSql = is(/\.sql$/i), isTypst = is(/\.typ$/i), isRobot = is(/\.blocks$/i), isModel = is(/\.scad$/i), isCalliope = is(/\.calliope$/i), isSprite = is(/[^/]\/code\.scratch$/i);
+const isPython = is(/\.py$/i), isSql = is(/\.sql$/i), isTypst = is(/\.typ$/i), isRobot = is(/\.blocks$/i), isModel = is(/\.scad$/i), isCalliope = is(/\.calliope$/i), isSprite = path => /[^/]\/code\.scratch$/i.test(path) && !isCollected(path);
 const JAVA_NAMES = new Set("abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new null package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false".split(" "));
 
 /** A runner of its own package, loaded when a project needs it. */

@@ -9,7 +9,8 @@
 // A picture in the folder of a sprite is one of its costumes even if the file code.scratch does not name it, and the same with sounds.
 import { md5 } from "./md5.js";
 
-export const isSprite = path => /[^/]\/code\.scratch$/i.test(path);
+/** What is in media/sprites/ is a collection to choose from, and no part of the program. */
+export const isSprite = path => /[^/]\/code\.scratch$/i.test(path) && !/^media\/[^/]+\/.+\/code\.scratch$/i.test(path);
 export const isPicture = path => /\.(png|svg|jpe?g|gif|bmp)$/i.test(path);
 export const isSound = path => /\.(wav|mp3)$/i.test(path);
 /** The folder with the costumes and sounds of a sprite. */
@@ -126,6 +127,38 @@ const byName = (a, b) => a.localeCompare(b, "en", { numeric: true });
 export function entriesOf(sprite, path, paths, isKind) {
   const folder = folderOf(path), here = new Set(paths.filter(p => dirOf(p) === folder && isKind(p)).map(baseOf)), named = (sprite[isKind === isPicture ? "costumes" : "sounds"] ?? []).filter(e => here.delete(e.file));
   return [...named, ...[...here].sort(byName).map(file => ({ file }))];
+}
+/**
+ * A sprite from elsewhere for this project: { sprite, stage }, both texts. Variables, lists and messages for all sprites belong to the stage: its blocks get those with the same name,
+ * and what is missing is added. If the stage must stay as it is (`stage` null), variables become the sprite's own.
+ */
+export function adopt(spriteText, stageText) {
+  const { isStage, layerOrder, name, monitors, ...sprite } = readSprite(spriteText), stage = stageText === null ? null : readSprite(stageText), before = stage && JSON.stringify(stage), to = new Map();
+  const known = (kind, [called, id]) => {
+    if (typeof id !== "string") return id;
+    if (kind !== "broadcasts" && sprite[kind]?.[id]) return id;
+    const key = `${kind} ${id}`;
+    if (to.has(key)) return to.get(key);
+    const all = (stage ?? sprite)[kind] ??= {}, nameOf = value => kind === "broadcasts" ? value : value?.[0], same = Object.keys(all).find(k => String(nameOf(all[k])).toLowerCase() === String(called).toLowerCase() && (kind === "broadcasts" || nameOf(all[k]) === called));
+    let next = same ?? id;
+    if (!same) {
+      for (let i = 2; Object.hasOwn(all, next); i++) next = `${id}-${i}`;
+      all[next] = kind === "broadcasts" ? called : [called, kind === "lists" ? [] : 0];
+    }
+    to.set(key, next);
+    return next;
+  };
+  const KINDS = { VARIABLE: "variables", LIST: "lists", BROADCAST_OPTION: "broadcasts" }, SHORT = { 11: "broadcasts", 12: "variables", 13: "lists" };
+  const short = value => { if (Array.isArray(value) && SHORT[value[0]]) value[2] = known(SHORT[value[0]], [value[1], value[2]]); };
+  for (const block of Object.values(sprite.blocks ?? {})) {
+    if (Array.isArray(block)) {
+      short(block);
+      continue;
+    }
+    for (const [field, value] of Object.entries(block?.fields ?? {})) if (KINDS[field] && Array.isArray(value)) value[1] = known(KINDS[field], value);
+    for (const input of Object.values(block?.inputs ?? {})) if (Array.isArray(input)) input.slice(1).forEach(short);
+  }
+  return { sprite: writeSprite(sprite), stage: stage && JSON.stringify(stage) !== before ? writeSprite(stage) : null };
 }
 /** The extensions that these blocks need. */
 export function extensionsOf(blocks) {

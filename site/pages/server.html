@@ -45,6 +45,9 @@ docker compose logs codebude    # the code for the first account</code></pre>
 <h3 id="tutorial">A tutorial, step by step</h3>
 <p>A task can lead students through it: <b>Tutorial, step by step</b> below the files writes the beginning of the file <code>tutorial.md</code>. Students see it as a card that shows one step at a time, with every type of project. Every heading with <code>##</code> begins a step; what stands before the first one is the first card, and <code>#</code> is the title of all. In the text you can use <b>bold</b>, code, lists, links, and pictures, sounds and videos of the project, such as <code>![](picture.png)</code>. While you write, the card shows what students will see. In the task library, the file is in <code>given/</code>.</p>
 
+<h3 id="task-collection">Costumes and sounds for one task</h3>
+<p>In a task with sprites and blocks, <b>Costumes and sounds to choose from</b> below the files puts pictures, sounds, or a whole sprite of the project with its blocks into the folder <code>media/</code> of the task. You can also drag a folder <code>media</code> onto the files. It is built like the <a href="#collection">collection of the server</a>, and takes its place: students then choose only from these. They do not see the folder, cannot change it, and only what they take is copied into their project. In the task library, it is <code>given/media/</code>.</p>
+
 <h2 id="library">Your task library</h2>
 <p>Under <b>Library</b> you collect tasks for all classes and years. Only you see them. <b>Assign</b> gives a task to one or more classes and sets when it starts and ends; each class gets a copy. A task that a class has already goes in with <b>Put into the library</b>.</p>
 <p>If you change a task in the library, the classes keep their version. The class shows "newer version in the library", and <b>Take over</b> replaces title, text and files. Times stay, and so does what students have written themselves.</p>
@@ -91,8 +94,10 @@ Catch all the **bees**.</code></pre>
   sounds/Voices/Bark.mp3
   sprites/Animals/Dog/dog-1.svg     each folder with files is a sprite:
   sprites/Animals/Dog/dog-2.svg     its costumes and its sounds
-  sprites/Animals/Dog/bark.wav</code></pre>
-<p>The names of the files are the names that students see. The German names <code>Kostüme</code>, <code>Bühnenbilder</code>, <code>Klänge</code> and <code>Figuren</code> work too. Everybody who can open the server can load these files, and they are not in the backups. Without such a folder, there is a small collection that comes with Codebude.</p>
+  sprites/Animals/Dog/bark.wav
+  sprites/Animals/Dog/code.scratch  and its blocks, if it has some</code></pre>
+<p>The names of the files are the names that students see. The German names <code>Kostüme</code>, <code>Bühnenbilder</code>, <code>Klänge</code> and <code>Figuren</code> work too. Everybody who can open the server can load these files, and they are not in the backups. They come before the small collection of Codebude; with <code>--media-only</code> there are only yours.</p>
+<p>Students cannot change the collection. What they choose is copied into their project, and nothing else. A sprite can bring its blocks along: copy its folder out of a project, with <code>code.scratch</code>. Variables and messages for all sprites are then added to the student's stage.</p>
 <p>If there is a file <code>library.json</code> in the folder, it says everything instead, in the <a href="embed.html#collection">format for websites</a>.</p>
 <h2 id="gallery">The gallery</h2>
 <p>Students show each other what they have made: games as well as programs that only print and ask. The page of a project has its name, a few words about it, and <b>Run</b>; the code is not shown.</p>

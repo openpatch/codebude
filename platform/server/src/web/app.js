@@ -9,7 +9,7 @@ import { showShell, clearShell } from "./components/layout";
 import { symbols } from "./components/icons.js";
 import { Projects } from "./pages/projects";
 import { navigate } from "./router";
-import { TYPES, hasEntry, typeIcon, typeOfLibraries } from "./lib/types.js";
+import { TYPES, hasEntry, hasSprites, isCollected, typeIcon, typeOfLibraries } from "./lib/types.js";
 import { pythonTestFor, testFor, testable, testableInPython } from "./lib/unit-test.js";
 import { addressOf, routeOf, root } from "./routes";
 
@@ -484,6 +484,7 @@ async function backUp() {
     folders.add(name);
     about.push({ name: p.name, folder: name, time: p.time, ...p.libraries ? { libraries: p.libraries } : {} });
     const { files: texts, assets, written } = withChanges(p, p.changes);
+    if (p.task && hasSprites(p.libraries)) for (const all of [texts, assets]) for (const path in all) if (isCollected(path)) delete all[path];
     for (const [path, text] of Object.entries(texts)) files.push([`${name}/${path}`, new TextEncoder().encode(text)]);
     for (const [path, from] of [...Object.entries(assets), ...written]) {
       if (typeof from !== "string") files.push([`${name}/${path}`, new Uint8Array(from.buffer, from.byteOffset, from.byteLength)]);
@@ -524,7 +525,8 @@ const pack = async text => {
 const unpack = async text => new Response(new Blob([Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
 
 async function share() {
-  const link = new URL("#p=" + await pack(JSON.stringify({ n: current.name, f: ide.files, ...typeOf(current) === "java" ? {} : { l: typeOf(current) } })), addressOf("home")).href;
+  const files = !hasSprites(current.libraries) ? ide.files : Object.fromEntries(Object.entries(ide.files).filter(([p]) => !isCollected(p)));
+  const link = new URL("#p=" + await pack(JSON.stringify({ n: current.name, f: files, ...typeOf(current) === "java" ? {} : { l: typeOf(current) } })), addressOf("home")).href;
   if (link.length > 30000) return toast(T.tooLong);
   try {
     await navigator.clipboard.writeText(link);
@@ -687,8 +689,11 @@ async function rename() {
   document.title = `${current.name} – Codebude`;
 }
 async function copy() {
-  const { name, files, assets, libraries } = current;
-  await addProject(T.copyOf(name), { files, assets, libraries, changes: ide.changes });
+  const { name, files, assets, libraries } = current, now = ide.changes;
+  if (!current.task || !hasSprites(libraries)) return void await addProject(T.copyOf(name), { files, assets, libraries, changes: now });
+  // the collection of a task stays with the task; what was taken from it is there
+  const all = withChanges(current, now), own = from => Object.fromEntries(Object.entries(from).filter(([p]) => !isCollected(p)));
+  await addProject(T.copyOf(name), { files: own(all.files), assets: own(all.assets), libraries });
 }
 async function remove() {
   if (!await dialog({ title: T.delete.replace(" …", ""), text: T.deleteQuestion(current.name) })) return;

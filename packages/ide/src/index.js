@@ -8,7 +8,7 @@ import { Editor } from "./editor.js";
 import { codebude, scratch } from "./runtime-licenses.js";
 import { gamePage } from "./game-page.js";
 import { blocksStyle } from "./edit-blocks-style.js";
-import { WrittenFiles, difference, droppedFiles, folderOf, fromBase64, isJava, isText, kindOf, localStore, saveAs, shortName, toBase64, toText, unzip, withChanges, zip } from "./files.js";
+import { WrittenFiles, difference, droppedFiles, folderOf, fromBase64, isCollected, isJava, isText, kindOf, localStore, saveAs, shortName, toBase64, toText, unzip, withChanges, zip } from "./files.js";
 import { action, compact, page, player } from "./markup.js";
 import { Palette } from "./palette.js";
 import { pathCompletion } from "./paths.js";
@@ -98,7 +98,7 @@ const loadTools = () => tools ??= import("./editors.js").catch(e => {
 });
 
 /** Files that are blocks have no other look, in no layout. */
-const isBlocks = path => kindOf(path) === "sprite" || !!typeWithEditor(path);
+const isBlocks = path => kindOf(path) === "sprite" && !isCollected(path) || !!typeWithEditor(path);
 
 /** Files with a preview and a text to edit. */
 const hasBoth = path => ["markdown", "map", "palette", "shader"].includes(kindOf(path));
@@ -406,6 +406,7 @@ export class CodebudeIde extends HTMLElement {
     this.#opened = [];
     this.#closeTools();
     this.#forgetUrls();
+    this.#mediaFrom = null;
     this.#tree.reset();
     this.#showDiagram();
     this.#errors = [];
@@ -602,7 +603,7 @@ export class CodebudeIde extends HTMLElement {
 
   /** The editor for a file. It stays, with what can be undone, as long as the file is open and nobody else changes it. */
   async #tool(path) {
-    if (kindOf(path) === "sprite") return this.#spriteTool(path);
+    if (kindOf(path) === "sprite" && !isCollected(path)) return this.#spriteTool(path);
     if (isBlocks(path)) return this.#blocksTool(path);
     const { openEditor, editorStyle } = await loadTools(), content = this.#content(path), isGerman = this.#text.isGerman, old = this.#tools.get(path), hasScratch = this.#libraries.includes("scratch");
     if (old && old.content === content && old.isGerman === isGerman && old.hasScratch === hasScratch) {
@@ -2188,6 +2189,7 @@ export class CodebudeIde extends HTMLElement {
 
   #files() {
     this.#showTutorial();
+    if (this.#type.hasSprites) this.#findMedia();
     const wrong = new Set(this.#errors.map(e => e.file)), files = this.files, current = this.#current, remarked = this.#remarked();
     this.#tree.show(this.#visible().map(path => ({
       path, error: wrong.has(path), locked: this.#locked.has(path), written: this.#data.has(path) && !(path in files), remarked: remarked.has(path) && this.#text.comment,
@@ -2446,7 +2448,7 @@ export class CodebudeIde extends HTMLElement {
       const on = e.target.closest?.("[data-path]")?.dataset.path;
       const dropped = await droppedFiles(e.dataTransfer);
       if (dropped.length === 1 && /\.zip$/i.test(dropped[0][0])) await this.#openArchive(dropped[0][1]);
-      else await this.#add(dropped, on !== undefined ? folderOf(on) : this.#type.hasSprites ? this.#chosenFolder() : "");
+      else await this.#add(dropped, this.#type.hasSprites && dropped.every(([name]) => isCollected(name)) ? "" : on !== undefined ? folderOf(on) : this.#type.hasSprites ? this.#chosenFolder() : "");
     }, true);
     click("new", () => {
       if (!this.#type.hasSprites || !this.#hasMedia("sprites")) return this.#newFile();
@@ -2532,25 +2534,27 @@ export class CodebudeIde extends HTMLElement {
     this.#media = source;
     if (this.#type?.hasSprites) this.#findMedia();
   }
-  /** Without a collection, nothing about it is shown. */
+  /** The files in the folder media/: of a task, they are hidden, and only what is chosen is copied into the project. */
+  #collected() { return this.#type?.hasSprites ? [...Object.keys(this.files), ...Object.keys(this.#assets)].filter(isCollected).map(path => [path, this.files[path] ?? this.#assets[path]]) : []; }
+  /** The collection of the project if it has one, otherwise that of the page. Without a collection, nothing about it is shown. */
   async #findMedia() {
-    const source = this.media;
-    if (source === this.#mediaFrom) return;
-    this.#mediaFrom = source;
+    const own = this.#collected(), source = this.media, now = own.length ? own.flat() : [source], old = this.#mediaFrom;
+    if (old && now.length === old.length && now.every((x, i) => x === old[i])) return;
+    this.#mediaFrom = now;
     this.#mediaFound = null;
-    if (!source) return;
     try {
-      const found = await (await loadTools()).readMedia(source);
-      if (this.#mediaFrom === source) this.#mediaFound = found;
+      const { arrangeMedia, readMedia } = await loadTools(), urls = new Map(await Promise.all(own.map(async ([path]) => [path, await this.#url(path)])));
+      const from = arrangeMedia(own.map(([path]) => path), path => ({ url: urls.get(path), load: () => this.#bytes(path) })) ?? source, found = from ? await readMedia(from) : null;
+      if (this.#mediaFrom === now) this.#mediaFound = found;
     } catch (e) {
       console.warn("Codebude: no collection", e);
-      if (this.#mediaFrom === source) this.#mediaFrom = null; // maybe there is a connection next time
+      if (this.#mediaFrom === now) this.#mediaFrom = null; // maybe there is a connection next time
     }
   }
   #hasMedia(kind) { return !!this.#mediaFound?.[kind].items.length && this.#may("create"); }
   /** Asks for something from the collection and puts it into `folder`; a sprite gets a folder of its own. Resolves to { path, centre }, or null. */
   async #takeMedia(kind, folder = "") {
-    const { chooseMedia, loadMedia, nameIn } = await loadTools(), T = this.#text, lang = T.isGerman ? "de" : "en", { items, tags } = this.#mediaFound[kind];
+    const { chooseMedia, fileOf, loadCode, loadMedia, nameIn } = await loadTools(), T = this.#text, lang = T.isGerman ? "de" : "en", { items, tags } = this.#mediaFound[kind];
     const item = await chooseMedia(this.#root, { title: T.media[kind], items, tags, isSound: kind === "sounds", lang, T: T.media });
     if (!item) return null;
     const clean = entry => nameIn(entry.name, lang).normalize("NFC").replace(/[\u0000-\u001f\\/:*?"<>|#%]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 80) || "_";
@@ -2561,16 +2565,23 @@ export class CodebudeIde extends HTMLElement {
         this.#changed();
         return { path, centre: item.centre };
       }
-      const all = await Promise.all([...item.costumes, ...item.sounds].map(async entry => ({ entry, ...await loadMedia(entry) }))), name = clean(item), costumes = [];
+      const all = await Promise.all([...item.costumes, ...item.sounds].map(async entry => ({ entry, ...await loadMedia(entry) }))), name = clean(item), costumes = [], code = item.code ? await loadCode(item.code) : null;
       let to = `${name}/`;
       for (let i = 2; this.#visible().some(p => p.toLowerCase().startsWith(to.toLowerCase())); i++) to = `${name} ${i}/`;
       for (const { entry, bytes, ending } of all) {
-        const path = this.#freeName(`${to}${clean(entry)}.${ending}`);
+        // its blocks name the files as they are called in the collection
+        const path = item.code ? to + fileOf(entry) : this.#freeName(`${to}${clean(entry)}.${ending}`);
         this.#assets[path] = bytes;
         if (item.costumes.includes(entry)) costumes.push({ file: shortName(path), ...entry.centre && { rotationCenterX: entry.centre[0], rotationCenterY: entry.centre[1] } });
       }
       const path = to.slice(0, -1) + this.#type.ending;
-      this.#editor.add(path, JSON.stringify({ costume: costumes[0].file, costumes }, null, 2) + "\n");
+      if (code === null) this.#editor.add(path, JSON.stringify({ costume: costumes[0].file, costumes }, null, 2) + "\n");
+      else {
+        // variables and messages for all sprites are on the stage
+        const at = Object.keys(this.files).find(p => this.#isStage(p)), { sprite, stage } = (await loadBlockflow()).adopt(code, at && !this.#locked.has(at) ? this.files[at] : null);
+        if (stage) this.#editor.setText(at, stage);
+        this.#editor.add(path, sprite);
+      }
       this.#changed();
       this.showFile(path);
       return { path, centre: null };

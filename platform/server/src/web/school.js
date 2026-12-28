@@ -8,7 +8,7 @@ import { saveAs, withChanges, zip } from "./standalone/codebude-files.js";
 import { ideLib, loadIde } from "./lib/ide-lib.js";
 import { Problem, decodeProject, decodeSolution, encodeProject, located, serverStore, talkTo } from "./lib/server-store.js";
 import { schoolWords } from "./school-words.js";
-import { TYPES, hasEntry } from "./lib/types.js";
+import { TYPES, hasEntry, hasSprites, isCollected } from "./lib/types.js";
 import { testTasks } from "./lib/unit-test.js";
 import { addressOf, routeOf, root } from "./routes";
 import { gitDialog } from "./components/git-dialog.js";
@@ -612,9 +612,9 @@ export class School {
     if (!list.length) return this.#app.toast(T.downloadNone);
     const names = this.#names, safe = n => n.replace(/[\\/:*?"<>|\p{C}]+/gu, " ").replace(/^\.+/, "").trim() || "_", out = [], bytes = t => new TextEncoder().encode(t);
     for (const s of list) {
-      const folder = `${safe(s.task)}/${safe(names[s.user] ? `${names[s.user]} (${s.student})` : s.student)}/${new Date(s.time).toISOString().slice(0, 16).replace(/[T:]/g, "-")}`, { files, assets } = withChanges(decodeProject(s), s.changes);
-      for (const [p, t] of Object.entries(files)) out.push([`${folder}/${p}`, bytes(t)]);
-      for (const [p, a] of Object.entries(assets)) if (a instanceof Uint8Array) out.push([`${folder}/${p}`, a]);
+      const folder = `${safe(s.task)}/${safe(names[s.user] ? `${names[s.user]} (${s.student})` : s.student)}/${new Date(s.time).toISOString().slice(0, 16).replace(/[T:]/g, "-")}`, { files, assets } = withChanges(decodeProject(s), s.changes), isLeftOut = p => hasSprites(s.libraries) && isCollected(p);
+      for (const [p, t] of Object.entries(files)) if (!isLeftOut(p)) out.push([`${folder}/${p}`, bytes(t)]);
+      for (const [p, a] of Object.entries(assets)) if (a instanceof Uint8Array && !isLeftOut(p)) out.push([`${folder}/${p}`, a]);
       const about = [this.#time(s.time), T.states[s.state], s.results && T.tests(s.results), s.feedback?.text, ...(s.feedback?.comments ?? []).map(c => `${T.commentText(c.file, c.line)}: ${c.text}`)].filter(Boolean);
       out.push([`${folder}/${safe(T.review)}.txt`, bytes(about.join("\n\n") + "\n")]);
     }
@@ -970,7 +970,12 @@ export class School {
       else task.roles[p] = role;
       if (role === "target" || was === "target") ide.compareWith(template());
     };
-    const hasSolution = p => Object.hasOwn(edit.solution.files, p) || Object.hasOwn(edit.solution.assets, p), files = make("div", { className: "roles" }), drawFiles = () => files.replaceChildren(...[...Object.keys(ide.files), ...Object.keys(ide.assets)].sort().map(p => this.#labelled({ label: hasSolution(p) ? T.withSolution(p) : p }, this.#input({ value: task.roles[p] ?? "edit", options: Object.entries(T.roles).filter(([value]) => value !== "target" || canCompare && p in ide.assets && /\.(png|jpe?g|gif|webp|svg)$/i.test(p)).map(([value, text]) => ({ value, text })), onchange: e => {
+    /** The folder media/: many files, of which there is only one thing to say. */
+    const collectionLine = () => {
+      const n = [...Object.keys(ide.files), ...Object.keys(ide.assets)].filter(isInMedia).length;
+      return n ? [make("p", { className: "collected" }, make("b", { textContent: T.collection(n) }), make("small", { className: "soft", textContent: T.collectionText }))] : [];
+    };
+    const hasSolution = p => Object.hasOwn(edit.solution.files, p) || Object.hasOwn(edit.solution.assets, p), files = make("div", { className: "roles" }), isInMedia = p => hasSprites(edit.project.libraries) && isCollected(p), drawFiles = () => files.replaceChildren(...collectionLine(), ...[...Object.keys(ide.files), ...Object.keys(ide.assets)].filter(p => !isInMedia(p)).sort().map(p => this.#labelled({ label: hasSolution(p) ? T.withSolution(p) : p }, this.#input({ value: task.roles[p] ?? "edit", options: Object.entries(T.roles).filter(([value]) => value !== "target" || canCompare && p in ide.assets && /\.(png|jpe?g|gif|webp|svg)$/i.test(p)).map(([value, text]) => ({ value, text })), onchange: e => {
       setRole(p, e.target.value);
       touch();
     } }))));
@@ -1005,6 +1010,8 @@ export class School {
     let known = "";
     const watch = () => {
       const paths = [...Object.keys(ide.files), ...Object.keys(ide.assets)].sort(), now = paths.join("\n");
+      // a collection is for the students, but they cannot change it
+      for (const p of paths) if (isInMedia(p)) task.roles[p] = "readonly";
       // a new file of the solution is for nobody else
       if (edit.isSolution && now !== known && known) for (const p of paths) if (!Object.hasOwn(edit.start.files, p) && !Object.hasOwn(edit.start.assets, p)) task.roles[p] ??= "teacher";
       if (now !== known) drawFiles();
@@ -1039,6 +1046,32 @@ export class School {
         task.roles[p] = "readonly";
         touch();
       }
+      drawFiles();
+    }));
+    /** Puts files, or a sprite of this project, into the collection of the task. */
+    const addMedia = this.#button(T.addMedia, () => this.#try(async () => {
+      show(false);
+      const sprites = Object.keys(ide.files).filter(p => /^[^/]+\/code\.scratch$/i.test(p) && !/^Stage\//i.test(p)).map(p => p.split("/")[0]).sort();
+      const kind = this.#input({ value: "costumes", options: [...Object.entries(T.mediaKinds).map(([value, text]) => ({ value, text })), ...sprites.map(s => ({ value: `/${s}`, text: T.mediaFrom(s) }))] });
+      const topic = this.#input({ maxLength: 60 }), chosen = make("input", { type: "file", multiple: true }), [topicBox, nameInput] = [this.#labelled({ label: T.mediaTopic }, topic), this.#input({ maxLength: 60 })];
+      const nameBox = this.#labelled({ label: T.mediaName }, nameInput), filesBox = this.#labelled({ label: T.files }, chosen), fit = () => {
+        nameBox.hidden = kind.value !== "sprites";
+        filesBox.hidden = kind.value.startsWith("/");
+        chosen.required = !filesBox.hidden;
+        chosen.accept = kind.value === "sounds" ? ".wav,.mp3" : kind.value === "sprites" ? ".svg,.png,.jpg,.jpeg,.gif,.bmp,.wav,.mp3,.scratch" : ".svg,.png,.jpg,.jpeg,.gif,.bmp";
+      };
+      kind.addEventListener("change", fit);
+      fit();
+      if (!await this.#app.dialog({ title: T.addMedia.replace(" …", ""), text: T.addMediaText, content: make("div", { className: "fields" }, this.#labelled({ label: T.mediaKind }, kind), nameBox, topicBox, filesBox), ok: T.add })) return;
+      const safe = text => text.normalize("NFC").replace(/[\u0000-\u001f\\/:*?"<>|#%]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, ""), sprite = kind.value.startsWith("/") ? kind.value.slice(1) : null;
+      const found = sprite ? (await ide.readFiles()).filter(([p]) => p.startsWith(`${sprite}/`)).map(([p, bytes]) => [p.slice(sprite.length + 1), bytes])
+        : await Promise.all([...chosen.files].map(async f => [safe(f.name), new Uint8Array(await f.arrayBuffer())]));
+      if (!found.length) return;
+      const first = found.find(([p]) => !/\.(wav|mp3|scratch)$/i.test(p))?.[0] ?? found[0][0], called = sprite ?? (safe(nameInput.value) || first.replace(/\.\w+$/, "").replace(/[\s_-]*\d+$/, "") || "_");
+      const folder = ["media", sprite ? "sprites" : kind.value, safe(topic.value), sprite || kind.value === "sprites" ? called : ""].filter(Boolean).join("/");
+      for (const [p, bytes] of found) ide.setFile(`${folder}/${p}`, /\.scratch$/i.test(p) ? new TextDecoder().decode(bytes) : bytes);
+      touch();
+      watch();
       drawFiles();
     }));
     const makeTemplate = this.#button(T.makeTemplate, () => this.#try(async () => {
@@ -1134,7 +1167,7 @@ export class School {
       origin.replaceChildren(...library?.isNewer ? [make("p", { className: "notice" }, T.newerText + " ", update)] : [], make("p", { className: "soft" }, library && !library.isGone ? make("a", { href: addressOf("item", "", { path: library.path }), textContent: T.fromLibrary(library.path) }) : "", " ", keep));
     };
     if (!item) drawOrigin();
-    box.replaceChildren(make("h2", { textContent: T.editTask }), make("section", { className: "sides tests" }, sides, sideText, make("p", { className: "actions" }, check), outcome), ...(task.problems ?? []).map(x => make("p", { className: "notice", textContent: T.itemProblems[x.code](x.file, x.other) })), make("div", { className: "fields" }, titleBox, textBox, ...item ? [withText(this.#labelled({ label: T.folder }, place), T.folderText)] : [publishBox, withText(startBox, T.startText), withText(dueBox, T.dueText)]), origin, ...!isJava ? [] : [make("h3", { textContent: T.libraries }), libraries], make("h3", { textContent: T.files }), files, make("p", { className: "actions" }, addTutorial, ...hasEntry(type, "newTest") ? [addTest] : [], ...canCompare ? [makeTemplate] : []), make("p", { className: "soft", textContent: T.rolesText }), make("p", { className: "actions" }, save, ...more, remove, item ? this.#button(T.back, () => this.#app.go(addressOf("library"))) : this.#back(task.class)));
+    box.replaceChildren(make("h2", { textContent: T.editTask }), make("section", { className: "sides tests" }, sides, sideText, make("p", { className: "actions" }, check), outcome), ...(task.problems ?? []).map(x => make("p", { className: "notice", textContent: T.itemProblems[x.code](x.file, x.other) })), make("div", { className: "fields" }, titleBox, textBox, ...item ? [withText(this.#labelled({ label: T.folder }, place), T.folderText)] : [publishBox, withText(startBox, T.startText), withText(dueBox, T.dueText)]), origin, ...!isJava ? [] : [make("h3", { textContent: T.libraries }), libraries], make("h3", { textContent: T.files }), files, make("p", { className: "actions" }, addTutorial, ...hasSprites(edit.project.libraries) ? [addMedia] : [], ...hasEntry(type, "newTest") ? [addTest] : [], ...canCompare ? [makeTemplate] : []), make("p", { className: "soft", textContent: T.rolesText }), make("p", { className: "actions" }, save, ...more, remove, item ? this.#button(T.back, () => this.#app.go(addressOf("library"))) : this.#back(task.class)));
   }
   /** To the class. */
   #back(id) {

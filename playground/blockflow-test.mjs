@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright-core";
-import { fromEntries, readSprite, toEntries, toProject, writeSprite } from "../packages/blockflow/src/project.js";
+import { adopt, fromEntries, readSprite, toEntries, toProject, writeSprite } from "../packages/blockflow/src/project.js";
 import { unzip, zip } from "../packages/ide/src/files.js";
 import { serve } from "./server.mjs";
 
@@ -29,6 +29,17 @@ const top = (opcode, more) => block(opcode, { topLevel: true, x: 40, y: 40, ...m
   assert.deepEqual(toProject(new Map(Object.entries(odd.files))).project.targets.map(t => t.name).slice(1), ["a/b", "A-B", "con", "a/b "]);
   assert.throws(() => readSprite("{"));
   assert.throws(() => readSprite('{"blocks": []}'));
+  // a sprite of a collection is no part of the program
+  assert.equal(toProject(new Map([...files, ["media/sprites/Sea/Crab/code.scratch", "{}"], ["media/sprites/Crab/code.scratch", "{}"]])).project.targets.length, toProject(files).project.targets.length);
+  // what its blocks need from the stage comes along: a variable with the same name is the same, one with the same id and another name is not
+  const taken = adopt(writeSprite({ isStage: true, variables: { own: ["mine", 1] }, blocks: {
+    a: top("data_changevariableby", { inputs: { VALUE: [3, [12, "Points", "p"], [4, "1"]] }, fields: { VARIABLE: ["Score", "s"] } }), b: top("data_setvariableto", { fields: { VARIABLE: ["mine", "own"] } }),
+    c: top("event_whenbroadcastreceived", { fields: { BROADCAST_OPTION: ["Go", "g"] } }), d: [13, "List", "l", 1, 1],
+  } }), writeSprite({ isStage: true, variables: { x: ["Score", 5], p: ["Other", 0] }, broadcasts: { h: "go" } })), sprite = readSprite(taken.sprite), stage = readSprite(taken.stage);
+  assert.deepEqual([sprite.isStage, sprite.blocks.a.fields.VARIABLE[1], sprite.blocks.a.inputs.VALUE[1][2], sprite.blocks.b.fields.VARIABLE[1], sprite.blocks.c.fields.BROADCAST_OPTION[1], sprite.blocks.d[2]], [undefined, "x", "p-2", "own", "h", "l"]);
+  assert.deepEqual([stage.variables, stage.lists, stage.broadcasts], [{ x: ["Score", 5], p: ["Other", 0], "p-2": ["Points", 0] }, { l: ["List", []] }, { h: "go" }]);
+  assert.equal(adopt("{}", "{}").stage, null);
+  assert.deepEqual(readSprite(adopt(writeSprite({ blocks: { a: top("data_showvariable", { fields: { VARIABLE: ["Score", "s"] } }) } }), null).sprite).variables, { s: ["Score", 0] });
   console.log("ok files");
 }
 
@@ -127,6 +138,12 @@ await Promise.all([
     await p.locator(".sprite-bar .settings").click();
     const x = p.locator('.sprite-bar [data-key="x"]');
     await x.fill("-50");
+    // whatever is drawn again meanwhile leaves alone what is being typed
+    await p.setViewportSize({ width: 1390, height: 850 });
+    await p.waitForTimeout(200);
+    assert.equal(await x.inputValue(), "-50");
+    await p.setViewportSize({ width: 1400, height: 850 });
+    await p.waitForTimeout(200);
     await x.press("Enter");
     await ide.until("x", async () => (await ide.sprite("Fish/code.scratch")).x === -50);
     const box = await p.locator(".blockflow-view .screen").boundingBox(), at = (x, y) => [box.x + (x + 240) / 480 * box.width, box.y + (180 - y) / 360 * box.height];
@@ -373,6 +390,47 @@ await Promise.all([
     await p.keyboard.press("Escape");
     await choose("add-costume", "Mein Bild");
     await ide.until("its centre", async () => (await ide.sprite("Katze 2/code.scratch")).costumes.some(c => c.file === "Mein Bild.svg" && c.rotationCenterX === 5 && c.rotationCenterY === 6));
+  }),
+
+  part("media", "app/#example=blockflow-empty", async ide => {
+    const { p } = ide, dialog = p.locator("codebude-ide dialog.media"), text = bytes => new TextDecoder().decode(bytes);
+    // the folder media/ of a task: hidden, and the only collection
+    const crab = writeSprite({ costume: "crab-2.svg", size: 50, costumes: [{ file: "crab-1.svg", rotationCenterX: 1, rotationCenterY: 2 }, { file: "crab-2.svg" }], blocks: {
+      a: top("event_whenflagclicked", { next: "b" }), b: block("data_changevariableby", { parent: "a", inputs: { VALUE: [1, [4, "7"]] }, fields: { VARIABLE: ["Punkte", "far"] } }),
+    } });
+    await p.evaluate(([crab, picture]) => {
+      const ide = document.createElement("codebude-ide"), bytes = new TextEncoder().encode(picture);
+      for (const [k, v] of Object.entries({ libraries: "blockflow", layout: "page", lang: "de", media: "/app/media/library.json", style: "height: 100vh" })) ide.setAttribute(k, v);
+      document.querySelector("codebude-ide").replaceWith(ide);
+      const media = { "media/costumes/Meer/Seestern.svg": bytes, "media/sprites/Meer/Krabbe/crab-1.svg": bytes, "media/sprites/Meer/Krabbe/crab-2.svg": bytes };
+      ide.open({ files: { "Stage/code.scratch": JSON.stringify({ isStage: true, variables: { here: ["Punkte", 3] }, monitors: [{ id: "here", mode: "default", opcode: "data_variable", params: { VARIABLE: "Punkte" }, spriteName: null, value: 0, width: 0, height: 0, x: 5, y: 5, visible: true }] }), "Fisch/code.scratch": "", "media/sprites/Meer/Krabbe/code.scratch": crab }, assets: { "Fisch/fisch.svg": bytes, ...media }, hidden: [...Object.keys(media), "media/sprites/Meer/Krabbe/code.scratch"] });
+    }, [crab, text(svg(40, 30, "#f60"))]);
+    await p.waitForFunction(() => document.querySelector("codebude-ide").state.ready);
+    await ide.show("Fisch/code.scratch");
+    assert.ok(!(await p.locator("codebude-ide #tree").innerText()).includes("media"));
+    await p.locator('.sprite-bar [data-key="add-costume"]').click();
+    await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
+    assert.deepEqual(await dialog.locator(".media-item").allInnerTexts(), ["Seestern"]);
+    await dialog.getByText("Seestern", { exact: true }).click();
+    await ide.until("the costume", async () => (await ide.sprite("Fisch/code.scratch")).costume === "Seestern.svg");
+    // no sounds in it: then there are none to choose, not those of the page
+    await p.locator('.sprite-bar [data-key="add-sound"]').click();
+    assert.equal(await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).count(), 0);
+    await p.keyboard.press("Escape");
+    await p.locator("codebude-ide #new").click();
+    await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
+    if (pictures) await p.screenshot({ path: path.join(pictures, "media-sprites.png") });
+    await dialog.getByText("Krabbe", { exact: true }).click();
+    await ide.until("the sprite", async () => !!(await ide.files())["Krabbe/code.scratch"]);
+    const taken = await ide.sprite("Krabbe/code.scratch");
+    assert.deepEqual([taken.costume, taken.size, taken.costumes[0].rotationCenterY, taken.blocks.b.fields.VARIABLE], ["crab-2.svg", 50, 2, ["Punkte", "here"]]);
+    // its blocks run, with the variable of the stage; what was not chosen is not in the project
+    await ide.run();
+    await ide.until("its blocks run", async () => await ide.monitor() === "10");
+    await ide.stop();
+    const { changes, kept } = await p.evaluate(async () => { const ide = document.querySelector("codebude-ide"); return { changes: ide.changes, kept: (await ide.readFiles()).map(f => f[0]) }; });
+    assert.deepEqual(kept.sort(), ["Fisch/Seestern.svg", "Fisch/code.scratch", "Fisch/fisch.svg", "Krabbe/code.scratch", "Krabbe/crab-1.svg", "Krabbe/crab-2.svg", "Stage/code.scratch"]);
+    assert.ok(![...Object.keys(changes.files), ...Object.keys(changes.assets), ...changes.removed].some(f => f.startsWith("media/")));
   }),
 
   part("sound", "app/#example=blockflow-empty", async ide => {

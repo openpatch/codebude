@@ -2,6 +2,38 @@
 import { make } from "./edit-parts.js";
 
 export const MEDIA_KINDS = ["costumes", "backdrops", "sounds", "sprites"];
+const FOLDERS = { costumes: /^(costumes|kostüme|kostueme)$/i, backdrops: /^(backdrops|bühnenbilder|buehnenbilder)$/i, sounds: /^(sounds|klänge|klaenge)$/i, sprites: /^(sprites|figuren)$/i };
+const PICTURE = /\.(svg|png|jpe?g|gif|bmp)$/i, SOUND = /\.(wav|mp3)$/i, CODE = /(^|\/)code\.scratch$/i;
+const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).compare;
+
+/**
+ * The collection in the folder media/ of a project, or null. The same rules as on the server, see platform/server/src/server/media.js (a test compares them).
+ * `entry(path)` → { url, load }: where the file is, and how to read it.
+ */
+export function arrangeMedia(paths, entry) {
+  const found = Object.fromEntries(MEDIA_KINDS.map(k => [k, { tags: [], library: [] }])), sprites = new Map();
+  const item = f => ({ name: f.slice(f.lastIndexOf("/") + 1).replace(/\.\w+$/, "").normalize("NFC"), file: f.slice(f.lastIndexOf("/") + 1), ...entry(f) });
+  const tagged = (kind, it, tag) => {
+    if (tag && !found[kind].tags.some(t => t.key === tag)) found[kind].tags.push({ key: tag, label: tag });
+    found[kind].library.push({ ...it, ...tag ? { tags: [tag] } : {} });
+  };
+  for (const f of paths.filter(p => /^media\//i.test(p)).sort(byName)) {
+    const [, folder, ...parts] = f.split("/"), kind = MEDIA_KINDS.find(k => FOLDERS[k].test(folder.normalize("NFC"))), between = parts.slice(0, -1).map(p => p.normalize("NFC"));
+    if (!kind || !parts.length) continue;
+    if (kind !== "sprites") {
+      if ((kind === "sounds" ? SOUND : PICTURE).test(f)) tagged(kind, item(f), between.join(" / "));
+    } else if (between.length && (PICTURE.test(f) || SOUND.test(f) || CODE.test(f))) {
+      const key = between.join("/");
+      if (!sprites.has(key)) sprites.set(key, { name: between.at(-1), costumes: [], sounds: [] });
+      const sprite = sprites.get(key);
+      if (CODE.test(f)) sprite.code = item(f);
+      else sprite[PICTURE.test(f) ? "costumes" : "sounds"].push(item(f));
+    }
+  }
+  for (const [key, sprite] of sprites) if (sprite.costumes.length) tagged("sprites", sprite, key.split("/").slice(0, -1).join(" / "));
+  return MEDIA_KINDS.some(k => found[k].library.length) ? found : null;
+}
+
 const ENDINGS = { "image/svg+xml": "svg", "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/bmp": "bmp", "audio/wav": "wav", "audio/x-wav": "wav", "audio/mpeg": "mp3" };
 
 /** `source`: the address of a JSON file, or what is in it. → { costumes: { tags, items }, … }; addresses are whole ones. */
@@ -12,23 +44,34 @@ export async function readMedia(source) {
     if (!answer.ok) throw new Error(`${base}: ${answer.status}`);
     media = await answer.json();
   }
-  const at = entry => ({ name: entry.name, url: new URL(entry.url, base).href, centre: Number.isFinite(entry.centerX) && Number.isFinite(entry.centerY) ? [entry.centerX, entry.centerY] : null, tags: entry.tags ?? [] });
+  const at = entry => ({ name: entry.name, file: entry.file, load: entry.load, url: new URL(entry.url, base).href, centre: Number.isFinite(entry.centerX) && Number.isFinite(entry.centerY) ? [entry.centerX, entry.centerY] : null, tags: entry.tags ?? [] });
   const files = list => (list ?? []).filter(e => e?.name && e.url).map(at);
   return Object.fromEntries(MEDIA_KINDS.map(kind => {
     const given = media?.[kind], { library = [], tags = [], enabled = true } = Array.isArray(given) ? { library: given } : given ?? {};
-    const items = !enabled ? [] : kind !== "sprites" ? files(library) : library.filter(s => s?.name).map(s => ({ name: s.name, tags: s.tags ?? [], costumes: files(s.costumes), sounds: files(s.sounds) })).filter(s => s.costumes.length);
+    const items = !enabled ? [] : kind !== "sprites" ? files(library) : library.filter(s => s?.name).map(s => ({ name: s.name, tags: s.tags ?? [], costumes: files(s.costumes), sounds: files(s.sounds), code: s.code ? at(typeof s.code === "string" ? { name: "code", url: s.code } : s.code) : null })).filter(s => s.costumes.length);
     return [kind, { tags: tags.filter(t => items.some(i => i.tags.includes(t.key))), items }];
   }));
 }
 /** A name can be one for each language. */
 export const nameIn = (name, lang) => typeof name === "string" ? name : String(name?.[lang] ?? name?.en ?? Object.values(name ?? {})[0] ?? "");
 /** { bytes, ending } of an entry. */
-export async function loadMedia({ url }) {
+export async function loadMedia({ url, file, load }) {
+  if (load) return { bytes: await load(), ending: file.slice(file.lastIndexOf(".") + 1).toLowerCase() };
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
   const ending = /\.(svg|png|jpe?g|gif|bmp|wav|mp3)$/i.exec(new URL(url).pathname)?.[1].toLowerCase() ?? ENDINGS[answer.headers.get("content-type")?.split(";")[0].trim()];
   if (!ending) throw new Error(`${url}: neither a picture nor a sound`);
   return { bytes: new Uint8Array(await answer.arrayBuffer()), ending };
+}
+
+/** What a file is called where it lies: the blocks of a sprite name its costumes like that. */
+export const fileOf = ({ url, file }) => file ?? decodeURIComponent(new URL(url).pathname.split("/").at(-1));
+/** The text of a sprite's code.scratch. */
+export async function loadCode({ url, load }) {
+  if (load) return new TextDecoder().decode(await load());
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+  return answer.text();
 }
 
 /** Shows the collection. Resolves to the chosen item, or null. */

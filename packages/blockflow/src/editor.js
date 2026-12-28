@@ -471,8 +471,17 @@ export class SpriteEditor {
     const field = (key, normal, min, max, type = "number", ends = [min, max]) => {
       const input = make("input", { type, min: ends[0], max: ends[1], disabled, ariaLabel: T[key] });
       input.dataset.key = type === "number" ? key : `${key} ${type}`;
-      input[type === "number" ? "onchange" : "oninput"] = () => { if (Number.isFinite(input.valueAsNumber)) place({ [key]: Math.min(max, Math.max(min, input.valueAsNumber)) }); };
-      all.push(s => { input.value = Math.round((s[key] ?? normal) * 100) / 100; });
+      // a number that is being typed is not written over, whatever else is drawn again
+      let isTyping = false;
+      if (type === "number") {
+        input.oninput = () => { isTyping = true; };
+        input.onblur = () => { isTyping = false; };
+      }
+      input[type === "number" ? "onchange" : "oninput"] = () => {
+        isTyping = false;
+        if (Number.isFinite(input.valueAsNumber)) place({ [key]: Math.min(max, Math.max(min, input.valueAsNumber)) });
+      };
+      all.push(s => { if (!isTyping) input.value = Math.round((s[key] ?? normal) * 100) / 100; });
       return input;
     };
     const row = (text, ...parts) => make("div", { className: "setting" }, make("span", {}, text), ...parts);

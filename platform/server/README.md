@@ -13,7 +13,8 @@ node src/main.js --data ./data reset "Name"   # a new first password, if an admi
 | `--port` | `CODEBUDE_PORT` | 8080 |
 | `--host` | `CODEBUDE_HOST` | 127.0.0.1: only this computer. 0.0.0.0 for a network |
 | `--data` | `CODEBUDE_DATA` | the folder for everything that is kept: `codebude.sqlite`, `libraries/` and `backups/` |
-| `--media` | `CODEBUDE_MEDIA` | the folder with the costumes, backdrops, sounds and sprites that students choose from in projects with blocks. Without it: `media/` in the folder of `--data`, and if there is none, the small collection of the app |
+| `--media` | `CODEBUDE_MEDIA` | the folder with the costumes, backdrops, sounds and sprites that students choose from in projects with blocks. Without it: `media/` in the folder of `--data`. They come before the small collection of the app |
+| `--media-only` | `CODEBUDE_MEDIA_ONLY` | without the small collection of the app |
 | `--app` | `CODEBUDE_APP` | the folder with the app, if it is not beside `src/` |
 | `--hour` | `CODEBUDE_HOUR` | 3: when the daily tidying and backup begin, by the server's clock. A server that was off then does it when it starts |
 | `--copies` | `CODEBUDE_COPIES` | a second folder for the daily backups, such as another disk or a network drive that is mounted. It has to exist |

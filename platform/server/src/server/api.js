@@ -63,10 +63,14 @@ function taskBase(value) {
 /** The project of a task in the library. */
 const fromItem = ({ files, assets, libraries, solution }) => ({ files, assets, ...libraries ? { libraries } : {}, ...solution ? { solution } : {} });
 
+/** The folder media/ of a project with sprites: costumes, sounds and sprites to choose from. */
+const isCollected = (p, libraries) => !!libraries?.includes("blockflow") && /^media\/[^/]+\/./i.test(p);
 /** The project a student gets: without the files that are only for teachers. */
 const forStudent = ({ files, assets, libraries }, r) => {
   const mine = o => Object.fromEntries(Object.entries(o).filter(([p]) => r[p] !== "teacher"));
-  return { files: mine(files), assets: mine(assets), libraries, roles: Object.fromEntries(Object.entries(r).filter(([, x]) => x !== "teacher")) };
+  const found = { files: mine(files), assets: mine(assets), libraries }, collected = Object.keys({ ...found.files, ...found.assets }).filter(p => isCollected(p, libraries));
+  // of a collection, students only see what they choose from it
+  return { ...found, roles: { ...Object.fromEntries(Object.entries(r).filter(([, x]) => x !== "teacher")), ...Object.fromEntries(collected.map(p => [p, "hidden"])) } };
 };
 
 /** Slows down whoever tries passwords. A whole school may have one address, so names count, too. */
@@ -477,7 +481,7 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
       if (task) {
         // others are not to see what belongs to the teacher
         const r = parse(task.roles);
-        for (const o of [content.files, content.assets]) for (const p in o) if (["teacher", "hidden", "target"].includes(r[p])) delete o[p];
+        for (const o of [content.files, content.assets]) for (const p in o) if (["teacher", "hidden", "target"].includes(r[p]) || isCollected(p, content.libraries)) delete o[p];
       }
       if (!Object.keys(content.files).some(p => STARTS[Object.keys(STARTS).find(t => content.libraries?.includes(t)) ?? "java"].test(p))) no(400, "invalid");
       const packed = await db.pack(content);

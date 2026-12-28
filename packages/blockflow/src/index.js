@@ -1,6 +1,6 @@
 // Scratch projects for the IDE. The runner has the same methods as `Jaja`, the runner for Java, as far as the IDE uses them.
 import { Engine } from "./engine.js";
-import { EXTENSIONS, extensionsOf, isSprite, readSprite, renamed, toEntries } from "./project.js";
+import { adopt, EXTENSIONS, extensionsOf, isSprite, readSprite, renamed, toEntries } from "./project.js";
 import { words } from "./texts.js";
 
 class Session {
@@ -63,6 +63,8 @@ export default class Blockflow {
   }
   /** The editor for a file code.scratch. */
   static editor() { return import("./editor.js"); }
+  /** A sprite of a collection for this project: see project.js. */
+  static adopt(sprite, stage) { return adopt(sprite, stage); }
 
   /** What the stage shows before the first run. */
   idle() {
