@@ -25,10 +25,13 @@ const ours = new Set(["Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"
 export function listen(canvas, width, height) {
   let events = [];
   const pressed = new Map();
+  const held = new Set(); // mouse buttons the game was told are down, so a lost release can be resynced
   const key = (code, name, down) => events.push(H => H.key$int$String$boolean(code, name, down));
   const release = () => {
     for (const [code, name] of pressed) key(code, name, false);
     pressed.clear();
+    for (const b of held) events.push(H => H.button$int$boolean(b, false)); // a mouse button must not stay pressed either
+    held.clear();
   };
   const move = e => {
     const box = canvas.getBoundingClientRect(), scale = width / (canvas.clientWidth || width);
@@ -36,14 +39,106 @@ export function listen(canvas, width, height) {
     events.push(H => H.move$double$double(x, y));
   };
   // the library counts the right button before the middle one
+  const code = e => e.button === 1 ? 2 : e.button === 2 ? 1 : e.button;
   const button = (e, down) => {
-    const b = e.button === 1 ? 2 : e.button === 2 ? 1 : e.button;
+    const b = code(e);
     move(e);
+    // a press for a button already held means its release never arrived (a native popup over the
+    // page, leaving the window): release it first, so the game does not take the new press for a
+    // continuation of the old one
+    if (down && held.has(b)) events.push(H => H.button$int$boolean(b, false));
+    if (down) held.add(b); else held.delete(b);
     events.push(H => H.button$int$boolean(b, down));
   };
+  /** A release without the move, and only for a button actually held. */
+  const released = e => { const b = code(e); if (held.delete(b)) events.push(H => H.button$int$boolean(b, false)); };
   const on = (type, f, options) => canvas.addEventListener(type, f, options);
+  // A release anywhere must reach the game, even outside the canvas; events the canvas itself sees
+  // (pointer capture retargets them there) are left to its own listener. The hook drops itself once
+  // the canvas is gone, so re-runs do not accumulate listeners.
+  const anywhere = type => {
+    const f = e => {
+      if (!canvas.isConnected) { removeEventListener(type, f, true); return; }
+      if (!e.composedPath().includes(canvas)) released(e);
+    };
+    addEventListener(type, f, true);
+  };
+  anywhere("pointerup");
+  anywhere("pointercancel");
+  // leaving the window mid-drag (alt-tab) must not leave a button pressed either
+  {
+    const f = () => { if (!canvas.isConnected) { removeEventListener("blur", f, true); return; } release(); };
+    addEventListener("blur", f, true);
+  }
+
+  // ---- the clipboard ---------------------------------------------------------------------
+  // The game copies and pastes a step after the click or key that caused it, outside the
+  // gesture's task, where browsers refuse clipboard writes and cannot read synchronously. So
+  // the buffer below is what pasted() returns: every gesture refreshes it from the system
+  // clipboard (async, but usually back before the game's next step) and retries a copy the
+  // browser refused, now inside the gesture's task, where writes are allowed.
+  let clipboard = "";
+  let pending = null; // a copy the system clipboard has not confirmed yet
+  let inFlight = null; // a write the browser is still answering
+  on("paste", e => { clipboard = e.clipboardData?.getData("text/plain") || clipboard; });
+
+  /**
+   * Reads the system clipboard into the buffer. A read can make the browser show a permission
+   * prompt, and that native popup eats the release of the very click that caused it — the game
+   * would then think the mouse button is still held. So a gesture reads only when the permission
+   * is already granted (the query itself never prompts); an explicit paste key (Ctrl+V) reads
+   * regardless, where a prompt is expected. The paste event and the game's own copies fill the
+   * buffer without any read.
+   */
+  async function refresh(explicit = false) {
+    if (!navigator.clipboard?.readText) return;
+    if (!explicit) {
+      try {
+        const st = await navigator.permissions.query({ name: "clipboard-read" });
+        if (st.state !== "granted") return;
+      } catch {
+        return; // no permission query for the clipboard here: rather no read than a prompt per click
+      }
+    }
+    try {
+      const t = await navigator.clipboard.readText();
+      if (t && inFlight === null) clipboard = t;
+    } catch { /* refused: the buffer keeps its old text */ }
+  }
+
+  /** Writes text to the system clipboard; clears pending once the write is confirmed. */
+  function write(text) {
+    if (navigator.clipboard?.writeText) {
+      inFlight = text;
+      navigator.clipboard.writeText(text).then(() => {
+        if (inFlight === text) inFlight = null;
+        if (pending === text) pending = null;
+      }, () => { if (inFlight === text) inFlight = null; });
+      return;
+    }
+    // no async clipboard API: a hidden textarea and execCommand, which needs no permission
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.cssText = "position:fixed;left:0;top:0;opacity:0";
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { }
+    area.remove();
+    canvas.focus(); // the textarea took the focus; the game keeps the keyboard
+    if (ok && pending === text) pending = null;
+  }
+
+  /** Retries a copy the browser refused, inside the gesture's task where writes are allowed. */
+  function flush() {
+    if (pending !== null) write(pending);
+  }
 
   on("keydown", e => {
+    // an explicit paste key may read even without a granted permission (the browser may ask once,
+    // which is expected there); every other gesture reads only when already granted
+    refresh((e.ctrlKey || e.metaKey) && e.code === "KeyV");
+    flush();
     const code = codes[e.code];
     if (code === undefined) return;
     if (ours.has(e.code)) e.preventDefault();
@@ -60,9 +155,10 @@ export function listen(canvas, width, height) {
     key(code, pressed.get(code) ?? (e.key.length === 1 ? e.key : null), false);
     pressed.delete(code);
   });
-  on("blur", release); // otherwise a key would stay pressed
+  on("blur", release); // otherwise a key or mouse button would stay pressed
   on("pointermove", move);
   on("pointerdown", e => {
+    refresh(); flush();
     canvas.setPointerCapture(e.pointerId);
     button(e, true);
   });
@@ -75,15 +171,14 @@ export function listen(canvas, width, height) {
     const steps = e.deltaMode === 0 ? e.deltaY / 100 : e.deltaMode === 1 ? e.deltaY / 3 : e.deltaY;
     events.push(H => H.wheel$double(steps));
   }, { passive: false });
-  let clipboard = "";
-  on("paste", e => { clipboard = e.clipboardData?.getData("text/plain") || clipboard; });
 
   return {
-    /** The text pasted into the game last, or copied by it: a page may not look into the clipboard. */
+    /** What was pasted last, copied by the game, or read off the system clipboard on a gesture. */
     pasted: () => clipboard,
     copy(text) {
       clipboard = text;
-      navigator.clipboard?.writeText(text).catch(() => { }); // needs a click or a key shortly before
+      pending = text;
+      write(text); // often refused outside a gesture's task; the next gesture retries (flush)
     },
     deliver(H) {
       const now = events;
