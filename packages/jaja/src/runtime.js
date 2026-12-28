@@ -50,6 +50,7 @@ class java_lang_Class extends java_lang_Object {
     return $loader.getResource$String(p.startsWith("/") ? p.slice(1) : pkg ? pkg + "/" + p : p);
   }
   getResourceAsStream$String(p) { return this.getResource$String(p)?.openStream$() ?? null; }
+  static forName$String(n) { return this.forName$String$boolean$ClassLoader(n, true, $loader); }
   static forName$String$boolean$ClassLoader(n, init) { const c = $names.get(n); if (!c) throw new java_lang_ClassNotFoundException().$msg(n); if (init) c.$clinit?.(); return $classOf(c); }
   toString$() { return "class " + this.n; }
   getDeclaredConstructor$Class_A(ps) { const begin = "$init$" + ps.map(p => $simple(p.n)).join("$") + "$c$", m = Object.getOwnPropertyNames(this.c.prototype).find(k => k.startsWith(begin)); if (!m) throw new java_lang_NoSuchMethodException().$msg(this.n); return new java_lang_reflect_Constructor(this.c, m, ps); }
@@ -142,7 +143,13 @@ function $dstr(x) {
   if (x !== x) return "NaN"; if (x === Infinity) return "Infinity"; if (x === -Infinity) return "-Infinity"; if (x === 0) return 1 / x < 0 ? "-0.0" : "0.0";
   const a = Math.abs(x); let s = String(a);
   if (a >= 1e-3 && a < 1e7) s = s.includes(".") ? s : s + ".0";
-  else { let [m, e] = a.toExponential().split("e"); s = (m.includes(".") ? m : m + ".0") + "E" + +e; }
+  else {
+    let [m, e] = a.toExponential().split("e");
+    // Java prints at least two significant digits, closest first: JavaScript's shortest can be a
+    // single digit ("5e-324"), where Java chooses the closer two-digit decimal ("4.9E-324").
+    if (!m.includes(".")) { const t = a.toExponential(1); if (Number(t) === a) [m, e] = t.split("e"); else m += ".0"; }
+    s = m + "E" + +e;
+  }
   return x < 0 ? "-" + s : s;
 }
 const $fstr = x => { for (let p = 1; p < 10; p++) { const v = Number(x.toPrecision(p)); if (Math.fround(v) === x) return $dstr(v); } return $dstr(x); };
@@ -1187,6 +1194,23 @@ $iface(java_security_SecureRandom, "java.security.SecureRandom", []);
 const java_math_RoundingMode = $enumOf("java.math.RoundingMode", ["UP", "DOWN", "CEILING", "FLOOR", "HALF_UP", "HALF_DOWN", "HALF_EVEN", "UNNECESSARY"]);
 class java_math_BigDecimal extends java_lang_Number {
   constructor(n, scale) { super(); this.n = n; this.scale = scale; }
+  $init$double$c$java_math_BigDecimal(x) {
+    // Java's BigDecimal(double) keeps the exact binary value, not the shortest decimal string:
+    // the double is sign * m * 2^e, and m * 2^e = m * 5^-e / 10^-e when e < 0.
+    if (!Number.isFinite(x)) throw new java_lang_NumberFormatException().$msg("Infinite or NaN");
+    const view = new DataView(new ArrayBuffer(8));
+    view.setFloat64(0, x);
+    const bits = view.getBigUint64(0), biased = Number((bits >> 52n) & 0x7ffn);
+    let m = bits & ((1n << 52n) - 1n);
+    m = biased === 0 ? m << 1n : m | (1n << 52n); // subnormals have no hidden bit
+    let e = biased - 1075;
+    if (m === 0n) { this.n = 0n; this.scale = 0; return this; } // +0.0 and -0.0 are both zero
+    while ((m & 1n) === 0n) { m >>= 1n; e++; } // trailing zero bits only shrink the scale
+    if (e >= 0) { this.n = m << BigInt(e); this.scale = 0; }
+    else { this.n = m * 5n ** BigInt(-e); this.scale = -e; }
+    if (bits >> 63n) this.n = -this.n;
+    return this;
+  }
   static valueOf$long(n) { return new java_math_BigDecimal(n, 0); }
   static valueOf$long$int(n, scale) { return new java_math_BigDecimal(n, scale); }
   static valueOf$double(x) {
