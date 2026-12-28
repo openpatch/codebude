@@ -588,9 +588,16 @@ dialog button.main { background: var(--accent); border-color: var(--accent); col
 }
 @container codebude (max-width: 760px) {
   #ide { overflow: auto; }
+  /* A page that lets the element grow (Hyperbook on narrow screens) sets
+     --codebude-min-height to the configured height: the stack then takes at
+     least that height and grows past it when the panels' own minimums need
+     more, so the page scrolls instead of panels being cut off. */
+  :host(:not([layout="page"], [layout="player"])) #ide { min-height: var(--codebude-min-height, 0px); }
   #columns { flex: 1 0 auto; flex-direction: column; }
   #output { flex: 1 1 0; min-height: 200px; }
-  #output:has(#stage:not(:empty), #compare:not([hidden])) { flex: 0 0 auto; max-height: 90cqw; min-height: 320px; }
+  #output:has(#stage:not(:empty), #compare:not([hidden])) { flex: 0 0 auto; max-height: var(--codebude-output-max, 90cqw); min-height: 320px; }
+  /* An empty console is dead space that a narrow screen needs for the editor. */
+  :host(:not([layout="page"], [layout="player"])) #console:empty { display: none; }
   #work { flex: 1 1 0; min-height: 330px; }
   .splitter { display: none; }
   #project { flex-direction: column; }
