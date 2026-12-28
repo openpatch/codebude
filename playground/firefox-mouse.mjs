@@ -27,11 +27,12 @@ try {
 
   await send("browsingContext.navigate", { context, url: `http://127.0.0.1:${server.address().port}/app/#example=classes`, wait: "complete" });
   await until(() => document.querySelector("codebude-ide")?.state.ready);
-  await run(() => { const ide = document.querySelector("codebude-ide"); ide.view = "objects"; ide.setBreakpoints({ "Main.java": [12] }); ide.run(); });
+  await run(() => { const ide = document.querySelector("codebude-ide"); ide.panel = "objects"; ide.setBreakpoints({ "Main.java": [12] }); ide.run(); });
   await until(() => document.querySelector("codebude-ide").state.paused);
   await new Promise(r => setTimeout(r, 400)); // the panel for the debugger has opened
+  await run(() => { document.querySelector("codebude-ide").panel = "objects"; }); // back from the debugger to the objects
   await double([".diagram .object", "Rectangle"]);
-  await until(() => document.querySelector("codebude-ide").view === "classes");
+  await until(() => document.querySelector("codebude-ide").panel === "classes");
   await double([".diagram .box.chosen", "Rectangle"]);
   await until(() => document.querySelector("codebude-ide").shadowRoot.querySelector("#open-files .current")?.textContent.startsWith("Rectangle.java"));
   console.log("ok      Firefox: object -> class -> code by double click");

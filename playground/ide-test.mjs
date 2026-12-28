@@ -326,12 +326,13 @@ await check("full page: from an object to its class to its code", async () => {
     "Main.java": "public class Main {\n  public static void main(String[] args) {\n    Animal a = new Lion();\n    System.out.println(a.name);\n  }\n}\n",
   } }));
   assert.equal(await p.textContent("#title"), "Zoo");
-  await p.click("[data-view=objects]");
+  await p.click("[data-panel=objects]");
   await p.evaluate(() => { const ide = document.querySelector("codebude-ide"); ide.setBreakpoints({ "Main.java": [4] }); return ide.run(); });
   await until(() => document.querySelector("codebude-ide").state.paused);
   assert.equal(await p.evaluate(() => document.querySelector("codebude-ide").panel), "debugger");
+  await p.click("[data-panel=objects]"); // the pause opened the debugger; back to the objects
   await p.locator('.diagram .object:has-text("Lion")').dblclick();
-  assert.equal(await p.evaluate(() => document.querySelector("codebude-ide").view), "classes");
+  assert.equal(await p.evaluate(() => document.querySelector("codebude-ide").panel), "classes");
   await p.locator('.diagram .box.chosen:has-text("Lion")').dblclick();
   await p.locator('#open-files .current:has-text("Lion.java")').waitFor();
   await p.click("#stop");
@@ -343,15 +344,22 @@ await check("full page: problems, panels, arrangement, closing tabs", async () =
   await p.click("#fold");
   assert.equal(await p.locator("#problems").isVisible(), false);
   await p.click("[data-panel=console]");
-  await p.click("button[data-show=code]");
+  // without a stage there is nothing to arrange beside the code
+  assert.equal(await p.locator("#arrangement").isVisible(), false);
   assert.equal(await p.locator("#visual").isVisible(), false);
-  await p.click("button[data-show=visual]");
-  assert.equal(await p.locator("#editor").isVisible(), false);
   await p.click('#tree [data-path="Animal.java"]');
   assert.equal(await p.locator("#editor").isVisible(), true);
   await p.click('#open-files .current [title="Close Animal.java"]');
   assert.ok(!(await tabs()).includes("Animal.java"));
   assert.match(await source("Animal.java"), /abstract/);
+  // with a stage, code and visual swap places
+  await p.evaluate(() => document.querySelector("codebude-ide").open({ files: { "Main.java": "import org.openpatch.scratch.*;\n\npublic class Main extends Stage {\n  public void run() {\n  }\n}\n" } }));
+  await p.click("button[data-show=code]");
+  assert.equal(await p.locator("#visual").isVisible(), false);
+  await p.click("button[data-show=visual]");
+  assert.equal(await p.locator("#editor").isVisible(), false);
+  await p.click("button[data-show=both]");
+  assert.equal(await p.locator("#editor").isVisible(), true);
 });
 await check("full page: blocks go into the code by click and by dragging", async () => {
   await p.evaluate(() => document.querySelector("codebude-ide").open({ files: { "Bee.java": "import org.openpatch.scratch.*;\n\npublic class Bee extends Sprite {\n  public void run() {\n  }\n}\n" } }));

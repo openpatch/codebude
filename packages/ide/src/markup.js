@@ -1,5 +1,5 @@
 // What is where. "compact" is for a page with other content: output, files as tabs, editor.
-// "page" is for an app that fills the window: files, blocks, editor, stage and diagrams, and a panel below.
+// "page" is for an app that fills the window: files, blocks, editor, stage and reference, and a panel below.
 import { icon } from "./icons.js";
 
 const tool = id => `<button id="${id}" class="tool" part="tool ${id}">${icon(id === "show-tree" ? "tree" : id)}</button>`;
@@ -69,34 +69,34 @@ export const page = `
           <div id="project">${content}</div>
           ${splitter}
           <div id="visual">
-            <div class="bar"><span id="views" role="group"><button data-view="stage" part="tab"></button><button data-compare="target" part="tab" hidden></button><button data-compare="both" part="tab" hidden></button><button data-view="classes" part="tab"></button><button data-view="objects" part="tab"></button><button data-view="reference" part="tab"></button></span><span class="space"></span><span id="score" role="status" part="score" hidden></span><span id="frames" class="soft"></span>${tool("stage-full")}</div>
+            <div class="bar"><span id="views" role="group"><button data-view="stage" part="tab"></button><button data-compare="target" part="tab" hidden></button><button data-compare="both" part="tab" hidden></button><button data-view="reference" part="tab"></button></span><span class="space"></span><span id="score" role="status" part="score" hidden></span><span id="frames" class="soft"></span>${tool("stage-full")}</div>
             <div id="compare" part="compare" hidden></div>
             <div id="stage" part="stage"></div>
             <div id="designer" part="designer" hidden></div>
             <div id="reference" part="reference" hidden></div>
-            <div id="diagrams" part="diagrams" hidden>
-              <div id="options">
-                <label class="classes"><input type="checkbox" id="attributes" checked><span></span></label>
-                <label class="classes"><input type="checkbox" id="methods" checked><span></span></label>
-                <label class="classes"><input type="checkbox" id="library" checked><span></span></label>
-                <label class="objects"><input type="checkbox" id="live" checked><span></span></label>
-                <button id="read" class="objects"></button>
-                <span class="space"></span>
-                <button id="arrange" hidden></button>${tool("smaller")}${tool("bigger")}${tool("whole")}${tool("picture")}
-              </div>
-              <p id="message" hidden></p>
-              <div id="diagram" part="diagram"></div>
-              <p id="diagram-hint" class="soft"></p>
-            </div>
           </div>
         </div>
       </section>
       <div id="lower" class="splitter" part="splitter" role="separator" aria-orientation="horizontal" tabindex="0"></div>
       <section id="bottom" class="card" part="card bottom">
-        <div class="bar"><span id="panels" role="group"><button data-panel="problems" part="tab"><i id="count"></i><span></span></button><button data-panel="console" part="tab"><span></span></button><button data-panel="debugger" part="tab" hidden><span></span></button></span><span class="space"></span>${tool("fold")}</div>
+        <div class="bar"><span id="panels" role="group"><button data-panel="problems" part="tab"><i id="count"></i><span></span></button><button data-panel="console" part="tab"><span></span></button><button data-panel="classes" part="tab"><span></span></button><button data-panel="objects" part="tab"><span></span></button><button data-panel="debugger" part="tab" hidden><span></span></button></span><span class="space"></span>${tool("fold")}</div>
         <ul id="problems" part="problems"></ul>
         <div id="results" hidden>${text}</div>
         ${debug}
+        <div id="diagrams" part="diagrams" hidden>
+          <div id="options">
+            <label class="classes"><input type="checkbox" id="attributes" checked><span></span></label>
+            <label class="classes"><input type="checkbox" id="methods" checked><span></span></label>
+            <label class="classes"><input type="checkbox" id="library" checked><span></span></label>
+            <label class="objects"><input type="checkbox" id="live" checked><span></span></label>
+            <button id="read" class="objects"></button>
+            <span class="space"></span>
+            <button id="arrange" hidden></button>${tool("smaller")}${tool("bigger")}${tool("whole")}${tool("picture")}
+          </div>
+          <p id="message" hidden></p>
+          <div id="diagram" part="diagram"></div>
+          <p id="diagram-hint" class="soft"></p>
+        </div>
       </section>
     </div>
   </div>

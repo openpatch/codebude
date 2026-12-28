@@ -98,7 +98,8 @@ await check("from the menu; the libraries of a project stay chosen", async () =>
   await p.waitForFunction(() => document.querySelector("codebude-ide").getAttribute("libraries") === "nrw junit" && document.querySelector("codebude-ide").state.ready && document.querySelector("codebude-ide").state.errors === 0);
   await p.evaluate(() => document.querySelector("codebude-ide").setFile("Game.java", "import org.openpatch.scratch.*;\nclass Game extends Stage { }"));
   await p.waitForFunction(() => document.querySelector("codebude-ide").state.errors > 0);
-  assert.deepEqual(await p.evaluate(() => document.querySelector("codebude-ide").views), ["classes", "objects"]);
+  assert.deepEqual(await p.evaluate(() => document.querySelector("codebude-ide").views), []);
+  assert.deepEqual(await p.evaluate(() => document.querySelector("codebude-ide").panels), ["problems", "console", "classes", "objects"]);
 });
 await check("in a narrow window, the menus are one", async () => {
   const wide = p.locator('.menus [data-menu="file"]'), one = p.locator('.menus [data-menu="all"]');
@@ -113,7 +114,7 @@ await check("in a narrow window, the menus are one", async () => {
   await p.locator(".menu.all > div .back").click();
   await p.locator(".menu.all > div button:has-text('View')").click();
   await p.locator(".menu.all > div button:has-text('Objects')").click();
-  await p.waitForFunction(() => document.querySelector("codebude-ide").view === "objects");
+  await p.waitForFunction(() => document.querySelector("codebude-ide").panel === "objects");
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelector("codebude-ide").shadowRoot.querySelectorAll("#actions button")].every(b => b.getBoundingClientRect().right <= innerWidth)));
   await p.setViewportSize({ width: 1400, height: 860 });
   await wide.waitFor();

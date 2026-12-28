@@ -353,24 +353,31 @@ await check("no stage, no tab", async () => {
   await p.waitForFunction(() => document.querySelector("codebude-ide").shadowRoot.querySelector("#designer").hidden && !document.querySelector("codebude-ide").views.includes("stage"));
 });
 await check("stage and reference are only there for Scratch, and come back with it", async () => {
-  const tabs = () => p.evaluate(() => [...document.querySelector("codebude-ide").shadowRoot.querySelectorAll("[data-view]")].filter(b => !b.hidden).map(b => b.dataset.view).join()), view = () => p.evaluate(() => document.querySelector("codebude-ide").view);
+  const tabs = () => p.evaluate(() => [...document.querySelector("codebude-ide").shadowRoot.querySelectorAll("[data-view]")].filter(b => !b.hidden).map(b => b.dataset.view).join());
+  const panels = () => p.evaluate(() => [...document.querySelector("codebude-ide").shadowRoot.querySelectorAll('[data-panel="classes"], [data-panel="objects"]')].filter(b => !b.hidden).map(b => b.dataset.panel).join());
+  const view = () => p.evaluate(() => document.querySelector("codebude-ide").view), panel = () => p.evaluate(() => document.querySelector("codebude-ide").panel);
   const open = files => p.evaluate(files => { const i = document.querySelector("codebude-ide"); i.storage = null; i.open({ files, assets: {} }); }, files), set = (f, t) => p.evaluate(([f, t]) => document.querySelector("codebude-ide").setFile(f, t), [f, t]);
   await open({ "Main.java": "public class Main { public static void main(String[] a) { System.out.println(1); } }", "Notes.md": "org.openpatch.scratch" });
-  assert.deepEqual([await tabs(), await view()], ["classes,objects", "classes"]);
+  // without Scratch there is no stage: the class diagram opens as the panel below
+  assert.deepEqual([await tabs(), await panels(), await view(), await panel()], ["", "classes,objects", "stage", "classes"]);
   await p.evaluate(() => { document.querySelector("codebude-ide").view = "reference"; });
-  assert.equal(await view(), "classes");
+  assert.equal(await view(), "stage");
   await p.click('.menus [data-menu="view"]');
   assert.equal(await p.locator(".menu > div button:has-text('Stage'), .menu > div button:has-text('Reference')").count(), 0);
+  assert.equal(await p.locator(".menu > div button:has-text('Classes'), .menu > div button:has-text('Objects')").count(), 2);
   await p.keyboard.press("Escape");
   // the import alone brings them, without taking the user away from the class diagram
   await set("Main.java", "import org.openpatch.scratch.*;\npublic class Main { public static void main(String[] a) { new Window(200, 100).setStage(new Stage()); } }");
   await p.waitForFunction(() => document.querySelector("codebude-ide").views.includes("stage"));
-  assert.deepEqual([await tabs(), await view()], ["stage,classes,objects,reference", "classes"]);
+  assert.deepEqual([await tabs(), await panels(), await view(), await panel()], ["stage,reference", "classes,objects", "stage", "classes"]);
   await p.locator("#run").first().click();
-  await p.waitForFunction(() => document.querySelector("codebude-ide").view === "stage");
+  // running shows the stage and leaves the class diagram open below
+  await p.waitForFunction(() => document.querySelector("codebude-ide").shadowRoot.querySelector("#stage canvas"));
+  assert.deepEqual([await view(), await panel()], ["stage", "classes"]);
   await p.evaluate(() => { const i = document.querySelector("codebude-ide"); i.stop(); i.view = "reference"; });
+  assert.equal(await view(), "reference");
   await open({ "Main.java": "public class Main { }" });
-  assert.deepEqual([await tabs(), await view()], ["classes,objects", "classes"]);
+  assert.deepEqual([await tabs(), await panels(), await view(), await panel()], ["", "classes,objects", "stage", "classes"]);
 });
 assert.deepEqual(problems, []);
 await browser.close();
