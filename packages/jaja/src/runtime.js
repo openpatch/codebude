@@ -731,7 +731,8 @@ Object.assign($N, { classOf: $classOf, str: $str, Double: java_lang_Double, name
 
 const java_io_NotSerializableException = $ex("java.io.NotSerializableException", java_io_IOException),
   java_io_InvalidClassException = $ex("java.io.InvalidClassException", java_io_IOException),
-  java_io_EOFException = $ex("java.io.EOFException", java_io_IOException);
+  java_io_EOFException = $ex("java.io.EOFException", java_io_IOException),
+  java_io_StreamCorruptedException = $ex("java.io.StreamCorruptedException", java_io_IOException);
 
 class java_io_OutputStream extends java_lang_Object {
   write$int(b) {} write$byte_A(b) {} write$byte_A$int$int(b, off, len) { this.write$byte_A(b.slice(off, off + len)); } flush$() {} close$() {}
@@ -800,21 +801,42 @@ const $typedArrays = { Int8Array, Uint8Array, Int16Array, Uint16Array, Int32Arra
 /** Wire names that stand for another runtime class, as real Java streams name them. */
 const $serNames = { "java.util.EnumSet$SerializationProxy": "java.util.EnumSet", "java.util.RegularEnumSet": "java.util.EnumSet" };
 
+/** The wire tag a runtime class must travel with. The tag and the class kind must agree, so a
+ *  stream cannot dress one kind of object up as another (a list tag on a RunSave, say). */
+function $serKind(C) {
+  if (C === java_lang_Enum || C.prototype instanceof java_lang_Enum) return "e";
+  if (C === java_util_ArrayList || C.prototype instanceof java_util_ArrayList) return "y";
+  if (C === java_util_HashSet || C.prototype instanceof java_util_HashSet) return "q";
+  if (C === java_util_HashMap || C.prototype instanceof java_util_HashMap) return "m";
+  if (C === $When || C.prototype instanceof $When) return "d";
+  return "o";
+}
+
 function $serRead(v, ctx, depth) {
+  // A node is an array whose first element is the tag; anything else is stream corruption.
+  if (!Array.isArray(v) || typeof v[0] !== "string") throw new java_io_InvalidClassException().$msg("bad node");
+  if (ctx.filter?.maxdepth !== undefined && depth > ctx.filter.maxdepth) throw new java_io_InvalidClassException().$msg("maxdepth");
+  if (v[0] !== "z") { // every value but null counts as a reference, like Java's filter counts them
+    ctx.refs++;
+    if (ctx.filter?.maxrefs !== undefined && ctx.refs > ctx.filter.maxrefs) throw new java_io_InvalidClassException().$msg("maxrefs");
+  }
   switch (v[0]) {
     case "z": return null;
-    case "s": case "n": case "b": return v[1];
-    case "l": return BigInt(v[1]);
+    case "s": if (typeof v[1] !== "string") throw new java_io_InvalidClassException().$msg("bad string"); return v[1];
+    case "n": if (typeof v[1] !== "number") throw new java_io_InvalidClassException().$msg("bad number"); return v[1];
+    case "b": if (typeof v[1] !== "boolean") throw new java_io_InvalidClassException().$msg("bad boolean"); return v[1];
+    case "l": if (typeof v[1] !== "string" || !/^[+-]?\d+$/.test(v[1])) throw new java_io_InvalidClassException().$msg("bad long"); return BigInt(v[1]);
     case "r": { const o = ctx.ids.get(v[1]); if (o === undefined) throw new java_io_InvalidClassException().$msg("bad reference " + v[1]); return o; }
-    case "e": { const C = ctx.$class(v[2], depth), e = C.valueOf$String ? C.valueOf$String(v[3]) : java_lang_Enum.valueOf$Class$String($classOf(C), v[3]); return ctx.$reg(v[1], e); }
-    case "a": { ctx.$array(v[2].length, depth); const a = []; ctx.$reg(v[1], a); for (const x of v[2]) a.push($serRead(x, ctx, depth + 1)); return a; }
-    case "t": { ctx.$array(v[3].length, depth); const T = $typedArrays[v[2]]; if (!T) throw new java_io_InvalidClassException().$msg("array type " + v[2]); return ctx.$reg(v[1], new T(v[3])); }
-    case "y": { const C = ctx.$class(v[2], depth), l = Object.create(C.prototype); ctx.$reg(v[1], l); l.a = v[3].map(x => $serRead(x, ctx, depth + 1)); return l; }
-    case "q": { const C = ctx.$class(v[2], depth), s = Object.create(C.prototype); ctx.$reg(v[1], s); s.m = new java_util_HashMap(); for (const x of v[3]) s.m.put$Object$Object($serRead(x, ctx, depth + 1), true); return s; }
-    case "m": { const C = ctx.$class(v[2], depth), m = Object.create(C.prototype); ctx.$reg(v[1], m); m.m = new Map(); m.h = null; m.access = false; m.o = null; for (const e of v[3]) m.put$Object$Object($serRead(e[0], ctx, depth + 1), $serRead(e[1], ctx, depth + 1)); if (m.$end) m.$end(); return m; }
-    case "d": { const C = ctx.$class(v[2], depth), d = Object.create(C.prototype); ctx.$reg(v[1], d); d.d = new Date(v[3]); return d; }
+    case "e": { if (typeof v[3] !== "string") throw new java_io_InvalidClassException().$msg("bad enum"); const C = ctx.$class(v[2], depth, "e"), e = C.valueOf$String ? C.valueOf$String(v[3]) : java_lang_Enum.valueOf$Class$String($classOf(C), v[3]); return ctx.$reg(v[1], e); }
+    case "a": { if (!Array.isArray(v[2])) throw new java_io_InvalidClassException().$msg("bad array"); ctx.$array(v[2].length, depth); const a = []; ctx.$reg(v[1], a); for (const x of v[2]) a.push($serRead(x, ctx, depth + 1)); return a; }
+    case "t": { if (!Array.isArray(v[3])) throw new java_io_InvalidClassException().$msg("bad array"); ctx.$array(v[3].length, depth); const T = $typedArrays[v[2]]; if (!T) throw new java_io_InvalidClassException().$msg("array type " + v[2]); return ctx.$reg(v[1], new T(v[3])); }
+    case "y": { if (!Array.isArray(v[3])) throw new java_io_InvalidClassException().$msg("bad list"); const C = ctx.$class(v[2], depth, "y"), l = Object.create(C.prototype); ctx.$reg(v[1], l); l.a = v[3].map(x => $serRead(x, ctx, depth + 1)); return l; }
+    case "q": { if (!Array.isArray(v[3])) throw new java_io_InvalidClassException().$msg("bad set"); const C = ctx.$class(v[2], depth, "q"), s = Object.create(C.prototype); ctx.$reg(v[1], s); s.m = new java_util_HashMap(); for (const x of v[3]) s.m.put$Object$Object($serRead(x, ctx, depth + 1), true); return s; }
+    case "m": { if (!Array.isArray(v[3])) throw new java_io_InvalidClassException().$msg("bad map"); const C = ctx.$class(v[2], depth, "m"), m = Object.create(C.prototype); ctx.$reg(v[1], m); m.m = new Map(); m.h = null; m.access = false; m.o = null; for (const e of v[3]) { if (!Array.isArray(e) || e.length !== 2) throw new java_io_InvalidClassException().$msg("bad map entry"); m.put$Object$Object($serRead(e[0], ctx, depth + 1), $serRead(e[1], ctx, depth + 1)); } if (m.$end) m.$end(); return m; }
+    case "d": { if (typeof v[3] !== "number") throw new java_io_InvalidClassException().$msg("bad date"); const C = ctx.$class(v[2], depth, "d"), d = Object.create(C.prototype); ctx.$reg(v[1], d); d.d = new Date(v[3]); return d; }
     case "o": {
-      const C = ctx.$class(v[2], depth);
+      if (v[3] === null || typeof v[3] !== "object" || Array.isArray(v[3])) throw new java_io_InvalidClassException().$msg("bad object");
+      const C = ctx.$class(v[2], depth, "o");
       if (Object.getPrototypeOf(C) === java_lang_Record) {
         // records are rebuilt through their canonical constructor, like Java deserialization does
         const vals = Object.keys(v[3]).map(k => $serRead(v[3][k], ctx, depth + 1));
@@ -824,7 +846,10 @@ function $serRead(v, ctx, depth) {
       }
       const o = Object.create(C.prototype);
       ctx.$reg(v[1], o);
-      for (const k of Object.keys(v[3])) o[k] = $serRead(v[3][k], ctx, depth + 1);
+      for (const k of Object.keys(v[3])) {
+        if (k === "__proto__" || k === "constructor") continue; // a stream must not rewire the object
+        o[k] = $serRead(v[3][k], ctx, depth + 1);
+      }
       return o;
     }
     default: throw new java_io_InvalidClassException().$msg("bad tag " + v[0]);
@@ -861,18 +886,29 @@ class java_io_ObjectInputStream extends java_io_InputStream {
     const json = new TextDecoder().decode(b.subarray(this.pos, this.pos + len));
     this.pos += len;
     if (this.filter?.maxbytes !== undefined && this.pos > this.filter.maxbytes) throw new java_io_InvalidClassException().$msg("maxbytes");
-    return $serRead(JSON.parse(json), this, 0);
+    try {
+      return $serRead(JSON.parse(json), this, 0);
+    } catch (e) {
+      if (e instanceof $Stop) throw e;
+      if (e instanceof java_io_IOException || e instanceof java_lang_ClassNotFoundException) throw e;
+      // Anything else — a raw JavaScript error or a RuntimeException from a constructor — means the
+      // stream is corrupt. Real Java fails such streams with an IOException, which the game's
+      // load() catches; without this conversion a corrupt save would crash the game on every boot.
+      if ($D.frames.length) $D.fail(e);
+      throw new java_io_StreamCorruptedException().$msg("corrupt object data: " + (e?.message ?? e));
+    }
   }
   setObjectInputFilter$ObjectInputFilter(f) { this.filter = f; }
   close$() { this.input.close$(); }
-  /** Registers a fresh object: identity handle, reference count, reference limit. */
-  $reg(id, o) { this.ids.set(id, o); this.refs++; if (this.filter?.maxrefs !== undefined && this.refs > this.filter.maxrefs) throw new java_io_InvalidClassException().$msg("maxrefs"); return o; }
-  /** Resolves a class name, initializes the class like Java deserialization does, and runs the
-   *  input filter over the name as it was written. */
-  $class(name, depth) {
+  /** Registers a fresh object's identity handle; the reference count is taken at every node in $serRead. */
+  $reg(id, o) { this.ids.set(id, o); return o; }
+  /** Resolves a class name, initializes the class like Java deserialization does, checks that its
+   *  kind matches the wire tag it travels with, and runs the input filter over the written name. */
+  $class(name, depth, kind) {
     const C = $names.get($serNames[name] ?? name);
     if (!C) throw new java_lang_ClassNotFoundException().$msg(name);
     C.$clinit?.();
+    if (kind !== undefined && $serKind(C) !== kind) throw new java_io_InvalidClassException().$msg("tag " + kind + " does not match class " + name);
     if (this.filter) {
       if (this.filter.maxdepth !== undefined && depth > this.filter.maxdepth) throw new java_io_InvalidClassException().$msg("maxdepth");
       const st = this.filter.checkInput$FilterInfo(new java_io_ObjectInputFilter$FilterInfo(new java_lang_Class(C, name), -1, this.refs, depth, this.pos));
