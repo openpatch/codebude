@@ -1105,12 +1105,14 @@ export class CodebudeIde extends HTMLElement {
         const suites = this.#findTests(all);
         report = this.#report = new Report(this.#$("report"), suites.flatMap(s => s.tests.map(test => ({ suite: s.name, test, name: s.names[test] ?? test }))), T);
         this.#$("report").hidden = false;
+        this.panel = "console";
         for (const s of suites) if (unfit.has(s.file)) for (const test of s.tests) report.result(s.name, test, "error", `${T.testsDoNotFit}\n${unfit.get(s.file)}`);
         if (!program.tests.length) return this.#tested();
         report.next();
+      } else if (!this.#isDiagram) {
+        // Keep diagrams open while a program runs so its objects can be watched.
+        this.panel = this.#type.isQuiet ? null : "console";
       }
-      // a diagram panel stays open, so that the objects can be watched while the stage runs
-      if (!this.#isDiagram) this.panel = this.#type.isQuiet ? null : "console";
       if (tests ? !program.tests.length : !program.mains.length) {
         this.#status(T.nothingToRun);
         if (!tests) this.#print(T.noMain + "\n", "err");

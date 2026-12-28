@@ -172,6 +172,17 @@ const parts = [
     await p.waitForFunction(() => /Game over/.test(document.querySelector("codebude-ide").state.console));
     await fine(p, "pygame");
   }],
+  ["example: Java test reports replace diagrams and reopen a folded panel", async p => {
+    await example(p, "tests");
+    const editor = p.locator("codebude-ide");
+    for (const panel of ["classes", "objects", null]) {
+      await editor.evaluate((ide, panel) => { ide.panel = panel; }, panel);
+      await p.click("#test");
+      await ended(p);
+      assert.equal(await editor.evaluate(ide => ide.panel), "console");
+      await p.getByText("2 of 4 tests passed").waitFor();
+    }
+  }],
   ["example: classes and tests; a new test file", async p => {
     await example(p, "python-classes");
     await p.evaluate(() => void document.querySelector("codebude-ide").test());
