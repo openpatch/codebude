@@ -36,6 +36,13 @@ async function load(js) {
 
 const jsName = name => name.replaceAll(".", "_");
 
+// ToJs.mn qualifies package-private instance methods, even in the unnamed package.
+function instanceMethod(object, className, signature) {
+  const pkg = className.substring(0, className.lastIndexOf("."));
+  const qualified = signature + "$k$" + pkg.replace(/[.$]/g, "_");
+  return qualified in object ? qualified : signature;
+}
+
 export class Session {
   #options; #libraries; #parts = [];
   #J; #D; #js; #lines = null;
@@ -144,7 +151,9 @@ export class Session {
     const C = this.#class(name);
     C.$clinit?.();
     const self = C.main$String_A$$g || C.main$$$g ? C : this.#new(name);
-    return self.main$String_A$$g ? self.main$String_A$$g([]) : self.main$$$g();
+    const withArgs = instanceMethod(self, name, "main$String_A") + "$$g";
+    if (self[withArgs]) return self[withArgs]([]);
+    return self[instanceMethod(self, name, "main$") + "$$g"]();
   }
 
   /** Runs all tests one after the other; a failed one does not stop the others. */
@@ -155,9 +164,10 @@ export class Session {
       const C = this.#class(suite.name);
       const create = () => session.#new(suite.name);
       const call = function* (object, method) {
-        const pausable = object[method + "$$$g"];
+        const signature = instanceMethod(object, suite.name, method + "$");
+        const pausable = object[signature + "$$g"];
         if (pausable) yield* pausable.call(object);
-        else object[method + "$"]();
+        else object[signature]();
       };
       const one = function* (test, body) {
         const depth = D.frames.length;

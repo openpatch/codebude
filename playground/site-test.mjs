@@ -25,7 +25,11 @@ await Promise.all([
     await p.click("#run");
     await p.waitForFunction(() => document.querySelector("codebude-ide").state.console.includes("Balance: -30"));
     await p.click("#test");
-    await p.waitForFunction(() => document.querySelector("codebude-ide").state.tests?.filter(t => t.state === "failed").length === 2);
+    const results = await p.waitForFunction(() => {
+      const { tests, busy, running } = document.querySelector("codebude-ide").state;
+      return !busy && !running && tests;
+    }).then(handle => handle.jsonValue());
+    if (results.map(t => t.state).sort().join() !== "failed,failed,passed,passed") throw new Error(JSON.stringify(results));
     return "ran, 2 of 4 tests failed as they should";
   }),
   visit("embed.html", async p => {
