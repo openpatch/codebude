@@ -63,7 +63,7 @@ libraries: scratch, junit
 
 Catch all the **bees**.</code></pre>
 <ul>
-<li><code>type</code> is <code>java</code>, <code>python</code>, <code>web</code>, <code>sql</code>, <code>typst</code>, <code>p5</code>, <code>openscad</code>, <code>pythonscad</code>, <code>ev3</code> or <code>calliope</code>. Only Java has <code>libraries</code>: <code>scratch</code>, <code>nrw</code>, <code>junit</code>; without this line all of them, with <code>none</code> none.</li>
+<li><code>type</code> is <code>java</code>, <code>python</code>, <code>web</code>, <code>sql</code>, <code>typst</code>, <code>p5</code>, <code>openscad</code>, <code>pythonscad</code>, <code>ev3</code>, <code>calliope</code> or <code>blockflow</code>. Only Java has <code>libraries</code>: <code>scratch</code>, <code>nrw</code>, <code>junit</code>; without this line all of them, with <code>none</code> none.</li>
 <li>A file in <code>solution/</code> with the same name as one in <code>start/</code> is its <a href="#solution">solution</a>. Otherwise a project has each file name once: <code>start/</code>, <code>given/</code> and <code>tests/</code> must not share one.</li>
 <li>Other files in the folder, such as your notes, stay as they are.</li>
 <li>Codebude reads the branch <code>main</code>. After a push it says in the terminal what it has found.</li>
@@ -80,6 +80,17 @@ Catch all the **bees**.</code></pre>
 <p>Classes, tasks and everything handed in have addresses of their own. Copy the one of a task to send students straight to it; they log in first if they have to.</p>
 <p>The table of the class shows it all. Open a cell, and the tests run again in your browser; this result counts, not the one from the student's computer. Press <b>+</b> beside a line to comment on it: the comment stands in the code, below its line, and the student sees it at the same place, also when lines have come in before it. A press on the mark beside the line folds it, and with <b>Done</b> the student takes it out of the code. When the work is handed in again, you see your earlier comments and which of them are done. If a student has handed in more than once, the cell opens the newest, and the earlier ones are listed beside it. Your decision has three answers, and you can change it at any time: with <b>Not decided yet</b>, only you see your feedback; with <b>Give back to work on</b> or <b>Done</b>, the student sees it, too.</p>
 
+<h2 id="collection">Costumes and sounds to choose from</h2>
+<p>In projects with blocks, students can take costumes, backdrops, sounds and whole sprites from a collection. You decide what is in it: make a folder <code>media</code> in the folder with the data of the server (or say where it is with <code>--media</code>) and put files into it. They are there at once, without a restart.</p>
+<pre><code>media/
+  costumes/Animals/Dog.svg      the folder in between is a category
+  backdrops/Beach.png
+  sounds/Voices/Bark.mp3
+  sprites/Animals/Dog/dog-1.svg     each folder with files is a sprite:
+  sprites/Animals/Dog/dog-2.svg     its costumes and its sounds
+  sprites/Animals/Dog/bark.wav</code></pre>
+<p>The names of the files are the names that students see. The German names <code>Kostüme</code>, <code>Bühnenbilder</code>, <code>Klänge</code> and <code>Figuren</code> work too. Everybody who can open the server can load these files, and they are not in the backups. Without such a folder, there is a small collection that comes with Codebude.</p>
+<p>If there is a file <code>library.json</code> in the folder, it says everything instead, in the <a href="embed.html#collection">format for websites</a>.</p>
 <h2 id="gallery">The gallery</h2>
 <p>Students show each other what they have made: games as well as programs that only print and ask. The page of a project has its name, a few words about it, and <b>Run</b>; the code is not shown.</p>
 <ol>

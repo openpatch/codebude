@@ -1,0 +1,42 @@
+{
+  "costumes": {
+    "tags": [{"key": "animals", "label": {"en": "Animals", "de": "Tiere"}}, {"key": "things", "label": {"en": "Things", "de": "Dinge"}}],
+    "library": [
+      {"name": {"en": "cat 1", "de": "Katze 1"}, "url": "costumes/cat-1.svg", "tags": ["animals"]},
+      {"name": {"en": "cat 2", "de": "Katze 2"}, "url": "costumes/cat-2.svg", "tags": ["animals"]},
+      {"name": {"en": "fish 1", "de": "Fisch 1"}, "url": "costumes/fish-1.svg", "tags": ["animals"]},
+      {"name": {"en": "fish 2", "de": "Fisch 2"}, "url": "costumes/fish-2.svg", "tags": ["animals"]},
+      {"name": {"en": "ball", "de": "Ball"}, "url": "costumes/ball.svg", "tags": ["things"]},
+      {"name": {"en": "star", "de": "Stern"}, "url": "costumes/star.svg", "tags": ["things"]},
+      {"name": {"en": "heart", "de": "Herz"}, "url": "costumes/heart.svg", "tags": ["things"]},
+      {"name": {"en": "rocket", "de": "Rakete"}, "url": "costumes/rocket.svg", "tags": ["things"]},
+      {"name": {"en": "tree", "de": "Baum"}, "url": "costumes/tree.svg", "tags": ["things"]}
+    ]
+  },
+  "backdrops": {
+    "library": [
+      {"name": {"en": "meadow", "de": "Wiese"}, "url": "backdrops/meadow.svg"},
+      {"name": {"en": "sea", "de": "Meer"}, "url": "backdrops/sea.svg"},
+      {"name": {"en": "space", "de": "Weltraum"}, "url": "backdrops/space.svg"}
+    ]
+  },
+  "sounds": {
+    "library": [
+      {"name": {"en": "pop", "de": "Plopp"}, "url": "sounds/pop.wav"},
+      {"name": {"en": "coin", "de": "Münze"}, "url": "sounds/coin.wav"},
+      {"name": {"en": "jump", "de": "Sprung"}, "url": "sounds/jump.wav"},
+      {"name": {"en": "lose", "de": "Verloren"}, "url": "sounds/lose.wav"}
+    ]
+  },
+  "sprites": {
+    "library": [
+      {"name": {"en": "Cat", "de": "Katze"}, "costumes": [{"name": {"en": "cat 1", "de": "Katze 1"}, "url": "costumes/cat-1.svg"}, {"name": {"en": "cat 2", "de": "Katze 2"}, "url": "costumes/cat-2.svg"}], "sounds": [{"name": {"en": "pop", "de": "Plopp"}, "url": "sounds/pop.wav"}]},
+      {"name": {"en": "Fish", "de": "Fisch"}, "costumes": [{"name": {"en": "fish 1", "de": "Fisch 1"}, "url": "costumes/fish-1.svg"}, {"name": {"en": "fish 2", "de": "Fisch 2"}, "url": "costumes/fish-2.svg"}]},
+      {"name": {"en": "Ball", "de": "Ball"}, "costumes": [{"name": {"en": "ball", "de": "Ball"}, "url": "costumes/ball.svg"}]},
+      {"name": {"en": "Star", "de": "Stern"}, "costumes": [{"name": {"en": "star", "de": "Stern"}, "url": "costumes/star.svg"}]},
+      {"name": {"en": "Heart", "de": "Herz"}, "costumes": [{"name": {"en": "heart", "de": "Herz"}, "url": "costumes/heart.svg"}]},
+      {"name": {"en": "Rocket", "de": "Rakete"}, "costumes": [{"name": {"en": "rocket", "de": "Rakete"}, "url": "costumes/rocket.svg"}]},
+      {"name": {"en": "Tree", "de": "Baum"}, "costumes": [{"name": {"en": "tree", "de": "Baum"}, "url": "costumes/tree.svg"}]}
+    ]
+  }
+}

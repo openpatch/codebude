@@ -142,7 +142,8 @@ ide.addEventListener("codebude-tests", e =&gt; {
 <p>There are also <code>test()</code>, <code>stop()</code>, <code>pause()</code>, <code>resume(step)</code>, <code>files</code>, <code>setFile(path, text)</code>, <code>showFile(path, line)</code>, <code>setBreakpoints(lines)</code>, <code>comments</code> (on lines, with <code>canComment</code> for whoever writes them), <code>state</code>, <code>command(name)</code>, and the events <code>codebude-ready</code>, <code>codebude-change</code>, <code>codebude-run</code>, <code>codebude-end</code>, <code>codebude-comments</code>. On a full page, <code>view</code>, <code>arrangement</code> and <code>panel</code> choose what is visible. All of it is described in <a href="https://github.com/openpatch/codebude/blob/main/packages/ide/src/index.d.ts">index.d.ts</a>.</p>
 
 <h3 id="types">Python, websites, SQL, Typst, p5.js, 3D models and robots</h3>
-<p>The attribute <code>libraries</code> also says what kind of project it is: <code>python</code>, <code>web</code>, <code>sql</code>, <code>typst</code>, <code>p5</code>, <code>openscad</code>, <code>pythonscad</code>, <code>ev3</code> or <code>calliope</code>. Anything else is Java. What such a project needs is loaded only then.</p>
+<p>The attribute <code>libraries</code> also says what kind of project it is: <code>python</code>, <code>web</code>, <code>sql</code>, <code>typst</code>, <code>p5</code>, <code>openscad</code>, <code>pythonscad</code>, <code>ev3</code>, <code>calliope</code> or <code>blockflow</code>. Anything else is Java. What such a project needs is loaded only then.</p>
+<p>Projects with sprites and blocks (<code>blockflow</code>) need the package <code>@code-bude/blockflow</code>, which you install yourself: it is under the AGPL. <a href="https://github.com/openpatch/codebude/tree/main/packages/blockflow">How to add it</a>.</p>
 <codebude-ide lang="en" theme="auto" libraries="python" name="spiral" style="height: 460px">
   <script type="text/plain" data-file="main.py">
     import turtle
@@ -169,6 +170,17 @@ ide.storage = {
 ide.open({ files });
 document.body.append(ide);</code></pre>
 
+<h2 id="collection">Costumes and sounds to choose from</h2>
+<p>For projects with sprites and blocks, the attribute <code>media</code> is the address of a JSON file with costumes, backdrops, sounds and sprites to choose from; the property <code>media</code> also takes the object itself. It is the format of Blockflow: <code>tags</code> are the categories, addresses are relative to the file, and <code>centerX</code> and <code>centerY</code> say where a costume turns. A name can also be <code>{ "en": "Dog", "de": "Hund" }</code>.</p>
+<pre><code>{
+  "costumes": {
+    "tags": [{ "key": "animal", "label": "Animals" }],
+    "library": [{ "name": "Dog", "url": "dog.svg", "tags": ["animal"], "centerX": 40, "centerY": 30 }]
+  },
+  "backdrops": [{ "name": "Beach", "url": "beach.png" }],
+  "sounds": [{ "name": "Bark", "url": "bark.mp3" }],
+  "sprites": [{ "name": "Dog", "costumes": [{ "name": "dog 1", "url": "dog.svg" }], "sounds": [] }]
+}</code></pre>
 <h2 id="look">Changing the look</h2>
 <p>Set CSS variables on the element or anywhere above it. The IDE follows at once.</p>
 <codebude-ide id="styled" lang="en" libraries="" style="height: 330px">

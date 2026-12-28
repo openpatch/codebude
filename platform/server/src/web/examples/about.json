@@ -38,5 +38,7 @@
   {"id": "calliope-empty", "isEmpty": true, "libraries": ["calliope"], "name": {"en": "Empty Calliope", "de": "Leerer Calliope"}, "about": {"en": "On start and forever", "de": "Beim Start und dauerhaft"}},
   {"id": "calliope-face", "libraries": ["calliope"], "name": {"en": "Face", "de": "Gesicht"}, "about": {"en": "Buttons, pictures and the coloured light", "de": "Knöpfe, Bilder und das bunte Licht"}},
   {"id": "calliope-dice", "libraries": ["calliope"], "name": {"en": "Dice", "de": "Würfel"}, "about": {"en": "Shake it: a random number, and a sound for a six", "de": "Schütteln: eine Zufallszahl, und ein Ton bei einer Sechs"}},
-  {"id": "calliope-radio", "libraries": ["calliope"], "name": {"en": "Counting by radio", "de": "Zählen über Funk"}, "about": {"en": "Send numbers from one Calliope to the others", "de": "Zahlen von einem Calliope an die anderen senden"}}
+  {"id": "calliope-radio", "libraries": ["calliope"], "name": {"en": "Counting by radio", "de": "Zählen über Funk"}, "about": {"en": "Send numbers from one Calliope to the others", "de": "Zahlen von einem Calliope an die anderen senden"}},
+  {"id": "blockflow-empty", "isEmpty": true, "libraries": ["blockflow"], "name": {"en": "One sprite", "de": "Eine Figur"}, "about": {"en": "A fish without blocks", "de": "Ein Fisch ohne Blöcke"}},
+  {"id": "blockflow-fish", "libraries": ["blockflow"], "name": {"en": "Hungry fish", "de": "Hungriger Fisch"}, "about": {"en": "A game: steer with the arrow keys, eat, count points", "de": "Ein Spiel: mit den Pfeiltasten steuern, fressen, Punkte zählen"}}
 ]

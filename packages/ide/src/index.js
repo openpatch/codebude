@@ -22,7 +22,7 @@ import { texts } from "./text.js";
 import { isTouch, keyPad, keysOf } from "./touch.js";
 import { icon } from "./icons.js";
 import { FileTree } from "./tree.js";
-import { typeOf, typeOfFiles, typeWithEditor, types } from "./types.js";
+import { extras, loadBlockflow, typeOf, typeOfFiles, typeWithEditor, types } from "./types.js";
 import { isPage } from "./web.js";
 import { withoutPage } from "./p5.js";
 import { closeMenu, onContext, openMenu } from "./menu.js";
@@ -88,7 +88,7 @@ ${scratch}
 Bundled pictures and sounds by Kenney, https://kenney.nl, CC0.`;
 
 /** Files that have an editor of their own on a full page. Other pictures and sounds can be copied as PNG and WAV. */
-const hasTool = path => /\.(png|wav|tmx|gpl|frag|glsl)$/i.test(path);
+const hasTool = path => /\.(png|svg|wav|tmx|gpl|frag|glsl)$/i.test(path);
 let tools = null;
 /** Loads the editors for pictures, sounds and maps. */
 const loadTools = () => tools ??= import("./editors.js").catch(e => {
@@ -97,7 +97,7 @@ const loadTools = () => tools ??= import("./editors.js").catch(e => {
 });
 
 /** Files that are blocks have no other look, in no layout. */
-const isBlocks = path => !!typeWithEditor(path);
+const isBlocks = path => kindOf(path) === "sprite" || !!typeWithEditor(path);
 
 /** Files with a preview and a text to edit. */
 const hasBoth = path => ["markdown", "map", "palette", "shader"].includes(kindOf(path));
@@ -106,6 +106,9 @@ export class CodebudeIde extends HTMLElement {
   static observedAttributes = ["readonly", "lang", "libraries", "name", "file-actions", "vim"];
   /** On a website whose Content-Security-Policy forbids scripts in a page: the address of a file with `webFrame.document`, which must be sent with a policy of its own. Web projects are shown in it. */
   static webFrame = null;
+  /** For projects with sprites and blocks, a package of its own: `() => import("@code-bude/blockflow")`. */
+  static get blockflow() { return extras.blockflow; }
+  static set blockflow(load) { extras.blockflow = load; }
 
   /** The type of the project, see types.js: `libraries="python"` and so on. */
   get #type() { return types[typeOf(this.#libraries)]; }
@@ -267,7 +270,7 @@ export class CodebudeIde extends HTMLElement {
     this.#status(this.#text.loading);
     this.#buttons();
     try {
-      const jaja = this.#isJava ? await compilerFor(names.filter(n => n !== "java")) : await this.#type.runner({ isGerman: () => this.#text.isGerman, others: () => this.#visible(), contents: () => this.#contents(), packages: () => this.#packages });
+      const jaja = this.#isJava ? await compilerFor(names.filter(n => n !== "java")) : await this.#type.runner({ host: this, write: files => this.#writeFiles(files), isLocked: path => this.hasAttribute("readonly") || this.#locked.has(path), isGerman: () => this.#text.isGerman, others: () => this.#visible(), contents: () => this.#contents(), packages: () => this.#packages });
       if (this.#loading !== key) return;
       this.#jaja = jaja;
       this.#status(this.#text.ready);
@@ -544,10 +547,10 @@ export class CodebudeIde extends HTMLElement {
       parts.unshift(p);
     }
     const kind = kindOf(path);
-    if (this.#isEditable(path) && !hasTool(path) && ["image", "sound"].includes(kind)) {
+    if (this.#isEditable(path) && (!hasTool(path) || problem && !/\.png$|\.wav$/i.test(path)) && ["image", "sound"].includes(kind)) {
       const button = document.createElement("button"), row = document.createElement("p");
       button.className = "convert";
-      button.textContent = kind === "image" ? this.#text.editAsPng : this.#text.editAsWav;
+      button.textContent = this.#type === types.blockflow ? this.#text.turnInto(kind === "image" ? "PNG" : "WAV") : kind === "image" ? this.#text.editAsPng : this.#text.editAsWav;
       button.onclick = () => this.#convert(path, button);
       row.append(button);
       parts.unshift(row);
@@ -567,6 +570,7 @@ export class CodebudeIde extends HTMLElement {
   async #bytes(path) {
     const from = this.#content(path);
     if (from instanceof Uint8Array) return from;
+    if (path in this.files) return new TextEncoder().encode(from);
     if (from instanceof Blob) return new Uint8Array(await from.arrayBuffer());
     const answer = await fetch(from);
     if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
@@ -588,6 +592,7 @@ export class CodebudeIde extends HTMLElement {
 
   /** The editor for a file. It stays, with what can be undone, as long as the file is open and nobody else changes it. */
   async #tool(path) {
+    if (kindOf(path) === "sprite") return this.#spriteTool(path);
     if (isBlocks(path)) return this.#blocksTool(path);
     const { openEditor, editorStyle } = await loadTools(), content = this.#content(path), isGerman = this.#text.isGerman, old = this.#tools.get(path), hasScratch = this.#libraries.includes("scratch");
     if (old && old.content === content && old.isGerman === isGerman && old.hasScratch === hasScratch) {
@@ -601,7 +606,7 @@ export class CodebudeIde extends HTMLElement {
       this.#root.firstElementChild.after(style);
     }
     const kind = kindOf(path), entry = { content, isGerman, hasScratch }, tool = await openEditor(kind, isText(path) ? content : await this.#bytes(path), {
-      hasScratch, sources: () => this.#sources(), isLocked: at => this.#locked.has(at) || this.hasAttribute("readonly"),
+      hasScratch, centre: this.#type === types.blockflow ? { read: () => this.#jaja?.centre?.(path) ?? null, write: at => this.#jaja?.setCentre?.(path, at) } : null, sources: () => this.#sources(), isLocked: at => this.#locked.has(at) || this.hasAttribute("readonly"),
       edit: (at, changes) => {
         this.#editor.edit(at, changes);
         this.#changed();
@@ -636,10 +641,12 @@ export class CodebudeIde extends HTMLElement {
       path, isGerman, codePath: path.startsWith(this.#folder) ? path.slice(this.#folder.length) : path,
       files: this.#filesForMaps(),
       pictures: () => this.#visible().filter(p => kindOf(p) === "image"),
+      toPixels: () => this.#convert(path, document.createElement("button")),
       onChange: next => {
         if (this.#tools.get(path) !== entry) return;
         entry.content = next;
         if (isText(path)) this.#editor.setText(path, next);
+        else if (path in this.files) this.#editor.setText(path, entry.content = toText(next));
         else this.#assets[path] = next;
         this.#changed();
       },
@@ -682,6 +689,40 @@ export class CodebudeIde extends HTMLElement {
   }
 
   /** Editors of files that were closed, renamed or changed elsewhere are not needed any more. */
+  /** The editor for sprites comes with the package blockflow: its blocks belong to the engine that also runs them. */
+  async #spriteTool(path) {
+    this.#findMedia();
+    const [{ SpriteEditor }, { editorStyle, askFields }] = await Promise.all([loadBlockflow().then(b => b.editor()), loadTools()]), content = this.#content(path), isGerman = this.#text.isGerman, readOnly = this.hasAttribute("readonly") || this.#locked.has(path), old = this.#tools.get(path);
+    if (old && old.content === content && old.isGerman === isGerman && old.readOnly === readOnly) {
+      old.tool.refresh();
+      return old.tool;
+    }
+    if (!this.#root.getElementById("editor-style")) {
+      const style = document.createElement("style");
+      style.id = "editor-style";
+      style.textContent = editorStyle;
+      this.#root.firstElementChild.after(style);
+    }
+    old?.tool.destroy();
+    const entry = { content, isGerman, readOnly };
+    entry.tool = new SpriteEditor(content, {
+      host: this, path, isGerman, readOnly, runner: () => this.#jaja?.engine ? this.#jaja : null, newFile: at => this.#newFile(at, "", false), upload: folder => this.#upload(folder), open: at => this.showFile(at), menu: (x, y, entries) => openMenu(this.#root, x, y, entries),
+      hasMedia: kind => this.#hasMedia(kind), takeMedia: (kind, folder) => this.#takeMedia(kind, folder),
+      ask: question => askFields(entry.tool.element, question),
+    });
+    this.#tools.set(path, entry);
+    return entry.tool;
+  }
+  /** Files that the runner has changed: what is done with blocks can concern several. */
+  #writeFiles(files) {
+    for (const [path, text] of Object.entries(files)) {
+      if (!(path in this.files)) continue;
+      this.#editor.setText(path, text);
+      const tool = this.#tools.get(path);
+      if (tool) tool.content = text;
+    }
+    this.#changed();
+  }
   #tidyTools() {
     for (const [path, { tool, content }] of this.#tools) {
       if (this.#opened.includes(path) && this.#content(path) === content) continue;
@@ -703,7 +744,10 @@ export class CodebudeIde extends HTMLElement {
     const kind = kindOf(path), to = this.#freeName(path.replace(/\.[^.]+$/, kind === "image" ? ".png" : ".wav"));
     button.disabled = true;
     try {
-      this.#assets[to] = await (await loadTools()).convert(kind, await this.#bytes(path), await this.#url(path));
+      // a costume with blocks takes the place of the old one: two of the same name would not be told apart
+      const isReplaced = !!this.#jaja?.replace && this.#type === types.blockflow, density = isReplaced && /\.svg$/i.test(path) ? 2 : 1;
+      this.#assets[to] = await (await loadTools()).convert(kind, await this.#bytes(path), await this.#url(path), density);
+      if (isReplaced && this.#jaja.replace(path, to, density)) delete this.#assets[path];
       this.#changed();
       this.showFile(to);
     } catch (e) {
@@ -1330,7 +1374,7 @@ export class CodebudeIde extends HTMLElement {
 
   /** The stage alone fills the screen, or the window where the browser does not allow more (iPhone, frames). */
   async #stageFull(on = !this.#isStageFull()) {
-    const stage = this.#$("stage"), canvas = stage.querySelector("canvas, .web, .sql, .typst, .ev3-view, .openscad");
+    const stage = this.#$("stage"), canvas = stage.querySelector("canvas, .web, .sql, .typst, .ev3-view, .openscad, .blockflow-view");
     if (on === this.#isStageFull() || on && (!canvas || !this.#session || this.#session.paused)) return;
     if (!on) {
       delete this.dataset.fullStage;
@@ -1357,7 +1401,7 @@ export class CodebudeIde extends HTMLElement {
   #stageChanged() {
     const full = this.#isStageFull();
     if (this.#session) this.#session.fullScreen = full;
-    if (this.#session && !this.#session.paused) this.#$("stage").querySelector(".openscad, canvas, .web, .sql, .typst, .ev3-view")?.focus();
+    if (this.#session && !this.#session.paused) this.#$("stage").querySelector(".openscad, .blockflow-view, canvas, .web, .sql, .typst, .ev3-view")?.focus();
   }
 
   // ---- debugger
@@ -1441,12 +1485,20 @@ export class CodebudeIde extends HTMLElement {
 
   /** On a full page, what `panel` can be for this program: problems and console, and the diagrams of its classes and objects (SQL: only the tables). The debugger comes and goes with pausing. */
   get panels() {
-    if (!this.#isPage) return [];
+    if (!this.#isPage || this.#hasNoPanels()) return [];
     if (this.#type === types.sql) return ["problems", "console", "classes"];
     if (this.#type.isShown) return ["problems", "console"];
     // Python can do without classes
     const hasClasses = this.#isJava || !!this.#classes?.length || Object.values(this.#sources()).some(text => /^class\s/m.test(text));
     return ["problems", "console", ...hasClasses ? ["classes", "objects"] : []];
+  }
+
+  /** Blocks have no typing mistakes and write no text: the panel is only there when something is wrong. */
+  #hasNoPanels() { return !!this.#type.hasSprites && !this.#errors.length && !this.#$("console").childNodes.length; }
+  #showPanels() {
+    if (!this.#isPage) return;
+    const isNeedless = this.#$("bottom").hidden = this.#hasNoPanels();
+    this.#$("lower").hidden = isNeedless || this.#panel === null;
   }
 
   /** On a full page: "code", "visual" (the stage and the reference) or "both". */
@@ -1476,6 +1528,7 @@ export class CodebudeIde extends HTMLElement {
     this.#$("bottom").classList.toggle("folded", panel === null);
     this.#$("fold").ariaExpanded = String(panel !== null);
     this.#$("lower").hidden = panel === null;
+    this.#showPanels();
     const shown = { problems: "problems", console: "results", classes: "diagrams", objects: "diagrams", debugger: "debugger" }[panel];
     for (const id of ["problems", "results", "diagrams", "debugger"]) this.#$(id).hidden = id !== shown;
     for (const b of this.#root.querySelectorAll("[data-panel]")) b.ariaPressed = String(b.dataset.panel === panel);
@@ -1718,21 +1771,21 @@ export class CodebudeIde extends HTMLElement {
   /** `path`: a file, a folder with "/" at the end, or "" below the files. */
   #treeMenu(path, x, y) {
     const T = this.#text, may = (...a) => this.#may(...a), isFolder = path.endsWith("/") || !path, folder = isFolder ? path : folderOf(path), inside = isFolder ? this.#visible().filter(p => p.startsWith(path)) : [path];
-    const isFixed = inside.some(p => this.#locked.has(p)), isWritten = inside.some(p => this.#data.has(p)), at = this.#ownClass(path);
+    const isSprite = this.#isSprite(this.#whole(path)), isFixed = inside.some(p => this.#locked.has(p)) || this.#isStage(path), isWritten = inside.some(p => this.#data.has(p)), at = this.#ownClass(path);
     const add = [{ text: T.menu.newFile, action: () => this.#newFile("", folder), disabled: !may("create") }, { text: T.menu.upload, action: () => this.#upload(folder), disabled: !may("upload") }];
     const lastJava = !isFolder && this.#type.isStart(path) && this.#visible().filter(p => this.#type.isStart(p)).length < 2;
     openMenu(this.#root, x, y, !path ? add : [
       ...isFolder ? [] : [{ text: T.menu.open, action: () => this.showFile(path) }, null],
       ...at >= 0 ? [{ text: T.menu.renameClass, action: () => this.#renameSymbol(at, path), disabled: isFixed || !may("rename") }] : [],
-      { text: isFolder ? T.menu.renameFolder : T.menu.renameFile, action: () => this.#rename(path), disabled: isFixed || isWritten || !may("rename") },
-      ...isFolder ? [] : [{ text: T.menu.duplicate, action: () => this.#duplicate(path), disabled: !may("create") }],
+      { text: isSprite ? T.menu.renameSprite : isFolder ? T.menu.renameFolder : T.menu.renameFile, action: () => this.#rename(path), disabled: isFixed || isWritten || !may("rename") },
+      ...isFolder && !isSprite ? [] : [{ text: T.menu.duplicate, action: () => this.#duplicate(path), disabled: !may("create") || this.#isStage(path) }],
       { text: T.menu.remove, action: () => this.#remove(path), disabled: isFixed || lastJava || !may("delete") }, null,
       ...isFolder ? [] : [{ text: T.menu.save, action: () => this.#saveFile(path) }],
       { text: T.menu.copyPath, action: () => this.#copy(isFolder ? path.slice(0, -1) : path) }, null, ...add,
     ]);
   }
   #tabMenu(path, x, y) {
-    const T = this.#text, at = this.#ownClass(path), isFixed = !this.#may("rename") || this.#locked.has(path);
+    const T = this.#text, at = this.#ownClass(path), isFixed = !this.#may("rename") || this.#locked.has(path) || this.#isStage(path);
     const close = keep => {
       this.#opened = this.#opened.filter(keep);
       if (this.#opened.includes(this.#current)) this.#files();
@@ -1741,7 +1794,7 @@ export class CodebudeIde extends HTMLElement {
     openMenu(this.#root, x, y, [
       { text: T.close, action: () => close(p => p !== path), disabled: this.#opened.length < 2 }, { text: T.menu.closeOthers, action: () => close(p => p === path), disabled: this.#opened.length < 2 }, null,
       // in the compact layout a tab is only closed; renaming is in the tree
-      ...this.#isPage ? [...at >= 0 ? [{ text: T.menu.renameClass, action: () => this.#renameSymbol(at, path), disabled: isFixed }] : [], { text: T.menu.renameFile, action: () => this.#rename(path), disabled: isFixed || this.#data.has(path) }] : [],
+      ...this.#isPage ? [...at >= 0 ? [{ text: T.menu.renameClass, action: () => this.#renameSymbol(at, path), disabled: isFixed }] : [], { text: this.#whole(path) !== path ? T.menu.renameSprite : T.menu.renameFile, action: () => this.#rename(path), disabled: isFixed || this.#data.has(path) }] : [],
       { text: T.menu.copyPath, action: () => this.#copy(path) },
     ]);
   }
@@ -1834,6 +1887,19 @@ export class CodebudeIde extends HTMLElement {
   /** A copy beside the file; a class in it gets the new name, too. */
   async #duplicate(path) {
     if (!this.#may("create")) return;
+    path = this.#whole(path);
+    if (path.endsWith("/")) {
+      // a sprite with its costumes and sounds
+      let to = path;
+      for (let i = 2; this.#visible().some(p => p.startsWith(to)); i++) to = `${path.slice(0, -1)} ${i}/`;
+      for (const [p, bytes] of (await this.readFiles()).filter(([p]) => p.startsWith(path))) {
+        const next = to + p.slice(path.length);
+        if (p in this.files) this.#editor.add(next, this.files[p]);
+        else this.#assets[next] = bytes;
+      }
+      this.#changed();
+      return this.showFile(to.slice(0, -1) + this.#type.ending);
+    }
     const to = this.#freeName(path);
     if (path in this.files) {
       const [old, name] = [path, to].map(p => shortName(p).slice(0, -5)), text = this.files[path];
@@ -1947,6 +2013,7 @@ export class CodebudeIde extends HTMLElement {
       span.className = kind;
       span.append(text);
       asked ? asked.before(span) : box.append(span);
+      this.#showPanels();
     }
     box.scrollTop = box.scrollHeight;
   }
@@ -2071,7 +2138,7 @@ export class CodebudeIde extends HTMLElement {
     const folder = this.#tree?.folder, chosen = folder ? this.#visible().filter(p => p.startsWith(folder)) : [this.#current];
     for (const [id, may] of Object.entries({ new: this.#may("create"), upload: this.#may("upload"), rename: this.#may("rename"), remove: this.#may("delete"), open: this.#mayReplace })) this.#$(id).hidden = !may;
     if (!this.#isPage) this.#$("side").firstElementChild.hidden = !this.#may("create") && !this.#may("upload") && !this.#may("rename") && !this.#may("delete");
-    const free = this.#current !== null && !chosen.some(p => this.#locked.has(p));
+    const free = this.#current !== null && !chosen.some(p => this.#locked.has(p)) && !this.#isStage(folder ?? this.#current);
     on("rename", free && !chosen.some(p => this.#data.has(p)));
     // one Java file stays
     on("remove", free && Object.keys(files).some(p => !chosen.includes(p) && !this.#hidden.has(p)));
@@ -2098,7 +2165,7 @@ export class CodebudeIde extends HTMLElement {
     const T = this.#text, box = this.#$("open-files"), focused = box.contains(this.#root.activeElement), files = this.files;
     this.#opened = this.#opened.filter(p => this.#exists(p) && !this.#hidden.has(p));
     this.#tidyTools();
-    const paths = this.#opened, names = paths.map(shortName);
+    const paths = this.#opened, names = paths.map(p => this.#nameOf(p));
     const small = (sign, label, action) => {
       const button = document.createElement("button");
       button.className = "small";
@@ -2142,7 +2209,7 @@ export class CodebudeIde extends HTMLElement {
     this.#$("count").classList.toggle("some", this.#errors.length > 0);
     const list = this.#errors.map(e => {
       const row = document.createElement("li"), button = document.createElement("button");
-      button.append(this.#text.problemAt(shortName(e.file ?? ""), e.line), " ", e.title ?? e.text.split("\n")[0]);
+      button.append(this.#text.problemAt(this.#nameOf(e.file ?? ""), e.line), " ", e.title ?? e.text.split("\n")[0]);
       if (e.about) button.append(Object.assign(document.createElement("small"), { textContent: e.about }));
       row.classList.toggle("echo", !!e.isEcho);
       button.title = e.text;
@@ -2157,6 +2224,7 @@ export class CodebudeIde extends HTMLElement {
       list.push(row);
     }
     this.#$("problems").replaceChildren(...list);
+    this.#showPanels();
   }
 
   /** What only this type of project has: buttons, and entries for a menu. Their ids are names for `command`. */
@@ -2340,9 +2408,13 @@ export class CodebudeIde extends HTMLElement {
       const on = e.target.closest?.("[data-path]")?.dataset.path;
       const dropped = await droppedFiles(e.dataTransfer);
       if (dropped.length === 1 && /\.zip$/i.test(dropped[0][0])) await this.#openArchive(dropped[0][1]);
-      else await this.#add(dropped, on === undefined ? "" : folderOf(on));
+      else await this.#add(dropped, on !== undefined ? folderOf(on) : this.#type.hasSprites ? this.#chosenFolder() : "");
     }, true);
-    click("new", () => this.#newFile());
+    click("new", () => {
+      if (!this.#type.hasSprites || !this.#hasMedia("sprites")) return this.#newFile();
+      const { left, bottom } = this.#$("new").getBoundingClientRect(), T = this.#text.media;
+      openMenu(this.#root, left, bottom + 4, [{ text: T.from, action: () => this.#takeMedia("sprites") }, { text: T.own, action: () => this.#newFile() }]);
+    });
     click("upload", () => this.#upload(null));
     click("rename", () => this.#rename(this.#tree.folder ?? this.#current));
     click("remove", () => this.#remove(this.#tree.folder ?? this.#current));
@@ -2384,6 +2456,17 @@ export class CodebudeIde extends HTMLElement {
     });
   }
 
+  /** In a project with sprites, the folder of a sprite is the sprite: what is done to its blocks is done to all of it. */
+  #whole(path) { return this.#type.hasSprites && this.#type.isSource(path) ? folderOf(path) : path; }
+  #isSprite(path) { return !!this.#type.hasSprites && path.endsWith("/") && this.#exists(path.slice(0, -1) + this.#type.ending); }
+  /** There is one stage, and it stays. */
+  #isStage(path) { return this.#isSprite(this.#whole(path)) && /(^|\/)Stage\/$/i.test(this.#whole(path)); }
+  /** What a tab says: the name of the file, or of the sprite. */
+  #nameOf(path) {
+    const whole = this.#whole(path);
+    return shortName(whole === path ? path : whole.slice(0, -1));
+  }
+
   /** What is wrong with a path; null if nothing. */
   #checkPath(path, own = []) {
     const T = this.#text, parts = path.split("/");
@@ -2403,24 +2486,82 @@ export class CodebudeIde extends HTMLElement {
     return neighbour !== undefined ? /^\s*package\s+([\w.]+)\s*;/m.exec(files[neighbour])?.[1] ?? "" : folder.slice(0, -1).replaceAll("/", ".");
   }
 
-  /** `suggested`: a name to begin with. */
-  async #newFile(suggested = "", folder = this.#chosenFolder()) {
+  // ---- the collection of costumes, sounds and sprites
+  #media = null; #mediaFrom = null; #mediaFound = null;
+  /** The collection that students choose from in projects with sprites: the address of a JSON file, or its content, see README.md. Also the attribute `media`. */
+  get media() { return this.#media ?? this.getAttribute("media"); }
+  set media(source) {
+    this.#media = source;
+    if (this.#type?.hasSprites) this.#findMedia();
+  }
+  /** Without a collection, nothing about it is shown. */
+  async #findMedia() {
+    const source = this.media;
+    if (source === this.#mediaFrom) return;
+    this.#mediaFrom = source;
+    this.#mediaFound = null;
+    if (!source) return;
+    try {
+      const found = await (await loadTools()).readMedia(source);
+      if (this.#mediaFrom === source) this.#mediaFound = found;
+    } catch (e) {
+      console.warn("Codebude: no collection", e);
+      if (this.#mediaFrom === source) this.#mediaFrom = null; // maybe there is a connection next time
+    }
+  }
+  #hasMedia(kind) { return !!this.#mediaFound?.[kind].items.length && this.#may("create"); }
+  /** Asks for something from the collection and puts it into `folder`; a sprite gets a folder of its own. Resolves to { path, centre }, or null. */
+  async #takeMedia(kind, folder = "") {
+    const { chooseMedia, loadMedia, nameIn } = await loadTools(), T = this.#text, lang = T.isGerman ? "de" : "en", { items, tags } = this.#mediaFound[kind];
+    const item = await chooseMedia(this.#root, { title: T.media[kind], items, tags, isSound: kind === "sounds", lang, T: T.media });
+    if (!item) return null;
+    const clean = entry => nameIn(entry.name, lang).normalize("NFC").replace(/[\u0000-\u001f\\/:*?"<>|#%]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 80) || "_";
+    try {
+      if (kind !== "sprites") {
+        const { bytes, ending } = await loadMedia(item), path = this.#freeName(`${folder}${clean(item)}.${ending}`);
+        this.#assets[path] = bytes;
+        this.#changed();
+        return { path, centre: item.centre };
+      }
+      const all = await Promise.all([...item.costumes, ...item.sounds].map(async entry => ({ entry, ...await loadMedia(entry) }))), name = clean(item), costumes = [];
+      let to = `${name}/`;
+      for (let i = 2; this.#visible().some(p => p.toLowerCase().startsWith(to.toLowerCase())); i++) to = `${name} ${i}/`;
+      for (const { entry, bytes, ending } of all) {
+        const path = this.#freeName(`${to}${clean(entry)}.${ending}`);
+        this.#assets[path] = bytes;
+        if (item.costumes.includes(entry)) costumes.push({ file: shortName(path), ...entry.centre && { rotationCenterX: entry.centre[0], rotationCenterY: entry.centre[1] } });
+      }
+      const path = to.slice(0, -1) + this.#type.ending;
+      this.#editor.add(path, JSON.stringify({ costume: costumes[0].file, costumes }, null, 2) + "\n");
+      this.#changed();
+      this.showFile(path);
+      return { path, centre: null };
+    } catch (e) {
+      console.error(e);
+      await this.#ask({ question: T.media.failed, ok: "OK", only: true });
+      return null;
+    }
+  }
+
+  /** `suggested`: a name to begin with; it is taken without a question if `isAsked` is false. Resolves to the path. */
+  async #newFile(suggested = "", folder = this.#chosenFolder(), isAsked = true) {
     if (!this.#may("create")) return;
-    const T = this.#text, full = n => /\.\w+$/.test(shortName(n)) ? n : n + this.#type.ending;
-    const name = await this.#ask({ label: T.fileName, value: suggested ? this.#freeName(folder + suggested) : folder, ok: T.create, check: n => this.#checkPath(full(n)) });
+    const T = this.#text, { ending, hasSprites } = this.#type, full = n => hasSprites && !/\.(?!scratch$)\w+$/i.test(shortName(n)) ? n.replace(/(\/?code)?\.scratch$|\/+$/i, "") + ending : /\.\w+$/.test(shortName(n)) ? n : n + ending;
+    const name = !isAsked ? this.#freeName(folder + suggested) : await this.#ask({ label: T.fileName, value: suggested ? this.#freeName(folder + suggested) : hasSprites ? "" : folder, ok: T.create, check: n => this.#checkPath(full(n)) });
     if (name === null) return;
     const path = full(name), from = isJava(path) ? this.#packageOf(folderOf(path)) : "";
     if (isText(path)) this.#editor.add(path, isJava(path) ? `${from ? `package ${from};\n\n` : ""}public class ${shortName(path).slice(0, -5)} {\n  \n}\n` : this.#type.isWeb && isPage(path) ? this.#emptyPage(path) : "");
     else this.#assets[path] = new Uint8Array(0);
     const isDrawn = this.#isPage && hasTool(path);
     if (isDrawn) {
-      const { emptyFile } = await loadTools(), content = await emptyFile(kindOf(path));
+      const { emptyFile } = await loadTools(), content = await emptyFile(kindOf(path), path, this.#type === types.blockflow && /(^|\/)Stage\/[^/]*$/i.test(path));
       if (isText(path)) this.#editor.setText(path, content);
       else this.#assets[path] = content;
     } else this.#sourceOf.add(path);
     this.#changed();
     this.showFile(path);
     if (!isDrawn) this.#editor.focus();
+    return path;
   }
 
   /** A new page looks like the others: it has their style sheet. */
@@ -2447,7 +2588,8 @@ export class CodebudeIde extends HTMLElement {
 
   /** `from`: a file, or a folder with "/" at the end. */
   async #rename(from) {
-    if (!this.#may("rename")) return;
+    from = this.#whole(from);
+    if (!this.#may("rename") || this.#isStage(from)) return;
     const T = this.#text, folder = from.endsWith("/") ? from : null, chosen = folder ? this.#visible().filter(p => p.startsWith(folder)) : [from];
     const to = (name, p) => folder ? name.replace(/\/*$/, "/") + p.slice(folder.length) : isJava(from) && !/\.java$/.test(name) ? name + ".java" : this.#type.isStart(from) && !/\.\w+$/.test(name) ? name + this.#type.ending : name;
     const name = await this.#ask({
@@ -2459,20 +2601,25 @@ export class CodebudeIde extends HTMLElement {
   }
   /** `names`: old path → new path. */
   #renameFiles(names) {
+    // some files go with others, and some name others
+    const more = this.#jaja?.renaming?.(() => new Map([...Object.entries(this.#assets), ...Object.entries(this.files)]), names);
+    if (more) ({ names } = more);
     for (const [p, q] of names) if (p in this.#editor.files) this.#editor.rename(p, q);
     this.#assets = Object.fromEntries(Object.entries(this.#assets).map(([p, a]) => [names.get(p) ?? p, a]));
     for (const p of [...this.#sourceOf]) if (names.has(p)) this.#sourceOf.add(names.get(p));
     this.#opened = this.#opened.map(p => names.get(p) ?? p);
     const current = names.get(this.#current) ?? this.#current;
     this.#current = current;
+    for (const [path, text] of Object.entries(more?.files ?? {})) this.#editor.setText(path, text);
     this.#changed();
     this.showFile(current);
   }
 
   async #remove(from) {
-    if (!this.#may("delete")) return;
+    from = this.#whole(from);
+    if (!this.#may("delete") || this.#isStage(from)) return;
     const T = this.#text, folder = from.endsWith("/") ? from : null, chosen = folder ? this.#visible().filter(p => p.startsWith(folder)) : [from];
-    if (await this.#ask({ question: folder ? T.removeFolderQuestion(folder.slice(0, -1), chosen.length) : T.removeQuestion(shortName(from)), ok: T.remove }) === null) return;
+    if (await this.#ask({ question: folder && !this.#isSprite(folder) ? T.removeFolderQuestion(folder.slice(0, -1), chosen.length) : T.removeQuestion(shortName(from.replace(/\/$/, ""))), ok: T.remove }) === null) return;
     for (const path of chosen) {
       // of a file the program has written over, the original comes back
       if (this.#data.delete(path)) continue;
@@ -2533,13 +2680,13 @@ export class CodebudeIde extends HTMLElement {
     } else movable(this.#$("splitter"), this.#$("columns"), this.#$("output"), "--split", false);
   }
 
-  /** For menus: "new", "new-picture", "new-sound", "new-map", "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "export-pdf" (Typst), "export-database" (SQL), "reset", "full", "undo", "redo", "find", "comment", "quick-open", "goto-line", "search-files"; and the ids of `actions`. */
+  /** For menus: "new", "new-picture", "new-drawing", "new-sound", "new-map", "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "export-pdf" (Typst), "export-sb3" (projects with sprites), "export-database" (SQL), "reset", "full", "undo", "redo", "find", "comment", "quick-open", "goto-line", "search-files"; and the ids of `actions`. */
   async command(name) {
     const own = this.#type.actions?.find(a => a.id === name && a.inEditor);
     if (own) return void await this.#inEditor(own.inEditor);
     const run = {
-      new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#upload(null), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
-      "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), "export-stl": () => this.#exportModel(), "export-pdf": () => this.#exportPdf(), "export-database": () => this.#exportDatabase(), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
+      new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-drawing": () => this.#newFile("drawing.svg"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#upload(null), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
+      "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), "export-stl": () => this.#exportModel(), "export-sb3": () => this.#exportScratch(), "export-pdf": () => this.#exportPdf(), "export-database": () => this.#exportDatabase(), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
       undo: () => (this.tool ?? { undo: () => this.#editor.command("undo") }).undo(), redo: () => (this.tool ?? { redo: () => this.#editor.command("redo") }).redo(), find: () => this.#editor.command("find"), comment: () => this.#editor.comment(),
       "quick-open": () => this.#showQuickOpen(), "goto-line": () => this.#showGotoLine(), "search-files": () => this.#showSearchFiles(),
     }[name];
@@ -2626,6 +2773,12 @@ export class CodebudeIde extends HTMLElement {
   }
 
   /** The model for a 3D printer. */
+  async #exportScratch() {
+    await this.#flush();
+    const entries = this.#jaja?.entries?.(await this.#contents());
+    if (entries) saveAs(zip(entries), (this.getAttribute("name") || "project") + ".sb3");
+    this.#status(entries ? this.#text.exported : this.#text.exportFailed);
+  }
   async #exportModel() {
     const T = this.#text;
     this.#status(T.exporting);

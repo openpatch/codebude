@@ -28,8 +28,11 @@ const PROGRAMS = {
   pythonscad: [{ "main.py": "from openscad import *\nprint(\"made\")\nshow(cube(5))" }, s => s.console.includes("made")],
   ev3: [filesOf("ev3-line"), (s, seen) => seen.robot],
   calliope: [{ "main.calliope": "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"pxt-on-start\" id=\"a\" x=\"0\" y=\"0\"><statement name=\"HANDLER\"><block type=\"serial_writeline\" id=\"b\"><value name=\"text\"><shadow type=\"text\"><field name=\"TEXT\">from the board</field></shadow></value></block></statement></block></xml>" }, s => s.console.includes("from the board")],
+  // only if it was added
+  blockflow: [filesOf("blockflow-fish"), s => s.running],
+  without: [filesOf("blockflow-fish"), (s, seen) => seen.text.includes("@code-bude/blockflow")],
 };
-const TYPE = { scratch: "scratch", junit: "junit", java: "java" };
+const TYPE = { without: "blockflow", scratch: "scratch", junit: "junit", java: "java" };
 
 let browser, stop = () => { }, failed = 0;
 const timer = setTimeout(() => {
@@ -49,14 +52,15 @@ try {
     const { name, version } = JSON.parse(fs.readFileSync(path.join(root, "packages", p, "package.json"), "utf8"));
     return [name, "file:" + path.join(packed, `${name.slice(1).replace("/", "-")}-${version}.tgz`)];
   }));
-  const { "@code-bude/ide": ide, ...others } = local;
+  const { "@code-bude/ide": ide, "@code-bude/blockflow": blockflow, ...others } = local;
   const { version } = JSON.parse(fs.readFileSync(path.join(root, "packages/ide/package.json"), "utf8"));
-  fs.writeFileSync(path.join(app, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { "@code-bude/ide": isPublished ? version : ide }, devDependencies: { vite: "^8.0.0" }, ...!isPublished && { overrides: others } }));
+  fs.writeFileSync(path.join(app, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { "@code-bude/ide": isPublished ? version : ide, "@code-bude/blockflow": isPublished ? "latest" : blockflow }, devDependencies: { vite: "^8.0.0" }, ...!isPublished && { overrides: others } }));
   fs.writeFileSync(path.join(app, "index.html"), '<!doctype html><html lang="en"><meta charset="utf-8"><body><script type="module" src="./main.js"></script>');
-  fs.writeFileSync(path.join(app, "main.js"), 'import "@code-bude/ide";\ndocument.body.dataset.ready = "";\n');
+  fs.writeFileSync(path.join(app, "main.js"), 'import { CodebudeIde } from "@code-bude/ide";\nif (!location.search) {\n  CodebudeIde.blockflow = () => import("@code-bude/blockflow");\n  import("@code-bude/blockflow/editor").then(({ places }) => { places.media = "/blocks-media/"; });\n}\ndocument.body.dataset.ready = "";\n');
   // the lines that packages/ide/README.md shows
   fs.writeFileSync(path.join(app, "vite.config.js"), /```js\n\/\/ vite\.config\.js\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(root, "packages/ide/README.md"), "utf8"))[1]);
   await npm(["install", "--no-audit", "--no-fund"], app);
+  fs.cpSync(path.join(app, "node_modules/@code-bude/blockflow/dist/media"), path.join(app, "public/blocks-media"), { recursive: true });
   console.log("ok      installed");
   const vite = await import(path.join(app, "node_modules/vite/dist/node/index.js"));
   if (isDev) {
@@ -83,7 +87,7 @@ try {
       return [ide.state, { canvas: !!stage?.querySelector("canvas"), text: ide.shadowRoot.textContent, pages: stage?.querySelectorAll(".typst svg, .typst canvas, .typst img").length ?? 0, frame: !!stage?.querySelector("iframe"), robot: !!stage?.querySelector(".ev3-view canvas") }];
     });
     try {
-      await p.goto(globalThis.base);
+      await p.goto(globalThis.base + (type === "without" ? "?without" : ""));
       await p.waitForSelector("body[data-ready]", { state: "attached", timeout: 60000 });
       await p.evaluate(([type, files]) => {
         const ide = document.createElement("codebude-ide");
@@ -93,8 +97,8 @@ try {
         document.body.append(ide);
         ide.open({ files });
       }, [TYPE[type] ?? type, files]);
-      await p.waitForFunction(() => document.querySelector("codebude-ide").state.ready);
-      await p.evaluate(isTest => { const ide = document.querySelector("codebude-ide"); isTest ? ide.test() : ide.run(); }, type === "junit");
+      if (type !== "without") await p.waitForFunction(() => document.querySelector("codebude-ide").state.ready);
+      if (type !== "without") await p.evaluate(isTest => { const ide = document.querySelector("codebude-ide"); isTest ? ide.test() : ide.run(); }, type === "junit");
       let s, seen;
       for (const end = Date.now() + 40000; ;) {
         [s, seen] = await look();

@@ -6,6 +6,7 @@ import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { PAGES } from "../shared/routes.js";
 import { Refused, createApi } from "./api.js";
+import { mediaFile } from "./media.js";
 
 const TYPES = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", mjs: "text/javascript; charset=utf-8", wasm: "application/wasm", png: "image/png", svg: "image/svg+xml", json: "application/json", webmanifest: "application/manifest+json", txt: "text/plain; charset=utf-8", wav: "audio/wav", ttf: "font/ttf", otf: "font/otf", zip: "application/zip" };
 const LARGEST = 48 * 2 ** 20;
@@ -48,8 +49,8 @@ async function readBody(request) {
   throw new Refused(400, "invalid");
 }
 
-/** `isBehindProxy`: a web server in front does HTTPS and says who asks. */
-export function createServer({ data, app, isBehindProxy = false, setupCode = null, log = console }) {
+/** `isBehindProxy`: a web server in front does HTTPS and says who asks; `media`: the folder with the collection of costumes and sounds, if there is one. */
+export function createServer({ data, app, media = null, isBehindProxy = false, setupCode = null, log = console }) {
   const files = readApp(app), api = createApi(data, { setupCode, appFile: address => {
     try { return files.get("/" + decodeURIComponent(address))?.bytes; } catch { }
   } });
@@ -109,8 +110,14 @@ export function createServer({ data, app, isBehindProxy = false, setupCode = nul
     let file;
     try { file = files.get(PAGES.test(url.pathname) ? "/" : decodeURIComponent(url.pathname)); } catch { }
     if (request.method !== "GET" && request.method !== "HEAD") return response.writeHead(405, COMMON).end();
+    if (url.pathname.startsWith("/media/") && media && fs.existsSync(media)) {
+      // the server's own collection takes the place of the one that comes with the app
+      let found = null;
+      try { found = mediaFile(media, decodeURIComponent(url.pathname.slice(7))); } catch (e) { if (!(e instanceof URIError)) log.error(e); }
+      file = found && { ...found, tag: `"${createHash("sha256").update(found.bytes).digest("base64url").slice(0, 22)}"`, isMedia: true };
+    }
     if (!file) return response.writeHead(404, { ...COMMON, "content-type": TYPES.txt }).end("not found");
-    const isFrame = file === files.get("/web-frame.html"), headers = { ...COMMON, ...isFrame ? { "content-security-policy": FRAME_POLICY } : {}, "content-type": file.type, "cache-control": isFrame ? "max-age=604800" : "no-cache", etag: file.tag, vary: "accept-encoding" };
+    const isFrame = file === files.get("/web-frame.html"), headers = { ...COMMON, ...isFrame ? { "content-security-policy": FRAME_POLICY } : file.isMedia ? { "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'" } : {}, "content-type": file.type, "cache-control": isFrame ? "max-age=604800" : "no-cache", etag: file.tag, vary: "accept-encoding" };
     if (request.headers["if-none-match"]?.includes(file.tag)) return response.writeHead(304, headers).end();
     const canPack = file.canPack && /\bgzip\b/.test(request.headers["accept-encoding"] ?? ""), bytes = canPack ? file.packed ??= gzipSync(file.bytes) : file.bytes;
     response.writeHead(200, { ...headers, "content-length": bytes.length, ...canPack ? { "content-encoding": "gzip" } : {} });

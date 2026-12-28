@@ -1,7 +1,7 @@
 // The project's files as a tree of folders.
 import { kindOf } from "./files.js";
 
-const BADGES = { java: "J", markdown: "M", map: "⊞", image: "▣", sound: "♪", font: "A", text: "≡", palette: "◐", robot: "R", calliope: "C", shader: "✦", other: "·" };
+const BADGES = { java: "J", markdown: "M", map: "⊞", image: "▣", sound: "♪", font: "A", text: "≡", palette: "◐", robot: "R", calliope: "C", sprite: "S", shader: "✦", other: "·" };
 
 /** Folders first, then names as people sort them. */
 function toTree(files) {
@@ -20,6 +20,9 @@ function toTree(files) {
 }
 const compare = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
 const byName = (a, b) => compare(a.name, b.name);
+// the stage comes before the sprites, and the blocks before costumes and sounds
+const hasBlocks = folder => folder.files.some(f => kindOf(f.path) === "sprite"), isStage = folder => folder.name === "Stage" && hasBlocks(folder);
+const byFolder = (a, b) => isStage(b) - isStage(a) || byName(a, b), byFile = (a, b) => (kindOf(b.path) === "sprite") - (kindOf(a.path) === "sprite") || byName(a, b);
 
 export class FileTree {
   #box; #onOpen; #onSelect; #files = []; #current = null; #folders = new Map();
@@ -75,14 +78,14 @@ export class FileTree {
       return [r, badge];
     };
     const add = (node, level) => {
-      for (const f of [...node.folders.values()].sort(byName)) {
+      for (const f of [...node.folders.values()].sort(byFolder)) {
         const open = this.#folders.get(f.path) ?? few, [r, badge] = row(f.path, f.name, level);
         r.ariaExpanded = String(open);
         badge.textContent = open ? "▾" : "▸";
         r.onclick = () => this.#toggle(f.path, !open);
         if (open) add(f, level + 1);
       }
-      for (const f of [...node.files].sort(byName)) {
+      for (const f of [...node.files].sort(byFile)) {
         const kind = kindOf(f.path), [r, badge] = row(f.path, f.name, level);
         badge.textContent = BADGES[kind];
         r.classList.add(kind);

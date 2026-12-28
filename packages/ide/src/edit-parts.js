@@ -11,6 +11,8 @@ const PATHS = {
   flipX: "M12 3v18M9 7L3 17h6zM15 7l6 10h-6z", flipY: "M3 12h18M7 9L17 3v6zM7 15l10 6v-6z", turn: "M20 5v5h-5M19.5 10A8 8 0 1 0 20 14", size: "M4 4h9v9H4zM20 12v8h-8M15 15l5 5", crop: "M7 2v15h15M2 7h15v15",
   play: "M7 4l13 8-13 8z", pause: "M8 5v14M16 5v14", start: "M6 5v14M19 5L9 12l10 7z", loop: "M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1", record: "M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z", stop: "M6 6h12v12H6z",
   "new-rectangle": "M4 5h16v14H4zM12 9v6M9 12h6", "add-tiles": "M3 3h12v12H3zM9 3v12M3 9h12M19 15v6M16 18h6", "add-objects": "M4 4l9 4-4 1.5L7.5 14zM17 13v8M13 17h8",
+  nodes: "M5 5h4v4H5zM15 15h4v4h-4zM9 7c7 0 0 10 6 10", front: "M12 20V9M7 14l5-5 5 5M5 4h14", back: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  group: "M4 4h16v16H4zM7.500 7.500h5v5h-5zM11.500 11.500h5v5h-5z", ungroup: "M3 3h9v9H3zM12 12h9v9h-9z",
   arrow: "M6 3l13 8-6 1.5L10 19z", point: "M12 21c5-6 7-9 7-12a7 7 0 0 0-14 0c0 3 2 6 7 12zM12 7v4",
 };
 

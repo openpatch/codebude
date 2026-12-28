@@ -27,6 +27,11 @@
 | [LZMA-JS](https://github.com/LZMA-JS/LZMA-JS) 2.3.2 | `calliope/worker.js` | MIT, text in `lzma.license.txt` |
 | The firmware of the Calliope mini, as MakeCode compiled it | `calliope/firmware/`, unchanged; a part of every `.hex` file | MIT (runtime of the micro:bit and CODAL, Lancaster University) and others; it contains Nordic Semiconductor's SoftDevice, under Nordic's own license: only for chips by Nordic, as in the Calliope mini |
 | Libertinus Serif, New Computer Modern, DejaVu Sans Mono | `typst/`, unchanged | SIL Open Font License 1.1, GUST Font License, DejaVu's license |
+| Scratch's engine: [scratch-vm, scratch-render, scratch-storage, scratch-svg-renderer](https://github.com/scratchfoundation/scratch-editor) 16.1.0, [scratch-audio](https://github.com/scratchfoundation/scratch-audio) 2.0.277, [scratch-l10n](https://github.com/scratchfoundation/scratch-l10n) 6.2.29; parts of the editor in `packages/blockflow/src/gui` | `blockflow/` | **AGPL 3.0**, texts in `blockflow/licenses.txt` |
+| [scratch-blocks](https://github.com/scratchfoundation/scratch-blocks) 2.2.27 with Blockly | `blockflow/` | Apache License 2.0 |
+
+`blockflow/`, the projects with sprites and blocks, is under the AGPL, unlike the rest of Codebude. It is a package of its own that the IDE loads only for such projects. Whoever offers a build with this folder has to offer the source of that build, too: this repository in the same version. Without the folder everything else works.
+Scratch is a project of the Scratch Foundation, which does not sponsor, authorize or endorse Codebude.
 
 The robot projects (`ev3/`) hold no code by LEGO. Their instructions follow the sources of the EV3 firmware that LEGO published, and tests compare with them.
 LEGO, MINDSTORMS and EV3 are trademarks of the LEGO Group, which does not sponsor, authorize or endorse Codebude.

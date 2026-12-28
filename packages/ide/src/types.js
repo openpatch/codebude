@@ -1,4 +1,4 @@
-// The types of projects. A project says which one it is with its libraries: "web", "python", "sql", "typst", "p5", "openscad", "pythonscad", "ev3" or "calliope"; anything else is Java.
+// The types of projects. A project says which one it is with its libraries: "web", "python", "sql", "typst", "p5", "openscad", "pythonscad", "ev3", "calliope" or "blockflow"; anything else is Java.
 import { findMains, findTests } from "@code-bude/jaja";
 import { isJava, shortName } from "./files.js";
 import { SketchRunner, isSketch } from "./p5.js";
@@ -6,7 +6,7 @@ import { drawsInPython, findPythonTests } from "./python.js";
 import { WebRunner, isPage, isWebSource } from "./web.js";
 
 const is = pattern => path => pattern.test(path);
-const isPython = is(/\.py$/i), isSql = is(/\.sql$/i), isTypst = is(/\.typ$/i), isRobot = is(/\.blocks$/i), isModel = is(/\.scad$/i), isCalliope = is(/\.calliope$/i);
+const isPython = is(/\.py$/i), isSql = is(/\.sql$/i), isTypst = is(/\.typ$/i), isRobot = is(/\.blocks$/i), isModel = is(/\.scad$/i), isCalliope = is(/\.calliope$/i), isSprite = is(/[^/]\/code\.scratch$/i);
 const JAVA_NAMES = new Set("abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new null package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false".split(" "));
 
 /** A runner of its own package, loaded when a project needs it. */
@@ -18,6 +18,13 @@ const load = (name, from) => {
   }));
   return loaded.get(name).then(m => m.default);
 };
+
+/**
+ * Packages that do not come with the IDE. Blockflow is under another license (AGPL-3.0-only), so whoever wants it adds it:
+ * `CodebudeIde.blockflow = () => import("@code-bude/blockflow")`. The ready-made app has it beside the IDE.
+ */
+export const extras = { blockflow: null };
+export const loadBlockflow = () => load("blockflow", () => extras.blockflow ? extras.blockflow() : import("@code-bude/blockflow"));
 
 /**
  * `isSource`: files that are compiled; `isStart`: files of which one has to stay; `isMain(files, path)`: where to begin;
@@ -85,6 +92,10 @@ export const types = {
     // the simulator is a page: it runs where websites run
     runner: async options => new (await load("calliope", () => import("@code-bude/calliope")))({ ...options, page: new WebRunner(options) }),
   },
+  blockflow: {
+    ending: "/code.scratch", hasSprites: true, isSource: isSprite, isStart: isSprite, isMain: (files, path) => isSprite(path) && !/(^|\/)Stage\/code\.scratch$/i.test(path), starter: { "Stage/code.scratch": "", "Sprite/code.scratch": "" }, isShown: true, isQuiet: true, archive: "blocks",
+    runner: async options => new (await loadBlockflow())(options),
+  },
 };
 
 /** The type of a project with these libraries. */
@@ -93,6 +104,6 @@ export const typeOf = libraries => (libraries ?? []).find(l => l !== "java" && O
 export const typeWithEditor = path => Object.values(types).find(t => t.editor && t.isSource(path));
 /** The type of a project with these files, or null. `wanted` comes first if there is a file for it. */
 export function typeOfFiles(paths, wanted = null) {
-  const order = [wanted, "java", "python", "web", "typst", "sql", "openscad", "p5", "ev3", "calliope"].filter(Boolean);
+  const order = [wanted, "java", "python", "web", "typst", "sql", "openscad", "p5", "ev3", "calliope", "blockflow"].filter(Boolean);
   return order.find(t => paths.some(types[t].isStart)) ?? null;
 }

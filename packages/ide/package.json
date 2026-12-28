@@ -34,7 +34,16 @@
     "@code-bude/sql": "workspace:*",
     "@code-bude/typst": "workspace:*"
   },
+  "peerDependencies": {
+    "@code-bude/blockflow": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@code-bude/blockflow": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@code-bude/blockflow": "workspace:*",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.8.0",
     "@codemirror/lang-css": "^6.3.1",

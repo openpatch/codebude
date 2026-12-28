@@ -71,7 +71,7 @@ export class PictureEditor {
       },
     });
     this.#tools = new Choice([["select", "select", T.select], ["pencil", "pencil", T.pencil], ["eraser", "eraser", T.eraser], ["fill", "fill", T.fill], ["line", "line", T.line], ["rectangle", "rectangle", T.rectangle], ["ellipse", "ellipse", T.ellipse], ["text", "text", T.text], ["picker", "picker", T.picker], ["frames", "film", T.pickFrames], ["hitbox", "hitbox", T.hitbox], ["centre", "centre", T.centre], ["slice", "slice", T.slice]]
-      .filter(([id]) => options.hasScratch || ![...MARKS, "frames"].includes(id))
+      .filter(([id]) => options.hasScratch || options.centre && id === "centre" || ![...MARKS, "frames"].includes(id))
       .map(([id, icon, label]) => [id, icon, label + (Object.entries(KEYS).find(k => k[1] === id) ? ` (${Object.entries(KEYS).find(k => k[1] === id)[0].toUpperCase()})` : "")]), "pencil", () => {
       this.#drop();
       this.#area = null;
@@ -196,10 +196,12 @@ export class PictureEditor {
     if (picking) picking.hidden = true;
     this.element = make("section", { className: "tool picture-editor", onkeydown: e => this.#key(e) },
       make("div", { className: "tool-bar" }, this.#undo, this.#redo, gap(), f.menu, make("span", { className: "space" }), f.layers, f.animation),
-      make("div", { className: "tool-bar options" }, make("span", { className: "paints" }, f.colour, f.alpha, f.palette, this.#swatches, f.keep, f.size, make("label", {}, f.filled, " " + T.filled)), make("span", { className: "turns" }, make("label", {}, T.angleShort, f.angle, "°"), f.method, make("span", { className: "space" }), f.part), make("span", { className: "marks" }, f.fit, f.middle, f.feet, make("label", {}, "x", f.centrex), make("label", {}, "y", f.centrey), f.facing, make("span", { className: "space" }), make("label", {}, T.inClass, f.owner), f.write, f.reset), f.help),
+      make("div", { className: "tool-bar options" }, make("span", { className: "paints" }, f.colour, f.alpha, f.palette, this.#swatches, f.keep, f.size, make("label", {}, f.filled, " " + T.filled)), make("span", { className: "turns" }, make("label", {}, T.angleShort, f.angle, "°"), f.method, make("span", { className: "space" }), f.part), make("span", { className: "marks" }, f.fit, f.middle, f.feet, make("label", {}, "x", f.centrex), make("label", {}, "y", f.centrey), f.facing, make("span", { className: "space" }), f.inClass = make("label", {}, T.inClass, f.owner), f.write, f.reset), f.help),
       make("div", { className: "tool-middle" }, make("div", { className: "tool-rail", role: "toolbar", ariaLabel: T.tools }, ...this.#tools.elements.flatMap(b => b.dataset.tool === "hitbox" ? [make("hr"), b] : [b])), this.#view.canvas, this.#turnBox = make("figure", { className: "turning", hidden: true }, make("canvas", { width: 240, height: 240 }), make("figcaption", {}, T.turningHint)), this.#side),
       this.#animation?.element, this.#frames?.element,
       foot(T, this.#status, { smaller: step(() => this.#view.zoomBy(1 / 1.5)), bigger: step(() => this.#view.zoomBy(1.5)), fit: step(() => this.#view.fit()) }, f.grid));
+    // the centre of a costume is kept with its sprite, not in code: it is written at once
+    if (options.centre) for (const e of [f.inClass, f.write, f.facing]) e.hidden = true;
     this.element.addEventListener("paste", e => this.#pasteFrom(e));
     this.#setColour(this.#colour);
     this.#showPalettes();
@@ -599,6 +601,12 @@ export class PictureEditor {
   // ---- hitbox, rotation centre and nine-slice of a sprite
 
   #showOwners() {
+    if (this.#options.centre) {
+      const at = this.#options.centre.read(), d = this.#density;
+      this.#cell = this.#whole();
+      this.#centre = at ? { x: at[0] / d, y: at[1] / d } : null;
+      return this.#marksChanged();
+    }
     const f = this.#fields, before = f.owner.value;
     this.#owners = animationsOf(this.#options.sources(), this.#options.codePath).filter(o => !this.#options.isLocked(o.path));
     f.owner.replaceChildren(...this.#owners.map(o => make("option", { value: o.name }, o.name)));
@@ -663,9 +671,17 @@ export class PictureEditor {
     const [x, y] = where(this.#cell ?? this.#whole());
     this.#centre = { x, y };
     this.#marksChanged();
+    this.#keepCentre();
   }
+  /** For costumes of sprites with blocks. */
+  #keepCentre() { this.#options.centre?.write(this.#centre && [this.#centre.x * this.#density, this.#centre.y * this.#density]); }
   /** Back to what holds without the call, also in the code. */
   #resetMark() {
+    if (this.#options.centre) {
+      this.#centre = null;
+      this.#marksChanged();
+      return this.#keepCentre();
+    }
     const tool = this.#tools.value, method = { hitbox: "setHitbox", centre: "setRotationCenter", slice: "setNineSlice" }[tool], owner = animationsOf(this.#options.sources(), this.#options.codePath).find(o => o.name === this.#fields.owner.value);
     const isSaid = owner && (tool === "hitbox" ? owner.hitbox || owner.isHitboxElse : tool === "centre" ? owner.center : owner.slice), changes = isSaid ? removeCall(owner, method) : [];
     if (!changes) return this.#tell(this.#T.markByHand);
@@ -897,6 +913,7 @@ export class PictureEditor {
 
   #up(e) {
     if (this.#start && this.#tools.value === "frames") this.#animation.up(e.shiftKey || e.ctrlKey || e.metaKey);
+    if (this.#start && this.#tools.value === "centre") this.#keepCentre();
     this.#start = null;
     if (this.#stroke) {
       this.#stroke = null;

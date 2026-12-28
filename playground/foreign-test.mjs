@@ -46,6 +46,7 @@ const type = (libraries, project, wanted) => parts.push([`from another server: $
   assert.equal((await state(p)).errors, 0);
 }]);
 const says = text => `${E}.state.console.includes(${JSON.stringify(text)})`, shows = css => `${E}.shadowRoot.querySelector("#stage ${css}")`;
+const fish = (at => ({ files: Object.fromEntries(["Stage", "Fish", "Food"].map(n => [n + "/code.scratch", fs.readFileSync(new URL(n + "/code.scratch", at), "utf8")])), assets: Object.fromEntries(["Stage/sea", "Fish/fish-1", "Fish/fish-2", "Food/food"].map(n => [n + ".svg", "data:image/svg+xml;base64," + fs.readFileSync(new URL(n + ".svg", at), "base64")])) }))(new URL("../platform/server/src/web/examples/blockflow-fish/", import.meta.url));
 type("junit nrw", { files: { "Main.java": "public class Main { public static void main(String[] a) { System.out.println(6 * 7); } }" } }, says("42"));
 type("scratch", { files: { "Main.java": "import org.openpatch.scratch.*;\npublic class Main extends Window { Main() { super(300, 200); setStage(new Stage()); } public static void main(String[] a) { new Main(); } }" } }, shows("canvas"));
 type("python", { files: { "main.py": "import numpy\nimport turtle\nturtle.forward(20)\nprint(numpy.arange(4).sum())\n" } }, says("6"));
@@ -57,6 +58,7 @@ type("openscad", { files: { "main.scad": "include <BOSL2/std.scad>\ncuboid(10); 
 type("pythonscad", { files: { "main.py": "from pythonscad import *\ncube(3).show()\nprint('built')" } }, says("built"));
 type("ev3", { files: { "main.blocks": fs.readFileSync(new URL("../platform/server/src/web/examples/ev3-line/main.blocks", import.meta.url), "utf8") } }, shows("canvas"));
 type("calliope", { files: { "main.calliope": "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"pxt-on-start\" id=\"a\" x=\"0\" y=\"0\"><statement name=\"HANDLER\"><block type=\"serial_writeline\" id=\"b\"><value name=\"text\"><shadow type=\"text\"><field name=\"TEXT\">from the board</field></shadow></value></block></statement></block></xml>" } }, says("from the board"));
+type("blockflow", fish, `${E}.state.running && ${shows(".blockflow-view .monitor")} && ${E}.shadowRoot.querySelector(".sprite-bar .costumes").textContent.includes("fish-2")`);
 
 parts.push(["readers may only do what the page allows", async p => {
   const files = { "main.py": "print(1)\n", "helper.py": "x = 1\n" }, seen = () => p.evaluate(`["new", "upload", "rename", "remove", "open"].filter(i => !${E}.shadowRoot.getElementById(i).hidden)`);

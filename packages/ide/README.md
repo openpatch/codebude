@@ -16,7 +16,7 @@ It is tested with Vite. During development, Vite must leave these packages as th
 ```js
 // vite.config.js
 export default {
-  optimizeDeps: { exclude: ["@code-bude/ide", "@code-bude/jaja", "@code-bude/jaja-scratch", "@code-bude/jaja-nrw", "@code-bude/jaja-junit", "@code-bude/jaja-zeichnen", "@code-bude/python", "@code-bude/sql", "@code-bude/typst", "@code-bude/p5", "@code-bude/openscad", "@code-bude/ev3", "@code-bude/calliope"] },
+  optimizeDeps: { exclude: ["@code-bude/ide", "@code-bude/jaja", "@code-bude/jaja-scratch", "@code-bude/jaja-nrw", "@code-bude/jaja-junit", "@code-bude/jaja-zeichnen", "@code-bude/python", "@code-bude/sql", "@code-bude/typst", "@code-bude/p5", "@code-bude/openscad", "@code-bude/ev3", "@code-bude/calliope", "@code-bude/blockflow"] },
 };
 ```
 
@@ -48,6 +48,8 @@ With a bundler, leave out the first line.
 `libraries` says what a project uses. For Java: `scratch`, `nrw`, `junit`, and the opt-in `zeichnen` library, or the original three without the attribute. `python`, `web`, `sql`, `typst`, `p5`, `openscad`, `pythonscad`, `ev3` and `calliope`
 are the other types of projects; their runners (`packages/python`, `sql`, `typst`, `p5`, `openscad`, `ev3`, `calliope`) are loaded when a project needs them.
 
+`blockflow`, sprites with the blocks of Scratch, needs the package [`@code-bude/blockflow`](../blockflow), which is under the AGPL and therefore not installed with this one. Its README says how to add it.
+
 There are three layouts:
 
 - without `layout`: small, for a task inside a text. Files are tabs, the output is beside them, hidden tests give a report.
@@ -73,7 +75,7 @@ On devices with a touch screen, keys that a game asks for with `KeyCode` appear 
 | `editor.js`, `paths.js`, `comments.js` | CodeMirror, completion of file paths, comments on lines |
 | `diagram.js` | class and object diagram |
 | `files.js`, `tree.js`, `preview.js`, `tiled.js` | kinds of files, ZIP, stored changes, file tree, previews |
-| `editors.js`, `edit-picture.js`, `edit-animation.js`, `edit-frames.js`, `edit-sound.js`, `edit-map.js`, `edit-palette.js`, `edit-shader.js` | the editors of the full page, loaded when they are needed (`edit-parts.js`: what they share; `pixels.js`, `layers.js`, `palettes.js`, `pixel-font.js`, `sound.js`, `tmx.js`: the work without a page) |
+| `editors.js`, `edit-picture.js`, `edit-svg.js`, `svg-path.js`, `media.js` (the collection of costumes and sounds), `edit-animation.js`, `edit-frames.js`, `edit-sound.js`, `edit-map.js`, `edit-palette.js`, `edit-shader.js` | the editors of the full page, loaded when they are needed (`edit-parts.js`: what they share; `pixels.js`, `layers.js`, `palettes.js`, `pixel-font.js`, `sound.js`, `tmx.js`: the work without a page) |
 | `edit-blocks.js` | blocks and connections of a robot, with Blockly; loaded when needed |
 | `designer.js`, `stage-code.js` | the stage designer and the chooser for bundled pictures and sounds, loaded when needed; how the designer reads and changes Java |
 | `palette.js` | Scratch's blocks, from the library's `blocks` |

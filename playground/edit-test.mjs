@@ -445,7 +445,11 @@ await check("other kinds of pictures and sounds become PNG and WAV", async () =>
   for (const [name, w, h] of [["sign", 40, 50], ["photo", 30, 20]]) {
     await p.waitForFunction(() => Object.keys(document.querySelector("codebude-ide").assets).includes("photo.jpg"));
     await ide(`i => i.showFile("${name}.${name === "sign" ? "svg" : "jpg"}")`);
-    await p.click("#preview .convert");
+    // a drawing has an editor of its own, where this is in the menu
+    if (name === "sign") {
+      await p.click(".svg-editor .menu-button");
+      await p.click('[role=menuitem]:has-text("pixels")');
+    } else await p.click("#preview .convert");
     await p.waitForSelector("#preview .picture-editor");
     assert.deepEqual((await pixels(name + ".png", [])), [w, h]);
   }

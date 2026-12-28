@@ -6,6 +6,7 @@ import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import { blocks } from "./blocks.mjs";
 import { buildCalliope } from "./calliope.mjs";
+import { buildBlockflow } from "./blockflow.mjs";
 import { openscadParts, pythonPackages, typstFonts } from "./downloads.mjs";
 import { buildServer } from "../platform/server/scripts/build-server.mjs";
 import { buildWeb } from "../platform/server/scripts/web.mjs";
@@ -173,6 +174,13 @@ await single(at("packages/zeichnen/dist/host.js"), at("packages/zeichnen/dist/pa
 
 start("ev3");
 await buildCalliope(start("calliope"));
+{
+  // Scratch's engine is AGPL-3.0-only: the package has a license of its own, and the IDE works without it
+  const dist = at("packages/blockflow/dist");
+  fs.rmSync(dist, { recursive: true, force: true });
+  fs.mkdirSync(dist, { recursive: true });
+  await buildBlockflow(at("packages/blockflow"), dist);
+}
 
 // ---- the IDE: as modules for bundlers, and in one folder for plain web pages
 {
@@ -185,7 +193,7 @@ await buildCalliope(start("calliope"));
   fs.mkdirSync(media);
   for (const f of ["resize-handle.svg", "delete-icon.svg", "foldout-icon.svg", "handopen.cur", "handclosed.cur", "handdelete.cur"]) fs.copyFileSync(at("packages/ide/node_modules/blockly/media", f), path.join(media, f));
   await single(at("packages/ide/src/player.js"), path.join(dist, "player.js"));
-  const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/jaja-zeichnen": "zeichnen", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3", "@code-bude/calliope": "calliope" };
+  const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/jaja-zeichnen": "zeichnen", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3", "@code-bude/calliope": "calliope", "@code-bude/blockflow": "blockflow" };
   // the editors for pictures, sounds and maps are a file of their own, loaded when they are needed
   // codebude-files is the small part of the IDE that whole pages need at once (files, ZIP, downloads); the IDE itself is loaded only when a project opens, see web/lib/ide-lib.js
   const { metafile } = await build({
@@ -217,7 +225,12 @@ await buildCalliope(start("calliope"));
   for (const name of Object.values(names)) fs.cpSync(at("packages", name, "dist"), path.join(page, name), { recursive: true, filter: f => !/\.d\.ts$/.test(f) });
 
   // for npm: the editor's own libraries are inside, because Vite's development server cannot use some of them as they are; the languages stay packages
-  const forNpm = path.join(dist, "package"), { metafile: npm } = await build({ entryPoints: [path.join(dist, "index.js")], outdir: forNpm, bundle: true, splitting: true, format: "esm", minify: true, target: "es2023", legalComments: "none", metafile: true, external: ["@code-bude/*"], chunkNames: "part-[hash]" });
+  const forNpm = path.join(dist, "package"), { metafile: npm } = await build({ entryPoints: [path.join(dist, "index.js")], outdir: forNpm, bundle: true, splitting: true, format: "esm", minify: true, target: "es2023", legalComments: "none", metafile: true, external: ["@code-bude/*"], chunkNames: "part-[hash]",
+    // not installed with the IDE because of its license, and bundlers stop at an import they cannot find
+    plugins: [{ name: "optional", setup(b) {
+      b.onResolve({ filter: /^@code-bude\/blockflow$/ }, () => ({ path: "blockflow", namespace: "optional" }));
+      b.onLoad({ filter: /./, namespace: "optional" }, () => ({ contents: 'throw new Error("Projects with sprites need the package @code-bude/blockflow: install it, and set CodebudeIde.blockflow = () => import(\\"@code-bude/blockflow\\")");' }));
+    } }] });
   fs.writeFileSync(path.join(forNpm, "licenses.txt"), licenses(npm.inputs));
   for (const f of ["index.d.ts", "LICENSE", "THIRD-PARTY.md", "openjdk.license.md", "player.js"]) fs.copyFileSync(path.join(dist, f), path.join(forNpm, f));
   fs.cpSync(media, path.join(forNpm, "blockly"), { recursive: true });
@@ -232,7 +245,7 @@ await buildCalliope(start("calliope"));
   const templates = JSON.parse(fs.readFileSync(path.join(from, "examples/about.json"), "utf8")).map(about => {
     const folder = about.id === "tiled" ? path.join(demos, "tiled") : path.join(from, "examples", about.id), files = {}, assets = {};
     for (const f of list(folder)) {
-      if (/\.(java|md|tmx|tsx|txt|json|html|css|js|py|sql|csv|typ|bib|blocks|calliope|scad)$/.test(f)) files[f] = fs.readFileSync(path.join(folder, f), "utf8").replace(/^package demos\.tiled;\s*/, "").replaceAll("demos/tiled/", "").replaceAll("demos.tiled.", "");
+      if (/\.(java|md|tmx|tsx|txt|json|html|css|js|py|sql|csv|typ|bib|blocks|calliope|scad|scratch)$/.test(f)) files[f] = fs.readFileSync(path.join(folder, f), "utf8").replace(/^package demos\.tiled;\s*/, "").replaceAll("demos/tiled/", "").replaceAll("demos.tiled.", "");
       else {
         const copy = path.join(app, "examples", about.id, f);
         fs.mkdirSync(path.dirname(copy), { recursive: true });
@@ -243,13 +256,14 @@ await buildCalliope(start("calliope"));
     return { ...about, files, assets };
   });
   fs.writeFileSync(path.join(app, "templates.js"), `export const templates = ${JSON.stringify(templates)};\n`);
+  fs.cpSync(path.join(from, "media"), path.join(app, "media"), { recursive: true });
   writeVersion(app, root); // before writeWorker, so that the service worker keeps it too
   writeWorker(app);
 }
 
 buildServer(at("packages/ide/dist/app"));
 
-for (const name of ["jaja", "scratch", "nrw", "junit", "zeichnen", "python", "sql", "typst", "p5", "openscad", "ev3", "calliope", "ide"]) {
+for (const name of ["jaja", "scratch", "nrw", "junit", "zeichnen", "python", "sql", "typst", "p5", "openscad", "ev3", "calliope", "blockflow", "ide"]) {
   const dist = at("packages", name, "dist"), size = list(dist).reduce((sum, f) => sum + fs.statSync(path.join(dist, f)).size, 0);
   console.log(`packages/${name}/dist  ${(size / 1e6).toFixed(1)} MB`);
 }

@@ -13,6 +13,7 @@ node src/main.js --data ./data reset "Name"   # a new first password, if an admi
 | `--port` | `CODEBUDE_PORT` | 8080 |
 | `--host` | `CODEBUDE_HOST` | 127.0.0.1: only this computer. 0.0.0.0 for a network |
 | `--data` | `CODEBUDE_DATA` | the folder for everything that is kept: `codebude.sqlite`, `libraries/` and `backups/` |
+| `--media` | `CODEBUDE_MEDIA` | the folder with the costumes, backdrops, sounds and sprites that students choose from in projects with blocks. Without it: `media/` in the folder of `--data`, and if there is none, the small collection of the app |
 | `--app` | `CODEBUDE_APP` | the folder with the app, if it is not beside `src/` |
 | `--hour` | `CODEBUDE_HOUR` | 3: when the daily tidying and backup begin, by the server's clock. A server that was off then does it when it starts |
 | `--copies` | `CODEBUDE_COPIES` | a second folder for the daily backups, such as another disk or a network drive that is mounted. It has to exist |
@@ -25,6 +26,7 @@ Use HTTPS in production. Docker Compose includes Caddy. For a shared PM2 host wi
 | `src/server/main.js` | starts it, daily tidying and backup |
 | `src/server/server.js` | HTTP: the app's files, cookies, protection against other websites |
 | `src/server/api.js` | who may do what; checks everything that comes in |
+| `src/server/media.js` | the collection of costumes and sounds: a folder becomes a list |
 | `src/server/pseudonyms.js` | names for students: the server never gets the real ones, see `#names` in `school.js` |
 | `src/server/library.js`, `src/server/hook.js` | the task library: one git repository for each teacher, read and written for the browser, and served to `git` at `/git/library.git` |
 | `src/server/copy.js` | makes a backup in a thread of its own, while the server goes on |

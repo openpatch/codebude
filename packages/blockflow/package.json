@@ -1,0 +1,35 @@
+{
+  "name": "@code-bude/blockflow",
+  "version": "0.3.0",
+  "description": "Scratch projects for the IDE of Codebude: the blocks, the engine and the stage of Scratch, without its editor and without its servers",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://openpatch.github.io/codebude/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openpatch/codebude.git",
+    "directory": "packages/blockflow"
+  },
+  "bugs": "https://github.com/openpatch/codebude/issues",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js",
+    "./editor": "./dist/editor.js",
+    "./project": "./dist/project.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "@scratch/scratch-render": "16.1.0",
+    "@scratch/scratch-storage": "16.1.0",
+    "@scratch/scratch-svg-renderer": "16.1.0",
+    "@scratch/scratch-vm": "16.1.0",
+    "events": "3.3.0",
+    "scratch-audio": "2.0.277",
+    "scratch-blocks": "2.2.27",
+    "scratch-l10n": "6.2.29"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

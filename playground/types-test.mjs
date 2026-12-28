@@ -153,7 +153,7 @@ const parts = [
   ["start page: tiles, chips, one column when narrow", async p => {
     await home(p);
     assert.equal(await p.title(), "Codebude");
-    assert.deepEqual(await p.locator(".tiles b").allTextContents(), ["Java", "Python", "Website", "p5.js", "SQL", "Typst", "OpenSCAD", "PythonSCAD", "EV3 robot", "Calliope mini"]);
+    assert.deepEqual(await p.locator(".tiles b").allTextContents(), ["Java", "Python", "Website", "p5.js", "SQL", "Typst", "OpenSCAD", "PythonSCAD", "EV3 robot", "Calliope mini", "Blocks"]);
     await shot(p, "app-start");
     const before = await p.locator(".examples > *").count();
     await p.click(".chips button:has-text('SQL')");

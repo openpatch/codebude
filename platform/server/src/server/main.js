@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Starts the server: node main.js [--port 8080] [--host 127.0.0.1] [--data ./data] [--app folder] [--proxy] [--hour 3] [--copies folder]
+// Starts the server: node main.js [--port 8080] [--host 127.0.0.1] [--data ./data] [--app folder] [--media folder] [--proxy] [--hour 3] [--copies folder]
 //                    node main.js reset "name": a new first password, for an admin who has forgotten the own one
 import fs from "node:fs";
 import path from "node:path";
@@ -9,7 +9,7 @@ import { Data, hashPassword, newCode } from "./data.js";
 import { createServer } from "./server.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { port: { type: "string" }, host: { type: "string" }, data: { type: "string" }, app: { type: "string" }, proxy: { type: "boolean" }, hour: { type: "string" }, copies: { type: "string" } } });
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { port: { type: "string" }, host: { type: "string" }, data: { type: "string" }, app: { type: "string" }, media: { type: "string" }, proxy: { type: "boolean" }, hour: { type: "string" }, copies: { type: "string" } } });
 const setting = (name, otherwise) => values[name] ?? process.env["CODEBUDE_" + name.toUpperCase()] ?? otherwise;
 const hour = Number(setting("hour", 3)), copies = setting("copies", null);
 if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw new Error("The hour for the daily backup is a number from 0 to 23");
@@ -26,7 +26,7 @@ if (positionals[0] === "reset") {
 
 const app = path.resolve(setting("app", [path.join(here, "../../app"), path.join(here, "../../../../packages/ide/dist/app")].find(f => fs.existsSync(f)) ?? "app"));
 const setupCode = data.get("SELECT 1 FROM users") ? null : newCode(10), port = Number(setting("port", 8080)), host = setting("host", "127.0.0.1");
-const server = createServer({ data, app, isBehindProxy: /^(true|1|yes)$/.test(String(setting("proxy", false))), setupCode });
+const server = createServer({ data, app, media: path.resolve(setting("media", path.join(setting("data", "data"), "media"))), isBehindProxy: /^(true|1|yes)$/.test(String(setting("proxy", false))), setupCode });
 server.listen(port, host, () => {
   console.log(`Codebude is running: http://${host}:${port}/`);
   if (setupCode) console.log(`Open it to make the first account. The code for it: ${setupCode}`);

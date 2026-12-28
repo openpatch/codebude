@@ -12,7 +12,7 @@ const BRANCH = "refs/heads/main", MB = 2 ** 20, LARGEST_PUSH = 60 * MB, LARGEST_
 export const FOLDERS = { edit: "start", readonly: "given", hidden: "tests", target: "template", teacher: "solution" };
 const ROLES = Object.fromEntries(Object.entries(FOLDERS).map(([role, folder]) => [folder, role]));
 /** Types other than java, by the ending of a file that they have. */
-const TYPES = { python: /\.py$/i, web: /\.html?$/i, sql: /\.sql$/i, typst: /\.typ$/i, openscad: /\.scad$/i, p5: /\.js$/i, pythonscad: /\.py$/i, ev3: /\.blocks$/i, calliope: /\.calliope$/i };
+const TYPES = { python: /\.py$/i, web: /\.html?$/i, sql: /\.sql$/i, typst: /\.typ$/i, openscad: /\.scad$/i, p5: /\.js$/i, pythonscad: /\.py$/i, ev3: /\.blocks$/i, calliope: /\.calliope$/i, blockflow: /[^/]\/code\.scratch$/i };
 /** The same files as in packages/ide/src/files.js. */
 export const isText = p => /\.(java|md|markdown|tmx|tsx|txt|csv|tsv|json|xml|html?|css|m?js|yaml|yml|properties|ini|vert|log|tmj|tsj|fnt|atlas|sql|gitignore|py|typ|scad|bib|toml|cfg|sh|ts|jsonl|gpl|blocks|calliope|frag|glsl)$/i.test(p) && !/\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i.test(p);
 /** What programs leave behind. */

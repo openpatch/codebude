@@ -47,7 +47,7 @@ export interface TestResult {
 
 /** `now`: where it is in the code as it is now. */
 export interface Comment { id?: string; file: string; line: number; code?: string; text: string; isDone?: boolean; now?: { file: string; line: number; code: string } }
-export type Command = "debug-mode" | "new" | "new-picture" | "new-sound" | "new-map" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "export-pdf" | "export-stl" | "export-database" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find" | "comment" | "quick-open" | "goto-line" | "search-files" | "to-board" | "to-file";
+export type Command = "debug-mode" | "new" | "new-picture" | "new-drawing" | "new-sound" | "new-map" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "export-pdf" | "export-stl" | "export-database" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find" | "comment" | "quick-open" | "goto-line" | "search-files" | "to-board" | "to-file";
 
 /** What a user has changed in a project: plain data that can be stored as JSON. */
 export interface Changes {
@@ -84,13 +84,15 @@ export interface Project {
 }
 
 /**
- * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit", plus opt-in "zeichnen"; or the type of a project that is not Java: "python", "web", "sql", "typst", "p5", "openscad", "pythonscad", "ev3", "calliope"), `pass` (percent, for a template in the page), `packages` (Python: names on pypi.org), `file-actions` (which of "create upload rename delete" readers may do; without it all, "none": none), `autorun` (starts by itself), `storage-key`, `lang` ("de", "en"),
+ * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit", plus opt-in "zeichnen"; or the type of a project that is not Java: "python", "web", "sql", "typst", "p5", "openscad", "pythonscad", "ev3", "calliope", "blockflow"), `pass` (percent, for a template in the page), `packages` (Python: names on pypi.org), `file-actions` (which of "create upload rename delete" readers may do; without it all, "none": none), `autorun` (starts by itself), `storage-key`, `lang` ("de", "en"),
  * `theme` ("light", "dark", "auto"), `readonly`, `vim` (Vim key bindings in the editor), `layout` ("page": for an app that fills the window; "player": only Run and what the program shows, with something for `slot="poster"` before the first start), `name` (of an exported project, and the title of the full page).
  * Events: `codebude-ready`, `codebude-change`, `codebude-run`, `codebude-tests` ({ passed, failed, tests: TestResult[] }), `codebude-end` ({ state }), `codebude-compare` (CompareResult), `codebude-comments` ({ comments: Comment[] }: one was written, changed, deleted or done), `codebude-files` ({ shown }: the user hid or showed the files).
  */
 export class CodebudeIde extends HTMLElement {
   /** Opens a project, with the changes that were kept. */
   open(project: Project): void;
+  /** The costumes, backdrops, sounds and sprites to choose from in projects with sprites and blocks: the address of a JSON file, or its content. Also the attribute `media`. */
+  media: string | Media | null;
   /** Where changes are kept; with `storage-key`, this browser's localStorage. Set it before the element is on the page. */
   storage: Storage | null;
   /** What is different from the opened project, or null. */
@@ -160,7 +162,19 @@ export class CodebudeIde extends HTMLElement {
 }
 
 /** The type of a project that is not Java is kept in `libraries`. */
-export type ProjectType = "java" | "python" | "web" | "sql" | "typst" | "p5" | "openscad" | "pythonscad" | "ev3" | "calliope";
+/** A name, or one for each language. */
+export type MediaName = string | { en?: string; de?: string };
+export interface MediaFile { name: MediaName; url: string; centerX?: number; centerY?: number; tags?: string[] }
+export interface MediaList<T> { enabled?: boolean; tags?: { key: string; label: MediaName }[]; library: T[] }
+/** The collection to choose from. Addresses are relative to the JSON file, or to the page. */
+export interface Media {
+  costumes?: MediaFile[] | MediaList<MediaFile>;
+  backdrops?: MediaFile[] | MediaList<MediaFile>;
+  sounds?: MediaFile[] | MediaList<MediaFile>;
+  sprites?: MediaSprite[] | MediaList<MediaSprite>;
+}
+export interface MediaSprite { name: MediaName; costumes: MediaFile[]; sounds?: MediaFile[]; tags?: string[] }
+export type ProjectType = "java" | "python" | "web" | "sql" | "typst" | "p5" | "openscad" | "pythonscad" | "ev3" | "calliope" | "blockflow";
 export function typeOfProject(libraries?: string[] | null): ProjectType;
 /** Whether there are unit tests: JUnit, or Python's `test_….py`. */
 export function hasTests(files: Files, libraries?: string[] | null): boolean;

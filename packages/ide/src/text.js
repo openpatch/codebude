@@ -26,7 +26,7 @@ const en = {
   diagramHint: "Drag a box, or the empty space to move everything. Double-click one to open its code. Ctrl + mouse wheel zooms.",
   objectsHint: "Double-click an object to see its class in the class diagram.",
   exporting: "Exporting …", exported: "Exported", exportFailed: "The export did not work",
-  showEditor: "Editor", editAsPng: "Edit a copy as PNG", editAsWav: "Edit a copy as WAV", noConversion: "This file cannot be converted.", onlyPreview: "The editor cannot open this file. It is broken or of a kind that is only shown, such as an infinite or isometric map.",
+  showEditor: "Editor", editAsPng: "Edit a copy as PNG", editAsWav: "Edit a copy as WAV", turnInto: kind => `Turn into ${kind} and edit`, noConversion: "This file cannot be converted.", onlyPreview: "The editor cannot open this file. It is broken or of a kind that is only shown, such as an infinite or isometric map.",
   edit: "Edit", showPreview: "Preview", showSource: "Show text", download: "Export as ZIP", open: "Open a project (ZIP)", close: "Close", output: "Output", splitter: "Width of the output", problems: "Problems", closeFile: name => `Close ${name}`,
   openQuestion: name => `Open ${name} in place of this project?`, noArchive: "This is not a ZIP archive with a Java project.", fullScreen: "Full screen", stageFull: "Stage in full screen (Alt+Enter)", leaveFull: "Leave full screen",
   noPreview: "There is no preview for this file.", missingFiles: paths => `Not found: ${paths.join(", ")}`,
@@ -75,6 +75,10 @@ const en = {
       loading: "Loading the Calliope …", compiling: "One moment …", arrangements: { code: "Blocks", both: "Both", visual: "Simulator" }, problemAt: file => `${file}:`, onlyPreview: "This file is damaged and cannot be shown as blocks.", stage: "Simulator", noMain: "There is no program for the Calliope: a project needs a file main.calliope.", noStage: "Press \"Run\" to see the Calliope here.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Z undo · Delete removes a block", code: "Blocks",
       fileName: "Name of the program, like step-counter. Folders end with /", noArchive: "There is no program for the Calliope in this ZIP archive.",
     },
+    blockflow: {
+      loading: "Loading the blocks …", compiling: "One moment …", arrangements: { code: "Blocks", both: "Both", visual: "Stage" }, problemAt: file => `${file}:`, onlyPreview: "This file cannot be shown as blocks.", stage: "Stage", noMain: "There is no sprite: a project needs a file like Cat.sprite.", noStage: "Press \"Run\" to see your sprites here.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Z undo · Delete removes a block", code: "Blocks",
+      fileName: "Name of the sprite, like Cat", noArchive: "There is no sprite (code.scratch) in this ZIP archive.",
+    },
   },
   compare: {
     target: "Template", yours: "Yours", both: "Compare", drawing: "Drawing the template …", failed: "The template cannot be drawn", goal: n => `Goal: ${n} %`, percent: n => `${n} %`, of: pass => ` of ${pass} %`, solved: "Done: ", like: (n, pass) => `${n} % like the template, goal: ${pass} %`,
@@ -91,7 +95,7 @@ const en = {
   reference: "Reference", searchReference: "Search methods: move, touching …", insert: "Insert", more: "More", nothingFound: "Nothing found.", noReference: "The libraries of this project have no reference.",
   files: "Files", console: "Console", stage: "Stage", code: "Java code", debugger: "Debugger",
   menu: {
-    open: "Open", newFile: "New file here …", upload: "Upload files here …", renameClass: "Rename class everywhere …", renameFile: "Rename or move file …", renameFolder: "Rename or move folder …", duplicate: "Duplicate", remove: "Delete …", save: "Save to this computer", copyPath: "Copy path", closeOthers: "Close other tabs",
+    open: "Open", newFile: "New file here …", upload: "Upload files here …", renameClass: "Rename class everywhere …", renameFile: "Rename or move file …", renameFolder: "Rename or move folder …", renameSprite: "Rename sprite …", duplicate: "Duplicate", remove: "Delete …", save: "Save to this computer", copyPath: "Copy path", closeOthers: "Close other tabs",
     definition: n => `Go to where ${n} is declared`, usages: n => `Where ${n} is used`, renameName: n => `Rename ${n} …`, click: "click", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", breakpoint: "Breakpoint on or off",
     undo: "Undo", redo: "Redo",
     noUsages: "Put the cursor on the name of a class, method or variable of your own program.", noClipboard: "The browser does not allow this from a menu. Use Ctrl+C and Ctrl+V.",
@@ -106,6 +110,7 @@ const en = {
   nameTaken: "There is a file with this name already.", nameInvalid: "Use letters, digits and _. The name must not start with a digit.",
   quickOpen: { placeholder: "Type a file name …", noMatches: "No file matches.", open: "open" },
   gotoLine: { label: "Line number", invalid: max => `Enter a line between 1 and ${max}.` },
+  media: { search: "Search …", all: "All", nothing: "Nothing found.", close: "Close", listen: name => `Listen to ${name}`, costumes: "Choose a costume", backdrops: "Choose a backdrop", sounds: "Choose a sound", sprites: "Choose a sprite", own: "Empty sprite …", from: "From the collection …", failed: "This could not be loaded." },
   search: {
     placeholder: "Search in all files …", caseSensitive: "Match case", wholeWord: "Whole word", regex: "Regular expression",
     toggleReplace: "Show replace", replacePlaceholder: "Replace with …", replaceAll: "Replace all", refresh: "Search again",
@@ -142,7 +147,7 @@ const de = {
   diagramHint: "Ziehe einen Kasten, oder die leere Fläche, um alles zu verschieben. Ein Doppelklick öffnet den Code. Strg + Mausrad ändert die Größe.",
   objectsHint: "Ein Doppelklick auf ein Objekt zeigt seine Klasse im Klassendiagramm.",
   exporting: "Wird exportiert …", exported: "Exportiert", exportFailed: "Der Export hat nicht geklappt",
-  showEditor: "Editor", editAsPng: "Kopie als PNG bearbeiten", editAsWav: "Kopie als WAV bearbeiten", noConversion: "Diese Datei lässt sich nicht umwandeln.", onlyPreview: "Der Editor kann diese Datei nicht öffnen. Sie ist beschädigt oder von einer Art, die nur gezeigt wird, zum Beispiel eine unendliche oder isometrische Karte.",
+  showEditor: "Editor", editAsPng: "Kopie als PNG bearbeiten", editAsWav: "Kopie als WAV bearbeiten", turnInto: kind => `In ${kind} umwandeln und bearbeiten`, noConversion: "Diese Datei lässt sich nicht umwandeln.", onlyPreview: "Der Editor kann diese Datei nicht öffnen. Sie ist beschädigt oder von einer Art, die nur gezeigt wird, zum Beispiel eine unendliche oder isometrische Karte.",
   edit: "Bearbeiten", showPreview: "Vorschau", showSource: "Text zeigen", download: "Als ZIP exportieren", open: "Projekt öffnen (ZIP)", close: "Schließen", output: "Ausgabe", splitter: "Breite der Ausgabe", problems: "Probleme", closeFile: name => `${name} schließen`,
   openQuestion: name => `${name} anstelle dieses Projekts öffnen?`, noArchive: "Das ist kein ZIP-Archiv mit Java-Dateien.", fullScreen: "Vollbild", stageFull: "Bühne im Vollbild (Alt+Enter)", leaveFull: "Vollbild verlassen",
   noPreview: "Für diese Datei gibt es keine Vorschau.", missingFiles: paths => `Nicht gefunden: ${paths.join(", ")}`,
@@ -190,6 +195,10 @@ const de = {
       loading: "Der Calliope wird geladen …", compiling: "Einen Moment …", arrangements: { code: "Blöcke", both: "Beides", visual: "Simulator" }, problemAt: file => `${file}:`, onlyPreview: "Diese Datei ist beschädigt und lässt sich nicht als Blöcke zeigen.", stage: "Simulator", noMain: "Es gibt kein Programm für den Calliope: Ein Projekt braucht eine Datei main.calliope.", noStage: "Drücke auf „Starten“, um den Calliope hier zu sehen.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Z rückgängig · Entf löscht einen Block", code: "Blöcke",
       fileName: "Name des Programms, zum Beispiel schritte-zaehlen. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist kein Programm für den Calliope.",
     },
+    blockflow: {
+      loading: "Die Blöcke werden geladen …", compiling: "Einen Moment …", arrangements: { code: "Blöcke", both: "Beides", visual: "Bühne" }, problemAt: file => `${file}:`, onlyPreview: "Diese Datei lässt sich nicht als Blöcke zeigen.", stage: "Bühne", noMain: "Es gibt keine Figur: Ein Projekt braucht eine Datei wie Katze.sprite.", noStage: "Drücke auf „Starten“, um deine Figuren hier zu sehen.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Z rückgängig · Entf löscht einen Block", code: "Blöcke",
+      fileName: "Name der Figur, zum Beispiel Katze", noArchive: "In diesem ZIP-Archiv ist keine Figur (code.scratch).",
+    },
   },
   compare: {
     target: "Vorlage", yours: "Deins", both: "Vergleich", drawing: "Die Vorlage wird gezeichnet …", failed: "Die Vorlage lässt sich nicht zeichnen", goal: n => `Ziel: ${n} %`, percent: n => `${n.toLocaleString("de")} %`, of: pass => ` von ${pass} %`, solved: "Geschafft: ", like: (n, pass) => `${n.toLocaleString("de")} % wie die Vorlage, Ziel: ${pass} %`,
@@ -206,7 +215,7 @@ const de = {
   reference: "Referenz", searchReference: "Methoden suchen: move, berühren …", insert: "Einfügen", more: "Mehr", nothingFound: "Nichts gefunden.", noReference: "Die Bibliotheken dieses Projekts haben keine Referenz.",
   files: "Dateien", console: "Konsole", stage: "Bühne", code: "Java-Code", debugger: "Debugger",
   menu: {
-    open: "Öffnen", newFile: "Neue Datei hier …", upload: "Dateien hierhin hochladen …", renameClass: "Klasse überall umbenennen …", renameFile: "Datei umbenennen oder verschieben …", renameFolder: "Ordner umbenennen oder verschieben …", duplicate: "Duplizieren", remove: "Löschen …", save: "Auf diesem Computer speichern", copyPath: "Pfad kopieren", closeOthers: "Andere Tabs schließen",
+    open: "Öffnen", newFile: "Neue Datei hier …", upload: "Dateien hierhin hochladen …", renameClass: "Klasse überall umbenennen …", renameFile: "Datei umbenennen oder verschieben …", renameFolder: "Ordner umbenennen oder verschieben …", renameSprite: "Figur umbenennen …", duplicate: "Duplizieren", remove: "Löschen …", save: "Auf diesem Computer speichern", copyPath: "Pfad kopieren", closeOthers: "Andere Tabs schließen",
     definition: n => `Zur Deklaration von ${n}`, usages: n => `Wo ${n} benutzt wird`, renameName: n => `${n} umbenennen …`, click: "Klick", cut: "Ausschneiden", copy: "Kopieren", paste: "Einfügen", selectAll: "Alles auswählen", breakpoint: "Haltepunkt an oder aus",
     undo: "Rückgängig", redo: "Wiederholen",
     noUsages: "Setze den Cursor auf den Namen einer Klasse, Methode oder Variable deines eigenen Programms.", noClipboard: "Der Browser erlaubt das nicht aus einem Menü. Nimm Strg+C und Strg+V.",
@@ -221,6 +230,7 @@ const de = {
   nameTaken: "Eine Datei mit diesem Namen gibt es schon.", nameInvalid: "Erlaubt sind Buchstaben, Ziffern und _. Der Name darf nicht mit einer Ziffer beginnen.",
   quickOpen: { placeholder: "Dateiname eingeben …", noMatches: "Keine Datei gefunden.", open: "offen" },
   gotoLine: { label: "Zeilennummer", invalid: max => `Gib eine Zeile zwischen 1 und ${max} ein.` },
+  media: { search: "Suchen …", all: "Alle", nothing: "Nichts gefunden.", close: "Schließen", listen: name => `${name} anhören`, costumes: "Kostüm auswählen", backdrops: "Bühnenbild auswählen", sounds: "Klang auswählen", sprites: "Figur auswählen", own: "Leere Figur …", from: "Aus der Sammlung …", failed: "Das ließ sich nicht laden." },
   search: {
     placeholder: "In allen Dateien suchen …", caseSensitive: "Groß-/Kleinschreibung", wholeWord: "Ganzes Wort", regex: "Regulärer Ausdruck",
     toggleReplace: "Ersetzen zeigen", replacePlaceholder: "Ersetzen durch …", replaceAll: "Alle ersetzen", refresh: "Erneut suchen",

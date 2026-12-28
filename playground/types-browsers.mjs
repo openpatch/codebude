@@ -1,4 +1,4 @@
-// [xvfb-run -a] node playground/types-browsers.mjs firefox|webkit: all types of projects in the installed Firefox or in WebKit, Safari's engine.
+// [xvfb-run -a] node playground/types-browsers.mjs firefox|webkit [part]: all types of projects in the installed Firefox or in WebKit, Safari's engine.
 import { spawn } from "node:child_process";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { serve } from "./server.mjs";
@@ -39,7 +39,7 @@ if (isWebkit) {
 }
 
 /** Runs in the page: a project, what is typed when it asks, and what its state must match in the end. */
-const attempt = async ({ type, files, lines = [], wanted, tests, canvas, frame, picture, blocks, compare }) => {
+const attempt = async ({ type, files, lines = [], wanted, tests, canvas, frame, picture, blocks, compare, assets = {}, sprites, drawing }) => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   await import("./standalone/codebude-ide.js");
   document.body.innerHTML = "";
@@ -49,13 +49,34 @@ const attempt = async ({ type, files, lines = [], wanted, tests, canvas, frame, 
   ide.setAttribute("lang", "en");
   ide.style.height = "100vh";
   document.body.append(ide);
-  ide.open({ files, assets: {}, compare });
+  ide.open({ files, assets, compare });
   const root = () => ide.shadowRoot, until = async (what, f) => {
     for (let i = 0; i < 400; i++) { if (f()) return; await wait(100); }
     throw new Error(`never ${what}: ${JSON.stringify(ide.state)} ${root().querySelector("#problems").textContent}`);
   };
   await until("ready", () => ide.state.ready);
   const start = performance.now();
+  if (drawing) {
+    // a shape in a mirrored group: found by a click, moved, and made larger by its corner
+    ide.showFile(drawing);
+    await until("the editor", () => root().querySelector(".svg-editor") && ide.tool);
+    await wait(200);
+    const { view } = ide.tool, box = () => {
+      const m = /<rect[^>]*>/.exec(new TextDecoder().decode(ide.assets[drawing]))[0], [, ...n] = /matrix\(([-\d.]+) \S+ \S+ ([-\d.]+) ([-\d.]+) ([-\d.]+)\)/.exec(m) ?? /translate\(()()([-\d.]+) ([-\d.]+)\)/.exec(m);
+      return n.map(Number).map(v => Math.round(v * 10) / 10).join();
+    }, drag = async (from, to) => {
+      for (const [type, at] of [["pointermove", from], ["pointerdown", from], ["pointermove", [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]], ["pointermove", to], ["pointerup", to]]) {
+        const [clientX, clientY] = view.toWindow(...at);
+        view.canvas.dispatchEvent(new PointerEvent(type, { clientX, clientY, pointerId: 1, isPrimary: true, button: 0, buttons: 1, bubbles: true, composed: true }));
+        await wait(30);
+      }
+    };
+    await drag([160, 40], [150, 50]);
+    if (box() !== "0,0,10,10") throw new Error("moved to " + box());
+    await drag([170, 70], [190, 90]);
+    if (!box().startsWith("1.5,1.5,")) throw new Error("scaled to " + box());
+    return `${Math.round(performance.now() - start)} ms, ${box()}`;
+  }
   tests ? ide.test() : ide.run();
   for (const line of lines) {
     await until("asked", () => root().querySelector("#console .asked"));
@@ -70,6 +91,7 @@ const attempt = async ({ type, files, lines = [], wanted, tests, canvas, frame, 
   if (canvas) await until("canvas", () => root().querySelector("#stage canvas"));
   if (picture) await until("picture", () => root().querySelector("#stage img")?.naturalWidth > 100);
   if (blocks) await until("blocks", () => ide.querySelector(".codebude-blocks .runs"));
+  if (sprites) await until("blocks and a stage", () => ide.state.running && ide.querySelector(".blocklyBlockCanvas .blocklyDraggable") && root().querySelector(".blockflow-view .monitor") && root().querySelectorAll(".sprite-bar .costume").length >= 2 && root().textContent.includes("fish-2"));
   if (frame) await until("frame", () => root().querySelector("#stage iframe"));
   if (compare) await until("compared", () => ide.state.compare?.isSolved);
   await wait(200);
@@ -79,6 +101,7 @@ const attempt = async ({ type, files, lines = [], wanted, tests, canvas, frame, 
   return `${ms} ms, ${text}`;
 };
 const P5 = "function setup() {\n  createCanvas(200, 200);\n  background(255);\n  fill(255, 0, 0);\n  for (let i = 0; i < 9; i++) circle(random(200), random(200), 40);\n  console.log('sketched');\n}\n", SCAD = "color(\"red\") cube([20, 10, 5]);\necho(\"built\");\n", PYSCAD = "from pythonscad import *\ncube([20, 10, 5]).color('red').show()\nprint('built')\n", TURTLE = "import turtle\nturtle.dot(90, 'blue')\nturtle.hideturtle()\n";
+const fish = (at => ({ files: Object.fromEntries(["Stage", "Fish", "Food"].map(n => [n + "/code.scratch", fs.readFileSync(new URL(n + "/code.scratch", at), "utf8")])), assets: Object.fromEntries(["Stage/sea", "Fish/fish-1", "Fish/fish-2", "Food/food"].map(n => [n + ".svg", "data:image/svg+xml;base64," + fs.readFileSync(new URL(n + ".svg", at), "base64")])) }))(new URL("../platform/server/src/web/examples/blockflow-fish/", import.meta.url));
 const PARTS = [
   ["python: input, files", { type: "python", files: { "main.py": "a = input('Name? ')\nopen('x.txt', 'w').write(a)\nprint('Hi', open('x.txt').read())\nb = input('More? ')\nprint('and', b)\n" }, lines: ["Ada", "Bo"], wanted: "Hi Ada[^]*and Bo" }],
   ["python: turtle", { type: "python", files: { "main.py": "import turtle\nturtle.forward(80)\nturtle.left(90)\nturtle.forward(50)\nprint('drawn')\n" }, wanted: "drawn", canvas: true }],
@@ -93,6 +116,8 @@ const PARTS = [
   ["turtle, compared", { type: "python", files: { "main.py": TURTLE }, canvas: true, compare: { solution: { "main.py": TURTLE } } }],
   ["ev3", { type: "ev3", files: { "main.blocks": fs.readFileSync(new URL("../platform/server/src/web/examples/ev3-line/main.blocks", import.meta.url), "utf8") }, canvas: true, blocks: true }],
   ["calliope", { type: "calliope", files: { "main.calliope": "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"pxt-on-start\" id=\"a\" x=\"0\" y=\"0\"><statement name=\"HANDLER\"><block type=\"serial_writeline\" id=\"b\"><value name=\"text\"><shadow type=\"text\"><field name=\"TEXT\">from the board</field></shadow></value></block></statement></block></xml>" }, wanted: "from the board", frame: true }],
+  ["drawing", { type: "web", files: { "index.html": "" }, assets: { "a.svg": "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><g transform="translate(200 0) scale(-1 1)"><rect x="20" y="20" width="40" height="40" fill="#f00"/><circle cx="120" cy="40" r="20"/></g></svg>') }, drawing: "a.svg" }],
+  ["blockflow", { type: "blockflow", ...fish, canvas: true, sprites: true }],
   ["web", { type: "web", files: { "index.html": "<!doctype html><h1>Hi</h1><script src='a.js'></script>", "a.js": "console.log('from the page', document.querySelector('h1').textContent);" }, wanted: "from the page Hi", frame: true }],
 ];
 let failed = 0;
@@ -100,7 +125,7 @@ try {
   await open(base);
   await new Promise(r => setTimeout(r, 1500));
   console.log(await run(async () => navigator.userAgent + ("Suspending" in WebAssembly ? ", waits in WebAssembly" : ", cannot wait in WebAssembly")));
-  for (const [name, part] of PARTS) {
+  for (const [name, part] of PARTS.filter(([name]) => !process.argv[3] || name.startsWith(process.argv[3]))) {
     const result = await run(attempt, part), isBad = String(result).startsWith("ERROR");
     if (isBad) failed++;
     console.log(`${isBad ? "FAILED" : "ok    "}  ${name}: ${String(result).slice(0, 700)}`);

@@ -1,12 +1,14 @@
 // The look. Every value is a CSS variable that a page can set on the element or anywhere above it: `--codebude-accent` and so on
 // (README.md lists them). Inside, the names are without the prefix.
 const light = {
+  "is-dark": 0,
   background: "#ffffff", panel: "#f5f5f5", text: "#000000", soft: "#57606a", line: "#a4a4a4", hover: "#dcdcdc",
   accent: "#007864", "on-accent": "#ffffff", error: "#b91c1c", good: "#15803d", here: "#fff1b8", "comment-mark": "#d97706", selection: "#cfe4df",
   "editor-background": "#ffffff", "gutter-background": "#f6f8fa", "active-line": "#0969da0d",
   keyword: "#cf222e", string: "#0a3069", number: "#0550ae", type: "#953800", comment: "#59636e",
 };
 const dark = {
+  "is-dark": 1, // for pictures that only a filter can turn dark
   background: "#1e1e1e", panel: "#222222", text: "#f5f5f5", soft: "#a8b0b8", line: "#3c3c3c", hover: "#3c3c3c",
   accent: "#b5e3d8", "on-accent": "#10201c", error: "#f87171", good: "#4ade80", here: "#54460f", "comment-mark": "#fbbf24", selection: "#2f4f48",
   "editor-background": "#0d1117", "gutter-background": "#161b22", "active-line": "#388bfd1a",
@@ -290,7 +292,7 @@ td input { width: 100%; background: var(--background); border: 1px solid var(--l
 #stage canvas:focus { outline: 2px solid var(--accent); }
 #stage .soft { text-align: center; }
 /* a web project: the page fills its place */
-#stage:has(.web, .sql, .typst, .ev3-view, .openscad) { padding: 0; }
+#stage:has(.web, .sql, .typst, .ev3-view, .openscad, .blockflow-view) { padding: 0; }
 .openscad { height: 460px; }
 #stage#stage .openscad canvas { grid-area: auto; width: 100% !important; margin: 0; outline: 0; }
 #stage#stage:fullscreen .openscad, :host([data-full-stage]) #stage#stage .openscad { grid-area: 1 / 1; width: 100cqw; height: 100cqh; }
@@ -616,7 +618,7 @@ dialog.search-panel .match mark { border-radius: 2px; background: color-mix(in s
 @container views (max-width: 640px) { #views:has([data-compare]:not([hidden])) button:nth-child(n) { padding-inline: 8px; font-size: 13px; } #visual #score .more { display: none; } }
 @container views (max-width: 440px) { #views button { padding-inline: 8px; font-size: 13px; } #score .more { display: none; } }
 #visual #stage { flex: 1; min-height: 0; overflow: auto; border: 0; padding: 12px; background: var(--canvas); display: flex; flex-direction: column; }
-#visual #stage:has(.web, .sql, .typst, .ev3-view, .openscad) { padding: 0; }
+#visual #stage:has(.web, .sql, .typst, .ev3-view, .openscad, .blockflow-view) { padding: 0; }
 #visual #stage canvas { margin: auto auto 0; }
 #visual #stage .soft { margin-bottom: auto; }
 #stage .empty { margin: auto; max-width: 26em; text-align: center; color: var(--soft); }

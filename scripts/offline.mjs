@@ -9,9 +9,10 @@ export function writeWorker(app) {
   const hash = createHash("sha256"), files = [];
   let size = 0;
   for (const f of fs.readdirSync(app, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => path.relative(app, path.join(f.parentPath, f.name)).replaceAll("\\", "/")).sort()) {
-    if (f === "sw.js" || /(^|\/)(LICENSE|THIRD-PARTY\.md)$|\.(d\.ts|licenses\.txt|license\.md)$/.test(f)) continue;
+    // the collection is the one of the server, if it has one
+    if (f === "sw.js" || f.startsWith("media/") || /(^|\/)(LICENSE|THIRD-PARTY\.md)$|\.(d\.ts|licenses\.txt|license\.md)$/.test(f)) continue;
     // large, and not for everybody: kept when it is used for the first time
-    const isRare = /^standalone\/(python|typst|openscad|p5)\//.test(f);
+    const isRare = /^standalone\/(python|typst|openscad|p5|blockflow)\//.test(f);
     const bytes = fs.readFileSync(path.join(app, f));
     hash.update(f).update(bytes);
     if (!isRare) size += bytes.length;
@@ -27,13 +28,18 @@ addEventListener("activate", e => e.waitUntil((async () => {
 addEventListener("fetch", e => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   const path = e.request.url.split(/[?#]/)[0].slice(registration.scope.length);
+  // what the server has in its collection changes at any time: from there, and without a connection what was there before
+  if (path.startsWith("media/")) return e.respondWith(caches.open(CACHE).then(c => fetch(e.request).then(answer => {
+    if (answer.status === 200 && !e.request.headers.has("range")) e.waitUntil(c.put(e.request, answer.clone()).catch(() => { }));
+    return answer;
+  }, async problem => await c.match(e.request, { ignoreVary: true }) ?? Promise.reject(problem))));
   // the pages, see routes.js
   const page = e.request.mode !== "navigate" ? null : path === "" || ${PAGES}.test("/" + path) ? "index.html" : path === "projects/" ? "projects/index.html" : null;
   const wanted = page ? new URL(page, registration.scope).href : e.request;
   e.respondWith(caches.open(CACHE).then(c => c.match(wanted, { ignoreSearch: true, ignoreVary: true })).then(async found => {
     if (found) return found;
     const answer = await fetch(e.request);
-    if (/^standalone\\/(python|typst|openscad|p5)\\//.test(path) && answer.ok) {
+    if (/^standalone\\/(python|typst|openscad|p5|blockflow)\\//.test(path) && answer.ok) {
       const copy = answer.clone();
       e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => { }));
     }

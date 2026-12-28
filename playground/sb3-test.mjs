@@ -17,6 +17,8 @@ async function open(name, buffer) {
   const before = problems.length;
   await p.evaluate(() => { document.getElementById("toast").textContent = ""; });
   await p.setInputFiles("#zip", { name, mimeType: "application/octet-stream", buffer });
+  await p.locator('dialog input[value="java"]').check();
+  await p.locator("dialog #ok").first().click();
   await p.waitForFunction(() => /Java now|not a project/.test(document.getElementById("toast").textContent));
   const toast = await p.textContent("#toast");
   if (/not a project/.test(toast)) return { toast };

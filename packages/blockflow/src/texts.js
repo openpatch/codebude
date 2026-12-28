@@ -1,0 +1,25 @@
+// What the stage and the editor say.
+const en = {
+  stage: "Stage", place: "Drag sprites to where they start.", answer: "Your answer", send: "Answer", monitor: "Variable on the stage. Double click changes how it looks.", empty: "(empty)", length: n => `length ${n}`,
+  labels: { motion_xposition: "x position", motion_yposition: "y position", motion_direction: "direction", looks_size: "size", looks_costumenumbername: ["costume number", "costume name"], looks_backdropnumbername: ["backdrop number", "backdrop name"], sound_volume: "volume", sound_tempo: "tempo", music_getTempo: "tempo", sensing_answer: "answer", sensing_loudness: "loudness", sensing_timer: "timer", sensing_username: "username", sensing_current: { YEAR: "year", MONTH: "month", DATE: "date", DAYOFWEEK: "day of week", HOUR: "hour", MINUTE: "minute", SECOND: "second" } },
+  bar: "Sprite", x: "x", y: "y", size: "Size", direction: "Direction", visible: "Visible", costume: "Costume", backdrop: "Backdrop", costumes: "Costumes", backdrops: "Backdrops", sound: "Sound", collection: "From the collection …", added: name => `The sound ${name} is there now. The blocks under Sound can play it.`, draw: "Draw it yourself", record: "Record it yourself", upload: "Choose a file …", edit: name => `Edit ${name}`, settings: "Place and size", turn: "Turn the arrow", drag: "You can also drag the sprite on the stage to where it starts.", more: "More", moreBlocks: "More blocks", extensions: { pen: "Pen", music: "Music" },
+  ok: "OK", cancel: "Cancel", close: "Close", name: "Name", scope: "For", all: "all sprites", one: "this sprite only", smaller: "Smaller", bigger: "Larger", fit: "Reset the size",
+  block: "Make a block", number: "Add a number or text", boolean: "Add a condition", label: "Add a label", warp: "Run without screen refresh", pick: "Click a colour on the stage.",
+  loading: "The blocks are being loaded …", failed: "The blocks could not be loaded.", damaged: "This file is damaged and cannot be shown as blocks.", damagedAbout: "Undo the last change to the file, or take an older version.",
+  unsupported: names => `This project uses blocks that Codebude does not have: ${names}`, unsupportedAbout: "They need the internet, a camera or a device. The files stay as they are.", load: "This project could not be loaded.", noWebgl: "This browser cannot show the stage: it has no WebGL.",
+};
+const de = {
+  stage: "Bühne", place: "Ziehe die Figuren dorthin, wo sie starten.", answer: "Deine Antwort", send: "Antworten", monitor: "Variable auf der Bühne. Doppelklick ändert das Aussehen.", empty: "(leer)", length: n => `Länge ${n}`,
+  labels: { motion_xposition: "x-Position", motion_yposition: "y-Position", motion_direction: "Richtung", looks_size: "Größe", looks_costumenumbername: ["Kostümnummer", "Kostümname"], looks_backdropnumbername: ["Bühnenbildnummer", "Bühnenbildname"], sound_volume: "Lautstärke", sound_tempo: "Tempo", music_getTempo: "Tempo", sensing_answer: "Antwort", sensing_loudness: "Lautstärke des Mikrofons", sensing_timer: "Stoppuhr", sensing_username: "Benutzername", sensing_current: { YEAR: "Jahr", MONTH: "Monat", DATE: "Datum", DAYOFWEEK: "Wochentag", HOUR: "Stunde", MINUTE: "Minute", SECOND: "Sekunde" } },
+  bar: "Figur", x: "x", y: "y", size: "Größe", direction: "Richtung", visible: "Sichtbar", costume: "Kostüm", backdrop: "Bühnenbild", costumes: "Kostüme", backdrops: "Bühnenbilder", sound: "Klang", collection: "Aus der Sammlung …", added: name => `Der Klang ${name} ist jetzt da. Die Blöcke unter Klang können ihn abspielen.`, draw: "Selbst malen", record: "Selbst aufnehmen", upload: "Datei auswählen …", edit: name => `${name} bearbeiten`, settings: "Platz und Größe", turn: "Drehe den Pfeil", drag: "Du kannst die Figur auch auf der Bühne dorthin ziehen, wo sie starten soll.", more: "Mehr", moreBlocks: "Mehr Blöcke", extensions: { pen: "Malstift", music: "Musik" },
+  ok: "OK", cancel: "Abbrechen", close: "Schließen", name: "Name", scope: "Für", all: "alle Figuren", one: "nur diese Figur", smaller: "Kleiner", bigger: "Größer", fit: "Größe zurücksetzen",
+  block: "Neuer Block", number: "Zahl oder Text hinzufügen", boolean: "Bedingung hinzufügen", label: "Beschriftung hinzufügen", warp: "Ohne Bildschirmaktualisierung laufen lassen", pick: "Klicke auf eine Farbe auf der Bühne.",
+  loading: "Die Blöcke werden geladen …", failed: "Die Blöcke konnten nicht geladen werden.", damaged: "Diese Datei ist beschädigt und lässt sich nicht als Blöcke zeigen.", damagedAbout: "Nimm die letzte Änderung an der Datei zurück oder nimm eine ältere Version.",
+  unsupported: names => `Dieses Projekt benutzt Blöcke, die Codebude nicht hat: ${names}`, unsupportedAbout: "Sie brauchen das Internet, eine Kamera oder ein Gerät. Die Dateien bleiben, wie sie sind.", load: "Dieses Projekt konnte nicht geladen werden.", noWebgl: "Dieser Browser kann die Bühne nicht zeigen: Ihm fehlt WebGL.",
+};
+export const words = isGerman => isGerman ? de : en;
+export const make = (name, properties = {}, ...children) => {
+  const node = Object.assign(document.createElement(name), properties);
+  node.append(...children);
+  return node;
+};

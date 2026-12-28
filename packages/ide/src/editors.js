@@ -3,6 +3,7 @@ import { MapEditor, newMap } from "./edit-map.js";
 import { PictureEditor, encode, newPicture, pixelsOf } from "./edit-picture.js";
 import { readMap } from "./tiled.js";
 import { PaletteEditor, newPalette } from "./edit-palette.js";
+import { SvgEditor, newDrawing } from "./edit-svg.js";
 import { ShaderEditor, newShader } from "./edit-shader.js";
 import { SoundEditor, silence, soundOf, writeWav } from "./edit-sound.js";
 
@@ -15,26 +16,32 @@ export async function drawMap(path, text, files, names = null) {
 }
 
 /** What a new file holds. */
-export const emptyFile = kind => kind === "map" ? newMap() : kind === "palette" ? newPalette() : kind === "shader" ? newShader() : kind === "image" ? newPicture() : writeWav(silence());
+export { askFields } from "./edit-parts.js";
+export { chooseMedia, loadMedia, nameIn, readMedia } from "./media.js";
+import { mediaStyle } from "./media.js";
+export const emptyFile = (kind, path = "", isBackdrop = false) => /\.svg$/i.test(path) ? isBackdrop ? newDrawing(480, 360) : newDrawing() : kind === "map" ? newMap() : kind === "palette" ? newPalette() : kind === "shader" ? newShader() : kind === "image" ? newPicture() : writeWav(silence());
 
-/** Bytes of a file of another kind as a PNG or a WAV. */
-export async function convert(kind, bytes, url) {
+/** Bytes of a file of another kind as a PNG or a WAV. `density`: pixels of the PNG for each of an SVG. */
+export async function convert(kind, bytes, url, density = 1) {
   if (kind === "sound") return writeWav(await soundOf(bytes));
   // an <img> also knows SVG
   const image = new Image();
   image.crossOrigin = "anonymous";
   image.src = url;
   await image.decode();
-  const w = image.naturalWidth || 256, h = image.naturalHeight || 256, scale = Math.min(1, 4096 / Math.max(w, h));
+  const w = image.naturalWidth || 256, h = image.naturalHeight || 256, scale = Math.min(density, 4096 / Math.max(w, h));
   return encode(pixelsOf(image, Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale))));
 }
 
+const isDrawing = (kind, options) => kind === "image" && /\.svg$/i.test(options.path);
 /** `content`: the text of a map, otherwise bytes. Rejects if it cannot be edited. */
 export function openEditor(kind, content, options) {
-  return { map: MapEditor, palette: PaletteEditor, shader: ShaderEditor, image: PictureEditor, sound: SoundEditor }[kind].open(content, { ...options, T: options.isGerman ? de : en });
+  return (isDrawing(kind, options) ? SvgEditor : { map: MapEditor, palette: PaletteEditor, shader: ShaderEditor, image: PictureEditor, sound: SoundEditor }[kind]).open(content, { ...options, T: options.isGerman ? de : en });
 }
 
 const en = {
+  drawing: "Drawing", selectShape: "Select and move", points: "Change points", polygon: "Polygon", fillColour: "Fill", strokeColour: "Line", strokeWidth: "Width", toFront: "To the front", toBack: "To the back", shapeUp: "One step up", shapeDown: "One step down", group: "Group (Ctrl+G)", ungroup: "Undo the group (Ctrl+Shift+G)", duplicate: "Duplicate (Ctrl+D)", fitPage: "Fit the page to the drawing", toPixels: "Turn into a picture of pixels (PNG)", letterSize: "Size of the letters",
+  pointsHint: "Drag points and the round handles. Double click on the line adds a point, on a point makes it round or a corner; Delete removes it.", pointsNone: "Click on a shape to see its points.", pencilHint: "Draw. A line that ends where it began becomes a shape.", inGroup: "Inside a group. Esc leads out.", shapeHint: "Click a shape to move, turn or colour it. Double click shows its points or goes into a group.", emptyDrawing: "Choose a tool at the left and draw.", cleaned: "Scripts and links to other servers in this file are left out.",
   viewControls: "View", pictureMenu: "Picture", mapMenu: "Map", inClass: "Class", inOnePicture: "Frames in this picture", inFiles: "A file for each frame", selectHint: "Drag over a part to move, turn, copy or cut it out.", flipBrushX: "Flip the chosen tiles left and right", flipBrushY: "Flip the chosen tiles up and down", inCode: "In the code", paletteSettings: "Name and columns …",
   copyColour: "Duplicate the colour (Ctrl+D)", removeColour: "Delete the colour", colourLeft: "Move the colour forward", colourRight: "Move the colour back", blend: "Blend", blendSteps: "Colours between the two", paletteName: "Name of the palette", paletteColumns: "Colours in a row; 0: as many as fit", hex: "The colour as #rrggbb", colourName: "Name of the colour", addColour: "Add a colour", sortHue: "Sort by hue", sortBrightness: "Sort by brightness", fromPicture: "Add colours from a picture …", fromPalette: "Add colours from a palette …",
   paletteHint: n => `${n} colours  ·  Drag a colour to another place. Shift+click a second one to blend between the two.`, badHex: t => `"${t}" is not a colour like #ff8800.`, coloursAdded: n => n === 1 ? "1 colour added" : `${n} colours added`, nothingToAdd: "There is no such file in the project.",
@@ -66,6 +73,8 @@ const en = {
   object: "Object", type: "Type", properties: "Properties", addProperty: "Add a property", removeObject: "Delete the object",
 };
 const de = {
+  drawing: "Zeichnung", selectShape: "Auswählen und verschieben", points: "Punkte verändern", polygon: "Vieleck", fillColour: "Füllung", strokeColour: "Linie", strokeWidth: "Breite", toFront: "Ganz nach vorn", toBack: "Ganz nach hinten", shapeUp: "Eine Stufe nach vorn", shapeDown: "Eine Stufe nach hinten", group: "Gruppieren (Strg+G)", ungroup: "Gruppe auflösen (Strg+Umschalt+G)", duplicate: "Verdoppeln (Strg+D)", fitPage: "Seite an die Zeichnung anpassen", toPixels: "In ein Pixelbild (PNG) umwandeln", letterSize: "Größe der Buchstaben",
+  pointsHint: "Ziehe die Punkte und die runden Griffe. Doppelklick auf die Linie setzt einen Punkt, auf einen Punkt macht ihn rund oder eckig; Entf löscht ihn.", pointsNone: "Klicke auf eine Form, um ihre Punkte zu sehen.", pencilHint: "Zeichne. Eine Linie, die dort endet, wo sie anfing, wird zu einer Form.", inGroup: "In einer Gruppe. Esc führt hinaus.", shapeHint: "Klicke auf eine Form, um sie zu verschieben, zu drehen oder zu färben. Doppelklick zeigt ihre Punkte oder führt in eine Gruppe.", emptyDrawing: "Wähle links ein Werkzeug und zeichne.", cleaned: "Skripte und Verweise auf andere Server in dieser Datei sind weggelassen.",
   viewControls: "Ansicht", pictureMenu: "Bild", mapMenu: "Karte", inClass: "Klasse", inOnePicture: "Frames in diesem Bild", inFiles: "Eine Datei je Frame", selectHint: "Ziehe über einen Teil, um ihn zu verschieben, zu drehen, zu kopieren oder auszuschneiden.", flipBrushX: "Gewählte Kacheln links und rechts vertauschen", flipBrushY: "Gewählte Kacheln oben und unten vertauschen", inCode: "Im Code", paletteSettings: "Name und Spalten …",
   copyColour: "Farbe verdoppeln (Strg+D)", removeColour: "Farbe löschen", colourLeft: "Farbe nach vorn", colourRight: "Farbe nach hinten", blend: "Verlauf", blendSteps: "Farben zwischen den beiden", paletteName: "Name der Palette", paletteColumns: "Farben in einer Reihe; 0: so viele wie passen", hex: "Die Farbe als #rrggbb", colourName: "Name der Farbe", addColour: "Farbe hinzufügen", sortHue: "Nach Farbton ordnen", sortBrightness: "Nach Helligkeit ordnen", fromPicture: "Farben aus einem Bild …", fromPalette: "Farben aus einer Palette …",
   paletteHint: n => `${n} Farben  ·  Ziehe eine Farbe an eine andere Stelle. Umschalt+Klick auf eine zweite: Verlauf zwischen den beiden.`, badHex: t => `„${t}“ ist keine Farbe wie #ff8800.`, coloursAdded: n => n === 1 ? "1 Farbe hinzugefügt" : `${n} Farben hinzugefügt`, nothingToAdd: "Im Projekt gibt es keine solche Datei.",
@@ -97,7 +106,7 @@ const de = {
   object: "Objekt", type: "Typ", properties: "Eigenschaften", addProperty: "Eigenschaft hinzufügen", removeObject: "Objekt löschen",
 };
 
-export const editorStyle = `
+export const editorStyle = `${mediaStyle}
 #preview.editing { padding: 0; overflow: hidden; display: flex; }
 #preview .tool { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; font-size: 13px; }
 .tool-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); background: var(--panel); }
@@ -121,6 +130,11 @@ export const editorStyle = `
 .tool-rail { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 5px; overflow-y: auto; scrollbar-width: none; border-inline-end: 1px solid var(--line); background: var(--panel); }
 .tool-rail button { flex: none; }
 .tool .surface { flex: 1; min-width: 0; min-height: 0; width: 0; touch-action: none; cursor: crosshair; background: var(--canvas, var(--panel)); -webkit-user-select: none; user-select: none; }
+.svg-place { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: var(--canvas, var(--panel)); }
+.tool .svg-place .surface { position: absolute; inset: 0; width: 100%; height: 100%; background: none; }
+.svg-art { position: absolute; pointer-events: none; color: #000; background: repeating-conic-gradient(#dcdfe4 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.svg-editor .options input[type="number"] { width: 62px; }
+.svg-editor .options label[hidden] { display: none; }
 .tool-foot { flex: none; display: flex; align-items: center; border-top: 1px solid var(--line); background: var(--panel); }
 .tool-foot .tool-status { flex: 1; min-width: 0; border: 0; }
 .view-controls { flex: none; display: flex; gap: 1px; padding: 2px 5px; }
