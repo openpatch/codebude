@@ -105,6 +105,51 @@ const parts = [
       await p.tap("#stop");
     } finally { await p.close(); }
   }],
+  ["beside other content: nothing sticks out, and the buttons fit", async p => {
+    await home(p);
+    await p.evaluate(async () => {
+      await import("./standalone/codebude-ide.js");
+      document.body.innerHTML = '<div id="frame"></div><p id="after">after</p>';
+      const ide = document.createElement("codebude-ide");
+      for (const [k, v] of Object.entries({ libraries: "java junit", lang: "de" })) ide.setAttribute(k, v);
+      document.querySelector("#frame").append(ide);
+      ide.open({ files: {
+        "Main.java": 'public class Main {\n  public static void main(String[] args) {\n    System.out.println("A line that is too long for the narrow screen of a phone: " + args.length);\n  }\n}',
+        "MainTest.java": "import org.junit.jupiter.api.Test;\nclass MainTest {\n  @Test void works() { }\n}",
+      } });
+    });
+    await ide(p);
+    const editor = p.locator("codebude-ide");
+    await editor.locator("#test").waitFor();
+    for (const width of [320, 360, 412, 660, 875, 1200]) {
+      await p.setViewportSize({ width, height: 800 });
+      // as a page that lets the element grow on narrow screens
+      await editor.evaluate((e, isNarrow) => {
+        e.style.height = isNarrow ? "auto" : "500px";
+        e.style.setProperty("--codebude-min-height", "500px");
+      }, width <= 760);
+      await p.waitForTimeout(100);
+      await shot(p, "beside-" + width);
+      assert.ok(await editor.locator("dialog.search-panel").isHidden(), "closed search at " + width);
+      const wrong = await editor.evaluate(e => {
+        const box = e.getBoundingClientRect(), of = id => e.shadowRoot.getElementById(id), found = [];
+        if (of("ide").scrollHeight > of("ide").clientHeight + 1) found.push("the IDE scrolls");
+        if (of("work").getBoundingClientRect().bottom > box.bottom + 1) found.push("the editor is cut off");
+        for (const b of of("actions").querySelectorAll("button:not([hidden])")) {
+          const text = b.lastElementChild;
+          if (b.scrollWidth > b.clientWidth + 1 || text.scrollWidth > text.clientWidth + 1 && text.clientWidth) found.push("label of " + b.id);
+        }
+        const code = e.shadowRoot.querySelector("#editor .cm-scroller");
+        if (box.width <= 760 && code.scrollWidth > code.clientWidth + 1) found.push("the code scrolls sideways");
+        return found;
+      });
+      assert.deepEqual(wrong, [], "at " + width);
+    }
+    await editor.evaluate(e => e.command("search-files"));
+    assert.ok(await editor.locator("dialog.search-panel").isVisible());
+    await p.keyboard.press("Escape");
+    assert.ok(await editor.locator("dialog.search-panel").isHidden());
+  }],
   ["start page: tiles, chips, one column when narrow", async p => {
     await home(p);
     assert.equal(await p.title(), "Codebude");

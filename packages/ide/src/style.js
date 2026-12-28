@@ -93,7 +93,14 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 #frames { margin: 0; white-space: nowrap; }
 #actions button { flex: 1; min-width: 0; padding: 0 8px; background: var(--background); border-inline-end: 1px solid var(--line); white-space: nowrap; }
 #actions button:last-child { border-inline-end: 0; }
+/* Beside other content the buttons share the width by their labels, and a narrow card shows Pause and Stop as icons. */
 #work > #actions { container: actions / inline-size; }
+#work > #actions button { flex: 1 1 auto; }
+#work > #actions button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@container actions (max-width: 430px) {
+  #work > #actions:has(#test:not([hidden])) :is(#pause, #stop) { flex: 0 0 44px; }
+  #work > #actions:has(#test:not([hidden])) :is(#pause, #stop) span { display: none; }
+}
 /* What only this type of project has beside Run (actions in types.js): narrow, they are icons, the first one last. */
 @container actions (max-width: 620px) {
   #work > #actions:has(.own) :is(.own ~ .own, #pause, #stop) { flex: 0 0 44px; }
@@ -487,7 +494,9 @@ dialog.quick-open li.selected .open-badge { background: color-mix(in srgb, var(-
 dialog.goto-line { width: min(300px, 90vw); }
 dialog.goto-line input { font-family: var(--code-font); }
 
-dialog.search-panel { width: min(640px, 94vw); max-height: 80vh; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+dialog.search-panel { width: min(640px, 94vw); max-height: 80vh; padding: 0; overflow: hidden; }
+/* Only while open: a display of its own would show the closed dialog below the IDE. */
+dialog.search-panel[open] { display: flex; flex-direction: column; }
 dialog.search-panel .search-head { display: flex; align-items: center; gap: 4px; padding: 8px; border-bottom: 1px solid var(--line); }
 dialog.search-panel .search-head input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); color: var(--text); font: 14px var(--code-font); }
 dialog.search-panel .toggle-replace { flex: none; width: 28px; height: 28px; border: 0; border-radius: 4px; background: none; color: var(--soft); cursor: pointer; font-size: 14px; }
@@ -673,7 +682,7 @@ dialog.search-panel .match mark { border-radius: 2px; background: color-mix(in s
   :host([layout="page"]) #side { width: auto; height: auto; max-height: 28%; flex: none; }
   :host([layout="page"]) #main { min-height: 190px; }
   :host([layout="page"]) #work { min-height: 0; }
-  :host([layout="page"]) #editor .cm-content { white-space: break-spaces; overflow-wrap: anywhere; flex-shrink: 1; }
+  #editor .cm-content { white-space: break-spaces; overflow-wrap: anywhere; flex-shrink: 1; }
   :host([layout="page"]) #tabs { min-height: 42px; }
   :host([layout="page"]) #show-tree, #fold { flex: none; width: 42px; }
   :host([layout="page"]) #show-tree[aria-expanded="true"] { color: var(--accent); background: var(--hover); }
