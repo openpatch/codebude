@@ -1,5 +1,31 @@
 # @code-bude/ide
 
+## 0.3.0
+
+### Minor Changes
+
+- [`b9e649c`](https://github.com/openpatch/codebude/commit/b9e649cfd27456c8046907049e930842805c8bda) Thanks [@mikebarkmin](https://github.com/mikebarkmin)! - The editor has quick open (Ctrl+P) to find files fuzzily, go to line (Ctrl+G), and a cross-file search (Ctrl+Shift+F) with case, whole-word and regex toggles and replace-all. The context menu gains undo and redo. Vim key bindings are opt-in with the `vim` attribute; `:w` saves.
+
+- [`b9e649c`](https://github.com/openpatch/codebude/commit/b9e649cfd27456c8046907049e930842805c8bda) Thanks [@mikebarkmin](https://github.com/mikebarkmin)! - In the full-page IDE, the class diagram and the live objects are panels below the editor instead of views beside it, so the stage and the reference stay visible while they are open. The view menu offers them as panels.
+
+### Patch Changes
+
+- [`29a928a`](https://github.com/openpatch/codebude/commit/29a928a101e543f8cfac8398fc152525b5c513c4) Thanks [@mikebarkmin](https://github.com/mikebarkmin)! - Codebude’s original code is now available under the MIT license. Third-party components retain their own licenses.
+
+- [`2051130`](https://github.com/openpatch/codebude/commit/20511307e3d553b930dac25aeceea916da71ec55) Thanks [@mikebarkmin](https://github.com/mikebarkmin)! - Running tests opens the console so the test report is visible even when a diagram was open.
+- Updated dependencies [[`29a928a`](https://github.com/openpatch/codebude/commit/29a928a101e543f8cfac8398fc152525b5c513c4), [`e39ff21`](https://github.com/openpatch/codebude/commit/e39ff214e854363bdce8daee2f2c59a1af63c538), [`7c12256`](https://github.com/openpatch/codebude/commit/7c12256bfa267d6580759cddcbf7350cdbfea3ff)]:
+  - @code-bude/ev3@0.2.1
+  - @code-bude/jaja@0.2.1
+  - @code-bude/jaja-junit@0.2.1
+  - @code-bude/jaja-nrw@0.2.1
+  - @code-bude/openscad@0.2.1
+  - @code-bude/p5@0.2.1
+  - @code-bude/python@0.2.1
+  - @code-bude/jaja-scratch@0.2.1
+  - @code-bude/sql@0.2.1
+  - @code-bude/typst@0.2.1
+  - @code-bude/jaja-zeichnen@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/p5",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "p5.js for the IDE of Codebude: the library as text, and its names for the completion",
   "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",

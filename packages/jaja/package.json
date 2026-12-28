@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/jaja",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Compiles and runs Java in the browser, with a debugger and libraries as packages",
   "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",

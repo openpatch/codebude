@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/jaja-zeichnen",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Zeichnen mit Java, turtle graphics and colour management as a library for Jaja",
   "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",

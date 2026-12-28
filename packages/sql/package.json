@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/sql",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "SQL for the IDE of Codebude: databases of a project with SQLite, results as tables",
   "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",
