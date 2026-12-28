@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/openscad",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "OpenSCAD for the IDE of Codebude: models from code, sliders for their measures, and files for 3D printers",
   "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",

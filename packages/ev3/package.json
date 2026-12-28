@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/ev3",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Robots for the IDE of Codebude: blocks become programs for LEGO's original EV3 firmware, with a simulated robot and transfer from the browser",
   "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",

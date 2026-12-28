@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/python",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Python for the IDE of Codebude: runs programs with Pyodide in a worker, with turtle, pygame, matplotlib, debugger and tests",
   "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",

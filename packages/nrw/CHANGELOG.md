@@ -1,5 +1,11 @@
 # @code-bude/jaja-nrw
 
+## 0.2.1
+
+### Patch Changes
+
+- [`29a928a`](https://github.com/openpatch/codebude/commit/29a928a101e543f8cfac8398fc152525b5c513c4) Thanks [@mikebarkmin](https://github.com/mikebarkmin)! - Codebude’s original code is now available under the MIT license. Third-party components retain their own licenses.
+
 ## 0.2.0
 
 ### Minor Changes
