@@ -70,9 +70,16 @@ export function create(session) {
   const { resources, images } = session.host;
   /** Pictures the program saved itself, by path. */
   const saved = new Map(), plain = path => path.replaceAll("\\", "/").split("/").filter(p => p && p !== ".").join("/");
+  /** The compiled property of a Java field: "_name", "_name$Owner" when hidden, or the plain
+   *  name in classes the runtime writes by hand (java.util.Random and its kin). */
+  const fieldKey = (target, name) => "_" + name in target ? "_" + name
+    : Object.keys(target).find(k => k.startsWith("_" + name + "$")) ?? (name in target ? name : "_" + name);
   const pointers = cursors(() => screen.canvas);
   const natives = {
     [PLATFORM + "PlayPlatform.gl0"]: () => screen.natives,
+    [PLATFORM + "PlayPlatform.getField"]: (target, name) => target == null ? null : target[fieldKey(target, name)] ?? null,
+    [PLATFORM + "PlayPlatform.setField"]: (target, name, value) => { if (target != null) target[fieldKey(target, name)] = value; },
+    [PLATFORM + "PlayPlatform.setDouble"]: (target, name, value) => { if (target != null) target[fieldKey(target, name)] = value; },
     [PLATFORM + "PlayPlatform.image"]: name => saved.get(plain(name)) ?? images.get(name.replace(/^\//, "")) ?? null,
     [PLATFORM + "PlayPlatform.list"]: folder => [...resources.keys()].filter(f => f.startsWith(folder + "/")).map(f => f.slice(folder.length + 1)),
     [PLATFORM + "PlayPlatform.ogg"]: readOgg,

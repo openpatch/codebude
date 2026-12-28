@@ -18,6 +18,24 @@ public class PlayPlatform implements Platform {
   static native byte[] samples(byte[] encoded, int bytes);
   static native byte[] png(String path, int width, int height, int[] argb);
 
+  /**
+   * Field access by Java name, for save codecs: Jaja has no reflection and the compiler keeps
+   * private fields private, so a game that wants to persist its state reads and writes them
+   * through here. The host looks up the compiled property, "_name" (or "_name$Owner" when a
+   * superclass declares the same field); runtime classes keep their plain names.
+   */
+  public static native Object getField(Object target, String name);
+
+  /** The write side of {@link #getField(Object, String)}. */
+  public static native void setField(Object target, String name, Object value);
+
+  /**
+   * The write side of {@link #getField(Object, String)} for a double field. A double passed through
+   * {@link #setField(Object, String, Object)} arrives boxed as a java.lang.Double object, which the
+   * compiled arithmetic cannot use; the primitive parameter here keeps it a raw number.
+   */
+  public static native void setDouble(Object target, String name, double value);
+
   public static void install() {
     Platform.install(new PlayPlatform());
   }
