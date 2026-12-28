@@ -8,6 +8,7 @@
       "repo": "openpatch/codebude"
     }
   ],
+  "fixed": [["@code-bude/ide", "@code-bude/server"]],
   "privatePackages": {
     "version": true,
     "tag": false

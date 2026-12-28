@@ -82,6 +82,9 @@ Update the Scratch for Java checkout pin in both workflows when changing the lib
        What the release changes, as words for the changelog.
 
    List the packages whose code changed. `patch`, `minor` and `major` set the bump.
+   `@code-bude/ide` and `@code-bude/server` are a fixed group (see `.changeset/config.json`): they always
+   share one version, so the release tag matches the IDE in `dist-embedded.zip`. A changeset for either
+   one bumps both; you only list the one whose code changed.
 2. Push `main` and verify both runs. The release run opens the Version Packages pull request; review the
    version bumps and changelogs and merge it. An unset `DEPLOY_PATH` skips the server deployment.
 3. The merge publishes: the npm packages, the GitHub release `v<version>` with `dist-embedded.zip` and
