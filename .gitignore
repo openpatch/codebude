@@ -17,3 +17,6 @@ downloads/
 /dist-embedded.zip
 /codebude-server.tar.gz
 /.cache/cdn-release/
+
+# Separate repository checked out by the release workflow
+/scratch-for-java/
