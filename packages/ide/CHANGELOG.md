@@ -1,5 +1,13 @@
 # @code-bude/ide
 
+## 0.3.1
+
+### Patch Changes
+
+- [`ed9e7ba`](https://github.com/openpatch/codebude/commit/ed9e7baf67a4ad27dba1737de545f78496f56d54) Thanks [@mikebarkmin](https://github.com/mikebarkmin)! - On phones, the full-page IDE opens with more space for code. Long lines wrap, the file tree starts closed unless saved open, and you can drag the divider to resize the bottom panel or tap the active tab to fold it. Stage projects keep the console closed until they print output.
+  
+  On narrow screens, the EV3 simulator places its keypad beside the robot world to leave room for the blocks.
+
 ## 0.3.0
 
 ### Minor Changes
