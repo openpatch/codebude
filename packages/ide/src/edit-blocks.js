@@ -91,6 +91,7 @@ export const blocksStyle = `
 .ports .port span { grid-area: value; font-size: 12px; font-variant-numeric: tabular-nums; color: light-dark(#1769c2, #7db8f5); text-align: center; }
 .ports .port.none svg { color: var(--soft); opacity: .55; }
 .ports .port.other { outline: 1.5px dashed var(--error); outline-offset: -2px; }
+.ports .devices { display: contents; }
 .ports .controls { flex: 1 0 auto; display: flex; align-items: center; justify-content: end; gap: 4px; }
 .robot-says { flex: none; display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 3px 12px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 10%, var(--background)); }
 .robot-says.bad { background: color-mix(in srgb, var(--error) 12%, var(--background)); }
@@ -98,6 +99,20 @@ export const blocksStyle = `
 .robot-says span { flex: 1; }
 .blocks-place { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .blocks-editor .view-controls { position: absolute; inset: auto 14px 12px auto; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+@container editor (max-width: 600px) {
+  .ports { padding: 2px 4px; }
+  .ports .devices { display: flex; gap: 2px; overflow-x: auto; flex: 1 1 100%; }
+  .ports .controls { overflow-x: auto; flex: 1 1 100%; justify-content: start; }
+  .ports .controls button { flex: none; }
+  .tool .ports button.port { min-width: 48px; padding-inline: 3px; }
+  .tool .ports button.none { min-width: 36px; grid-template-columns: 10px 15px; }
+  .tool .ports .none svg { width: 15px; }
+  .blocks-editor .view-controls { inset: auto 4px 4px auto; }
+}
+@container editor (max-width: 380px) {
+  .ports { flex-wrap: nowrap; overflow-x: auto; }
+  .ports .devices, .ports .controls { flex: none; }
+}
 `;
 
 const THEME = Blockly.Theme.defineTheme("codebude", {
@@ -173,7 +188,8 @@ export class BlocksEditor {
     if (top) {
       // the beginning of the program at the top left
       const at = top.getRelativeToSurfaceXY();
-      ws.scroll(-(at.x * ws.scale) + 40, -(at.y * ws.scale) + 40);
+      const margin = this.#box.clientWidth <= 600 ? 12 : 40;
+      ws.scroll(-(at.x * ws.scale) + margin, -(at.y * ws.scale) + margin);
     }
   }
   #fill() {
@@ -266,7 +282,8 @@ export class BlocksEditor {
     this.#start.classList.add("go");
     this.#menu = menuButton(T.robot, () => this.#robotMenu());
     this.#menu.classList.add("ev3");
-    this.#ports.replaceChildren(...SENSORS.map(port), gap(), ...MOTORS.map(port), make("span", { className: "controls" }, this.#o.readOnly ? null : this.#worldMenu(), this.#start, this.#menu));
+    const devices = make("span", { className: "devices" }, ...SENSORS.map(port), gap(), ...MOTORS.map(port));
+    this.#ports.replaceChildren(devices, make("span", { className: "controls" }, this.#o.readOnly ? null : this.#worldMenu(), this.#start, this.#menu));
     this.#devices = "";
     this.#look();
   }

@@ -79,7 +79,7 @@ export const page = `
       </section>
       <div id="lower" class="splitter" part="splitter" role="separator" aria-orientation="horizontal" tabindex="0"></div>
       <section id="bottom" class="card" part="card bottom">
-        <div class="bar"><span id="panels" role="group"><button data-panel="problems" part="tab"><i id="count"></i><span></span></button><button data-panel="console" part="tab"><span></span></button><button data-panel="classes" part="tab"><span></span></button><button data-panel="objects" part="tab"><span></span></button><button data-panel="debugger" part="tab" hidden><span></span></button></span><span class="space"></span>${tool("fold")}</div>
+        <div class="bar"><span id="panels" role="group"><button data-panel="problems" part="tab"><i id="count"></i><span></span></button><button data-panel="console" part="tab">${icon("console")}<span></span></button><button data-panel="classes" part="tab">${icon("classes")}<span></span></button><button data-panel="objects" part="tab">${icon("objects")}<span></span></button><button data-panel="debugger" part="tab" hidden>${icon("debugger")}<span></span></button></span><span class="space"></span>${tool("fold")}</div>
         <ul id="problems" part="problems"></ul>
         <div id="results" hidden>${text}</div>
         ${debug}

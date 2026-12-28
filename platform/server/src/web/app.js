@@ -180,7 +180,8 @@ async function openProject(project) {
   ide.setAttribute("layout", "page");
   ide.setAttribute("name", project.name);
   if (project.libraries) ide.setAttribute("libraries", project.libraries.join(" "));
-  ide.showFiles = settings.get("files", "yes") === "yes";
+  const files = settings.get("files");
+  if (files !== undefined) ide.showFiles = files === "yes";
   ide.addEventListener("codebude-files", e => settings.set("files", e.detail.shown ? "yes" : "no"));
   ide.storage = {
     load: () => project.changes,

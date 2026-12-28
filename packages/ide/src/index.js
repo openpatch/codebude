@@ -138,7 +138,10 @@ export class CodebudeIde extends HTMLElement {
   connectedCallback() {
     if (this.#editor) return;
     this.#isPage = this.getAttribute("layout") === "page";
-    if (this.#isPage) this.#view = "stage";
+    if (this.#isPage) {
+      this.#view = "stage";
+      this.#showFiles ??= !this.#narrow;
+    }
     this.#root.innerHTML = `<style>${style}</style>${this.#isPage ? page : this.getAttribute("layout") === "player" ? player : compact}`;
     this.#label();
     this.#editor = new Editor(this.#$("editor"), this.#root, {
@@ -402,11 +405,12 @@ export class CodebudeIde extends HTMLElement {
     this.#editor.open(files);
     const paths = this.#visible(), first = this.#first(paths);
     if (this.#isPage) {
-      // the stage is the view again; without one, the class diagram opens as the panel below, as it was the view before
+      // Leave space for editing on phones. Running or finding errors opens the relevant panel.
       this.#wanted = this.#view = "stage";
       if (this.#arrangement === "code") this.#arrangement = "both";
       this.#showView();
-      if (!this.#type.isShown && !this.#usesStage() && this.panels.includes("classes")) this.panel = "classes";
+      if (this.#narrow) this.panel = null;
+      else if (!this.#type.isShown && !this.#usesStage() && this.panels.includes("classes")) this.panel = "classes";
     }
     // the main file and the files marked `data-open` start as tabs
     this.#opened = [...new Set([first, ...this.#initialOpen])].filter(p => paths.includes(p));
@@ -1111,7 +1115,8 @@ export class CodebudeIde extends HTMLElement {
         report.next();
       } else if (!this.#isDiagram) {
         // Keep diagrams open while a program runs so its objects can be watched.
-        this.panel = this.#type.isQuiet ? null : "console";
+        const mobileStage = this.#isPage && this.#narrow && this.#usesStage();
+        this.panel = this.#type.isQuiet || mobileStage ? null : "console";
       }
       if (tests ? !program.tests.length : !program.mains.length) {
         this.#status(T.nothingToRun);
@@ -1457,9 +1462,10 @@ export class CodebudeIde extends HTMLElement {
     if (this.#editor) this.#showView();
   }
 
-  #showFiles = true;
+  get #narrow() { return (this.clientWidth || innerWidth) <= 760; }
+  #showFiles = null;
   /** On a full page: whether the files are shown beside the editor. */
-  get showFiles() { return this.#showFiles; }
+  get showFiles() { return this.#showFiles ?? true; }
   set showFiles(value) {
     this.#showFiles = !!value;
     if (!this.#editor || !this.#isPage) return;
@@ -1473,6 +1479,7 @@ export class CodebudeIde extends HTMLElement {
     this.#panel = panel;
     if (!this.#isPage) return;
     this.#$("bottom").classList.toggle("folded", panel === null);
+    this.#$("fold").ariaExpanded = String(panel !== null);
     this.#$("lower").hidden = panel === null;
     const shown = { problems: "problems", console: "results", classes: "diagrams", objects: "diagrams", debugger: "debugger" }[panel];
     for (const id of ["problems", "results", "diagrams", "debugger"]) this.#$(id).hidden = id !== shown;
@@ -1930,6 +1937,7 @@ export class CodebudeIde extends HTMLElement {
 
   #print(text, kind = "out") {
     const box = this.#$("console"), asked = box.querySelector(".asked"), last = asked ? asked.previousSibling : box.lastChild;
+    if (!this.#printed && this.#isPage && this.#panel === null && this.#narrow && !this.#type.isQuiet) this.panel = "console";
     text = text.slice(-MAX_OUTPUT / 2);
     this.#printed += text.length;
     if (this.#printed > MAX_OUTPUT) {
@@ -2204,7 +2212,9 @@ export class CodebudeIde extends HTMLElement {
       if (this.#comparison) this.#comparison.mode = b.dataset.compare;
     };
     for (const b of this.#root.querySelectorAll("button[data-show]")) b.onclick = () => { this.arrangement = b.dataset.show; };
-    for (const b of this.#root.querySelectorAll("[data-panel]")) b.onclick = () => { this.panel = b.dataset.panel; };
+    for (const b of this.#root.querySelectorAll("[data-panel]")) b.onclick = () => {
+      this.panel = this.#narrow && this.#panel === b.dataset.panel ? null : b.dataset.panel;
+    };
     click("fold", () => { this.panel = this.#panel === null ? "console" : null; });
     const editor = this.#$("editor"), isBlock = e => e.dataTransfer?.types.includes("text/x-codebude-block");
     editor.addEventListener("dragover", e => {

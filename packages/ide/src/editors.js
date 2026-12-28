@@ -255,7 +255,6 @@ export const editorStyle = `
   .map-editor .surface { width: 100%; height: 100%; }
   .tool-side { grid-column: 1 / 3; border-inline-start: 0; border-top: 1px solid var(--line); }
 }
-@container codebude (max-width: 760px) { .tool { min-height: 420px; } }
 @media (pointer: coarse) {
   .tool button { min-width: 36px; height: 36px; }
   .tool .view-controls button { min-width: 32px; height: 32px; }

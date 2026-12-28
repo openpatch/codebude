@@ -546,6 +546,7 @@ dialog.search-panel .match mark { border-radius: 2px; background: color-mix(in s
 .folded #fold { rotate: 180deg; }
 .folded .bar { border-bottom: 0; }
 #panels button { gap: 6px; }
+#panels .icon { display: none; }
 #count { min-width: 20px; padding: 0 6px; border-radius: 999px; font: 700 12px/18px var(--font); text-align: center; background: #2b8a3e; color: #fff; }
 #count.some { background: #d63939; }
 #problems { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 6px 0; list-style: none; font-size: 14px; }
@@ -649,21 +650,80 @@ dialog.search-panel .match mark { border-radius: 2px; background: color-mix(in s
   #work { flex: 1 1 0; min-height: 330px; }
   .splitter { display: none; }
   #project { flex-direction: column; }
-  :host([layout="page"]) #side { width: auto; }
-  :host([layout="page"]) #work { flex: 1 0 70vh; }
+  /* Keep the full-page toolbar and panel tabs in the viewport. Each pane scrolls independently. */
+  :host([layout="page"]) #columns { flex: 1; }
+  :host([layout="page"]) #side { width: auto; height: auto; max-height: 28%; flex: none; }
+  :host([layout="page"]) #main { min-height: 190px; }
+  :host([layout="page"]) #work { min-height: 0; }
+  :host([layout="page"]) #editor .cm-content { white-space: break-spaces; overflow-wrap: anywhere; flex-shrink: 1; }
+  :host([layout="page"]) #tabs { min-height: 42px; }
+  :host([layout="page"]) #show-tree, #fold { flex: none; width: 42px; }
+  :host([layout="page"]) #show-tree[aria-expanded="true"] { color: var(--accent); background: var(--hover); }
+  #arrangement { margin-inline: 4px; }
+  #arrangement button { min-height: 32px; padding-inline: 8px; font-size: 13px; }
+  #visual #stage:has(.ev3-view) { container: simulation / size; }
+  #visual #stage:has(> canvas) { container-type: size; padding: 6px; }
+  #visual #stage > canvas { max-width: min(100%, var(--ratio) * 100cqh); height: auto; flex: none; }
+  #visual #stage:has(.keypad) > canvas { max-width: min(100%, var(--ratio) * max(80px, 100cqh - 64px)); }
+  #lower { display: grid; place-items: center; height: 14px; opacity: 1; }
+  #lower::after { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--soft); }
+  #lower:hover, #lower:focus-visible { background: none; }
+  #lower:hover::after, #lower:focus-visible::after { background: var(--accent); }
+  #bottom { flex-basis: clamp(100px, var(--lower, 36%), 62%); max-height: calc(100% - 114px); }
+  #bottom:has(#diagrams:not([hidden])) { flex-basis: clamp(145px, var(--lower, 42%), 62%); }
+  #panels { flex: 1; }
+  #panels button { flex: 1; flex-direction: column; min-width: 0; gap: 2px; padding: 5px 1px; font-size: 12px; }
+  #panels .icon { display: block; }
+  #panels [aria-pressed="true"] { color: var(--accent); }
+  #panels + .space { display: none; }
+  #options { flex: none; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 4px 6px; }
+  #options > :not(.space) { flex: none; }
+  #options button { min-height: 32px; }
+  #message { padding: 10px; font-size: 14px; overflow: auto; }
+  #diagram-hint { display: none; }
+  @media (max-height: 480px) {
+    #foot { padding-block: 0; }
+    #columns:has(> #side:not([hidden])) + #foot { display: none; }
+    #panels .icon { display: none; }
+    #panels button { flex-direction: row; }
+    #count:not(.some) { display: none; }
+    #options { padding-block: 1px; }
+    #message { padding-block: 4px; }
+  }
   #header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 10px; }
   #title { flex: 1 1 0; text-align: start; }
   #foot #keys { display: none; }
-  #main { gap: 6px; }
-  #bottom { flex: 0 0 240px; }
   #panes { flex-direction: column; }
-  #visual { flex: 1 0 55%; border-top: 1px solid var(--line); }
+  #designer { overflow: auto; }
+  #visual { min-height: 0; flex: 0 0 56%; border-top: 1px solid var(--line); }
   #palette:not(.open) { display: none; }
   #side { width: auto; max-width: none; height: 130px; resize: none; border-inline-end: 0; border-bottom: 1px solid var(--line); }
 }
+/* Keep the EV3 controls beside the world when the blocks share the screen. */
+@container simulation (max-width: 400px) {
+  #stage .ev3-view .front { padding: 6px; gap: 8px; }
+  #stage .ev3-view .display { width: min(178px, 43cqw); height: auto; border-width: 4px; }
+}
+@container simulation (max-height: 360px) {
+  #stage .ev3-view { display: grid; grid-template: auto minmax(100px, 1fr) / minmax(0, 1fr) auto; }
+  #stage .ev3-view .top { gap: 6px; padding: 4px; font-size: 13px; }
+  #stage .ev3-view .top button { padding-inline: 5px; }
+  #stage .ev3-view .place { min-height: 0; }
+  #stage .ev3-view .front { grid-area: 1 / 2 / 3; flex-direction: column; padding: 4px; gap: 4px; border: 0; }
+  #stage .ev3-view .display { width: clamp(60px, 100cqh - 118px, 126px); height: auto; border-width: 4px; }
+  #stage .ev3-view .keys { grid-template: repeat(3, 32px) / repeat(3, 32px); padding: 3px; }
+}
 @container codebude (max-width: 560px) {
   #title { display: none; }
-  #header #actions button { padding: 0 10px; }
+  #header #actions button { padding: 0 10px; min-height: 38px; }
+  #header #test span { display: none; }
+  #header #actions #test { width: 38px; }
+}
+@container codebude (max-width: 350px) {
+  #header { padding-inline: 6px; }
+  #header #actions:has(#test:not([hidden])) #run span { display: none; }
+  #panels:has([data-panel="debugger"]:not([hidden])) button { font-size: 10px; }
+  #arrangement button { padding-inline: 5px; }
 }
 /* fingers: larger targets, and no text below 16 px, because Safari zooms into those when they get the focus */
 @media (pointer: coarse) {
@@ -671,6 +731,7 @@ dialog.search-panel .match mark { border-radius: 2px; background: color-mix(in s
   input { font-size: 16px !important; }
   .splitter::before { inset: 0 -12px; }
   #lower::before { inset: -10px 0; }
+  @container codebude (max-width: 760px) { #lower::before { inset: -4px 0; } }
   .opened .small { width: 32px; font-size: 17px; }
   #tree [role="treeitem"] { padding-block: 7px; }
   #editor .cm-breakpoints { width: 26px; }
