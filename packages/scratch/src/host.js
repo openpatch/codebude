@@ -162,6 +162,7 @@ export function create(session) {
     /** After a breakpoint the game goes on where it was. */
     resumed() { last = performance.now(); },
     end() {
+      screen?.input.stop();
       audio.reset();
       removeEventListener("pointerdown", audio.unlock, true);
       removeEventListener("keydown", audio.unlock, true);

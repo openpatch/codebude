@@ -52,24 +52,17 @@ export function listen(canvas, width, height) {
   };
   /** A release without the move, and only for a button actually held. */
   const released = e => { const b = code(e); if (held.delete(b)) events.push(H => H.button$int$boolean(b, false)); };
-  const on = (type, f, options) => canvas.addEventListener(type, f, options);
-  // A release anywhere must reach the game, even outside the canvas; events the canvas itself sees
-  // (pointer capture retargets them there) are left to its own listener. The hook drops itself once
-  // the canvas is gone, so re-runs do not accumulate listeners.
-  const anywhere = type => {
-    const f = e => {
-      if (!canvas.isConnected) { removeEventListener(type, f, true); return; }
-      if (!e.composedPath().includes(canvas)) released(e);
-    };
-    addEventListener(type, f, true);
-  };
-  anywhere("pointerup");
-  anywhere("pointercancel");
-  // leaving the window mid-drag (alt-tab) must not leave a button pressed either
-  {
-    const f = () => { if (!canvas.isConnected) { removeEventListener("blur", f, true); return; } release(); };
-    addEventListener("blur", f, true);
-  }
+  const controller = new AbortController(), { signal } = controller;
+  const on = (type, f, options) => canvas.addEventListener(type, f, { ...options, signal });
+  // Catch releases outside the canvas. Pointer capture can also send them to the canvas itself.
+  const anywhere = (type, f) => addEventListener(type, e => {
+    if (!canvas.isConnected) return controller.abort();
+    f(e);
+  }, { capture: true, signal });
+  for (const type of ["pointerup", "pointercancel"]) anywhere(type, e => {
+    if (!e.composedPath().includes(canvas)) released(e);
+  });
+  anywhere("blur", release);
 
   // ---- the clipboard ---------------------------------------------------------------------
   // The game copies and pastes a step after the click or key that caused it, outside the
@@ -173,6 +166,7 @@ export function listen(canvas, width, height) {
   }, { passive: false });
 
   return {
+    stop: () => controller.abort(),
     /** What was pasted last, copied by the game, or read off the system clipboard on a gesture. */
     pasted: () => clipboard,
     copy(text) {
