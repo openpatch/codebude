@@ -5,6 +5,7 @@ import com.sun.tools.javac.code.Types;
 import com.sun.tools.javac.comp.CompileStates.CompileState;
 import com.sun.tools.javac.main.JavaCompiler;
 import com.sun.tools.javac.tree.JCTree.JCCompilationUnit;
+import com.sun.tools.javac.tree.TreeInfo;
 import com.sun.tools.javac.util.Context;
 import com.sun.tools.javac.util.Options;
 import java.io.ByteArrayInputStream;
@@ -204,6 +205,17 @@ public final class JavaToJs {
       }
     }
 
+    /** Source libraries may provide a small shim for a package also present in the SDK. */
+    com.sun.tools.javac.util.List<JCCompilationUnit> enterSources(com.sun.tools.javac.util.List<JCCompilationUnit> units) {
+      for (var unit : units) {
+        var declaration = unit.getPackage();
+        if (declaration != null) {
+          this.syms.unnamedModule.visiblePackages.remove(TreeInfo.fullName(declaration.pid));
+        }
+      }
+      return this.enterTrees(units);
+    }
+
     /** Reads all files, and finds the types in the one with this name. */
     /** @param name the file whose types are needed, or null for all */
     Iterable<JCCompilationUnit> look(Iterable<FileData> sources, String name) {
@@ -212,7 +224,7 @@ public final class JavaToJs {
         files = files.append(f);
       }
       var units = this.parseFiles(files);
-      this.enterTrees(this.initModules(units));
+      this.enterSources(this.initModules(units));
       for (var env : new ArrayList<>(this.todo)) {
         if (name == null || env.toplevel.sourcefile.getName().equals(name)) {
           this.attribute(env);
@@ -234,7 +246,7 @@ public final class JavaToJs {
       }
       var units = this.stopIfError(CompileState.ENTER, trees);
       ToJs.trace.accept("enter");
-      this.enterTrees(this.stopIfError(CompileState.ENTER, this.initModules(units)));
+      this.enterSources(this.stopIfError(CompileState.ENTER, this.initModules(units)));
       ToJs.trace.accept("attribute");
       var attributed = this.attribute(this.todo);
       ToJs.trace.accept("flow");
