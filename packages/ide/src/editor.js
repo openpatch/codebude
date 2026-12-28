@@ -1,7 +1,7 @@
 // The code editor: CodeMirror with Java, breakpoints, errors, and the line where the program is paused.
 import { basicSetup } from "codemirror";
 import { startCompletion } from "@codemirror/autocomplete";
-import { redo, undo } from "@codemirror/commands";
+import { redo, undo, undoDepth, redoDepth } from "@codemirror/commands";
 import { html } from "@codemirror/lang-html";
 import { java } from "@codemirror/lang-java";
 import { css, cssLanguage } from "@codemirror/lang-css";
@@ -99,9 +99,9 @@ const completeInEmptyStrings = EditorView.updateListener.of(u => {
   if (u.state.sliceDoc(at - 1, at + 1) === '""' && u.state.sliceDoc(at - 2, at - 1) !== '"') setTimeout(() => startCompletion(u.view));
 });
 
-/** `complete`: a completion source for Java; `isLocked(path)`: a file that cannot be changed; `onChange()`: the text; `onBreakpoints()`; `onRun()`: Ctrl+Enter. */
+/** `complete`: a completion source for Java; `isLocked(path)`: a file that cannot be changed; `onChange()`: the text; `onBreakpoints()`; `onRun()`: Ctrl+Enter; `onQuickOpen()`: Ctrl+P; `onGotoLine()`: Ctrl+G; `onSearchFiles()`: Ctrl+Shift+F. */
 export class Editor {
-  #states = new Map(); #view; #current = null; #readOnly = new Compartment(); #locked = false; #options; #comments = []; #strip = new Compartment(); #canComment = false; #canTick = false;
+  #states = new Map(); #view; #current = null; #readOnly = new Compartment(); #locked = false; #options; #comments = []; #strip = new Compartment(); #canComment = false; #canTick = false; #vim = new Compartment(); #vimOn = false; #vimExtension = null;
 
   constructor(parent, root, options) {
     this.#options = options;
@@ -113,7 +113,7 @@ export class Editor {
     return EditorState.create({
       doc: text,
       extensions: [
-        breakpoints, here, this.#strip.of(this.#commenting()),
+        breakpoints, here, this.#strip.of(this.#commenting()), this.#vim.of(this.#vimOn ? this.#vimExtension : []),
         isJava || isPython && this.#options.canPause?.() ? gutter({
           class: "cm-breakpoints",
           markers: view => view.state.field(breakpoints),
@@ -130,6 +130,9 @@ export class Editor {
           { key: "Mod-Enter", run: () => { this.#options.onRun(); return true; } },
           { key: "F2", run: view => { this.#options.onRename?.(view.state.selection.main.head); return true; } },
           { key: "F9", run: view => { if ((isJava || isPython) && this.#options.canPause?.()) this.toggleBreakpoint(view.state.doc.lineAt(view.state.selection.main.head).number); return true; } },
+          { key: "Mod-p", run: () => { this.#options.onQuickOpen?.(); return true; } },
+          { key: "Mod-g", run: () => { this.#options.onGotoLine?.(); return true; } },
+          { key: "Mod-Shift-f", run: () => { this.#options.onSearchFiles?.(); return true; } },
         ])),
         basicSetup, indentUnit.of(step), EditorState.tabSize.of(step.length),
         // Tab indents; after Escape it moves the focus, as CodeMirror does everywhere
@@ -323,6 +326,25 @@ export class Editor {
     ({ undo, redo, find: openSearchPanel })[name](this.#view);
   }
 
+  /** Enables or disables Vim key bindings. `extension`: the vim extension, from vim.js. */
+  setVim(on, extension) {
+    this.#keep(); // save the current view's state before updating all states
+    this.#vimOn = on;
+    this.#vimExtension = extension ?? null;
+    const value = on && extension ? extension : [];
+    for (const [path, state] of this.#states) {
+      const next = state.update({ effects: this.#vim.reconfigure(value) }).state;
+      this.#states.set(path, next);
+    }
+    if (this.#current !== null) this.#view.setState(this.#states.get(this.#current));
+  }
+
+  /** The number of lines in the current file. */
+  get lineCount() { return this.#view.state.doc.lines; }
+
+  /** How many undo and redo steps are possible in the current file. */
+  get historyDepth() { return { undo: undoDepth(this.#view.state), redo: redoDepth(this.#view.state) }; }
+
   // ---- for the menu at a right click
   /** What is at a position: { name, from, selected, line }. A click beside the selection moves the cursor there first. */
   choose(position) {
@@ -342,6 +364,8 @@ export class Editor {
 
   /** Where the cursor is. */
   get position() { return this.#view.state.selection.main.head; }
+  /** The selected text in the current file, or "". */
+  selectedText() { const { from, to } = this.#view.state.selection.main; return this.#view.state.sliceDoc(from, to); }
   /** The position in the text below a point of the window. */
   at(x, y) { return this.#view.posAtCoords({ x, y }, false); }
   showDrop(x, y) { this.#view.dispatch({ selection: { anchor: this.at(x, y) } }); }

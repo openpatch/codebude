@@ -457,6 +457,54 @@ dialog button { padding: 5px 14px; border: 1px solid var(--line); border-radius:
 dialog button:hover { background: var(--hover); }
 dialog button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
+/* ---- quick open, go to line, search across files */
+dialog.quick-open { width: min(560px, 92vw); padding: 0; overflow: hidden; }
+dialog.quick-open input { display: block; width: 100%; box-sizing: border-box; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--background); color: var(--text); font: 14px var(--code-font); outline: none; }
+dialog.quick-open ul { list-style: none; margin: 0; padding: 4px; max-height: 320px; overflow-y: auto; }
+dialog.quick-open li { display: flex; align-items: baseline; gap: 8px; padding: 5px 10px; border-radius: 4px; cursor: pointer; font: 13px var(--code-font); overflow: hidden; }
+dialog.quick-open li.selected { background: var(--accent); color: var(--on-accent); }
+dialog.quick-open li.selected .dir, dialog.quick-open li.selected mark { color: inherit; }
+dialog.quick-open li:hover:not(.selected) { background: var(--hover); }
+dialog.quick-open li.empty { justify-content: center; color: var(--soft); cursor: default; padding: 20px; }
+dialog.quick-open li.empty:hover { background: none; }
+dialog.quick-open .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+dialog.quick-open .dir { color: var(--soft); }
+dialog.quick-open .name { font-weight: 600; }
+dialog.quick-open mark { background: none; color: var(--accent); font-weight: 700; }
+dialog.quick-open .open-badge { flex: none; padding: 0 6px; border-radius: 4px; background: var(--panel); color: var(--soft); font: 11px var(--font); }
+dialog.quick-open li.selected .open-badge { background: color-mix(in srgb, var(--on-accent) 20%, transparent); color: var(--on-accent); }
+
+dialog.goto-line { width: min(300px, 90vw); }
+dialog.goto-line input { font-family: var(--code-font); }
+
+dialog.search-panel { width: min(640px, 94vw); max-height: 80vh; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+dialog.search-panel .search-head { display: flex; align-items: center; gap: 4px; padding: 8px; border-bottom: 1px solid var(--line); }
+dialog.search-panel .search-head input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); color: var(--text); font: 14px var(--code-font); }
+dialog.search-panel .toggle-replace { flex: none; width: 28px; height: 28px; border: 0; border-radius: 4px; background: none; color: var(--soft); cursor: pointer; font-size: 14px; }
+dialog.search-panel .toggle-replace:hover { background: var(--hover); }
+dialog.search-panel .search-toggles { display: flex; align-items: center; gap: 2px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+dialog.search-panel .toggle { min-width: 28px; height: 26px; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--soft); cursor: pointer; font: 12px var(--code-font); }
+dialog.search-panel .toggle:hover { background: var(--hover); }
+dialog.search-panel .toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); border-color: var(--accent); }
+dialog.search-panel .search-replace { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+dialog.search-panel .search-replace input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); color: var(--text); font: 14px var(--code-font); }
+dialog.search-panel .replace-all { flex: none; width: 32px; height: 30px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); color: var(--text); cursor: pointer; font-size: 14px; }
+dialog.search-panel .replace-all:hover:not(:disabled) { background: var(--hover); }
+dialog.search-panel .search-status { padding: 6px 12px; font-size: 12px; color: var(--soft); border-bottom: 1px solid var(--line); }
+dialog.search-panel .search-status.error { color: var(--error); }
+dialog.search-panel .search-results { flex: 1; min-height: 0; list-style: none; margin: 0; padding: 4px; overflow-y: auto; }
+dialog.search-panel .file-group button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 8px; border: 0; border-radius: 4px; background: none; color: var(--text); cursor: pointer; font: 13px var(--font); text-align: start; }
+dialog.search-panel .file-group button:hover { background: var(--hover); }
+dialog.search-panel .file-group .chevron { flex: none; width: 16px; color: var(--soft); font-size: 11px; }
+dialog.search-panel .file-group .file-name { flex: none; font-weight: 600; }
+dialog.search-panel .file-group .file-dir { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); font-size: 12px; }
+dialog.search-panel .file-group .count { flex: none; padding: 0 6px; border-radius: 999px; background: var(--panel); color: var(--soft); font-size: 11px; }
+dialog.search-panel .match button { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 2px 8px 2px 28px; border: 0; border-radius: 4px; background: none; color: var(--text); cursor: pointer; text-align: start; }
+dialog.search-panel .match button:hover { background: var(--hover); }
+dialog.search-panel .match .line-number { flex: none; width: 32px; text-align: end; color: var(--soft); font: 12px var(--code-font); }
+dialog.search-panel .match .preview { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--code-font); }
+dialog.search-panel .match mark { border-radius: 2px; background: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--text); }
+
 /* ---- the menu at a right click */
 .context { position: fixed; z-index: 2147483001; left: 0; top: 0; min-width: 220px; max-width: min(560px, 96vw); max-height: min(460px, 90vh); overflow: auto; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--background); color: var(--text); box-shadow: 0 4px 12px rgb(0 0 0 / .28); font: 14px var(--font); outline: none; }
 .context button { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: 100%; padding: 6px 10px; border: 0; border-radius: 4px; background: none; text-align: start; white-space: nowrap; }
@@ -541,8 +589,8 @@ dialog button.main { background: var(--accent); border-color: var(--accent); col
 #visual #frames { align-self: center; padding: 0 12px; }
 /* the button for full screen always stays in reach */
 :is(#visual > .bar, #output > .bar) { container: views / inline-size; }
-#views { min-width: 0; overflow-x: auto; scrollbar-width: none; }
-#views button { flex: none; }
+#views, #panels { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#views button, #panels button { flex: none; }
 #stage-full { flex: none; }
 @container views (max-width: 610px) { #visual #frames { display: none; } }
 @container views (max-width: 640px) { #views:has([data-compare]:not([hidden])) button:nth-child(n) { padding-inline: 8px; font-size: 13px; } #visual #score .more { display: none; } }

@@ -24,6 +24,9 @@ import { typeOf, typeOfFiles, types } from "./types.js";
 import { isPage } from "./web.js";
 import { withoutPage } from "./p5.js";
 import { closeMenu, onContext, openMenu } from "./menu.js";
+import { QuickOpen, GoToLine } from "./quick-open.js";
+import { SearchPanel, collectReplacements } from "./search-panel.js";
+import { vimMode } from "./vim.js";
 
 /** Libraries by the names the attribute `libraries` uses; loaded when an IDE asks for them. */
 const libraries = new Map([
@@ -102,7 +105,7 @@ const isBlocks = path => kindOf(path) === "robot";
 const hasBoth = path => ["markdown", "map", "palette", "shader"].includes(kindOf(path));
 
 export class CodebudeIde extends HTMLElement {
-  static observedAttributes = ["readonly", "lang", "libraries", "name", "file-actions"];
+  static observedAttributes = ["readonly", "lang", "libraries", "name", "file-actions", "vim"];
   /** On a website whose Content-Security-Policy forbids scripts in a page: the address of a file with `webFrame.document`, which must be sent with a policy of its own. Web projects are shown in it. */
   static webFrame = null;
 
@@ -111,6 +114,7 @@ export class CodebudeIde extends HTMLElement {
   get #isJava() { return this.#type === types.java; }
 
   #root; #$; #editor = null; #text = texts("en");
+  #quickOpen = null; #gotoLine = null; #searchPanel = null;
   #original = { files: {}, assets: {} }; #assets = {}; #folder = ""; #hidden = new Set(); #locked = new Set();
   #tree = null; #showTree = null; #sourceOf = new Set(); #opened = []; #initialOpen = []; #urls = new Map(); #previewing = null; #tools = new Map(); #store = undefined; #waiting = false; #opening = 0;
   #current = null; #jaja = null; #session = null; #screen = null;
@@ -161,6 +165,21 @@ export class CodebudeIde extends HTMLElement {
       onHover: position => this.#hover(position),
       onFollow: position => this.#follow(position),
       onRename: position => this.#renameSymbol(position),
+      onQuickOpen: () => this.#showQuickOpen(),
+      onGotoLine: () => this.#showGotoLine(),
+      onSearchFiles: () => this.#showSearchFiles(),
+    });
+    this.#quickOpen = new QuickOpen(this.#root, this.#text, path => this.showFile(path));
+    this.#gotoLine = new GoToLine(this.#root, this.#text, line => this.#editor.reveal(line, 1, true));
+    this.#searchPanel = new SearchPanel(this.#root, this.#text, {
+      getFiles: () => this.#searchableFiles(),
+      onReveal: (path, match) => {
+        const text = this.files[path] ?? "";
+        const lineStart = text.lastIndexOf("\n", match.from - 1) + 1;
+        this.showFile(path, match.line, match.from - lineStart + 1);
+      },
+      onReplaceAll: (query, replacement, result) => this.#replaceAll(query, replacement),
+      readOnly: () => this.hasAttribute("readonly"),
     });
     this.#palette = new Palette(this.#$("palette"), code => this.#insertBlock(code));
     if (this.#isPage) this.#manual = new Reference(this.#$("reference"), entry => this.#insertBlock(this.#codeFor(entry)));
@@ -171,13 +190,14 @@ export class CodebudeIde extends HTMLElement {
       if (e.pointerType !== "touch" && e.target.closest(".cm-scroller") && this.#codeMenu(e.clientX, e.clientY)) e.preventDefault();
     });
     this.#editor.readOnly = this.hasAttribute("readonly");
+    if (this.hasAttribute("vim")) this.#editor.setVim(true, vimMode(() => this.#saveSoon()));
     this.#editor.setComments(this.#comments, this.#canComment, this.#canTick);
     this.#diagram = new Diagram(this.#$("diagram"), {
       onOpen: id => this.#openClass(id),
       onMove: () => {
-        this.#pinned[this.#view] = this.#diagram.pinned;
+        this.#pinned[this.#panel] = this.#diagram.pinned;
         this.#$("arrange").hidden = false;
-        if (this.#view === "classes") this.#saveSoon();
+        if (this.#panel === "classes") this.#saveSoon();
       },
     });
     // of several IDEs on a page, only those that come into view are checked at once
@@ -220,8 +240,13 @@ export class CodebudeIde extends HTMLElement {
     if (name === "readonly") {
       this.#editor.readOnly = this.hasAttribute("readonly");
       this.#buttons();
+    } else if (name === "vim") {
+      this.#editor.setVim(this.hasAttribute("vim"), this.hasAttribute("vim") ? vimMode(() => this.#saveSoon()) : null);
     } else if (name === "lang") {
       this.#label();
+      if (this.#quickOpen) this.#quickOpen.texts = this.#text;
+      if (this.#gotoLine) this.#gotoLine.texts = this.#text;
+      if (this.#searchPanel) this.#searchPanel.texts = this.#text;
       this.#comparison?.render();
       this.#showDiagram();
       this.#files();
@@ -373,7 +398,13 @@ export class CodebudeIde extends HTMLElement {
     this.#current = null;
     this.#editor.open(files);
     const paths = this.#visible(), first = this.#first(paths);
-    if (this.#isPage) this.view = this.#type.isShown || this.#usesStage() ? "stage" : "classes";
+    if (this.#isPage) {
+      // the stage is the view again; without one, the class diagram opens as the panel below, as it was the view before
+      this.#wanted = this.#view = "stage";
+      if (this.#arrangement === "code") this.#arrangement = "both";
+      this.#showView();
+      if (!this.#type.isShown && !this.#usesStage() && this.panels.includes("classes")) this.panel = "classes";
+    }
     // the main file and the files marked `data-open` start as tabs
     this.#opened = [...new Set([first, ...this.#initialOpen])].filter(p => paths.includes(p));
     this.showFile(first, undefined, undefined, true);
@@ -796,7 +827,7 @@ export class CodebudeIde extends HTMLElement {
     this.#outdated = !program.classes;
     if (program.classes) this.#classes = program.classes.filter(c => !this.#hidden.has(c.file));
     this.#tables = program.diagram ?? null;
-    if (this.#view === "classes") {
+    if (this.#panel === "classes") {
       const first = this.#$("diagram").hidden;
       this.#showDiagram();
       if (first) this.#diagram.fit();
@@ -1075,7 +1106,8 @@ export class CodebudeIde extends HTMLElement {
         if (!program.tests.length) return this.#tested();
         report.next();
       }
-      this.panel = this.#type.isQuiet ? null : "console";
+      // a diagram panel stays open, so that the objects can be watched while the stage runs
+      if (!this.#isDiagram) this.panel = this.#type.isQuiet ? null : "console";
       if (tests ? !program.tests.length : !program.mains.length) {
         this.#status(T.nothingToRun);
         if (!tests) this.#print(T.noMain + "\n", "err");
@@ -1107,7 +1139,7 @@ export class CodebudeIde extends HTMLElement {
         onObjects: objects => {
           if (!mine()) return;
           this.#objects = objects;
-          if (this.#view === "objects") this.#showDiagram();
+          if (this.#panel === "objects") this.#showDiagram();
         },
         onTest: ({ suite, test, ok, error }) => {
           if (!mine()) return;
@@ -1188,7 +1220,7 @@ export class CodebudeIde extends HTMLElement {
     this.#liveConsole?.end();
     this.#report?.end();
     if (this.#panel === "debugger") this.panel = "console";
-    if (this.#view === "objects") this.#showDiagram();
+    if (this.#panel === "objects") this.#showDiagram();
     if (error) this.#printError(error);
     this.#status({ finished: T.finished, stopped: T.stopped, error: T.failed }[state]);
     this.#editor.showPaused(null);
@@ -1252,7 +1284,7 @@ export class CodebudeIde extends HTMLElement {
     this.#printed = 0;
     this.#objects = null;
     clearTimeout(this.#reading);
-    if (this.#view === "objects") this.#showDiagram();
+    if (this.#panel === "objects") this.#showDiagram();
     this.#editor.showPaused(null);
     this.#buttons();
   }
@@ -1333,7 +1365,6 @@ export class CodebudeIde extends HTMLElement {
       this.#stageFull(false);
       this.panel = "debugger";
       this.#status(T.pausedIn(place.name, place.line));
-      this.#readObjects();
     }
     this.#$("frames").textContent = "";
     if (place.file in this.#editor.files && !this.#hidden.has(place.file)) {
@@ -1383,10 +1414,11 @@ export class CodebudeIde extends HTMLElement {
 
   // ---- diagrams
 
-  /** On a full page, what is shown beside the code: "stage" (the running program; before that, a surface for placing figures), "classes" (class diagram), "objects" (the running program's objects) or "reference". */
+  /** On a full page, what is shown beside the code: "stage" (the running program; before that, a surface for placing figures) or "reference". "classes" and "objects" still work, but open the panel below. */
   get view() { return this.#view; }
   set view(view) {
-    if (!["stage", "classes", "objects", "reference"].includes(view) || !(this.#editor ? this.#isPage : this.getAttribute("layout") === "page")) return;
+    if (view === "classes" || view === "objects") { this.panel = view; return; }
+    if (!["stage", "reference"].includes(view) || !(this.#editor ? this.#isPage : this.getAttribute("layout") === "page")) return;
     if (this.#editor && !this.views.includes(view)) return;
     this.#wanted = this.#view = view;
     if (!this.#editor) return;
@@ -1397,15 +1429,22 @@ export class CodebudeIde extends HTMLElement {
   /** What `view` can be for this program: stage and reference are for Scratch. */
   get views() {
     if (!this.#isPage) return [];
-    if (this.#type === types.sql) return ["stage", "classes"];
-    if (this.#type.isShown) return ["stage"];
-    // Python can do without classes
-    const uses = this.#usesStage(), hasClasses = this.#isJava || !!this.#classes?.length || Object.values(this.#sources()).some(text => /^class\s/m.test(text));
-    const has = { stage: uses || !!this.#comparison || !!this.#$("stage").querySelector("canvas"), classes: hasClasses, objects: hasClasses, reference: uses && this.#isJava };
+    if (this.#type === types.sql || this.#type.isShown) return ["stage"];
+    const uses = this.#usesStage(), has = { stage: uses || !!this.#comparison || !!this.#$("stage").querySelector("canvas"), reference: uses && this.#isJava };
     return Object.keys(has).filter(v => has[v]);
   }
 
-  /** On a full page: "code", "visual" (stage and diagrams) or "both". */
+  /** On a full page, what `panel` can be for this program: problems and console, and the diagrams of its classes and objects (SQL: only the tables). The debugger comes and goes with pausing. */
+  get panels() {
+    if (!this.#isPage) return [];
+    if (this.#type === types.sql) return ["problems", "console", "classes"];
+    if (this.#type.isShown) return ["problems", "console"];
+    // Python can do without classes
+    const hasClasses = this.#isJava || !!this.#classes?.length || Object.values(this.#sources()).some(text => /^class\s/m.test(text));
+    return ["problems", "console", ...hasClasses ? ["classes", "objects"] : []];
+  }
+
+  /** On a full page: "code", "visual" (the stage and the reference) or "both". */
   get arrangement() { return this.#arrangement; }
   set arrangement(value) {
     if (!["code", "both", "visual"].includes(value)) return;
@@ -1423,16 +1462,23 @@ export class CodebudeIde extends HTMLElement {
     this.#files();
   }
 
-  /** On a full page, the panel below: "problems", "console", "debugger" (while paused), or null when it is folded. */
+  /** On a full page, the panel below: "problems", "console", "classes" (the class diagram), "objects" (the running program's objects), "debugger" (while paused), or null when it is folded. */
   get panel() { return this.#panel; }
   set panel(panel) {
     this.#panel = panel;
     if (!this.#isPage) return;
     this.#$("bottom").classList.toggle("folded", panel === null);
     this.#$("lower").hidden = panel === null;
-    for (const [id, name] of [["problems", "problems"], ["results", "console"], ["debugger", "debugger"]]) this.#$(id).hidden = panel !== name;
+    const shown = { problems: "problems", console: "results", classes: "diagrams", objects: "diagrams", debugger: "debugger" }[panel];
+    for (const id of ["problems", "results", "diagrams", "debugger"]) this.#$(id).hidden = id !== shown;
     for (const b of this.#root.querySelectorAll("[data-panel]")) b.ariaPressed = String(b.dataset.panel === panel);
     if (panel === "console") this.#$("console").scrollTop = this.#$("console").scrollHeight;
+    if (panel === "classes" || panel === "objects") {
+      for (const kind of ["classes", "objects"]) for (const e of this.#root.querySelectorAll("#options ." + kind)) e.hidden = panel !== kind || this.#type === types.sql;
+      this.#showDiagram();
+      this.#diagram?.fit();
+      this.#readObjects();
+    }
   }
 
   /** Which parts are visible. */
@@ -1459,6 +1505,8 @@ export class CodebudeIde extends HTMLElement {
     if (!this.#isPage) return;
     const views = this.views, view = views.includes(this.#wanted) ? this.#wanted : views[0];
     for (const b of this.#root.querySelectorAll("[data-view]")) b.hidden = !views.includes(b.dataset.view);
+    const panels = this.panels;
+    for (const b of this.#root.querySelectorAll('[data-panel="classes"], [data-panel="objects"]')) b.hidden = !panels.includes(b.dataset.panel);
     // a website is only its page: the little browser around it has what the bar would have
     if (this.#isPage) this.#$("visual").firstElementChild.hidden = !!this.#type.hasBrowser && !comparison;
     this.#$("arrangement").hidden = isAlone;
@@ -1475,7 +1523,6 @@ export class CodebudeIde extends HTMLElement {
     const isDesigned = this.#isDesigned;
     this.#$("stage").hidden = this.#view !== "stage" || isDesigned;
     this.#$("frames").hidden = isDesigned;
-    this.#$("diagrams").hidden = !this.#isDiagram;
     this.#$("reference").hidden = this.#view !== "reference";
     this.#$("designer").hidden = !isDesigned || isBehind;
     const code = this.#current !== null && isJava(this.#current) ? this.files[this.#current] ?? "" : "", hasBlocks = this.#blocks.length > 0 && !!code && this.#arrangement !== "visual" && this.#usesStage() && !this.#locked.has(this.#current) && !this.hasAttribute("readonly");
@@ -1490,12 +1537,8 @@ export class CodebudeIde extends HTMLElement {
     this.#sides();
     if (!this.#isPage) return;
     for (const b of this.#root.querySelectorAll("button[data-show]")) b.ariaPressed = String(b.dataset.show === this.#arrangement);
-    for (const kind of ["classes", "objects"]) for (const e of this.#root.querySelectorAll("#options ." + kind)) e.hidden = this.#view !== kind || this.#type === types.sql;
-    this.#showDiagram();
-    if (this.#isDiagram) this.#diagram.fit();
     this.#showReference();
     this.#showDesigner();
-    this.#readObjects();
   }
 
   // ---- the stage designer
@@ -1700,12 +1743,15 @@ export class CodebudeIde extends HTMLElement {
     if (file === null || position === null) return false;
     const { name, from, selected, line } = this.#editor.choose(position), isFixed = this.hasAttribute("readonly") || this.#locked.has(file), copy = () => this.#copy(selected);
     const isName = !!this.#type.names && this.#type.isSource(file) && this.#type.isName(name);
+    const depth = this.#editor.historyDepth;
     openMenu(this.#root, x, y, [
       ...isName ? [
         { text: T.menu.definition(name), hint: `${ctrl}+${T.menu.click}`, action: () => this.#follow(from) },
         { text: T.menu.usages(name), action: () => this.#showUsages(from, x, y) },
         { text: T.menu.renameName(name), hint: "F2", action: () => this.#renameSymbol(from), disabled: isFixed }, null,
       ] : [],
+      { text: T.menu.undo, hint: ctrl + "+Z", disabled: isFixed || depth.undo === 0, action: () => this.#editor.command("undo") },
+      { text: T.menu.redo, hint: ctrl + "+Y", disabled: isFixed || depth.redo === 0, action: () => this.#editor.command("redo") }, null,
       { text: T.menu.cut, hint: ctrl + "+X", disabled: isFixed || !selected, action: async () => { if (await copy()) this.#editor.type(""); } },
       { text: T.menu.copy, hint: ctrl + "+C", disabled: !selected, action: copy },
       { text: T.menu.paste, hint: ctrl + "+V", disabled: isFixed, action: () => this.#paste() },
@@ -1714,6 +1760,44 @@ export class CodebudeIde extends HTMLElement {
       ...this.#type.hasPause && this.#type.isSource(file) ? [null, { text: T.menu.breakpoint, hint: "F9", action: () => this.#editor.toggleBreakpoint(line) }] : [],
     ]);
     return true;
+  }
+
+  // ---- quick open, go to line, search across files
+
+  /** All visible files as quick-open entries; open tabs come first. */
+  #showQuickOpen() {
+    if (this.#current === null) return;
+    this.#quickOpen.show(this.#visible(), this.#opened);
+  }
+
+  /** The go-to-line dialog for the current file. */
+  #showGotoLine() {
+    if (this.#current === null || !(this.#current in this.files)) return;
+    this.#gotoLine.show(this.#editor.lineCount);
+  }
+
+  /** The project-wide search dialog, seeded with the current selection. */
+  #showSearchFiles() {
+    const selected = this.#editor.selectedText();
+    this.#searchPanel.show(selected && !selected.includes("\n") ? selected : "");
+  }
+
+  /** Every visible text file loaded in the editor, with its current text, for searching. */
+  #searchableFiles() {
+    return Object.entries(this.files)
+      .filter(([path]) => !this.#hidden.has(path) && isText(path))
+      .map(([path, text]) => ({ path, text }));
+  }
+
+  /** Replaces every match of `query` with `replacement`, in all visible text files. */
+  #replaceAll(query, replacement) {
+    if (this.hasAttribute("readonly")) return;
+    const changes = collectReplacements(this.#searchableFiles(), query, replacement);
+    for (const [path, edits] of changes) {
+      if (this.#locked.has(path)) continue;
+      this.#editor.edit(path, edits);
+    }
+    if (changes.size > 0) this.#changed();
   }
   /** Where a name is used, as a menu that leads there. */
   async #showUsages(position, x, y) {
@@ -1782,17 +1866,17 @@ export class CodebudeIde extends HTMLElement {
     if (static_) this.#editor.addImport(this.#current, "import org.openpatch.scratch.*;");
   }
 
-  get #isDiagram() { return this.#view === "classes" || this.#view === "objects"; }
+  get #isDiagram() { return this.#panel === "classes" || this.#panel === "objects"; }
   #showDiagram() {
     if (!this.#isPage || !this.#isDiagram || !this.#diagram) return;
-    const T = this.#text, isObjects = this.#view === "objects", on = id => this.#$(id).checked;
+    const T = this.#text, isObjects = this.#panel === "objects", on = id => this.#$(id).checked;
     const { boxes, links } = isObjects ? objectDiagram(this.#objects ?? { objects: [] })
       : this.#type === types.sql ? this.#tables ?? { boxes: [], links: [] } : classDiagram(this.#classes ?? [], { attributes: on("attributes"), methods: on("methods"), library: on("library") });
     if (isObjects && this.#session) {
       const alive = new Set(boxes.map(b => b.id));
       for (const id of this.#pinned.objects.keys()) if (!alive.has(id)) this.#pinned.objects.delete(id);
     }
-    this.#diagram.pinned = this.#pinned[this.#view];
+    this.#diagram.pinned = this.#pinned[this.#panel];
     this.#diagram.show(boxes, links, { wrap: isObjects });
     this.#$("arrange").hidden = this.#diagram.pinned.size === 0;
     const message = boxes.length ? "" : isObjects ? this.#objects ? T.noObjects : T.notRunning : this.#classes || !this.#jaja ? T.noClasses : this.#outdated ? T.syntaxErrors : "";
@@ -1809,7 +1893,7 @@ export class CodebudeIde extends HTMLElement {
   }
 
   #readObjects() {
-    if (this.#view !== "objects" || !this.#session) return;
+    if (this.#panel !== "objects" || !this.#session) return;
     this.#objects = this.#session.objects();
     this.#showDiagram();
     if (!this.#session.paused && this.#$("live").checked) this.#readSoon(1000);
@@ -1817,10 +1901,10 @@ export class CodebudeIde extends HTMLElement {
 
   /** From an object to its class in the diagram, from there to the code. */
   #openClass(id) {
-    if (this.#view === "objects") {
+    if (this.#panel === "objects") {
       const name = this.#objects?.objects.find(o => String(o.id) === id)?.className;
       if (!this.#classes?.some(c => c.name === name)) return;
-      this.view = "classes";
+      this.panel = "classes";
       this.#diagram.reveal(name);
       return;
     }
@@ -2079,9 +2163,9 @@ export class CodebudeIde extends HTMLElement {
     write("keys", T.keys);
     write("title", this.getAttribute("name") ?? "");
     for (const b of this.#root.querySelectorAll("button[data-show]")) b.textContent = T.arrangements[b.dataset.show];
-    for (const b of this.#root.querySelectorAll("[data-panel]")) b.lastElementChild.textContent = { problems: T.problems, console: T.console, debugger: T.debugger }[b.dataset.panel];
+    for (const b of this.#root.querySelectorAll("[data-panel]")) b.lastElementChild.textContent = { problems: T.problems, console: T.console, classes: T.viewClasses, objects: T.viewObjects, debugger: T.debugger }[b.dataset.panel];
     if (!this.#screen) this.#emptyStage();
-    const views = { stage: T.stage, classes: T.viewClasses, objects: T.viewObjects, reference: T.reference };
+    const views = { stage: T.stage, reference: T.reference };
     for (const b of this.#root.querySelectorAll("[data-view]")) b.textContent = views[b.dataset.view];
     for (const b of this.#root.querySelectorAll("[data-compare]")) b.textContent = b.dataset.compare === "yours" ? T.output : T.compare[b.dataset.compare];
     this.#$("views").ariaLabel = T.views;
@@ -2138,12 +2222,12 @@ export class CodebudeIde extends HTMLElement {
     click("smaller", () => this.#diagram.zoom(1 / 1.2));
     click("arrange", () => {
       this.#diagram.reset();
-      this.#pinned[this.#view] = this.#diagram.pinned;
+      this.#pinned[this.#panel] = this.#diagram.pinned;
       this.#$("arrange").hidden = true;
-      if (this.#view === "classes") this.#saveSoon();
+      if (this.#panel === "classes") this.#saveSoon();
     });
     click("picture", async () => {
-      saveAs(await this.#diagram.toPng(), this.#view + ".png");
+      saveAs(await this.#diagram.toPng(), this.#panel + ".png");
     });
     click("show-tree", () => {
       if (this.#isPage) {
@@ -2372,7 +2456,7 @@ export class CodebudeIde extends HTMLElement {
         const value = Math.min(85, Math.max(upright ? 8 : 15, share));
         area.style.setProperty(name, value + "%");
         bar.ariaValueNow = String(Math.round(value));
-        if (this.#isPage && this.#view !== "stage") this.#diagram.arrange();
+        if (this.#isPage && this.#isDiagram) this.#diagram.arrange();
       };
       // whether the part whose size is set comes after the border
       const isAfter = () => !!(bar.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING) !== getComputedStyle(part).order > 0;
@@ -2399,12 +2483,13 @@ export class CodebudeIde extends HTMLElement {
     } else movable(this.#$("splitter"), this.#$("columns"), this.#$("output"), "--split", false);
   }
 
-  /** For menus: "new", "new-picture", "new-sound", "new-map", "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "export-pdf" (Typst), "export-database" (SQL), "reset", "full", "undo", "redo", "find". */
+  /** For menus: "new", "new-picture", "new-sound", "new-map", "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "export-pdf" (Typst), "export-database" (SQL), "reset", "full", "undo", "redo", "find", "comment", "quick-open", "goto-line", "search-files". */
   async command(name) {
     const run = {
       new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#upload(null), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
       "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), "export-stl": () => this.#exportModel(), "export-pdf": () => this.#exportPdf(), "export-database": () => this.#exportDatabase(), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
       undo: () => (this.tool ?? { undo: () => this.#editor.command("undo") }).undo(), redo: () => (this.tool ?? { redo: () => this.#editor.command("redo") }).redo(), find: () => this.#editor.command("find"), comment: () => this.#editor.comment(),
+      "quick-open": () => this.#showQuickOpen(), "goto-line": () => this.#showGotoLine(), "search-files": () => this.#showSearchFiles(),
     }[name];
     if (!run) throw new Error(`There is no command "${name}"`);
     await run();
@@ -2559,7 +2644,7 @@ export function toProject(files, type = null) {
 export { typeOf as typeOfProject };
 /** Whether a project has unit tests. */
 export const hasTests = (files, libraries = null) => !!types[typeOf(libraries)].findTests?.(files).length;
-/** What the views of a full page are called for a project with these libraries: { stage, classes, objects, reference }. */
+/** What the views and the diagram panels of a full page are called for a project with these libraries: { stage, classes, objects, reference }. */
 export function viewNames(language, libraries = null) {
   const T = texts(language, typeOf(libraries));
   return { stage: T.stage, classes: T.viewClasses, objects: T.viewObjects, reference: T.reference };

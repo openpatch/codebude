@@ -47,7 +47,7 @@ export interface TestResult {
 
 /** `now`: where it is in the code as it is now. */
 export interface Comment { id?: string; file: string; line: number; code?: string; text: string; isDone?: boolean; now?: { file: string; line: number; code: string } }
-export type Command = "debug-mode" | "new" | "new-picture" | "new-sound" | "new-map" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "export-pdf" | "export-stl" | "export-database" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find" | "comment";
+export type Command = "debug-mode" | "new" | "new-picture" | "new-sound" | "new-map" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "export-pdf" | "export-stl" | "export-database" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find" | "comment" | "quick-open" | "goto-line" | "search-files";
 
 /** What a user has changed in a project: plain data that can be stored as JSON. */
 export interface Changes {
@@ -85,7 +85,7 @@ export interface Project {
 
 /**
  * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit", plus opt-in "zeichnen"; or the type of a project that is not Java: "python", "web", "sql", "typst", "p5", "openscad", "pythonscad", "ev3"), `pass` (percent, for a template in the page), `packages` (Python: names on pypi.org), `file-actions` (which of "create upload rename delete" readers may do; without it all, "none": none), `autorun` (starts by itself), `storage-key`, `lang` ("de", "en"),
- * `theme` ("light", "dark", "auto"), `readonly`, `layout` ("page": for an app that fills the window; "player": only Run and what the program shows, with something for `slot="poster"` before the first start), `name` (of an exported project, and the title of the full page).
+ * `theme` ("light", "dark", "auto"), `readonly`, `vim` (Vim key bindings in the editor), `layout` ("page": for an app that fills the window; "player": only Run and what the program shows, with something for `slot="poster"` before the first start), `name` (of an exported project, and the title of the full page).
  * Events: `codebude-ready`, `codebude-change`, `codebude-run`, `codebude-tests` ({ passed, failed, tests: TestResult[] }), `codebude-end` ({ state }), `codebude-compare` (CompareResult), `codebude-comments` ({ comments: Comment[] }: one was written, changed, deleted or done), `codebude-files` ({ shown }: the user hid or showed the files).
  */
 export class CodebudeIde extends HTMLElement {
@@ -104,18 +104,22 @@ export class CodebudeIde extends HTMLElement {
   /** Keeps the changes at once; otherwise this happens a moment after each one. */
   save(): Promise<void>;
   showFile(path: string, line?: number, column?: number): void;
-  /** Full page only: what is shown beside the code. */
-  view: "stage" | "classes" | "objects" | "reference";
+  /** Full page only: what is shown beside the code: "stage" or "reference". */
+  get view(): "stage" | "reference";
+  /** Full page only: what is shown beside the code; "classes" and "objects" are also accepted and open that panel below. */
+  set view(value: "stage" | "reference" | "classes" | "objects");
   /** Full page only: what `view` can be for the program as it is; the stage of a website is its page, of SQL its results, of Typst the document. */
-  readonly views: CodebudeIde["view"][];
+  readonly views: ("stage" | "reference")[];
   /** Full page only: opens the reference of the libraries, with this search. */
   showReference(search?: string): void;
   /** Full page only: the code, the pictures beside it, or both. */
   arrangement: "code" | "both" | "visual";
   /** Full page only: whether the files are shown beside the editor. */
   showFiles: boolean;
-  /** Full page only: the panel below, or null if it is folded. */
-  panel: "problems" | "console" | "debugger" | null;
+  /** Full page only: the panel below: "problems", "console", "classes" (the class diagram), "objects" (the running program's objects), "debugger" (while paused), or null if it is folded. */
+  panel: "problems" | "console" | "classes" | "objects" | "debugger" | null;
+  /** Full page only: what `panel` can be for the program as it is; the debugger comes and goes with pausing. */
+  readonly panels: Exclude<CodebudeIde["panel"], "debugger" | null>[];
   /** Does what the button or menu entry of this name does; may ask the user. */
   command(name: Command): Promise<void>;
   /** Saves the program as one HTML file that runs without Codebude's website, or as a ZIP with it. */
@@ -158,8 +162,8 @@ export type ProjectType = "java" | "python" | "web" | "sql" | "typst" | "p5" | "
 export function typeOfProject(libraries?: string[] | null): ProjectType;
 /** Whether there are unit tests: JUnit, or Python's `test_….py`. */
 export function hasTests(files: Files, libraries?: string[] | null): boolean;
-/** What the views are called in a project with these libraries. */
-export function viewNames(language: string, libraries?: string[] | null): Record<CodebudeIde["view"], string>;
+/** What the views and the diagram panels are called in a project with these libraries. */
+export function viewNames(language: string, libraries?: string[] | null): Record<"stage" | "classes" | "objects" | "reference", string>;
 
 /** `libraries` is only there if it is not Java. */
 export interface FoundProject { files: Files; assets: Record<string, Uint8Array>; libraries?: string[] }

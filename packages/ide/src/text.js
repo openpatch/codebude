@@ -88,6 +88,7 @@ const en = {
   menu: {
     open: "Open", newFile: "New file here …", upload: "Upload files here …", renameClass: "Rename class everywhere …", renameFile: "Rename or move file …", renameFolder: "Rename or move folder …", duplicate: "Duplicate", remove: "Delete …", save: "Save to this computer", copyPath: "Copy path", closeOthers: "Close other tabs",
     definition: n => `Go to where ${n} is declared`, usages: n => `Where ${n} is used`, renameName: n => `Rename ${n} …`, click: "click", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", breakpoint: "Breakpoint on or off",
+    undo: "Undo", redo: "Redo",
     noUsages: "Put the cursor on the name of a class, method or variable of your own program.", noClipboard: "The browser does not allow this from a menu. Use Ctrl+C and Ctrl+V.",
   },
   breakpoint: "Click to set a breakpoint",
@@ -98,6 +99,14 @@ const en = {
   pathInvalid: "This name is not possible.",
   resetQuestion: "Discard all changes and start over?",
   nameTaken: "There is a file with this name already.", nameInvalid: "Use letters, digits and _. The name must not start with a digit.",
+  quickOpen: { placeholder: "Type a file name …", noMatches: "No file matches.", open: "open" },
+  gotoLine: { label: "Line number", invalid: max => `Enter a line between 1 and ${max}.` },
+  search: {
+    placeholder: "Search in all files …", caseSensitive: "Match case", wholeWord: "Whole word", regex: "Regular expression",
+    toggleReplace: "Show replace", replacePlaceholder: "Replace with …", replaceAll: "Replace all", refresh: "Search again",
+    noResults: "No results.", results: n => n === 1 ? "1 result" : `${n} results`, inFiles: n => n === 1 ? "in 1 file" : `in ${n} files`,
+    truncated: "(more not shown)", invalid: message => `Invalid search: ${message}`,
+  },
 };
 
 /** @type {typeof en} */
@@ -189,6 +198,7 @@ const de = {
   menu: {
     open: "Öffnen", newFile: "Neue Datei hier …", upload: "Dateien hierhin hochladen …", renameClass: "Klasse überall umbenennen …", renameFile: "Datei umbenennen oder verschieben …", renameFolder: "Ordner umbenennen oder verschieben …", duplicate: "Duplizieren", remove: "Löschen …", save: "Auf diesem Computer speichern", copyPath: "Pfad kopieren", closeOthers: "Andere Tabs schließen",
     definition: n => `Zur Deklaration von ${n}`, usages: n => `Wo ${n} benutzt wird`, renameName: n => `${n} umbenennen …`, click: "Klick", cut: "Ausschneiden", copy: "Kopieren", paste: "Einfügen", selectAll: "Alles auswählen", breakpoint: "Haltepunkt an oder aus",
+    undo: "Rückgängig", redo: "Wiederholen",
     noUsages: "Setze den Cursor auf den Namen einer Klasse, Methode oder Variable deines eigenen Programms.", noClipboard: "Der Browser erlaubt das nicht aus einem Menü. Nimm Strg+C und Strg+V.",
   },
   breakpoint: "Klicken, um einen Haltepunkt zu setzen",
@@ -199,6 +209,14 @@ const de = {
   pathInvalid: "Dieser Name ist nicht möglich.",
   resetQuestion: "Alle Änderungen verwerfen und von vorn beginnen?",
   nameTaken: "Eine Datei mit diesem Namen gibt es schon.", nameInvalid: "Erlaubt sind Buchstaben, Ziffern und _. Der Name darf nicht mit einer Ziffer beginnen.",
+  quickOpen: { placeholder: "Dateiname eingeben …", noMatches: "Keine Datei gefunden.", open: "offen" },
+  gotoLine: { label: "Zeilennummer", invalid: max => `Gib eine Zeile zwischen 1 und ${max} ein.` },
+  search: {
+    placeholder: "In allen Dateien suchen …", caseSensitive: "Groß-/Kleinschreibung", wholeWord: "Ganzes Wort", regex: "Regulärer Ausdruck",
+    toggleReplace: "Ersetzen zeigen", replacePlaceholder: "Ersetzen durch …", replaceAll: "Alle ersetzen", refresh: "Erneut suchen",
+    noResults: "Keine Ergebnisse.", results: n => n === 1 ? "1 Ergebnis" : `${n} Ergebnisse`, inFiles: n => n === 1 ? "in 1 Datei" : `in ${n} Dateien`,
+    truncated: "(weitere nicht gezeigt)", invalid: message => `Ungültige Suche: ${message}`,
+  },
 };
 
 /** The texts in this language, as they are for projects of this type. */
