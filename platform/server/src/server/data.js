@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
+import { Worker } from "node:worker_threads";
 import { gunzip, gzip, gzipSync } from "node:zlib";
 import { Libraries } from "./library.js";
 
@@ -118,10 +119,20 @@ const SCHEMA = [`
 `];
 /** The copy from before an update of the tables: scripts/deploy-server.sh puts it back if the new version does not start. */
 const BEFORE_UPDATE = "before-update.sqlite";
+const DAILY = /^codebude-\d{4}-\d\d-\d\d\.sqlite$/, KEPT = 7;
+/** When it was last this hour (of the server's clock). */
+export function lastTime(hour, now = Date.now()) {
+  const at = new Date(now);
+  at.setHours(hour, 0, 0, 0);
+  if (at > now) at.setDate(at.getDate() - 1);
+  return at.getTime();
+}
 
 export class Data {
   #statements = new Map();
-  constructor(folder) {
+  /** `copies`: one more folder for the daily backups, on another disk or computer. */
+  constructor(folder, { copies = null } = {}) {
+    this.copies = copies;
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
     this.folder = folder;
     this.database = new DatabaseSync(path.join(folder, "codebude.sqlite"));
@@ -210,15 +221,25 @@ export class Data {
       SELECT coalesce(sum(length(data)), 0) AS size FROM blobs WHERE hash IN (SELECT hash FROM mine UNION SELECT part FROM parts WHERE content IN (SELECT hash FROM mine))`, user).size;
   }
 
-  /** One consistent file with everything, also while others write. */
+  /** One consistent file with everything, also while others write. It has its name only when it is complete. */
   async backup(file) {
-    const bundles = await this.libraries.bundles();
-    fs.rmSync(file, { force: true });
-    this.database.prepare("VACUUM INTO ?").run(file);
-    fs.chmodSync(file, 0o600);
-    const copy = new DatabaseSync(file);
-    try { for (const [user, bundle] of bundles) copy.prepare("INSERT OR REPLACE INTO bundles VALUES (?, ?)").run(user, bundle); } finally { copy.close(); }
+    const bundles = await this.libraries.bundles(), unfinished = file + ".new";
+    fs.rmSync(unfinished, { force: true });
+    try {
+      await new Promise((done, failed) => {
+        const worker = new Worker(new URL("./copy.js", import.meta.url), { workerData: { from: path.join(this.folder, "codebude.sqlite"), to: unfinished, bundles } });
+        worker.on("error", failed);
+        worker.on("exit", code => code ? failed(new Error(`The copy ended with ${code}`)) : done());
+      });
+      fs.renameSync(unfinished, file);
+    } catch (e) {
+      fs.rmSync(unfinished, { force: true });
+      throw e;
+    }
   }
+
+  /** Whether the daily work has not been done since it was last `hour` o'clock: at night, or as soon as a computer that was off then is on. */
+  isTidyDue(hour, now = Date.now()) { return this.setting("tidied", 0) < lastTime(hour, now); }
 
   /** Once a day: what nobody needs any more goes, and a copy is made. */
   async tidy(now = Date.now()) {
@@ -233,10 +254,23 @@ export class Data {
     await this.libraries.tidy(user => !!this.get("SELECT 1 FROM users WHERE id = ?", user));
     const folder = path.join(this.folder, "backups");
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    await this.backup(path.join(folder, `codebude-${new Date(now).toISOString().slice(0, 10)}.sqlite`));
-    for (const f of fs.readdirSync(folder).filter(f => /^codebude-\d{4}-\d\d-\d\d\.sqlite$/.test(f)).sort().slice(0, -7)) fs.rmSync(path.join(folder, f));
+    // what a server that was stopped in the middle has left
+    for (const [where, unfinished] of [[folder, /^codebude-.*\.new$/], [this.folder, /^download-/]]) for (const f of fs.readdirSync(where).filter(f => unfinished.test(f))) if (now - fs.statSync(path.join(where, f)).mtimeMs > 864e5) fs.rmSync(path.join(where, f));
+    const name = `codebude-${new Date(now).toISOString().slice(0, 10)}.sqlite`, forget = where => { for (const f of fs.readdirSync(where).filter(f => DAILY.test(f)).sort().slice(0, -KEPT)) fs.rmSync(path.join(where, f)); };
+    await this.backup(path.join(folder, name));
+    forget(folder);
     // the copies around an update hold what has been deleted since, so they do not stay longer than the others
-    for (const f of fs.readdirSync(folder).filter(f => /^(before|failed)-update\.sqlite/.test(f))) if (now - fs.statSync(path.join(folder, f)).mtimeMs > 7 * 864e5) fs.rmSync(path.join(folder, f));
+    for (const f of fs.readdirSync(folder).filter(f => /^(before|failed)-update\.sqlite/.test(f))) if (now - fs.statSync(path.join(folder, f)).mtimeMs > KEPT * 864e5) fs.rmSync(path.join(folder, f));
+    this.set("tidied", now);
+    if (!this.copies) return;
+    // the folder is not made here: if it is missing, the other disk is, too
+    const file = path.join(this.copies, name);
+    try {
+      await fs.promises.copyFile(path.join(folder, name), file + ".new");
+      await fs.promises.chmod(file + ".new", 0o600).catch(() => { }); // not every disk knows this
+      await fs.promises.rename(file + ".new", file);
+      forget(this.copies);
+    } catch (e) { throw new Error(`The backup is in ${folder}, but not in the second folder: ${e.message}`, { cause: e }); }
   }
   close() { this.database.close(); }
 }

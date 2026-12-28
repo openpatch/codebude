@@ -14,6 +14,8 @@ node src/main.js --data ./data reset "Name"   # a new first password, if an admi
 | `--host` | `CODEBUDE_HOST` | 127.0.0.1: only this computer. 0.0.0.0 for a network |
 | `--data` | `CODEBUDE_DATA` | the folder for everything that is kept: `codebude.sqlite`, `libraries/` and `backups/` |
 | `--app` | `CODEBUDE_APP` | the folder with the app, if it is not beside `src/` |
+| `--hour` | `CODEBUDE_HOUR` | 3: when the daily tidying and backup begin, by the server's clock. A server that was off then does it when it starts |
+| `--copies` | `CODEBUDE_COPIES` | a second folder for the daily backups, such as another disk or a network drive that is mounted. It has to exist |
 | `--proxy` | `CODEBUDE_PROXY` | a web server in front does HTTPS and sets `X-Forwarded-For` and `X-Forwarded-Proto`. Only with one: otherwise anybody could claim any address |
 
 Use HTTPS in production. Docker Compose includes Caddy. For a shared PM2 host with Caddy or nginx, see the [deployment guide](https://github.com/openpatch/codebude/blob/main/platform/server/deploy/README.md). Guide for teachers and admins: https://openpatch.github.io/codebude/server.html
@@ -25,11 +27,18 @@ Use HTTPS in production. Docker Compose includes Caddy. For a shared PM2 host wi
 | `src/server/api.js` | who may do what; checks everything that comes in |
 | `src/server/pseudonyms.js` | names for students: the server never gets the real ones, see `#names` in `school.js` |
 | `src/server/library.js`, `src/server/hook.js` | the task library: one git repository for each teacher, read and written for the browser, and served to `git` at `/git/library.git` |
+| `src/server/copy.js` | makes a backup in a thread of its own, while the server goes on |
 | `src/server/data.js` | SQLite, passwords (scrypt), packed contents with their pictures and sounds kept once each, backups |
 
 The browser app lives in `src/web`. Vite builds the React entry point in `main.tsx`. React Router handles navigation in `router.tsx` and keeps the layout mounted while the next page loads. The TypeScript views in `pages/` use `school.js` for school actions and `lib/server-store.js` for project synchronization.
 The server never runs a student's program. Tests: `node platform/server/tests/school-api-test.mjs`, `node platform/server/tests/storage-test.mjs`, `node platform/server/tests/school-test.mjs`,
 `node platform/server/tests/gallery-test.mjs`, `node platform/server/tests/front-test.mjs`, `node platform/server/tests/library-api-test.mjs`, `node platform/server/tests/library-test.mjs`, `node platform/server/tests/live-test.mjs`. Projects in the gallery are kept as Java and compiled by whoever runs them: JavaScript from students never gets to others.
+
+## Backups
+
+Every night `backups/` gets one file with everything, `codebude-<date>.sqlite`, and the seven newest stay. With `--copies` they are copied to a
+second folder as well, where the seven newest stay, too. If that folder is missing, the server says so in its log, and the backup in `backups/` is still made.
+A container has its clock in UTC unless `TZ` is set, and needs the second folder as a volume that its user `node` may write to.
 
 ## Restoring a backup
 

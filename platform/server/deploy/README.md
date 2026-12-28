@@ -130,8 +130,8 @@ DEPLOY_TARGET=openpatch@server DEPLOY_PATH=/home/openpatch/projects/codebude \
 
 Read the initial administrator code privately with `pm2 logs codebude --nostream`
 and create the first account immediately. Teachers create student access codes.
-Never enter students' real names. Copy daily backups in `data/backups/` to another
-machine and test the [restore procedure](../README.md#restoring-a-backup).
+Never enter students' real names. Daily backups are made at 3 o'clock in `data/backups/`.
+Set `CODEBUDE_COPIES` to a mounted folder of another machine, or copy them there yourself, and test the [restore procedure](../README.md#restoring-a-backup).
 
 ## Moving the app off GitHub Pages
 

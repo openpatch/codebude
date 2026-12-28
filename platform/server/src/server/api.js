@@ -73,14 +73,17 @@ const forStudent = ({ files, assets, libraries }, r) => {
 class Attempts {
   #failed = new Map();
   #since = Date.now();
-  check(keys) {
+  /** Counts at once, before the slow part: otherwise many at the same time would all get through. Whoever was right calls what this returns. */
+  start(keys) {
     if (Date.now() - this.#since > HOUR / 6) {
       this.#failed.clear();
       this.#since = Date.now();
     }
     for (const [key, most] of keys) if ((this.#failed.get(key) ?? 0) >= most) no(429, "wait");
+    const failed = this.#failed, add = n => { for (const [key] of keys) failed.set(key, Math.max(0, (failed.get(key) ?? 0) + n)); };
+    add(1);
+    return () => add(-1);
   }
-  failed(keys) { for (const [key] of keys) this.#failed.set(key, (this.#failed.get(key) ?? 0) + 1); }
 }
 
 export function createApi(data, { setupCode = null, appFile = () => null } = {}) {
@@ -218,11 +221,9 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
     "GET me": ({ user }) => ({ user: user && userOf(user), server: info(), setup: !db.get("SELECT 1 FROM users") }),
     "POST setup": async ({ body }) => {
       if (!setupCode || db.get("SELECT 1 FROM users")) no(404, "missing");
-      attempts.check([["setup", 20]]);
-      if (String(body.code ?? "").trim() !== setupCode) {
-        attempts.failed([["setup"]]);
-        no(403, "setup");
-      }
+      const isRight = attempts.start([["setup", 20]]);
+      if (String(body.code ?? "").trim() !== setupCode) no(403, "setup");
+      isRight();
       const n = name(body.name), hash = await hashPassword(password(body.password));
       return startSession(db.all_or_nothing(() => {
         if (db.get("SELECT 1 FROM users")) no(404, "missing");
@@ -233,23 +234,17 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
     "POST login": async ({ body, address }) => {
       if (body.code !== undefined) {
         // a whole school may come from one address; 200 wrong codes of 31^8 in ten minutes are no danger
-        const keys = [[`code ${address}`, 200]];
-        attempts.check(keys);
+        const isRight = attempts.start([[`code ${address}`, 200]]);
         const student = db.get("SELECT * FROM users WHERE role = 'student' AND password = ?", await hashCode(plain(body.code), db.setting("salt")));
-        if (!student) {
-          attempts.failed(keys);
-          no(403, "loginCode");
-        }
+        if (!student) no(403, "loginCode");
+        isRight();
         db.run("UPDATE users SET fresh = 0 WHERE id = ?", student.id);
         return startSession(student, !!body.stay);
       }
-      const n = folded(String(body.name ?? "").replace(/\s+/g, " ").trim()).slice(0, 80), keys = [[`${address} ${n}`, 10], [`name ${n}`, 60], [`address ${address}`, 200]];
-      attempts.check(keys);
+      const n = folded(String(body.name ?? "").replace(/\s+/g, " ").trim()).slice(0, 80), isRight = attempts.start([[`${address} ${n}`, 10], [`name ${n}`, 60], [`address ${address}`, 200]]);
       const user = db.get("SELECT * FROM users WHERE folded = ? AND role <> 'student'", n);
-      if (!await isPassword(String(body.password ?? "").slice(0, 200), user?.password)) {
-        attempts.failed(keys);
-        no(403, "login");
-      }
+      if (!await isPassword(String(body.password ?? "").slice(0, 200), user?.password)) no(403, "login");
+      isRight();
       return startSession(user, !!body.stay);
     },
     "POST logout": ({ token }) => {
@@ -258,13 +253,8 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
     },
     /** With the code of a class: a new account, or one more class for the own one. */
     "POST join": async ({ body, user, address }) => {
-      const keys = [[`join ${address}`, 60]];
-      attempts.check(keys);
-      let row;
-      try { row = codeOf(body.code); } catch (e) {
-        attempts.failed(keys);
-        throw e;
-      }
+      const isRight = attempts.start([[`join ${address}`, 60]]), row = codeOf(body.code);
+      isRight();
       const enter = person => {
         if (db.get("SELECT count(*) AS n FROM members WHERE class = ?", row.id).n >= 300) no(400, "full");
         db.run("INSERT OR IGNORE INTO members VALUES (?, ?)", row.id, person.id);
@@ -385,6 +375,8 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
 
   // ---- the gallery. What students show is first seen by their class, in its studio; a teacher decides whether everybody sees it, also without an account
   const PAGE = 24;
+  // SQLite itself knows only the capitals of English
+  db.database.function("folded", { deterministic: true }, folded);
   const authorOf = "SELECT e.id, e.user, e.project, e.name, e.text, e.picture, e.time, e.state, e.note, e.task, e.class, e.teacher, e.content, users.name AS author, users.role FROM exhibits AS e JOIN users ON users.id = e.user";
   /** A studio with a password is open for who has entered it, its owner and admins. For a query with the user as `:user` and `:role`. */
   const OPEN = "(s.password IS NULL OR s.teacher = :user OR :role = 'admin' OR EXISTS (SELECT 1 FROM opened WHERE studio = s.id AND user = :user))";
@@ -428,17 +420,19 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
   Object.assign(anyone, {
     /** `studio`: only what is in it, or in the class with this id. */
     "GET gallery": ({ user: who, query }) => {
-      const user = known(who), words = folded((query.get("search") ?? "").slice(0, 60)).trim(), studio = query.get("studio"), from = Math.max(0, Math.floor(Number(query.get("from"))) || 0);
+      const user = known(who), words = folded((query.get("search") ?? "").slice(0, 60)).trim(), studio = query.get("studio"), from = Math.min(Math.max(0, Math.floor(Number(query.get("from"))) || 0), 1e9);
       const group = studio && (classesOf(user).find(c => c.id === studio) ?? (user?.role === "admin" ? db.get("SELECT id, name FROM classes WHERE id = ?", id(studio)) : null));
       const found = studio && !group ? db.get("SELECT * FROM studios WHERE id = ?", id(studio)) ?? no(404, "missing") : null;
       const mayEnter = new Set(openStudios(user).map(s => s.id)), isClosed = !!found && !mayEnter.has(found.id);
       if (isClosed && !user) no(401, "session");
       // of a project that everybody sees, the class sees the newest version
       const isOld = "EXISTS (SELECT 1 FROM exhibits AS n WHERE n.user = e.user AND n.project = e.project AND n.state = 'new' AND n.class = e.class AND e.state = 'accepted')";
-      let list = isClosed ? [] : db.all(`${authorOf} WHERE ${group ? `e.class = :studio AND ${IN_CLASS} AND NOT ${isOld}` : `${SEEN} ${found ? "AND e.id IN (SELECT exhibit FROM shown WHERE studio = :studio)" : ""}`} ORDER BY e.time DESC, e.rowid DESC`, { ...me(user), ...studio ? { studio } : {} });
-      if (words) list = list.filter(e => folded(`${e.name} ${e.text} ${cardOf(user, e).author}`).includes(words));
+      // the page is found first, without the pictures of all the others
+      const list = isClosed ? [] : db.all(`${authorOf} WHERE e.rowid IN (SELECT e.rowid FROM exhibits AS e WHERE ${group ? `e.class = :studio AND ${IN_CLASS} AND NOT ${isOld}` : `${SEEN} ${found ? "AND e.id IN (SELECT exhibit FROM shown WHERE studio = :studio)" : ""}`}
+        ${words ? "AND instr(folded(e.name || ' ' || e.text || ' ' || (SELECT CASE WHEN :user <> '' OR role = 'student' THEN name ELSE '' END FROM users WHERE id = e.user)), :words)" : ""}
+        ORDER BY e.time DESC, e.rowid DESC LIMIT ${PAGE + 1} OFFSET :from) ORDER BY e.time DESC, e.rowid DESC`, { ...me(user), from, ...studio ? { studio } : {}, ...words ? { words } : {} });
       return {
-        items: list.slice(from, from + PAGE).map(e => ({ ...cardOf(user, e), ...group && e.state === "accepted" ? { isPublic: true } : {} })), more: list.length > from + PAGE,
+        items: list.slice(0, PAGE).map(e => ({ ...cardOf(user, e), ...group && e.state === "accepted" ? { isPublic: true } : {} })), more: list.length > PAGE,
         studio: group ? { id: group.id, name: group.name, text: "", isClass: true, isClosed: false, isMine: false } : found && { id: found.id, name: found.name, text: isClosed ? "" : found.text, isClosed, isPrivate: !!found.password, isMine: found.teacher === user?.id || user?.role === "admin" },
         classes: classesOf(user),
         // a password can only be entered with an account
@@ -460,13 +454,11 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
   Object.assign(users, {
     /** With its password, once; a new password asks everybody again. */
     "POST studios/:id/open": async ({ user, id: wanted, body, address }) => {
-      const studio = db.get("SELECT * FROM studios WHERE id = ?", id(wanted)) ?? no(404, "missing"), keys = [[`studio ${studio.id} ${user.id}`, 10], [`studios ${address}`, 300]];
+      const studio = db.get("SELECT * FROM studios WHERE id = ?", id(wanted)) ?? no(404, "missing");
       if (!studio.password) return {};
-      attempts.check(keys);
-      if (!await isPassword(String(body.password ?? "").slice(0, 200), studio.password)) {
-        attempts.failed(keys);
-        no(403, "studio");
-      }
+      const isRight = attempts.start([[`studio ${studio.id} ${user.id}`, 10], [`studios ${address}`, 300]]);
+      if (!await isPassword(String(body.password ?? "").slice(0, 200), studio.password)) no(403, "studio");
+      isRight();
       // it may have been changed while this was computed
       db.run("INSERT OR IGNORE INTO opened SELECT id, ? FROM studios WHERE id = ? AND password = ?", user.id, studio.id, studio.password);
       return {};
@@ -558,12 +550,9 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
       return {};
     },
     "POST password": async ({ user, body, address, token }) => {
-      const keys = [[`${address} ${folded(user.name)}`, 10]];
-      attempts.check(keys);
-      if (!await isPassword(String(body.old ?? "").slice(0, 200), user.password)) {
-        attempts.failed(keys);
-        no(403, "login");
-      }
+      const isRight = attempts.start([[`${address} ${folded(user.name)}`, 10]]);
+      if (!await isPassword(String(body.old ?? "").slice(0, 200), user.password)) no(403, "login");
+      isRight();
       const hash = await hashPassword(password(body.password));
       if (body.password === body.old) no(400, "same");
       db.all_or_nothing(() => {

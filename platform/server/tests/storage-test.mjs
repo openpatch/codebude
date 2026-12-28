@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
-import { Data, hashOf } from "../src/server/data.js";
+import { Data, hashOf, lastTime } from "../src/server/data.js";
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-storage-"));
 let failed = 0;
@@ -125,6 +125,45 @@ await check("a daily backup has the pictures", async () => {
   const copy = new Data(path.dirname(file));
   assert.deepEqual(await copy.content(copy.get("SELECT changes FROM projects").changes), work("newer"));
   copy.close();
+});
+await check("others go on while a backup is made, and it is whole", async () => {
+  for (let i = 0; i < 30; i++) await put("tom", "large" + i, work("large", { "a.png": { data: randomBytes(1e6).toString("base64") } }));
+  const file = path.join(folder, "large/codebude.sqlite");
+  fs.mkdirSync(path.dirname(file));
+  let isDone = false, writes = 0;
+  const copying = data.backup(file).finally(() => { isDone = true; });
+  while (!isDone) {
+    await put("tom", "meanwhile", work("n" + writes++));
+    assert.ok(!fs.existsSync(file) || isDone || fs.statSync(file).size > 30e6, "never half a file under this name");
+    await new Promise(setImmediate);
+  }
+  await copying;
+  assert.ok(writes > 3, writes);
+  const copy = new Data(path.dirname(file));
+  assert.equal(copy.get("PRAGMA integrity_check").integrity_check, "ok");
+  assert.equal(copy.get("SELECT count(*) AS n FROM projects WHERE id LIKE 'large%'").n, 30);
+  copy.close();
+  await assert.rejects(data.backup(path.join(folder, "missing/x.sqlite")));
+});
+await check("at night, or later if the computer was off", async () => {
+  const at = (day, hour, minute = 0) => new Date(2027, 0, day, hour, minute).getTime();
+  assert.deepEqual([lastTime(3, at(5, 2, 59)), lastTime(3, at(5, 3)), lastTime(3, at(5, 23)), lastTime(0, at(1, 0))], [at(4, 3), at(5, 3), at(5, 3), at(1, 0)]);
+  data.set("tidied", at(4, 3, 1));
+  assert.deepEqual([at(4, 11), at(5, 2, 59), at(5, 3), at(5, 9)].map(now => data.isTidyDue(3, now)), [false, false, true, true]);
+});
+await check("a second folder for the backups; if it is missing, there still is the first one", async () => {
+  const now = Date.now() + 100 * 864e5, names = f => fs.readdirSync(f).filter(f => f.startsWith("codebude-")).sort(), own = path.join(folder, "data/backups"), copies = path.join(folder, "copies");
+  data.copies = copies;
+  await assert.rejects(data.tidy(now), /ENOENT/);
+  assert.ok(names(own).includes(`codebude-${new Date(now).toISOString().slice(0, 10)}.sqlite`));
+  assert.ok(!data.isTidyDue(3, now) && !fs.existsSync(copies));
+  fs.mkdirSync(copies);
+  fs.writeFileSync(path.join(copies, "notes.txt"), "not ours");
+  for (let i = 1; i < 10; i++) await data.tidy(now + i * 864e5);
+  assert.equal(names(copies).length, 7);
+  assert.deepEqual(names(copies), names(own));
+  assert.ok(fs.existsSync(path.join(copies, "notes.txt")));
+  assert.deepEqual(fs.readFileSync(path.join(copies, names(copies)[6])), fs.readFileSync(path.join(own, names(own)[6])));
 });
 data.close();
 fs.rmSync(folder, { recursive: true });

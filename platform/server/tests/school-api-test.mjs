@@ -260,6 +260,10 @@ await check("guessing is slowed down", async () => {
   for (const code of ["", null, 5, {}, "code."]) await thief.no("loginCode", "POST", "login", { code });
   await Promise.all(Array.from({ length: 195 }, (_, i) => thief("POST", "login", { code: "guess" + i })));
   await thief.no("wait", "POST", "login", { code: "guess" });
+  // all at once is no way around it, and who is right does not count
+  const at = async (count, body) => Object.entries(Object.groupBy(await Promise.all(Array.from({ length: count }, () => person()("POST", "login", body))), a => a.status)).map(([status, all]) => [+status, all.length]);
+  assert.deepEqual(await at(40, { name: "Nobody", password: "guess" }), [[403, 10], [429, 30]]);
+  for (let i = 0; i < 3; i++) assert.deepEqual(await at(8, { name: "Ada", password: "password-a" }), [[200, 8]]);
 });
 await check("a deleted task leaves the work to the students, a class goes with its accounts", async () => {
   await teacher.ok("DELETE", `tasks/${task}`);
