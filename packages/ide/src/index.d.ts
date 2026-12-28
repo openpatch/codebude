@@ -47,7 +47,7 @@ export interface TestResult {
 
 /** `now`: where it is in the code as it is now. */
 export interface Comment { id?: string; file: string; line: number; code?: string; text: string; isDone?: boolean; now?: { file: string; line: number; code: string } }
-export type Command = "debug-mode" | "new" | "new-picture" | "new-drawing" | "new-sound" | "new-map" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "export-pdf" | "export-stl" | "export-database" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find" | "comment" | "quick-open" | "goto-line" | "search-files" | "to-board" | "to-file";
+export type Command = "debug-mode" | "new" | "new-picture" | "new-drawing" | "new-sound" | "new-map" | "new-tutorial" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "export-pdf" | "export-stl" | "export-database" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find" | "comment" | "quick-open" | "goto-line" | "search-files" | "to-board" | "to-file";
 
 /** What a user has changed in a project: plain data that can be stored as JSON. */
 export interface Changes {
@@ -79,6 +79,8 @@ export interface Project {
   readonly?: string[];
   /** Python: names on pypi.org, or addresses of wheels. Typst: "@local/name:1.0.0" → address of its .tar.gz. */
   packages?: string[] | Record<string, string> | null;
+  /** The step the tutorial begins with, from 1, or 0: hidden, with a button that starts it. A tutorial is the file tutorial.md: every heading with ## begins a step. */
+  step?: number;
   /** A drawing to copy: the reader sees the template, and how close the program has come. */
   compare?: Template | null;
 }
@@ -86,7 +88,7 @@ export interface Project {
 /**
  * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit", plus opt-in "zeichnen"; or the type of a project that is not Java: "python", "web", "sql", "typst", "p5", "openscad", "pythonscad", "ev3", "calliope", "blockflow"), `pass` (percent, for a template in the page), `packages` (Python: names on pypi.org), `file-actions` (which of "create upload rename delete" readers may do; without it all, "none": none), `autorun` (starts by itself), `storage-key`, `lang` ("de", "en"),
  * `theme` ("light", "dark", "auto"), `readonly`, `vim` (Vim key bindings in the editor), `layout` ("page": for an app that fills the window; "player": only Run and what the program shows, with something for `slot="poster"` before the first start), `name` (of an exported project, and the title of the full page).
- * Events: `codebude-ready`, `codebude-change`, `codebude-run`, `codebude-tests` ({ passed, failed, tests: TestResult[] }), `codebude-end` ({ state }), `codebude-compare` (CompareResult), `codebude-comments` ({ comments: Comment[] }: one was written, changed, deleted or done), `codebude-files` ({ shown }: the user hid or showed the files).
+ * Events: `codebude-ready`, `codebude-change`, `codebude-run`, `codebude-tests` ({ passed, failed, tests: TestResult[] }), `codebude-end` ({ state }), `codebude-compare` (CompareResult), `codebude-comments` ({ comments: Comment[] }: one was written, changed, deleted or done), `codebude-step` ({ step, steps, title }: the reader went to another step of the tutorial, or has hidden it: step 0), `codebude-files` ({ shown }: the user hid or showed the files).
  */
 export class CodebudeIde extends HTMLElement {
   /** Opens a project, with the changes that were kept. */
@@ -106,6 +108,9 @@ export class CodebudeIde extends HTMLElement {
   /** Keeps the changes at once; otherwise this happens a moment after each one. */
   save(): Promise<void>;
   showFile(path: string, line?: number, column?: number): void;
+  /** The step of the tutorial that is shown, from 1; 0 if the reader has hidden it at the end, null without a tutorial. */
+  get step(): number | null;
+  set step(value: number);
   /** Full page only: what is shown beside the code: "stage" or "reference". */
   get view(): "stage" | "reference";
   /** Full page only: what is shown beside the code; "classes" and "objects" are also accepted and open that panel below. */

@@ -32,6 +32,7 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `compiler/school.sh`, `language.sh` | output of typical programs with the JVM's |
 | `compiler/nrw.sh` | random calls on the NRW classes with the JVM and with the official classes |
 | `playground/ide-test.mjs` | the IDE element: files, errors, imports, saving, embedding |
+| `playground/tutorial-test.mjs [folder or -]` | `tutorial.md` as a card with steps, in a page and in the app |
 | `playground/types-test.mjs [folder] [part]` | the app with all types of projects: start page, menus, every example, links, archives |
 | `playground/compare-test.mjs [folder or -] [part] <type>` | drawings beside their templates, for `python`, `p5`, `web`, `openscad`, `pythonscad` or `scratch` |
 | `playground/python-test.mjs`, `sql-test.mjs`, `typst-test.mjs`, `web-test.mjs`, `p5-test.mjs`, `openscad-test.mjs`, `pythonscad-test.mjs` `[folder or -] [part]` | each type by itself: running, errors, completion, debugger, what programs must not reach |

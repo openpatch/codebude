@@ -76,6 +76,37 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 #before { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 #before:not(.filled) { display: none; }
 #columns { flex: 1; min-height: 0; display: flex; gap: var(--gap); }
+/* the tutorial: above the rest, and a card that floats on a full page */
+#tutorial { flex: none; max-height: 45%; }
+#tutorial .bar { align-items: center; padding-inline-start: 12px; gap: 10px; font-size: 14px; }
+#tutorial .bar b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tutorial .bar .tool { align-self: stretch; }
+#tutorial.folded .bar { border-bottom: 0; }
+#tutorial.folded .bar .icon { transform: rotate(180deg); }
+#tutorial .count { color: var(--soft); font-variant-numeric: tabular-nums; }
+#tutorial .step { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; }
+@container codebude (max-width: 760px) { :host([layout="page"]) #tutorial { max-height: 32%; } }
+#tutorial .step > h2 { margin: 0 0 8px; font-size: 1.15em; line-height: 1.25; }
+#tutorial .step .markdown > :last-child { margin-bottom: 0; }
+#tutorial .step pre { overflow: auto; background: var(--panel); padding: 8px 10px; border-radius: 6px; }
+#tutorial .step :is(img, video) { max-height: 260px; border-radius: 6px; }
+#tutorial .ways { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); }
+#tutorial .ways > button { min-height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--background); }
+#tutorial .ways > button:hover:not(:disabled) { background: var(--hover); }
+#tutorial .ways > .main { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+#tabs #tutorial-again { flex: none; color: var(--accent); font-size: 14px; border-inline-start: 1px solid var(--line); }
+@container codebude (max-width: 760px) { #tutorial-again span { display: none; } }
+#tutorial .ways > .main:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--background)); }
+#tutorial .dots { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; }
+#tutorial .dots button { display: grid; place-items: center; width: 20px; height: 24px; padding: 0; border: 0; background: none; }
+#tutorial .dots button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--soft); }
+#tutorial .dots [aria-current]::before { background: var(--accent); border-color: var(--accent); }
+@container codebude (min-width: 761px) {
+  :host([layout="page"]) #ide { position: relative; overflow: clip; }
+  :host([layout="page"]) #tutorial { position: absolute; z-index: 5; width: 380px; max-height: min(520px, 100% - 120px); inset-inline-end: 18px; bottom: 42px; box-shadow: rgb(0 0 0 / .28) 0 4px 18px; }
+  :host([layout="page"]) #tutorial.moved { inset-inline: auto; bottom: auto; left: max(0px, min(var(--x), 100% - 380px)); top: max(0px, min(var(--y), 100% - var(--inside, 80px))); }
+  :host([layout="page"]) #tutorial .bar { cursor: move; touch-action: none; user-select: none; }
+}
 .card { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--background); }
 #output { flex: 0 0 calc(var(--split, var(--output-width)) - var(--gap) - 2px); min-width: 120px; }
 #work { flex: 1 1 0; min-width: 120px; }
@@ -213,7 +244,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .markdown h3 { font-size: 1.1em; }
 .markdown :is(h1, h2, h3, h4) { line-height: 1.25; }
 .markdown a { color: var(--accent); }
-.markdown img { max-width: 100%; }
+.markdown :is(img, video, audio) { max-width: 100%; }
 .markdown code { font: .92em var(--code-font); background: var(--panel); border-radius: 4px; padding: 1px 4px; }
 #preview .markdown pre { background: var(--panel); padding: 10px; border-radius: 6px; margin: 0 0 10px; }
 .markdown pre code { padding: 0; }

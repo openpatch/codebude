@@ -51,6 +51,20 @@
 &lt;link data-file="pictures/bee.png" href="/assets/bee.png"&gt;          pictures, sounds, maps, …</code></pre>
 <p>Each may have <code>data-readonly</code> (visible, but cannot be changed), <code>data-hidden</code> (part of the program, but not shown) or <code>data-open</code> (opened as a tab at once; the main file is always open). Files from other servers need CORS headers.</p>
 
+<h2 id="tutorial">A tutorial, step by step</h2>
+<p>A file <code>tutorial.md</code> appears as a card that shows one step at a time; every heading with <code>##</code> begins a step. This works with all types of projects. <code>tutorial.de.md</code> and <code>tutorial.en.md</code> are for one language.</p>
+<pre><code>&lt;script type="text/plain" data-file="tutorial.md" data-readonly&gt;
+# Bees
+
+Make a game with bees.
+
+## A window
+Create a `Stage`. ![](stage.png)
+
+## The first bee
+…
+&lt;/script&gt;</code></pre>
+<p>Pictures, sounds and videos are files of the project (<code>&lt;link data-file="stage.png" href="…"&gt;</code>) or addresses. The property <code>step</code> is the step that is shown, from 1, and <code>open({ …, step })</code> begins with one. The event <code>codebude-step</code> tells <code>{ step, steps, title }</code>. At the last step the reader can hide the card, then <code>step</code> is 0, and a button beside the tabs starts it again. With <code>storage-key</code>, the element remembers the step.</p>
 <h2 id="tests">Hidden tests</h2>
 <p>A hidden file with JUnit tests checks a solution. <b>Run tests</b> shows how many passed, and for each test its result, what it printed and what was expected. The names come from <code>@DisplayName</code>. If a test needs a class or method that is not written yet, only that test file fails; the program itself still runs.</p>
 <pre><code>&lt;script type="text/x-java" data-file="AccountTest.java" data-hidden&gt;

@@ -27,11 +27,22 @@ export function markdown(path, text, project) {
     className: "markdown",
     innerHTML: micromark(text, { extensions: [gfmTable(), gfmStrikethrough(), gfmTaskListItem()], htmlExtensions: [gfmTableHtml(), gfmStrikethroughHtml(), gfmTaskListItemHtml()] }),
   });
-  for (const image of box.querySelectorAll("img")) {
-    const at = resolvePath(path, image.getAttribute("src"));
+  const from = new Map([...box.querySelectorAll("img")].map(i => [i, i.getAttribute("src") ?? ""]));
+  for (const image of from.keys()) {
+    const at = resolvePath(path, from.get(image));
     if (at === null) continue;
     image.removeAttribute("src");
     project.url(at).then(url => { if (url) image.src = url; });
+  }
+  // ![](film.mp4) and ![](voice.mp3) can be played
+  for (const image of box.querySelectorAll("img")) {
+    const tag = /\.(mp4|webm|ogv)$/i.test(from.get(image)) ? "video" : /\.(mp3|wav|ogg|m4a)$/i.test(from.get(image)) ? "audio" : null;
+    if (!tag) continue;
+    const player = make(tag, { controls: true, preload: "metadata" }), at = resolvePath(path, from.get(image));
+    if (image.alt) player.ariaLabel = image.alt;
+    if (at === null) player.src = from.get(image);
+    else project.url(at).then(url => { if (url) player.src = url; });
+    image.replaceWith(player);
   }
   for (const a of box.querySelectorAll("a")) {
     const at = resolvePath(path, a.getAttribute("href"));

@@ -939,7 +939,8 @@ export class School {
     this.#collect();
     edit.isSolution = isSolution;
     const { files, assets } = edit.start, { solution } = edit;
-    ide.open(isSolution ? { files: { ...files, ...solution.files }, assets: { ...assets, ...solution.assets } } : { files, assets });
+    const { step } = ide;
+    ide.open(isSolution ? { files: { ...files, ...solution.files }, assets: { ...assets, ...solution.assets }, step } : { files, assets, step });
     ide.compareWith(this.#templateOf(edit));
     // the solution is only in some files: one of them is to be seen
     const texts = Object.keys(solution.files).sort(), isThere = cursor && cursor.file in ide.files;
@@ -1029,6 +1030,17 @@ export class School {
       drawFiles();
       drawLibraries();
     });
+    const addTutorial = this.#button(T.addTutorial, () => this.#try(async () => {
+      // it belongs to what students get, and they only read it
+      show(false);
+      const before = new Set(Object.keys(ide.files));
+      await ide.command("new-tutorial");
+      for (const p of Object.keys(ide.files)) if (!before.has(p)) {
+        task.roles[p] = "readonly";
+        touch();
+      }
+      drawFiles();
+    }));
     const makeTemplate = this.#button(T.makeTemplate, () => this.#try(async () => {
       makeTemplate.disabled = true;
       try {
@@ -1122,7 +1134,7 @@ export class School {
       origin.replaceChildren(...library?.isNewer ? [make("p", { className: "notice" }, T.newerText + " ", update)] : [], make("p", { className: "soft" }, library && !library.isGone ? make("a", { href: addressOf("item", "", { path: library.path }), textContent: T.fromLibrary(library.path) }) : "", " ", keep));
     };
     if (!item) drawOrigin();
-    box.replaceChildren(make("h2", { textContent: T.editTask }), make("section", { className: "sides tests" }, sides, sideText, make("p", { className: "actions" }, check), outcome), ...(task.problems ?? []).map(x => make("p", { className: "notice", textContent: T.itemProblems[x.code](x.file, x.other) })), make("div", { className: "fields" }, titleBox, textBox, ...item ? [withText(this.#labelled({ label: T.folder }, place), T.folderText)] : [publishBox, withText(startBox, T.startText), withText(dueBox, T.dueText)]), origin, ...!isJava ? [] : [make("h3", { textContent: T.libraries }), libraries], make("h3", { textContent: T.files }), files, make("p", { className: "actions" }, ...hasEntry(type, "newTest") ? [addTest] : [], ...canCompare ? [makeTemplate] : []), make("p", { className: "soft", textContent: T.rolesText }), make("p", { className: "actions" }, save, ...more, remove, item ? this.#button(T.back, () => this.#app.go(addressOf("library"))) : this.#back(task.class)));
+    box.replaceChildren(make("h2", { textContent: T.editTask }), make("section", { className: "sides tests" }, sides, sideText, make("p", { className: "actions" }, check), outcome), ...(task.problems ?? []).map(x => make("p", { className: "notice", textContent: T.itemProblems[x.code](x.file, x.other) })), make("div", { className: "fields" }, titleBox, textBox, ...item ? [withText(this.#labelled({ label: T.folder }, place), T.folderText)] : [publishBox, withText(startBox, T.startText), withText(dueBox, T.dueText)]), origin, ...!isJava ? [] : [make("h3", { textContent: T.libraries }), libraries], make("h3", { textContent: T.files }), files, make("p", { className: "actions" }, addTutorial, ...hasEntry(type, "newTest") ? [addTest] : [], ...canCompare ? [makeTemplate] : []), make("p", { className: "soft", textContent: T.rolesText }), make("p", { className: "actions" }, save, ...more, remove, item ? this.#button(T.back, () => this.#app.go(addressOf("library"))) : this.#back(task.class)));
   }
   /** To the class. */
   #back(id) {

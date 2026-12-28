@@ -22,6 +22,7 @@ import { texts } from "./text.js";
 import { isTouch, keyPad, keysOf } from "./touch.js";
 import { icon } from "./icons.js";
 import { FileTree } from "./tree.js";
+import { Tutorial, tutorialIn } from "./tutorial.js";
 import { extras, loadBlockflow, typeOf, typeOfFiles, typeWithEditor, types } from "./types.js";
 import { isPage } from "./web.js";
 import { withoutPage } from "./p5.js";
@@ -193,6 +194,14 @@ export class CodebudeIde extends HTMLElement {
       // a finger selects text with the browser's own menu
       if (e.pointerType !== "touch" && e.target.closest(".cm-scroller") && this.#codeMenu(e.clientX, e.clientY)) e.preventDefault();
     });
+    if (this.#$("tutorial")) this.#tutorial = new Tutorial(this.#$("tutorial"), this.#$("tutorial-again"), {
+      render: text => markdown("tutorial.md", text, { url: at => this.#url(at), has: at => this.#exists(at) && !this.#hidden.has(at), open: at => this.showFile(at) }),
+      onStep: () => {
+        const { step, steps } = this.#tutorial, key = this.#stepKey();
+        if (key) try { localStorage[key] = step; } catch { /* then it begins at the start next time */ }
+        this.dispatchEvent(new CustomEvent("codebude-step", { bubbles: true, composed: true, detail: { step, steps: steps.length, title: steps[step - 1] ?? null } }));
+      },
+    });
     this.#editor.readOnly = this.hasAttribute("readonly");
     if (this.hasAttribute("vim")) this.#editor.setVim(true, vimMode(() => this.#saveSoon()));
     this.#editor.setComments(this.#comments, this.#canComment, this.#canTick);
@@ -347,11 +356,11 @@ export class CodebudeIde extends HTMLElement {
    * Opens a project. Changes that were kept come first. `hidden`: paths of files that are compiled but not shown;
    * `readonly`: files that cannot be changed; `folder`: where the program is started; `compare`: { solution: { path: text } or
    * picture: address or bytes, pass: 95, frame: 1 }: what the program draws is compared with that picture, or with what these files draw;
-   * `packages`: for Python, names on pypi.org or addresses of wheels; for Typst, { "@local/name:1.0.0": address of its .tar.gz }.
+   * `step`: where the tutorial begins, from 1, or 0: hidden; `packages`: for Python, names on pypi.org or addresses of wheels; for Typst, { "@local/name:1.0.0": address of its .tar.gz }.
    */
-  open({ files, assets = {}, folder = "", hidden = [], readonly = [], compare = null, packages = null, opened = null }) {
+  open({ files, assets = {}, folder = "", hidden = [], readonly = [], compare = null, packages = null, opened = null, step = null }) {
     if (!this.#editor) {
-      this.#early = { files, assets, folder, hidden, readonly, compare, packages, opened };
+      this.#early = { files, assets, folder, hidden, readonly, compare, packages, opened, step };
       return;
     }
     if (!this.#waiting) this.#save();
@@ -363,6 +372,7 @@ export class CodebudeIde extends HTMLElement {
     this.#locked = new Set([...hidden, ...readonly]);
     this.#compareWith(compare);
     this.#packages = packages ?? this.getAttribute("packages")?.split(/[\s,]+/).filter(Boolean) ?? null;
+    if (this.#tutorial) this.#tutorial.step = step ?? this.#keptStep();
     this.#initialOpen = opened ?? []; // set by `data-open` in the page, see #openContent
     this.#hasStarted = this.#isAuto = false;
     this.#showTree = null;
@@ -2149,7 +2159,35 @@ export class CodebudeIde extends HTMLElement {
   }
 
   /** Draws the tree and the name of the open file. */
+  // ---- the tutorial: the file tutorial.md
+  #tutorial = null;
+  /** The step of the tutorial that is shown, from 1; 0 if the reader has hidden it, null without a tutorial. */
+  get step() { return this.#tutorial?.steps.length ? this.#tutorial.step : null; }
+  set step(n) { if (this.#tutorial) this.#tutorial.step = n; }
+  #stepKey() { return this.hasAttribute("storage-key") && !this.#store ? `codebude-ide/${this.getAttribute("storage-key")}/step` : null; }
+  #keptStep() { try { return localStorage[this.#stepKey()] ?? 1; } catch { return 1; } }
+  #showTutorial() {
+    if (!this.#tutorial) return;
+    const language = this.#text.isGerman ? "de" : "en", files = this.files, path = tutorialIn(Object.keys(files), language), text = path === undefined ? null : files[path];
+    // a picture that comes later is shown then
+    this.#tutorial.show(text, text === null ? null : [language, Object.keys(this.#assets).join("\n"), text].join("\0"), this.#text.tutorial);
+  }
+  /** Writes the beginning of a tutorial, or goes to the one that is there. */
+  #newTutorial() {
+    const path = tutorialIn(Object.keys(this.files), this.#text.isGerman ? "de" : "en") ?? "tutorial.md";
+    if (!(path in this.files)) {
+      if (!this.#may("create")) return;
+      this.#editor.add(path, this.#text.tutorial.starter);
+      this.#changed();
+    }
+    if (this.step === 0) this.step = 1;
+    this.#sourceOf.add(path);
+    this.showFile(path);
+    this.#editor.focus();
+  }
+
   #files() {
+    this.#showTutorial();
     const wrong = new Set(this.#errors.map(e => e.file)), files = this.files, current = this.#current, remarked = this.#remarked();
     this.#tree.show(this.#visible().map(path => ({
       path, error: wrong.has(path), locked: this.#locked.has(path), written: this.#data.has(path) && !(path in files), remarked: remarked.has(path) && this.#text.comment,
@@ -2680,12 +2718,12 @@ export class CodebudeIde extends HTMLElement {
     } else movable(this.#$("splitter"), this.#$("columns"), this.#$("output"), "--split", false);
   }
 
-  /** For menus: "new", "new-picture", "new-drawing", "new-sound", "new-map", "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "export-pdf" (Typst), "export-sb3" (projects with sprites), "export-database" (SQL), "reset", "full", "undo", "redo", "find", "comment", "quick-open", "goto-line", "search-files"; and the ids of `actions`. */
+  /** For menus: "new", "new-picture", "new-drawing", "new-sound", "new-map", "new-tutorial" (tutorial.md, shown step by step), "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "export-pdf" (Typst), "export-sb3" (projects with sprites), "export-database" (SQL), "reset", "full", "undo", "redo", "find", "comment", "quick-open", "goto-line", "search-files"; and the ids of `actions`. */
   async command(name) {
     const own = this.#type.actions?.find(a => a.id === name && a.inEditor);
     if (own) return void await this.#inEditor(own.inEditor);
     const run = {
-      new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-drawing": () => this.#newFile("drawing.svg"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#upload(null), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
+      new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-drawing": () => this.#newFile("drawing.svg"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "new-tutorial": () => this.#newTutorial(), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#upload(null), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
       "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), "export-stl": () => this.#exportModel(), "export-sb3": () => this.#exportScratch(), "export-pdf": () => this.#exportPdf(), "export-database": () => this.#exportDatabase(), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
       undo: () => (this.tool ?? { undo: () => this.#editor.command("undo") }).undo(), redo: () => (this.tool ?? { redo: () => this.#editor.command("redo") }).redo(), find: () => this.#editor.command("find"), comment: () => this.#editor.comment(),
       "quick-open": () => this.#showQuickOpen(), "goto-line": () => this.#showGotoLine(), "search-files": () => this.#showSearchFiles(),

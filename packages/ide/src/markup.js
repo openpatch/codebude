@@ -24,6 +24,7 @@ const rest = `
 export const compact = `
 <div id="ide" part="ide">
   <div id="before" part="before"><slot name="before"></slot></div>
+  <section id="tutorial" class="card" part="tutorial" role="region" hidden></section>
   <div id="columns">
     <section id="output" class="card" part="card output">
       <div id="head" class="bar" part="bar output-bar"><b id="output-title"></b><span id="views" role="group"><button data-compare="yours" part="tab" hidden></button><button data-compare="target" part="tab" hidden></button><button data-compare="both" part="tab" hidden></button></span><span id="score" role="status" part="score" hidden></span><span id="status" role="status" part="status"></span><span id="frames" class="soft"></span>${tool("stage-full")}</div>
@@ -32,7 +33,7 @@ export const compact = `
     ${splitter}
     <section id="work" class="card" part="card work">
       ${actions}
-      <div id="tabs" class="bar" part="bar tabs">${tool("show-tree")}<span id="open-files" role="tablist"></span><button id="toggle" part="tab" hidden></button></div>
+      <div id="tabs" class="bar" part="bar tabs">${tool("show-tree")}<span id="open-files" role="tablist"></span><button id="toggle" part="tab" hidden></button><button id="tutorial-again" part="tab" hidden>${icon("tutorial")}<span></span></button></div>
       <div id="project">
         <div id="side" part="files" hidden><div class="bar">${tool("new")}${tool("upload")}${tool("rename")}${tool("remove")}</div><div id="tree" role="tree" part="tree"></div></div>
         ${content}
@@ -56,12 +57,13 @@ export const player = `
 export const page = `
 <div id="ide" part="ide">
   <header id="header" part="header"><div class="end"><slot name="before"></slot></div><b id="title" part="title"></b><div class="end">${actions}<slot name="after"></slot></div></header>
+  <section id="tutorial" class="card" part="tutorial" role="region" hidden></section>
   <div id="columns">
     <section id="side" class="card" part="card files"><div class="bar"><b id="files-title"></b>${tool("new")}${tool("upload")}${tool("rename")}${tool("remove")}</div><div id="tree" role="tree" part="tree"></div></section>
     <div id="main">
       <section id="work" class="card" part="card work">
         <div id="tabs" class="bar" part="bar tabs">
-          ${tool("show-tree")}<span id="open-files" role="tablist"></span><button id="toggle" part="tab" hidden></button>
+          ${tool("show-tree")}<span id="open-files" role="tablist"></span><button id="toggle" part="tab" hidden></button><button id="tutorial-again" part="tab" hidden>${icon("tutorial")}<span></span></button>
           <span id="arrangement" class="switch" role="group"><button data-show="code"></button><button data-show="both"></button><button data-show="visual"></button></span>
         </div>
         <div id="panes">

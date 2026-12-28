@@ -27,6 +27,10 @@ const en = {
   objectsHint: "Double-click an object to see its class in the class diagram.",
   exporting: "Exporting …", exported: "Exported", exportFailed: "The export did not work",
   showEditor: "Editor", editAsPng: "Edit a copy as PNG", editAsWav: "Edit a copy as WAV", turnInto: kind => `Turn into ${kind} and edit`, noConversion: "This file cannot be converted.", onlyPreview: "The editor cannot open this file. It is broken or of a kind that is only shown, such as an infinite or isometric map.",
+  tutorial: {
+    title: "Tutorial", back: "Back", next: "Next", fold: "Fold the tutorial", unfold: "Unfold the tutorial", hide: "Hide", again: "Start the tutorial again", step: (n, title) => title ? `Step ${n}: ${title}` : `Step ${n}`,
+    starter: "# Title of the tutorial\n\nWhat will be made here? This is the first card.\n\n## First step\n\nEvery heading with ## begins a new card. **Bold**, `code`, lists and links work.\n\n## Second step\n\nThis is how a picture of the project appears: ![](picture.png)\n",
+  },
   edit: "Edit", showPreview: "Preview", showSource: "Show text", download: "Export as ZIP", open: "Open a project (ZIP)", close: "Close", output: "Output", splitter: "Width of the output", problems: "Problems", closeFile: name => `Close ${name}`,
   openQuestion: name => `Open ${name} in place of this project?`, noArchive: "This is not a ZIP archive with a Java project.", fullScreen: "Full screen", stageFull: "Stage in full screen (Alt+Enter)", leaveFull: "Leave full screen",
   noPreview: "There is no preview for this file.", missingFiles: paths => `Not found: ${paths.join(", ")}`,
@@ -148,6 +152,10 @@ const de = {
   objectsHint: "Ein Doppelklick auf ein Objekt zeigt seine Klasse im Klassendiagramm.",
   exporting: "Wird exportiert …", exported: "Exportiert", exportFailed: "Der Export hat nicht geklappt",
   showEditor: "Editor", editAsPng: "Kopie als PNG bearbeiten", editAsWav: "Kopie als WAV bearbeiten", turnInto: kind => `In ${kind} umwandeln und bearbeiten`, noConversion: "Diese Datei lässt sich nicht umwandeln.", onlyPreview: "Der Editor kann diese Datei nicht öffnen. Sie ist beschädigt oder von einer Art, die nur gezeigt wird, zum Beispiel eine unendliche oder isometrische Karte.",
+  tutorial: {
+    title: "Anleitung", back: "Zurück", next: "Weiter", fold: "Anleitung einklappen", unfold: "Anleitung ausklappen", hide: "Ausblenden", again: "Anleitung noch einmal starten", step: (n, title) => title ? `Schritt ${n}: ${title}` : `Schritt ${n}`,
+    starter: "# Titel der Anleitung\n\nWas entsteht hier? Das ist die erste Karte.\n\n## Erster Schritt\n\nJede Überschrift mit ## beginnt eine neue Karte. **Fett**, `Code`, Listen und Links gehen auch.\n\n## Zweiter Schritt\n\nSo erscheint ein Bild aus dem Projekt: ![](bild.png)\n",
+  },
   edit: "Bearbeiten", showPreview: "Vorschau", showSource: "Text zeigen", download: "Als ZIP exportieren", open: "Projekt öffnen (ZIP)", close: "Schließen", output: "Ausgabe", splitter: "Breite der Ausgabe", problems: "Probleme", closeFile: name => `${name} schließen`,
   openQuestion: name => `${name} anstelle dieses Projekts öffnen?`, noArchive: "Das ist kein ZIP-Archiv mit Java-Dateien.", fullScreen: "Vollbild", stageFull: "Bühne im Vollbild (Alt+Enter)", leaveFull: "Vollbild verlassen",
   noPreview: "Für diese Datei gibt es keine Vorschau.", missingFiles: paths => `Nicht gefunden: ${paths.join(", ")}`,

@@ -382,6 +382,11 @@ await check("a task that is ready with tests; its libraries reach the student", 
   await teacher.locator("dialog select").selectOption("Dice");
   await answer(teacher);
   await teacher.waitForFunction(() => [...document.querySelectorAll("#panel .roles label")].some(l => l.textContent.includes("DiceTest.java") && l.querySelector("select").value === "hidden"));
+  // a tutorial: the card is there at once, and students only read the file
+  await click(teacher, "Tutorial, step by step", "#panel");
+  await teacher.waitForFunction(() => [...document.querySelectorAll("#panel .roles label")].some(l => l.textContent.includes("tutorial.md") && l.querySelector("select").value === "readonly"));
+  await set(teacher, "tutorial.md", "# Dice\n\n## Roll\nWrite `roll`.\n\n## Test\nRun the tests.\n");
+  assert.equal(await teacher.textContent("codebude-ide #tutorial .count"), "1 / 2");
   // with a start, the task is meant to be seen
   await teacher.locator("#panel label:has-text('Starts') input").fill("2020-01-01T10:00");
   assert.ok(await teacher.locator("#panel label:has-text('Students can see') input").isChecked());
@@ -400,6 +405,13 @@ await check("a task that is ready with tests; its libraries reach the student", 
   await ready(pupil);
   assert.equal(await pupil.evaluate(() => document.querySelector("codebude-ide").getAttribute("libraries")), "nrw junit");
   assert.equal(await pupil.locator("codebude-ide #tree :text('DiceTest')").count(), 0);
+  assert.equal(await pupil.textContent("codebude-ide #tutorial .step h2"), "Roll");
+  await pupil.locator("codebude-ide #tutorial").getByRole("button", { name: "Next", exact: true }).click();
+  await picture(pupil, "tutorial");
+  await pupil.reload();
+  await ready(pupil);
+  assert.equal(await pupil.textContent("codebude-ide #tutorial .step h2"), "Test", "the step is remembered");
+  assert.equal(await pupil.evaluate(() => { document.querySelector("codebude-ide").showFile("tutorial.md"); return document.querySelector("codebude-ide").changes; }), null);
 });
 await check("every page has an address: loading again, back, new tabs, what does not exist", async () => {
   assert.match(teacher.url(), /\/classes\/[\w-]+$/);
