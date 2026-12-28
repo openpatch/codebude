@@ -2,7 +2,7 @@
   "name": "@code-bude/typst",
   "version": "0.2.0",
   "description": "Typst for the IDE of Codebude: documents that follow what is typed, and their PDF",
-  "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",
   "repository": {
     "type": "git",

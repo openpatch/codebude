@@ -125,5 +125,5 @@ If step 1 fails (ToJs does not get through TeaVM, or it is too large or slow), i
 
 ## Decided
 
-- Licence: GPLv2 with Classpath Exception for the whole project.
+- Codebude uses MIT. OpenJDK components retain GPLv2 with the Classpath Exception.
 - Target browsers: newest Firefox and Edge on Windows 11. Both have WebAssembly GC. Test in both engines.

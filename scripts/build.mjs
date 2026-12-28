@@ -40,7 +40,7 @@ function start(name) {
   fs.rmSync(dist, { recursive: true, force: true });
   fs.mkdirSync(dist, { recursive: true });
   for (const f of fs.readdirSync(at("packages", name, "src"))) fs.copyFileSync(at("packages", name, "src", f), path.join(dist, f));
-  for (const f of ["LICENSE", "THIRD-PARTY.md"]) fs.copyFileSync(at(f), path.join(dist, f));
+  for (const f of ["LICENSE", "THIRD-PARTY.md", "openjdk.license.md"]) fs.copyFileSync(at(f), path.join(dist, f));
   return dist;
 }
 
@@ -175,6 +175,10 @@ start("ev3");
 // ---- the IDE: as modules for bundlers, and in one folder for plain web pages
 {
   const dist = start("ide"), page = path.join(dist, "standalone"), media = path.join(dist, "blockly");
+  // Exported HTML carries the runtime notices even when shared offline.
+  const notice = file => JSON.stringify(fs.readFileSync(file, "utf8").trim());
+  fs.writeFileSync(path.join(dist, "runtime-licenses.js"),
+    `export const codebude = ${notice(at("LICENSE"))};\nexport const scratch = ${notice(path.join(scratch, "LICENSE.md"))};\n`);
   // what Blockly loads for its blocks
   fs.mkdirSync(media);
   for (const f of ["resize-handle.svg", "delete-icon.svg", "foldout-icon.svg", "handopen.cur", "handclosed.cur", "handdelete.cur"]) fs.copyFileSync(at("packages/ide/node_modules/blockly/media", f), path.join(media, f));
@@ -205,7 +209,7 @@ start("ev3");
     }).join("\n----\n\n");
   };
   fs.writeFileSync(path.join(page, "codebude-ide.licenses.txt"), licenses(metafile.inputs));
-  for (const f of ["LICENSE", "THIRD-PARTY.md"]) fs.copyFileSync(at(f), path.join(page, f));
+  for (const f of ["LICENSE", "THIRD-PARTY.md", "openjdk.license.md"]) fs.copyFileSync(at(f), path.join(page, f));
   fs.cpSync(media, path.join(page, "blockly"), { recursive: true });
   fs.copyFileSync(path.join(dist, "player.js"), path.join(page, "player.js"));
   for (const name of Object.values(names)) fs.cpSync(at("packages", name, "dist"), path.join(page, name), { recursive: true, filter: f => !/\.d\.ts$/.test(f) });
@@ -213,7 +217,7 @@ start("ev3");
   // for npm: the editor's own libraries are inside, because Vite's development server cannot use some of them as they are; the languages stay packages
   const forNpm = path.join(dist, "package"), { metafile: npm } = await build({ entryPoints: [path.join(dist, "index.js")], outdir: forNpm, bundle: true, splitting: true, format: "esm", minify: true, target: "es2023", legalComments: "none", metafile: true, external: ["@code-bude/*"], chunkNames: "part-[hash]" });
   fs.writeFileSync(path.join(forNpm, "licenses.txt"), licenses(npm.inputs));
-  for (const f of ["index.d.ts", "LICENSE", "THIRD-PARTY.md", "player.js"]) fs.copyFileSync(path.join(dist, f), path.join(forNpm, f));
+  for (const f of ["index.d.ts", "LICENSE", "THIRD-PARTY.md", "openjdk.license.md", "player.js"]) fs.copyFileSync(path.join(dist, f), path.join(forNpm, f));
   fs.cpSync(media, path.join(forNpm, "blockly"), { recursive: true });
 }
 

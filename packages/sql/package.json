@@ -2,7 +2,7 @@
   "name": "@code-bude/sql",
   "version": "0.2.0",
   "description": "SQL for the IDE of Codebude: databases of a project with SQLite, results as tables",
-  "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",
   "repository": {
     "type": "git",

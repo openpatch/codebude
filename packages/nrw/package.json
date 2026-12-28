@@ -2,7 +2,7 @@
   "name": "@code-bude/jaja-nrw",
   "version": "0.2.0",
   "description": "The classes of the NRW Abitur (List, Stack, Queue, trees, Graph) as a library for Jaja",
-  "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",
   "repository": {
     "type": "git",

@@ -2,7 +2,7 @@
   "name": "@code-bude/ide",
   "version": "0.2.0",
   "description": "An IDE as one HTML element: Java, Python, websites, SQL, p5.js, Typst, OpenSCAD and robots, all in the browser",
-  "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",
   "repository": {
     "type": "git",

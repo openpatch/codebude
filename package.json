@@ -1,6 +1,7 @@
 {
   "name": "codebude-workspace",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "pnpm": ">=12"

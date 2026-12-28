@@ -30,7 +30,7 @@ for (const name in pages) {
 <div class="top"><nav aria-label="Pages"><a class="home" href="./"><img src="logo-small.svg" alt="" width="30" height="30">Codebude</a>${nav}<a href="https://github.com/openpatch/codebude">GitHub</a><a class="try" href="%APP%">Open Codebude</a></nav></div>
 <main>
 ${body}</main>
-<footer>Free software under the GPLv2 with the Classpath Exception: your programs and pages may have any license. <a href="https://github.com/openpatch/codebude/blob/main/THIRD-PARTY.md">Parts by others</a> · <a href="https://openpatch.org">OpenPatch</a></footer>
+<footer>Codebude is available under the <a href="https://github.com/openpatch/codebude/blob/main/LICENSE">MIT License</a>. You choose the license for your programs and pages. <a href="https://github.com/openpatch/codebude/blob/main/THIRD-PARTY.md">Parts by others</a> · <a href="https://openpatch.org">OpenPatch</a></footer>
 ${needsIde ? '<script type="module" src="ide/codebude-ide.js"></script>\n' : ""}</body>
 </html>
 `).replaceAll("%DOCS%", DOCS).replaceAll("%APP%", APP));

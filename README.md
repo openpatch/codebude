@@ -134,5 +134,5 @@ container and optionally npm packages separately from the live deployment.
 
 ## License
 
-GPLv2 with the Classpath Exception, see [LICENSE](LICENSE): programs that Codebude compiles, and pages that embed it, may have any license.
-Parts by others: [THIRD-PARTY.md](THIRD-PARTY.md).
+Codebude’s original code is available under the [MIT License](LICENSE). You can choose your own license for programs you write and pages that embed Codebude.
+Bundled components retain their [third-party licenses](THIRD-PARTY.md), including OpenJDK’s GPLv2 with the Classpath Exception.

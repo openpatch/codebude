@@ -86,5 +86,4 @@ without an account; the server only adds to it.
 **Done** (`platform/server`): 1. accounts, and own projects on several devices; 2. classes and tasks; 3. submissions, comments, overview.
 **Not yet**: 4. school login (OpenID Connect).
 
-**Decided**: if a project was changed on two devices, the later one wins and the other becomes a version. The server has the license of the
-rest of Codebude (GPLv2 with Classpath Exception) until somebody decides otherwise.
+**Decided**: if a project was changed on two devices, the later one wins and the other becomes a version. The server uses the same MIT license as the rest of Codebude.

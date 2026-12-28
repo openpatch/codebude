@@ -11,4 +11,4 @@ const jaja = new Jaja({ libraries: [junit] });
 
 The IDE `@code-bude/ide` already contains it.
 
-[Codebude](https://github.com/openpatch/codebude) · GPL-2.0 with Classpath Exception; the parts of others and their licenses are in `dist/THIRD-PARTY.md`.
+[Codebude](https://github.com/openpatch/codebude) · [MIT](https://github.com/openpatch/codebude/blob/main/LICENSE) · [Third-party licenses](https://github.com/openpatch/codebude/blob/main/THIRD-PARTY.md)

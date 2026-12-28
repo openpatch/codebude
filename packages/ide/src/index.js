@@ -5,6 +5,7 @@ import { classDiagram, objectDiagram } from "./diagram-content.js";
 import { lineOf } from "./comments.js";
 import { card, describe, plainCard, javaCompletion } from "./complete.js";
 import { Editor } from "./editor.js";
+import { codebude, scratch } from "./runtime-licenses.js";
 import { gamePage } from "./game-page.js";
 import { WrittenFiles, difference, droppedFiles, folderOf, fromBase64, isJava, isText, kindOf, localStore, saveAs, shortName, toBase64, toText, unzip, withChanges, zip } from "./files.js";
 import { compact, page, player } from "./markup.js";
@@ -78,9 +79,11 @@ const PATIENCE = 700;
 
 /** What an exported program must say about the parts by others. */
 const LICENSES = `This program was made with Codebude and runs with Jaja, https://github.com/openpatch/codebude
-Copyright OpenPatch. GPLv2 with the Classpath Exception: programs that contain it may have any license.
-Scratch for Java, https://github.com/openpatch/scratch-for-java, Copyright OpenPatch, MIT License: Permission is hereby granted, free of
-charge, to any person obtaining a copy of this software, to deal in it without restriction. It is provided "as is", without warranty of any kind.
+${codebude}
+
+Scratch for Java, https://github.com/openpatch/scratch-for-java
+${scratch}
+
 Bundled pictures and sounds by Kenney, https://kenney.nl, CC0.`;
 
 /** Files that have an editor of their own on a full page. Other pictures and sounds can be copied as PNG and WAV. */

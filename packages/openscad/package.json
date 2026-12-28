@@ -2,7 +2,7 @@
   "name": "@code-bude/openscad",
   "version": "0.2.0",
   "description": "OpenSCAD for the IDE of Codebude: models from code, sliders for their measures, and files for 3D printers",
-  "license": "GPL-2.0-only WITH Classpath-exception-2.0",
+  "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",
   "repository": {
     "type": "git",

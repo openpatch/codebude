@@ -17,7 +17,7 @@ export function buildServer(app) {
   for (const file of ["src/main.js", "README.md", "Dockerfile", "compose.yaml", "Caddyfile"]) {
     fs.copyFileSync(path.join(server, file), path.join(dist, file));
   }
-  for (const file of ["LICENSE", "THIRD-PARTY.md"]) {
+  for (const file of ["LICENSE", "THIRD-PARTY.md", "openjdk.license.md"]) {
     fs.copyFileSync(path.join(server, "../..", file), path.join(dist, file));
   }
   fs.cpSync(app, path.join(dist, "app"), { recursive: true });

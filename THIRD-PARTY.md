@@ -3,7 +3,7 @@
 | Part | Where | License |
 |---|---|---|
 | React, React DOM, Scheduler and React Router | Browser app, see `app.license.md` in the build | MIT |
-| javac and the class descriptions of `java.base` (OpenJDK) | `compiler.wasm`, `sdk.bin`; patched when building, see `compiler/` | GPLv2 with Classpath Exception |
+| javac and the class descriptions of `java.base` (OpenJDK) | `compiler.wasm`, `sdk.bin`; patched when building, see `compiler/` | [GPLv2 with Classpath Exception](openjdk.license.md) |
 | [TeaVM](https://github.com/konsoletyper/teavm) (its class library and loader) | `compiler.wasm`, `compiler-loader.js` | Apache License 2.0 |
 | [teavm-javac](https://github.com/konsoletyper/teavm-javac) | some files in `compiler/`, marked in their headers | Apache License 2.0 |
 | [Scratch for Java](https://github.com/openpatch/scratch-for-java) | `jaja-scratch` | MIT, text in `scratch-for-java.license.md` |
