@@ -350,7 +350,7 @@ try {
     fs.symlinkSync("/etc", path.join(home, "Forest/files"));
     assert.equal(await status(anna, "GET", `assets/${Woods}/${encodeURIComponent("files/hostname")}`), 404);
     assert.deepEqual((await anna.ok("GET", "collections/" + Woods)).files.map(f => f.path), ["costumes/Trees/oak.svg"]);
-    fs.rmSync(path.join(home, "Forest/files"));
+    fs.unlinkSync(path.join(home, "Forest/files")); // rmSync of some versions of Node refuses a link to a folder
     // gone: a task still offers the one, nobody the other
     fs.rmSync(path.join(home, "Forest"), { recursive: true });
     fs.rmSync(path.join(home, "A copy"), { recursive: true });

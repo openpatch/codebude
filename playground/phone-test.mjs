@@ -63,6 +63,7 @@ await all(Object.entries(TYPES).flatMap(([type, [id, shown]]) => [
     assert.deepEqual(small, []);
     // on its side: beside each other
     await p.setViewportSize({ width: 740, height: 360 });
+    await p.locator("codebude-ide #visual").waitFor();
     await p.waitForTimeout(300);
     const code = await size(p, "#content"), stage = await size(p, "#visual");
     assert.ok(stage.x >= code.x + code.width - 1 && code.height > 130 && stage.height > 130, JSON.stringify([code, stage]));

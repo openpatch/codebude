@@ -74,7 +74,6 @@ export class SearchPanel {
     this.#replaceRow = this.#dialog.querySelector(".search-replace");
     this.#replaceAllBtn = this.#dialog.querySelector(".replace-all");
 
-
     this.#patternInput.addEventListener("input", () => this.#schedule());
     this.#patternInput.addEventListener("keydown", e => {
       if (e.key === "Enter") { e.preventDefault(); this.#run(); }
