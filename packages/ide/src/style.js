@@ -766,6 +766,47 @@ dialog.search-panel .match mark { border-radius: 2px; background: color-mix(in s
   #palette:not(.open) { display: none; }
   #side { width: auto; max-width: none; height: 130px; resize: none; border-inline-end: 0; border-bottom: 1px solid var(--line); }
 }
+/* ---- phones (#fit in index.js) */
+[data-pane]:is(button), #switch { display: none; }
+[data-form="solo"] button[data-pane] { display: flex; }
+/* a full page: one part, and the buttons for all of them below */
+:host([layout="page"]) [data-form="solo"] #arrangement, [data-form="solo"] #fold, [data-form="solo"] #lower { display: none; }
+[data-form="solo"] #main { gap: 6px; }
+[data-form="solo"] #bottom { flex-direction: column-reverse; }
+[data-form="solo"] #bottom > .bar { border: 0; border-top: 1px solid var(--line); }
+[data-form="solo"] #bottom.folded > .bar { border-top: 0; }
+[data-form="solo"] #bottom.folded { margin-top: 0; }
+[data-form="solo"] :is(#views, #panels) [aria-pressed="true"] { box-shadow: inset 0 2px 0 var(--accent); }
+[data-form="solo"] #panels button { position: relative; min-height: 48px; font-size: clamp(10px, 3cqw, 12px); }
+[data-form="solo"] #panels button:last-of-type { border-inline-end: 0; }
+[data-form="solo"] #panels button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+:is([data-form="solo"], [data-form="wide"]) #panels .news::after { content: ""; position: absolute; top: 6px; inset-inline-start: calc(50% + 12px); width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+[data-form="wide"] #panels button { position: relative; }
+[data-form="solo"][data-pane="panel"] #work { display: none; }
+[data-form="solo"][data-pane="panel"] #bottom:not(.folded) { flex: 1 1 0; max-height: none; }
+[data-form="solo"][data-pane="split"] #bottom:not(.folded) { flex: 0 0 56%; max-height: none; }
+[data-form="solo"][data-pane="visual"] #main #tabs { display: none; }
+[data-form="solo"] #visual { flex: 1; border-top: 0; }
+/* beside other content: the code, or the output, below the buttons to run it */
+[data-form="solo"] #switch { display: flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+#switch button { align-self: stretch; border-inline-end: 1px solid var(--line); font-size: 14px; }
+#switch [aria-pressed="true"] { background: var(--background); box-shadow: inset 0 -2px 0 var(--accent); }
+#switch #status { margin-inline-start: auto; padding: 0 12px; font-size: 14px; }
+[data-form="solo"][data-pane="code"] #output { display: none; }
+[data-form="solo"][data-pane="visual"] #columns #output#output { flex: 1 1 0; max-height: none; }
+[data-form="solo"] #output > .bar { min-height: 37px; }
+[data-form="solo"][data-pane="visual"] #work:has(> #actions) { order: -1; flex: none; min-height: 0; }
+[data-form="solo"][data-pane="visual"] #work > #actions { border-bottom: 0; }
+[data-form="solo"][data-pane="visual"] #work > #actions ~ * { display: none; }
+[data-form="solo"] #output-title { visibility: hidden; }
+/* a phone on its side */
+[data-form="wide"] #panes { flex-direction: row; }
+[data-form="wide"] #visual { flex: 0 0 var(--split, 50%); border-top: 0; border-inline-start: 1px solid var(--line); }
+[data-form="wide"] #header { min-height: 44px; padding-block: 3px; }
+[data-form="wide"] #foot { display: none; }
+[data-form="wide"] #columns { padding-bottom: 6px; }
+[data-form="wide"] #bottom:not(.folded) { flex-basis: 48%; max-height: none; }
+[data-form="wide"] #panels .icon { display: none; }
 /* Keep the EV3 controls beside the world when the blocks share the screen. */
 @container simulation (max-width: 400px) {
   #stage .ev3-view .front { padding: 6px; gap: 8px; }
@@ -794,15 +835,21 @@ dialog.search-panel .match mark { border-radius: 2px; background: color-mix(in s
 }
 /* fingers: larger targets, and no text below 16 px, because Safari zooms into those when they get the focus */
 @media (pointer: coarse) {
-  :host { --code-size: var(--codebude-code-size, 16px); }
+  :host { --code-size: var(--codebude-code-size, 16px); --bar-height: var(--codebude-bar-height, 44px); }
+  .bar .tool { width: 44px; }
+  :host([layout="page"]) #header #actions button { min-width: 44px; height: 44px; }
+  :host([layout="page"]) #show-tree { width: 44px; }
+  :host([layout="page"]) #work > #tabs { min-height: calc(var(--bar-height) + 1px); }
+  .switch button, #arrangement button { min-height: 36px; }
   input { font-size: 16px !important; }
   .splitter::before { inset: 0 -12px; }
   #lower::before { inset: -10px 0; }
   @container codebude (max-width: 760px) { #lower::before { inset: -4px 0; } }
+  @container codebude (max-width: 350px) { :host([layout="page"]) #header #actions button { min-width: 40px; padding: 0 9px; } }
   .opened .small { width: 32px; font-size: 17px; }
   #tree [role="treeitem"] { padding-block: 7px; }
   #editor .cm-breakpoints { width: 26px; }
-  :host([layout="page"]) #side .bar button { width: 34px; }
+  :host([layout="page"]) #side .bar button { width: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print { #actions, #toolbar, .splitter { display: none; } }

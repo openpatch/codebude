@@ -214,6 +214,8 @@ export class CodebudeIde extends HTMLElement {
       },
     });
     // of several IDEs on a page, only those that come into view are checked at once
+    this.#fit();
+    new ResizeObserver(() => this.#fit()).observe(this);
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(e => e.isIntersecting)) return;
       observer.disconnect();
@@ -415,6 +417,8 @@ export class CodebudeIde extends HTMLElement {
     this.#current = null;
     this.#editor.open(files);
     const paths = this.#visible(), first = this.#first(paths);
+    // a drawing to copy comes first
+    this.#pane = this.#comparison ? "visual" : "code";
     if (this.#isPage) {
       // Leave space for editing on phones. Running or finding errors opens the relevant panel.
       this.#wanted = this.#view = "stage";
@@ -472,7 +476,7 @@ export class CodebudeIde extends HTMLElement {
     if (path !== this.#current) this.#tools.get(this.#current)?.tool.hide();
     this.#current = path;
     if (!this.#opened.includes(path)) this.#opened.push(path);
-    if (!stay && this.#arrangement === "visual") this.arrangement = "both";
+    if (!stay) this.#toCode();
     if (path in this.files && !this.#isPreviewed(path)) {
       this.#editor.show(path);
       if (line) this.#editor.reveal(line, column, true);
@@ -894,7 +898,7 @@ export class CodebudeIde extends HTMLElement {
       if (first) this.#diagram.fit();
     }
     // a panel of the type stays while somebody types
-    if (!this.#session && this.#isPage && !this.#isOwn && this.panels.includes("problems") && program.messages.some(m => m.error)) this.panel = "problems";
+    if (!this.#session && this.#isPage && !this.#isSolo && !this.#isOwn && this.panels.includes("problems") && program.messages.some(m => m.error)) this.panel = "problems";
     const order = Object.keys(this.files);
     this.#errors = messages.filter(m => m.error).sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file) || a.line - b.line || a.column - b.column);
     const T = this.#text, byFile = {};
@@ -1128,6 +1132,7 @@ export class CodebudeIde extends HTMLElement {
     const turn = this.#turn, T = this.#text, all = this.#sources(tests), current = this.#current;
     let files = all;
     this.#busy = true;
+    if (!this.#isPage) this.#pane = "visual";
     this.#status(T.compiling);
     this.#buttons();
     const mine = () => turn === this.#turn;
@@ -1287,9 +1292,13 @@ export class CodebudeIde extends HTMLElement {
     this.#$("console").querySelector(".asked")?.remove();
     this.#liveConsole?.end();
     this.#report?.end();
-    if (this.#panel === "debugger") this.panel = "console";
+    this.#isStep = false;
+    if (this.#panel === "debugger") this.panel = this.#afterSteps;
     if (this.#panel === "objects") this.#showDiagram();
-    if (error) this.#printError(error);
+    if (error) {
+      this.#printError(error);
+      if (this.#isSolo && !this.#type.isShown) this.panel = "console";
+    }
     this.#status({ finished: T.finished, stopped: T.stopped, error: T.failed }[state]);
     this.#editor.showPaused(null);
     this.#buttons();
@@ -1347,6 +1356,8 @@ export class CodebudeIde extends HTMLElement {
     this.#liveConsole?.end();
     this.#liveConsole = null;
     this.#$("console").replaceChildren();
+    this.#root.querySelector('[data-panel="console"]')?.classList.remove("news");
+    this.#isStep = false;
     this.#report = null;
     this.#$("report").hidden = true;
     this.#printed = 0;
@@ -1370,7 +1381,10 @@ export class CodebudeIde extends HTMLElement {
   #showScreen(canvas, { width, height }) {
     this.#size = { width, height };
     this.#isLive = true;
+    const kept = this.#isDiagram || this.#isOwn ? this.#panel : null;
     if (this.#isPage) this.view = "stage";
+    // somebody watches the objects or the memory
+    if (this.#isSolo && kept) this.panel = kept;
     if (!this.#type.isShown) canvas.setAttribute("aria-label", this.#text.stage);
     const hint = document.createElement("p");
     hint.className = "soft";
@@ -1469,13 +1483,17 @@ export class CodebudeIde extends HTMLElement {
     this.#buttons();
   }
 
+  /** On a phone the stage comes back, if there is one. */
+  get #afterSteps() { return this.#isSolo && this.views.length ? null : "console"; }
   #resumed(step) {
     this.#$("stage-full").disabled = false;
+    this.#isStep = !!step;
     if (!step) this.#readSoon(300);
     this.#editor.showPaused(null);
     this.#buttons();
     if (step) return;
-    if (this.#panel === "debugger") this.panel = "console";
+    if (this.#panel === "debugger") this.panel = this.#afterSteps;
+    if (this.#isSolo && this.#panel === null) this.#turnTo("visual");
     this.#status(this.#text.running);
     this.#$("stage").querySelector("canvas")?.focus();
   }
@@ -1491,6 +1509,7 @@ export class CodebudeIde extends HTMLElement {
     this.#wanted = this.#view = view;
     if (!this.#editor) return;
     if (this.#arrangement === "code") this.#arrangement = "both";
+    if (this.#isSolo) this.#turnTo("visual");
     this.#showView();
   }
 
@@ -1545,7 +1564,8 @@ export class CodebudeIde extends HTMLElement {
   #showPanels() {
     if (!this.#isPage) return;
     if (this.#fitting(this.#panel) !== this.#panel) return void (this.panel = this.#panel);
-    const panels = this.panels, isPaused = !!this.#session?.paused, isNeedless = this.#$("bottom").hidden = !panels.length && !isPaused;
+    const panels = this.panels, isPaused = this.#isStepping, isNeedless = this.#$("bottom").hidden = !panels.length && !isPaused && !this.#isSolo;
+    this.#showPane();
     for (const b of this.#root.querySelectorAll("[data-panel]")) {
       if (b.dataset.panel !== "debugger") b.hidden = !panels.includes(b.dataset.panel);
       b.ariaPressed = String(b.dataset.panel === this.#panel);
@@ -1557,14 +1577,76 @@ export class CodebudeIde extends HTMLElement {
   }
 
   /** On a full page: "code", "visual" (the stage and the reference) or "both". */
-  get arrangement() { return this.#arrangement; }
+  get arrangement() { return this.#isSolo && this.#isPage ? this.#pane : this.#arrangement; }
+  /** What `arrangement` can be: on a phone there is no room for both. */
+  get arrangements() { return !this.#isPage ? [] : !this.views.length ? ["code"] : this.#isSolo ? ["code", "visual"] : ["code", "both", "visual"]; }
   set arrangement(value) {
     if (!["code", "both", "visual"].includes(value)) return;
+    if (this.#editor && this.#isSolo && this.#isPage) {
+      if (value !== "both") this.#turnTo(value);
+      return;
+    }
     this.#arrangement = value;
     if (this.#editor) this.#showView();
   }
 
-  get #narrow() { return (this.clientWidth || innerWidth) <= 760; }
+  get #narrow() { return this.#measure() !== null; }
+  /**
+   * What fits into the element: null: everything; "solo": one part at a time, chosen with buttons; "wide": a phone on its side, with code and stage beside each other;
+   * "tall": code above the stage, on a full page that is narrow and high.
+   */
+  #measure() {
+    const width = this.clientWidth || innerWidth, height = this.clientHeight || innerHeight;
+    if (this.getAttribute("layout") === "player") return null;
+    if (this.#isPage && height <= 480 && width >= 560 && width <= 1000) return "wide";
+    return width > 760 ? null : this.#isPage && height >= 900 ? "tall" : "solo";
+  }
+  #form = null;
+  /** The part that is seen when there is room for one: "code", or "visual": the stage, beside other content the output. A panel comes before both. */
+  #pane = "code";
+  get #isSolo() { return this.#form === "solo"; }
+  #fit() {
+    const form = this.#measure(), ide = this.#$("ide");
+    if (form === this.#form && ide.dataset.form) return;
+    const isFirst = !ide.dataset.form, wasSolo = this.#isSolo;
+    this.#form = form;
+    ide.dataset.form = form ?? "full";
+    // the output is not always seen; how it goes is
+    if (!this.#isPage && this.#root.getElementById("switch")) form === "solo" ? this.#$("switch").append(this.#$("status")) : this.#$("frames").before(this.#$("status"));
+    // less room: what runs stays in sight; without a program a panel does not cover the code, and it comes back later
+    if (!isFirst && this.#isSolo && !wasSolo) {
+      if (this.#session && this.#screen) this.#pane = "visual";
+      this.#folded = this.#session || !this.#isPage ? null : this.#panel;
+      if (this.#folded) this.panel = null;
+    } else if (wasSolo && !this.#isSolo && this.#folded) {
+      if (this.#isPage && this.#panel === null) this.panel = this.#folded;
+      this.#folded = null;
+    }
+    this.#sides();
+    this.#showPanels();
+  }
+  #folded = null;
+  /** Whether somebody goes through the program step by step: then the code and the debugger share the place. */
+  get #isStepping() { return !!this.#session?.paused || this.#isStep && !!this.#session; }
+  #isStep = false;
+  #showPane() {
+    const visual = this.#root.querySelector('[data-pane="visual"]'), isSplit = this.#isStepping && (!this.#isPage || this.#panel === "debugger" || this.#isOwn), hasPanel = this.#isPage && this.#panel !== null;
+    if (!visual) return;
+    visual.hidden = this.#isPage && !this.views.length;
+    const pane = this.#$("ide").dataset.pane = isSplit ? "split" : hasPanel ? "panel" : visual.hidden ? "code" : this.#pane;
+    for (const b of this.#root.querySelectorAll("button[data-pane]")) b.ariaPressed = String(b.dataset.pane === pane || pane === "split" && !this.#isPage);
+  }
+  /** Shows the code or the stage, in place of anything else if there is room for one part only. */
+  #turnTo(pane) {
+    this.#pane = pane;
+    if (this.#isPage && this.#panel !== null) this.panel = null;
+    this.#sides();
+  }
+  /** The code has to be seen. */
+  #toCode() {
+    if (!this.#isSolo) { if (this.#arrangement === "visual") this.arrangement = "both"; }
+    else if (!this.#isStepping) this.#turnTo("code");
+  }
   #showFiles = null;
   /** Whether there is a file tree: not with `file-tree="none"`, and for some types only from the second file on. */
   get canShowFiles() { return this.getAttribute("file-tree") !== "none" && !(this.#isPage && this.#type.ui.files === "several" && this.#visible().length < 2); }
@@ -1592,6 +1674,7 @@ export class CodebudeIde extends HTMLElement {
     for (const e of this.#$("own").children) e.hidden = e.dataset.own !== panel;
     for (const id of ["problems", "results", "diagrams", "own"]) this.#$(id).hidden = id !== shown;
     for (const b of this.#root.querySelectorAll("[data-panel]")) b.ariaPressed = String(b.dataset.panel === panel);
+    if (panel === "console") this.#root.querySelector('[data-panel="console"]').classList.remove("news");
     if (panel === "console") this.#$("console").scrollTop = this.#$("console").scrollHeight;
     if (panel === "classes" || panel === "objects") {
       for (const kind of ["classes", "objects"]) for (const e of this.#root.querySelectorAll("#options ." + kind)) e.hidden = panel !== kind || !!this.#type.hasTables;
@@ -1603,7 +1686,8 @@ export class CodebudeIde extends HTMLElement {
 
   /** Which parts are visible. */
   #sides() {
-    const isPreview = this.#current !== null && this.#isPreviewed(this.#current), isAlone = this.#isPage && !this.views.length, arrangement = isAlone ? "code" : this.#arrangement, beside = arrangement !== "code";
+    const isPreview = this.#current !== null && this.#isPreviewed(this.#current), isAlone = this.#isPage && !this.views.length, arrangement = isAlone ? "code" : !this.#isSolo ? this.#arrangement : this.#isStepping ? "code" : this.#pane, beside = arrangement !== "code";
+    this.#showPane();
     this.#$("editor").hidden = isPreview;
     this.#$("preview").hidden = !isPreview;
     this.#$("side").hidden = !this.#treeIsOpen();
@@ -1645,7 +1729,7 @@ export class CodebudeIde extends HTMLElement {
     this.#$("frames").hidden = isDesigned;
     this.#$("reference").hidden = this.#view !== "reference";
     this.#$("designer").hidden = !isDesigned || isBehind;
-    const code = this.#current !== null && isJava(this.#current) ? this.files[this.#current] ?? "" : "", hasBlocks = this.#blocks.length > 0 && !!code && this.#arrangement !== "visual" && this.#usesStage() && !this.#locked.has(this.#current) && !this.hasAttribute("readonly");
+    const code = this.#current !== null && isJava(this.#current) ? this.files[this.#current] ?? "" : "", hasBlocks = this.#blocks.length > 0 && !!code && arrangement !== "visual" && this.#usesStage() && !this.#locked.has(this.#current) && !this.hasAttribute("readonly");
     this.#$("palette").hidden = !hasBlocks;
     if (hasBlocks) this.#palette.show(this.#blocks, this.#text, /\bextends\s+\w*Stage\b/.test(code) ? "Stage" : /\bextends\s+\w*Sprite\b/.test(code) ? "Sprite" : null);
   }
@@ -2059,7 +2143,10 @@ export class CodebudeIde extends HTMLElement {
   #print(text, kind = "out") {
     const box = this.#$("console"), asked = box.querySelector(".asked"), last = asked ? asked.previousSibling : box.lastChild;
     // the first text is seen, unless somebody watches step by step
-    if (!this.#printed && this.#isPage && (this.#isOwn ? !this.#editor.breakpoints[this.#current]?.length : this.#panel === null && this.#narrow && !this.#type.isQuiet)) this.panel = "console";
+    const isBeside = (this.#isSolo || this.#form === "wide") && this.views.length > 0;
+    // the stage is not covered by it: a dot says that there is something
+    if (isBeside && this.#panel !== "console") this.#root.querySelector('[data-panel="console"]').classList.add("news");
+    if (!this.#printed && this.#isPage && !isBeside && (this.#isOwn ? !this.#editor.breakpoints[this.#current]?.length : this.#panel === null && this.#narrow && !this.#type.isQuiet)) this.panel = "console";
     text = text.slice(-MAX_OUTPUT / 2);
     this.#printed += text.length;
     if (this.#printed > MAX_OUTPUT) {
@@ -2076,7 +2163,7 @@ export class CodebudeIde extends HTMLElement {
       asked ? asked.before(span) : box.append(span);
       if (this.#isPage && this.#root.querySelector('[data-panel="console"]').hidden) {
         this.#showPanels();
-        if (!this.#type.isQuiet) this.panel = "console";
+        if (!this.#type.isQuiet && !isBeside) this.panel = "console";
       }
     }
     box.scrollTop = box.scrollHeight;
@@ -2352,7 +2439,7 @@ export class CodebudeIde extends HTMLElement {
     this.#buttons();
     try {
       if (path !== this.#current) this.showFile(path);
-      else if (this.#arrangement === "visual") this.arrangement = "both";
+      else this.#toCode();
       await (await this.#tool(path))[method]();
     } catch (e) {
       console.error(e);
@@ -2377,6 +2464,7 @@ export class CodebudeIde extends HTMLElement {
     write("title", this.getAttribute("name") ?? "");
     for (const b of this.#root.querySelectorAll("button[data-show]")) b.textContent = T.arrangements[b.dataset.show];
     this.#drawPanels();
+    for (const b of this.#root.querySelectorAll("button[data-pane]")) b.lastElementChild.textContent = b.dataset.pane === "code" ? T.arrangements.code : this.#isPage ? T.stage : T.output;
     for (const b of this.#root.querySelectorAll("[data-panel]")) b.lastElementChild.textContent = { problems: T.problems, console: T.console, classes: T.viewClasses, objects: T.viewObjects, debugger: T.debugger, ...T.panels }[b.dataset.panel];
     if (!this.#screen) this.#emptyStage();
     const views = { stage: T.stage, reference: T.reference };
@@ -2413,6 +2501,7 @@ export class CodebudeIde extends HTMLElement {
       if (this.#comparison) this.#comparison.mode = b.dataset.compare;
     };
     for (const b of this.#root.querySelectorAll("button[data-show]")) b.onclick = () => { this.arrangement = b.dataset.show; };
+    for (const b of this.#root.querySelectorAll("button[data-pane]")) b.onclick = () => this.#turnTo(b.dataset.pane);
     this.#$("panels").onclick = e => {
       const panel = e.target.closest("[data-panel]")?.dataset.panel;
       if (panel) this.panel = this.#narrow && this.#panel === panel ? null : panel;

@@ -42,8 +42,13 @@ const parts = [
     assert.ok(!await isShown());
     await p.click("#show-tree");
     assert.ok(await isShown());
+    // the panel that covered nothing before comes back with the room
+    const panel = () => p.evaluate(() => document.querySelector("codebude-ide").panel);
+    assert.equal(await panel(), null);
+    await p.setViewportSize({ width: 1300, height: 800 });
+    await p.waitForFunction(() => document.querySelector("codebude-ide").panel !== null);
   }],
-  ["phone: edit, resize panels and run a stage without scrolling the IDE", async desktop => {
+  ["phone: edit, open panels and run a stage without scrolling the IDE", async desktop => {
     // Separate storage so a saved desktop file-tree preference cannot change the initial layout.
     const p = await desktop.context().browser().newPage({ viewport: { width: 412, height: 780 }, locale: "de-DE", colorScheme: "dark", isMobile: true, hasTouch: true });
     const editor = p.locator("codebude-ide");
@@ -61,40 +66,42 @@ const parts = [
       await p.tap('[data-panel="objects"]');
       await editor.locator("#diagrams").waitFor();
       await fits();
-      const bar = await editor.locator("#lower").boundingBox();
-      await p.mouse.move(200, bar.y + bar.height / 2);
-      await p.mouse.down();
-      await p.mouse.move(200, bar.y - 60);
-      await p.mouse.up();
-      assert.ok((await editor.locator("#lower").boundingBox()).y < bar.y - 40);
+      // a panel has the whole place; a second tap leads back
+      await editor.locator("#editor").waitFor({ state: "hidden" });
+      assert.ok((await editor.locator("#diagrams").boundingBox()).height > 400);
+      await p.tap('[data-panel="objects"]');
       await p.setViewportSize({ width: 360, height: 360 });
       assert.ok((await editor.locator("#editor").boundingBox()).height >= 50);
       await fits();
-      await p.tap('[data-panel="objects"]');
       await p.tap("#show-tree");
       await p.setViewportSize({ width: 320, height: 568 });
       await p.tap("#run");
       await ended(p, "Beendet");
       await editor.locator("#console").getByText("Hello!").waitFor();
+      await p.tap('#panels [data-pane="code"]');
       assert.ok(await editor.locator(".cm-scroller").evaluate(e => e.scrollWidth <= e.clientWidth + 1));
       await fits();
       await example(p, "game");
       await p.tap("#run");
       await editor.locator("#stage canvas").waitFor();
-      assert.ok((await editor.locator("#editor").boundingBox()).height > 100);
-      assert.equal(await editor.evaluate(i => i.panel), null);
-      await fits();
-      await p.tap('[data-show="visual"]');
+      // the stage comes by itself
       await editor.locator("#editor").waitFor({ state: "hidden" });
+      assert.equal(await editor.evaluate(i => i.panel), null);
+      assert.deepEqual(await editor.evaluate(i => [i.arrangement, i.arrangements]), ["visual", ["code", "visual"]]);
       await fits();
       await p.tap("#stop");
       await example(p, "ev3-table");
       await p.tap("#run");
+      // the values of the ports are above the blocks, and follow the robot while they are seen
+      await editor.locator(".ev3-view").waitFor();
+      await p.tap('#panels [data-pane="code"]');
       await p.waitForFunction(() => parseFloat(document.querySelector("codebude-ide").shadowRoot.querySelector('.port[data-port="B"] span')?.textContent) > 100);
       for (const viewport of [{ width: 320, height: 568 }, { width: 412, height: 780 }]) {
         await p.setViewportSize(viewport);
         await fits();
-        assert.ok((await editor.locator(".blocks-place").boundingBox()).height > 90);
+        await p.tap('#panels [data-pane="code"]');
+        assert.ok((await editor.locator(".blocks-place").boundingBox()).height > 200);
+        await p.tap('#panels [data-pane="visual"]');
         const stage = await editor.locator("#stage").boundingBox();
         const keys = await editor.locator(".ev3-view .keys").boundingBox();
         assert.ok(keys.y + keys.height <= stage.y + stage.height + 1);

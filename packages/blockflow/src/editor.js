@@ -13,7 +13,7 @@ export const places = { media: new URL("./media/", import.meta.url).href };
 
 const ICONS = {
   pencil: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', brush: '<path d="M19 4L10 13M9 14c-3 0-3 3-5 5 3 1 7 0 7-3z"/><path d="M18 14v7M14.500 17.500h7"/>', sound: '<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M18 9v7M14.500 12.500h7"/>',
-  place: '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>', across: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>', up: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>', arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>', more: '<path d="M4 5h4l1.500 1.500h2L13 5h7v6h-7l-1.500 1.500h-2L8 11H4zM16 14.500v7M12.500 18h7"/>',
+  place: '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>', across: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>', up: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>', arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>', fold: '<path d="M12 6l-6 6 6 6M19 6l-6 6 6 6"/>', more: '<path d="M4 5h4l1.500 1.500h2L13 5h7v6h-7l-1.500 1.500h-2L8 11H4zM16 14.500v7M12.500 18h7"/>',
 };
 const icon = name => {
   const box = make("i", { ariaHidden: "true" });
@@ -22,6 +22,10 @@ const icon = name => {
 };
 /** Where a sprite starts is shown for all or for none. */
 let areSettingsOpen = false;
+/** Whether only the kinds of blocks are shown, for more room; this browser remembers it. */
+const FOLDED = "codebude-ide/blocks-folded";
+let isFolded = false;
+try { isFolded = localStorage[FOLDED] === "true"; } catch { /* no storage */ }
 
 export const editorStyle = `
 .sprite-editor { flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; font: 14px/1.4 system-ui, sans-serif; }
@@ -53,10 +57,18 @@ codebude-ide > .codebude-sprites { position: absolute; inset: 0; isolation: isol
 /* the area around the blocks has the colours of the IDE; the blocks keep theirs, and so does what is written in them */
 .codebude-sprites { --colour-workspace: var(--background, #f9f9f9); --colour-flyout: var(--panel, #f9f9f9); --colour-toolbox: var(--panel, #fff); --colour-toolboxText: var(--text, #575e75); --colour-toolboxSelected: var(--hover, #e9eef2); }
 .codebude-sprites .blocklySvg { outline: none; }
+/* little room: the blocks to choose from come when somebody taps on a kind */
+.codebude-sprites.drawer:not(.open) :is(.blocklyFlyout, .blocklyFlyoutScrollbar) { display: none !important; }
 .codebude-sprites .blocklyMainBackground { stroke: none; }
 .codebude-sprites pattern line { stroke: var(--line, #ddd); }
 .codebude-sprites .blocklyToolbox { border-color: var(--line, #ddd); }
-.codebude-sprites:has(> .more-blocks) .blocklyToolbox { height: calc(100% - 52px) !important; }
+.codebude-sprites:has(> .more-blocks) .blocklyToolbox { height: calc(100% - 88px) !important; }
+.codebude-sprites.narrow:has(> .more-blocks) .blocklyToolbox { height: calc(100% - 52px) !important; }
+.codebude-sprites.narrow > .fold-blocks { display: none; }
+.codebude-sprites > .fold-blocks { position: absolute; left: 0; bottom: 52px; z-index: 41; width: 60px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-top: 1px solid var(--line, #ddd); border-right: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: var(--accent, #007864); cursor: pointer; }
+.codebude-sprites > .fold-blocks:hover { background: var(--hover, #eee); } .codebude-sprites > .fold-blocks svg { width: 20px; height: 20px; } .codebude-sprites > .fold-blocks i { display: grid; }
+.codebude-sprites > .fold-blocks[aria-expanded=false] i { transform: rotate(180deg); }
+.codebude-sprites > .fold-blocks:focus-visible { outline: 2px solid var(--accent, #007864); outline-offset: -2px; }
 .codebude-sprites > .more-blocks { position: absolute; left: 0; bottom: 0; z-index: 41; width: 60px; height: 52px; display: grid; place-items: center; align-content: center; gap: 1px; padding: 0; border: 0; border-top: 1px solid var(--line, #ddd); border-right: 1px solid var(--line, #ddd); background: var(--panel, #fff); color: var(--accent, #007864); font: 10px/1.1 system-ui, sans-serif; cursor: pointer; }
 .codebude-sprites > .more-blocks:hover { background: var(--hover, #eee); } .codebude-sprites > .more-blocks svg { width: 22px; height: 22px; } .codebude-sprites > .more-blocks i { display: grid; }
 .codebude-sprites > .more-blocks:focus-visible { outline: 2px solid var(--accent, #007864); outline-offset: -2px; }
@@ -119,6 +131,12 @@ class Board {
     this.engine = engine;
     this.box = make("div", { className: "codebude-sprites" });
     host.append(this.box);
+    new ResizeObserver(() => this.#fit()).observe(this.box);
+    this.box.addEventListener("click", e => { if (e.target.closest?.(".blocklyToolboxCategory, .blocklyToolboxCategoryContainer")) this.#drawer(this.#kind !== this.#chosen || !this.box.classList.contains("open")); });
+    this.box.addEventListener("pointerdown", e => {
+      this.#kind = this.#chosen;
+      if (!e.target.closest?.(".blocklyToolbox, .blocklyFlyout, .blocklyFlyoutScrollbar, .more-blocks, .fold-blocks")) this.#drawer(false);
+    }, true);
     for (const e of ["pointerdown", "focusin"]) this.box.addEventListener(e, () => { active = this; }, true);
     const { vm } = engine;
     vm.on("workspaceUpdate", ({ xml }) => this.#load(xml));
@@ -136,6 +154,40 @@ class Board {
         if (block) block.isMonitored = m.get("visible");
       }
     });
+  }
+  #kind = null;
+  get #chosen() { return this.ws?.getToolbox()?.getSelectedItem()?.getId() ?? null; }
+  /** Opens or closes the blocks to choose from, where they cover the program. */
+  #drawer(isOpen) {
+    if (!this.box.classList.contains("drawer") || this.box.classList.contains("open") === isOpen) return;
+    this.box.classList.toggle("open", isOpen);
+    // where a block is thrown away
+    this.ws?.recordDragTargets?.();
+  }
+  #fit() {
+    if (!this.box.clientWidth) return;
+    const isNarrow = this.box.clientWidth < 520, isDrawer = isNarrow || isFolded;
+    this.box.classList.toggle("narrow", isNarrow);
+    if (this.box.classList.contains("drawer") === isDrawer) return;
+    this.box.classList.toggle("drawer", isDrawer);
+    this.box.classList.remove("open");
+    if (!this.ws) return;
+    this.#inUse(() => Blocks.svgResize(this.ws));
+    this.#start();
+  }
+  /** Shows only the kinds of blocks, or the blocks beside them again. */
+  #fold(button) {
+    isFolded = !isFolded;
+    try { localStorage[FOLDED] = isFolded; } catch { /* then it is forgotten */ }
+    this.#showFold(button);
+    const { scrollX, scrollY } = this.ws;
+    this.#fit();
+    this.ws.scroll(scrollX, scrollY);
+  }
+  #showFold(button) {
+    const T = words(this.#isGerman);
+    button.ariaExpanded = String(!isFolded);
+    button.title = button.ariaLabel = isFolded ? T.unfoldBlocks : T.foldBlocks;
   }
   get #isSeen() { return !!this.ws && !!this.editor && this.box.clientWidth > 0; }
   #inUse(job) {
@@ -170,15 +222,21 @@ class Board {
     // menus are at the end of the page, outside of the IDE
     this.box.oncontextmenu = this.box.onpointerdown = () => B.WidgetDiv.getDiv()?.classList.toggle("codebude-dark", this.#isDark);
     this.#styles();
-    this.box.querySelector(":scope > .more-blocks")?.remove();
+    for (const e of this.box.querySelectorAll(":scope > :is(.more-blocks, .fold-blocks)")) e.remove();
     if (readOnly) return;
     const T = words(isGerman), more = make("button", { type: "button", className: "more-blocks", title: T.moreBlocks, onclick: () => {
       const { right, top } = more.getBoundingClientRect();
       this.editor?.moreBlocks(right + 4, top - 30);
     } }, icon("more"), T.more);
-    this.box.append(more);
+    const fold = make("button", { type: "button", className: "fold-blocks", onclick: () => this.#fold(fold) }, icon("fold"));
+    this.#showFold(fold);
+    this.box.append(fold, more);
     ws.registerToolboxCategoryCallback("VARIABLE", B.ScratchVariables.getVariablesCategory);
     ws.registerToolboxCategoryCallback("PROCEDURE", B.ScratchProcedures.getProceduresCategory);
+    // in a drawer, the blocks to choose from take no place from the program
+    const metrics = ws.getMetricsManager(), measured = metrics.getFlyoutMetrics.bind(metrics);
+    metrics.getFlyoutMetrics = (...o) => this.box.classList.contains("drawer") ? { ...measured(...o), width: 0, height: 0 } : measured(...o);
+    ws.addChangeListener(e => { if (e.type === B.Events.BLOCK_DRAG && e.isStart) this.#drawer(false); });
     ws.addChangeListener(vm.blockListener);
     ws.addChangeListener(e => {
       if ([B.Events.VAR_CREATE, B.Events.VAR_RENAME, B.Events.VAR_DELETE].includes(e.type) || e.type === B.Events.BLOCK_DELETE && e.oldJson?.type === "procedures_definition" || e.type === B.Events.BLOCK_CREATE && e.json?.type === "procedures_definition" && !e.recordUndo) this.refreshToolbox(true);
@@ -218,6 +276,8 @@ class Board {
       const item = box.getToolboxItemById(this.#wanted ?? chosen?.getId());
       if (item) box.setSelectedItem(item);
       if (item && !this.#wanted && name === item.getName()) list.scrollbar?.setY(start() + below);
+      // what was just added is seen
+      if (this.#wanted) this.#drawer(true);
       this.#wanted = null;
     });
   }

@@ -25,6 +25,7 @@ export const compact = `
 <div id="ide" part="ide">
   <div id="before" part="before"><slot name="before"></slot></div>
   <section id="tutorial" class="card" part="tutorial" role="region" hidden></section>
+  <div id="switch" class="bar" part="bar switch"><button data-pane="code" part="tab"><span></span></button><button data-pane="visual" part="tab"><span></span></button></div>
   <div id="columns">
     <section id="output" class="card" part="card output">
       <div id="head" class="bar" part="bar output-bar"><b id="output-title"></b><span id="views" role="group"><button data-compare="yours" part="tab" hidden></button><button data-compare="target" part="tab" hidden></button><button data-compare="both" part="tab" hidden></button></span><span id="score" role="status" part="score" hidden></span><span id="status" role="status" part="status"></span><span id="frames" class="soft"></span>${tool("stage-full")}</div>
@@ -81,7 +82,7 @@ export const page = `
       </section>
       <div id="lower" class="splitter" part="splitter" role="separator" aria-orientation="horizontal" tabindex="0"></div>
       <section id="bottom" class="card" part="card bottom">
-        <div class="bar"><span id="panels" role="group"><button data-panel="problems" part="tab"><i id="count"></i><span></span></button><button data-panel="console" part="tab">${icon("console")}<span></span></button><button data-panel="classes" part="tab">${icon("classes")}<span></span></button><button data-panel="objects" part="tab">${icon("objects")}<span></span></button><button data-panel="debugger" part="tab" hidden>${icon("debugger")}<span></span></button></span><span class="space"></span>${tool("fold")}</div>
+        <div class="bar"><span id="panels" role="group"><button data-pane="code" part="tab">${icon("code")}<span></span></button><button data-pane="visual" part="tab">${icon("stage")}<span></span></button><button data-panel="problems" part="tab"><i id="count"></i><span></span></button><button data-panel="console" part="tab">${icon("console")}<span></span></button><button data-panel="classes" part="tab">${icon("classes")}<span></span></button><button data-panel="objects" part="tab">${icon("objects")}<span></span></button><button data-panel="debugger" part="tab" hidden>${icon("debugger")}<span></span></button></span><span class="space"></span>${tool("fold")}</div>
         <ul id="problems" part="problems"></ul>
         <div id="results" hidden>${text}</div>
         ${debug}

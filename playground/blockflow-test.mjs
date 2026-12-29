@@ -203,6 +203,23 @@ await Promise.all([
     assert.equal(await p.locator(".codebude-sprites .blocklyFlyout .blocklyDraggable", { hasText: "er Schritt" }).count(), 0);
     await ide.show("Fish/code.scratch");
     await ide.until("the blocks of the sprite", async () => await p.locator(".codebude-sprites .blocklyFlyout .blocklyDraggable", { hasText: "er Schritt" }).count() === 1);
+    // only the kinds of blocks, for more room
+    const flyout = p.locator(".codebude-sprites .blocklyToolboxFlyout"), fold = p.locator(".codebude-sprites > .fold-blocks");
+    const left = () => p.evaluate(() => Math.min(...[...document.querySelectorAll(".codebude-sprites .blocklyBlockCanvas > .blocklyDraggable")].filter(e => !e.closest(".blocklyFlyout")).map(e => e.getBoundingClientRect().x)));
+    const before = await left();
+    await fold.click();
+    assert.ok(!await flyout.isVisible());
+    assert.ok(before - await left() > 150, "the program moves into the room");
+    await ide.category("Aussehen");
+    await flyout.waitFor();
+    if (pictures) await p.screenshot({ path: path.join(pictures, "folded-open.png") });
+    await p.mouse.click(...await p.locator(".codebude-sprites .injectionDiv").evaluate(e => { const r = e.getBoundingClientRect(); return [r.right - 90, r.bottom - 25]; }));
+    assert.ok(!await flyout.isVisible());
+    if (pictures) await p.screenshot({ path: path.join(pictures, "folded.png") });
+    assert.equal(await p.evaluate(() => localStorage["codebude-ide/blocks-folded"]), "true");
+    await fold.click();
+    await flyout.waitFor();
+    assert.ok(Math.abs(before - await left()) < 3, "the program is where it was");
     // a block is run by a click
     await ide.run();
     await ide.stop();

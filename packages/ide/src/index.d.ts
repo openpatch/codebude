@@ -121,6 +121,8 @@ export class CodebudeIde extends HTMLElement {
   showReference(search?: string): void;
   /** Full page only: the code, the pictures beside it, or both. */
   arrangement: "code" | "both" | "visual";
+  /** Full page only: what `arrangement` can be: on a phone there is no room for both. */
+  readonly arrangements: ("code" | "both" | "visual")[];
   /** Full page only: whether the files are shown beside the editor. */
   showFiles: boolean;
   /** Whether there is a file tree: not with `file-tree="none"`, and for robots and the Calliope only from the second file on. */

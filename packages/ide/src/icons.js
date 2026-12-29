@@ -9,6 +9,7 @@ const PATHS = {
   "stage-full": "M3 5h18v14H3zM12 9h5v5M12 15H7v-5", "leave-full": "M3 8h5V3M16 3v5h5M21 16h-5v5M8 21v-5H3",
   picture: "M12 4v12M7 11l5 5 5-5M4 20h16", bigger: "M12 5v14M5 12h14", whole: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", smaller: "M5 12h14",
 };
+PATHS.code = "M9 7l-5 5 5 5M15 7l5 5-5 5"; PATHS.stage = "M3 5h18v14H3zM10 9.500v5l4.500-2.500z";
 PATHS.memory = "M4 4h16v16H4zM4 9.500h16M4 14.500h16M10 4v16";
 PATHS.back = "M19 12H5M11 6l-6 6 6 6"; PATHS.forward = "M5 12h14M13 6l6 6-6 6"; PATHS.reload = "M20 5v5h-5M19.5 10A8 8 0 1 0 20 14";
 export const hasIcon = name => Object.hasOwn(PATHS, name);

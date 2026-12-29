@@ -34,7 +34,7 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `playground/ide-test.mjs` | the IDE element: files, errors, imports, saving, embedding |
 | `playground/tutorial-test.mjs [folder or -]` | `tutorial.md` as a card with steps, in a page and in the app |
 | `playground/types-test.mjs [folder] [part]` | the app with all types of projects: start page, menus, every example, links, archives |
-| `playground/phone-test.mjs [folder or -] [part]` | all types on a phone, as a full page and beside other content: the program is seen, the editor has room, nothing covers anything |
+| `playground/phone-test.mjs [folder or -] [part]` | all types on a phone, as a full page and beside other content: one part at a time, on its side code and stage beside each other, step by step, the drawer of blocks; the program is seen, the editor has room, nothing covers anything |
 | `playground/panels-test.mjs [folder or -] [part]` | what each type has around the editor: panels, exports, file tree; what a page leaves out; the memory of the mini PC as a panel |
 | `playground/compare-test.mjs [folder or -] [part] <type>` | drawings beside their templates, for `python`, `p5`, `web`, `openscad`, `pythonscad` or `scratch` |
 | `playground/python-test.mjs`, `sql-test.mjs`, `typst-test.mjs`, `web-test.mjs`, `p5-test.mjs`, `openscad-test.mjs`, `pythonscad-test.mjs` `[folder or -] [part]` | each type by itself: running, errors, completion, debugger, what programs must not reach |
