@@ -175,13 +175,14 @@ export class CodebudeIde extends HTMLElement {
 export type LibraryName = string | { en?: string; de?: string };
 export interface LibraryFile { name: LibraryName; url: string; centerX?: number; centerY?: number; tags?: string[] }
 export interface LibraryList<T> { enabled?: boolean; tags?: { key: string; label: LibraryName }[]; library: T[] }
-/** `costumes` are the pictures; `sprites` are only for projects with sprites. Addresses are relative to the JSON file, or to the page. */
+/** `costumes`, `backdrops` and `sprites` are for projects with sprites; for all others, their pictures are pictures like those in `pictures`. Addresses are relative to the JSON file, or to the page. */
 export interface AssetLibrary {
+  pictures?: LibraryFile[] | LibraryList<LibraryFile>;
   costumes?: LibraryFile[] | LibraryList<LibraryFile>;
   backdrops?: LibraryFile[] | LibraryList<LibraryFile>;
   sounds?: LibraryFile[] | LibraryList<LibraryFile>;
   sprites?: LibrarySprite[] | LibraryList<LibrarySprite>;
-  /** Other files, such as tables. */
+  /** Other files, such as tables, scripts and styles. */
   files?: LibraryFile[] | LibraryList<LibraryFile>;
 }
 export interface LibrarySprite {

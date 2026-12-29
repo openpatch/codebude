@@ -1,13 +1,13 @@
 // The collections of assets of the teachers: folders on the disk. Everything works without git; with it, the folder of a teacher is what a repository has, see asset-repository.js.
 //
-//   <teacher>/Sea animals/collection.json        { "id": … }: what tasks refer to, so that the folder can get another name
+//   <teacher>/Sea animals/collection.json        { "id": …, "type": "general" or "blocks" }: tasks refer to the id, so that the folder can get another name
 //   <teacher>/Sea animals/costumes/Fish/cod.svg  the files, see assets.js
 //   everybody/…                                  collections for everybody whose teacher is gone
 //
 // The files and the names are what is on the disk. The table `collections` knows whose a collection is and whether it is for everybody: a file that can be pushed must not say this.
 import fs from "node:fs";
 import path from "node:path";
-import { isAssetPath, isCollectionName } from "./assets.js";
+import { isAssetPath, isCollectionName, typeOfCollection } from "./assets.js";
 
 export const MANIFEST = "collection.json";
 const NOBODY = "everybody", STAGING = ".staging", order = new Intl.Collator("en", { numeric: true }).compare;
@@ -62,11 +62,11 @@ export class Collections {
 
   // ---- what is on the disk and what the table knows. All of this only within `write`.
   #manifest(folder) { try { return JSON.parse(fs.readFileSync(path.join(folder, MANIFEST), "utf8")) ?? {}; } catch { return null; } }
-  #keepManifest(folder, id) {
+  #keepManifest(folder, id, type = null) {
     const old = this.#manifest(folder);
-    if (old?.id === id) return;
+    if (old?.id === id && (!type || old.type === type)) return;
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(path.join(folder, MANIFEST), JSON.stringify({ ...old, id }, null, 2) + "\n");
+    fs.writeFileSync(path.join(folder, MANIFEST), JSON.stringify({ ...old, id, ...type && { type } }, null, 2) + "\n");
   }
   /** After somebody else has changed the folder: git, or whoever runs the server. */
   scan(teacher) {
@@ -107,12 +107,14 @@ export class Collections {
   }
 
   /** False if there is something with this name on the disk. */
-  create({ id, name, teacher }) {
+  create({ id, name, teacher, type }) {
     if (fs.existsSync(this.#at({ name, teacher }))) return false;
-    this.#keepManifest(this.#at({ name, teacher }), id);
+    this.#keepManifest(this.#at({ name, teacher }), id, type);
     this.#data.run("INSERT INTO collections (id, name, teacher, created) VALUES (?, ?, ?, ?)", id, name, teacher, Date.now());
     return true;
   }
+  type(c, files = this.files(c)) { return typeOfCollection(this.#manifest(this.#at(c))?.type, files.map(f => f.path)); }
+  setType(c, type) { this.#keepManifest(this.#at(c), c.id, type); }
   /** Another name, or another teacher. False if there is something with this name. */
   rename(c, name, teacher = c.teacher) {
     const from = this.#at(c), to = this.#at({ name, teacher });

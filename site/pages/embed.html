@@ -189,11 +189,13 @@ document.body.append(ide);</code></pre>
 <h2 id="collection">The asset library</h2>
 <p>Give your readers pictures, sounds and other files to choose from. They are not part of the project: a button above the files opens the library, and only what somebody chooses is copied into their project. Put the files into a folder of your website:</p>
 <pre><code>my-assets/
-  costumes/Animals/Dog.svg      pictures; the folder in between is a category, and can be left out
-  backdrops/Beach.png
+  pictures/Animals/Dog.svg      the folder in between is a category, and can be left out
   sounds/Bark.mp3
-  files/Weather/2025.csv        everything else, such as tables
-  sprites/Dog/dog.svg           whole sprites, only for projects with sprites and blocks</code></pre>
+  files/Weather/2025.csv        everything else, such as tables, scripts and styles
+  costumes/Cat.svg              for projects with sprites and blocks: pictures for sprites,
+  backdrops/Beach.png           for the stage,
+  sprites/Dog/dog.svg           and whole sprites</code></pre>
+<p>Only projects with sprites know these differences: in all others, <b>Pictures</b> has all of them.</p>
 <p>A website cannot say what is in a folder, so a small tool writes the list <code>library.json</code> into it. It is in the folder of the IDE, and needs <a href="https://nodejs.org">Node.js</a>. Start it again when you have changed something:</p>
 <pre><code>node ide/asset-library.mjs my-assets</code></pre>
 <p>Then name the folder, with a slash at the end. Several have spaces between them:</p>

@@ -1,7 +1,7 @@
 // What people may ask the server for. A request that is not for them gets the same answer as one for something that does not exist.
 import fs from "node:fs";
 import path from "node:path";
-import { arrange, isAssetPath, typeOfAsset, withMore, LARGEST_ASSET, MOST_COLLECTIONS, MOST_FILES, hasClash, isCollectionName } from "./assets.js";
+import { COLLECTION_TYPES, arrange, isAssetPath, typeOfAsset, withMore, LARGEST_ASSET, MOST_COLLECTIONS, MOST_FILES, hasClash, isCollectionName } from "./assets.js";
 import { newPseudonym } from "./pseudonyms.js";
 import { isFolder, slug, typeOf } from "./library.js";
 import { Changed } from "./repository.js";
@@ -714,29 +714,32 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
       return usable(user).map(c => {
         const files = db.collections.files(c), found = arrange(files.map(f => f.path));
         return {
-          id: c.id, name: c.name, everybody: !!c.everybody, canFill: canFill(user, c), size: files.reduce((n, f) => n + f.size, 0), counts: Object.fromEntries(Object.entries(found).map(([kind, { library }]) => [kind, library.length])),
-          pictures: files.filter(f => /^(costumes|backdrops|sprites)\/.*\.(svg|png|jpe?g|gif|bmp)$/i.test(f.path)).slice(0, 5).map(f => f.path), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n,
+          id: c.id, name: c.name, type: db.collections.type(c, files), everybody: !!c.everybody, canFill: canFill(user, c), size: files.reduce((n, f) => n + f.size, 0), counts: Object.fromEntries(Object.entries(found).map(([kind, { library }]) => [kind, library.length])),
+          pictures: files.filter(f => /^(pictures|costumes|backdrops|sprites)\/.*\.(svg|png|jpe?g|gif|bmp)$/i.test(f.path)).slice(0, 5).map(f => f.path), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n,
         };
       });
     },
     "POST collections": ({ user, body }) => db.collections.write(user.id, () => {
       if (db.get("SELECT count(*) AS n FROM collections WHERE teacher = ?", user.id).n >= MOST_COLLECTIONS) no(400, "invalid");
-      const made = newId();
-      return db.collections.create({ id: made, name: collectionName(user, body.name), teacher: user.id }) ? { id: made } : no(409, "collectionTaken");
+      const made = newId(), type = body.type === undefined ? null : COLLECTION_TYPES.includes(body.type) ? body.type : no(400, "invalid");
+      return db.collections.create({ id: made, name: collectionName(user, body.name), teacher: user.id, type }) ? { id: made } : no(409, "collectionTaken");
     }),
     "GET collections/:id": async ({ user, id }) => {
       const c = await changing(user, id, found => {
         db.collections.scan(found.teacher);
         return collectionOf(user, id);
       }, collectionOf);
-      return { id: c.id, name: c.name, everybody: !!c.everybody, canFill: canFill(user, c), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n, files: db.collections.files(c) };
+      const files = db.collections.files(c);
+      return { id: c.id, name: c.name, type: db.collections.type(c, files), everybody: !!c.everybody, canFill: canFill(user, c), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n, files };
     },
     "PATCH collections/:id": ({ user, id, body }) => changing(user, id, async c => {
       if (body.everybody !== undefined && user.role !== "admin") no(404, "missing");
+      if (body.type !== undefined && !COLLECTION_TYPES.includes(body.type)) no(400, "invalid");
       const called = body.name === undefined ? c.name : collectionName(user, body.name, c.id);
       // somebody has to own what is no longer for everybody
       const teacher = body.everybody === false ? c.teacher ?? user.id : c.teacher, rename = () => db.collections.rename(c, called, teacher) || no(409, "collectionTaken");
       await (teacher === c.teacher ? rename() : db.collections.write(teacher, rename));
+      if (body.type) db.collections.setType({ ...c, name: called, teacher }, body.type);
       if (body.everybody === undefined) return {};
       db.all_or_nothing(() => {
         db.run("UPDATE collections SET everybody = ? WHERE id = ?", +!!body.everybody, c.id);

@@ -6,13 +6,13 @@ const words = {
   en: {
     branch: b => `Codebude has only the branch main, not ${b}: git push origin ${b}:main`, gone: "The branch main cannot be deleted.", refused: "Nothing has been changed:",
     link: f => `${f} is a link or another repository`, large: f => `${f} is larger than 20 MB`, many: c => `${c} has more than ${MOST_FILES} files`, taken: c => `there is already a collection for everybody with the name ${c}`, collections: `there are more than ${MOST_COLLECTIONS} collections`, space: (n, left) => `the new files have ${n} MB, and you have ${left} MB left`,
-    left: n => n === 1 ? "1 file is only in git:" : `${n} files are only in git:`, unfit: f => `${f}: not in costumes/, backdrops/, sounds/, sprites/<name>/ or files/ of a collection, or of another type`, folder: f => `${f}: this name of a folder cannot be the name of a collection`, more: n => `and ${n} more`,
+    left: n => n === 1 ? "1 file is only in git:" : `${n} files are only in git:`, unfit: f => `${f}: not in pictures/, costumes/, backdrops/, sounds/, sprites/<name>/ or files/ of a collection, or of another type`, folder: f => `${f}: this name of a folder cannot be the name of a collection`, more: n => `and ${n} more`,
     count: (c, f) => `${c === 1 ? "1 collection" : `${c} collections`} with ${f === 1 ? "1 file" : `${f} files`}`,
   },
   de: {
     branch: b => `Codebude hat nur den Zweig main, nicht ${b}: git push origin ${b}:main`, gone: "Der Zweig main lässt sich nicht löschen.", refused: "Nichts wurde geändert:",
     link: f => `${f} ist ein Link oder ein anderes Repository`, large: f => `${f} ist größer als 20 MB`, many: c => `${c} hat mehr als ${MOST_FILES} Dateien`, taken: c => `eine Sammlung für alle mit dem Namen ${c} gibt es schon`, collections: `es sind mehr als ${MOST_COLLECTIONS} Sammlungen`, space: (n, left) => `die neuen Dateien haben ${n} MB, und du hast noch ${left} MB frei`,
-    left: n => n === 1 ? "1 Datei ist nur in git:" : `${n} Dateien sind nur in git:`, unfit: f => `${f}: nicht in costumes/, backdrops/, sounds/, sprites/<Name>/ oder files/ einer Sammlung, oder von einem anderen Typ`, folder: f => `${f}: Dieser Ordnername kann kein Name einer Sammlung sein`, more: n => `und ${n} weitere`,
+    left: n => n === 1 ? "1 Datei ist nur in git:" : `${n} Dateien sind nur in git:`, unfit: f => `${f}: nicht in pictures/, costumes/, backdrops/, sounds/, sprites/<Name>/ oder files/ einer Sammlung, oder von einem anderen Typ`, folder: f => `${f}: Dieser Ordnername kann kein Name einer Sammlung sein`, more: n => `und ${n} weitere`,
     count: (c, f) => `${c === 1 ? "1 Sammlung" : `${c} Sammlungen`} mit ${f === 1 ? "1 Datei" : `${f} Dateien`}`,
   },
 }[process.env.CODEBUDE_LANGUAGE === "de" ? "de" : "en"];

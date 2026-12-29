@@ -1,8 +1,8 @@
 // The asset library: pictures, sounds, sprites and other files to choose from. It is never part of a project; what is chosen is copied into it. Whoever runs the website says what is in it; the format is Blockflow's.
 import { make } from "./edit-parts.js";
 
-export const ASSET_KINDS = ["costumes", "backdrops", "sounds", "sprites", "files"];
-const FOLDERS = { costumes: /^(costumes|kostüme|kostueme)$/i, backdrops: /^(backdrops|bühnenbilder|buehnenbilder)$/i, sounds: /^(sounds|klänge|klaenge)$/i, sprites: /^(sprites|figuren)$/i, files: /^(files|dateien)$/i };
+export const ASSET_KINDS = ["pictures", "costumes", "backdrops", "sounds", "sprites", "files"];
+const FOLDERS = { pictures: /^(pictures|bilder)$/i, costumes: /^(costumes|kostüme|kostueme)$/i, backdrops: /^(backdrops|bühnenbilder|buehnenbilder)$/i, sounds: /^(sounds|klänge|klaenge)$/i, sprites: /^(sprites|figuren)$/i, files: /^(files|dateien)$/i };
 const PICTURE = /\.(svg|png|jpe?g|gif|bmp)$/i, SOUND = /\.(wav|mp3)$/i, CODE = /(^|\/)code\.scratch$/i;
 const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).compare;
 

@@ -14,8 +14,8 @@ export type Send = (places: Place[], isReplacing: boolean, progress: (sent: numb
 export const sizeOf = (bytes: number) => bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} kB` : `${(bytes / 1e6).toFixed(1)} MB`;
 
 /** Many files at once: what they are is suggested, and can be changed before anything is sent. `existing`: what is in the collection; without it, new collections are made. `known`: the names of those there are. */
-export function Importer({ T, chosen, choose, open, send, existing, known = [] }: {
-  T: Words; chosen: Chosen[]; choose: (files: Chosen[] | null) => void; open: (files: Chosen[]) => Promise<Opened>; send: Send; existing?: string[]; known?: string[];
+export function Importer({ T, chosen, choose, open, send, existing, type, known = [] }: {
+  T: Words; chosen: Chosen[]; choose: (files: Chosen[] | null) => void; open: (files: Chosen[]) => Promise<Opened>; send: Send; existing?: string[]; type?: string; known?: string[];
 }) {
   const isNew = !existing, files = useRef<HTMLInputElement>(null), folder = useRef<HTMLInputElement>(null);
   const [opened, setOpened] = useState<Opened>({ sources: [], broken: [] }), [isOpening, setOpening] = useState(false), [changes, setChanges] = useState<Record<string, Partial<Row>>>({});
@@ -29,7 +29,7 @@ export function Importer({ T, chosen, choose, open, send, existing, known = [] }
     setOpening(true);
     open(some).then(found => setOpened(old => ({ sources: [...old.sources, ...found.sources], broken: [...old.broken, ...found.broken] }))).finally(() => setOpening(false));
   }, [chosen]);
-  const plan = useMemo(() => planImport(opened.sources, isNew && isSplit), [opened, isNew, isSplit]) as unknown as { rows: Row[]; skipped: { path: string; why: "large" | "unfit" }[]; folders: string[]; around: string };
+  const plan = useMemo(() => planImport(opened.sources, isNew && isSplit, type), [opened, isNew, isSplit, type]) as unknown as { rows: Row[]; skipped: { path: string; why: "large" | "unfit" }[]; folders: string[]; around: string };
   const canSplit = isNew && plan.folders.length > 1, title = name ?? nameFor(plan.around), rows = plan.rows.map(r => ({ ...r, ...changes[r.key] }));
   const isMany = canSplit && isSplit, places = (placesOf(rows.filter(r => !r.isOff)) as Place[]).map(p => ({ ...p, collection: isNew ? isMany && p.collection || title.trim() : "" }));
   const there = new Set(existing), doubles = places.filter(p => there.has(p.path)).length, collections = [...new Set(places.map(p => p.collection))], isKnown = isNew && collections.some(c => known.includes(c));
@@ -63,8 +63,8 @@ export function Importer({ T, chosen, choose, open, send, existing, known = [] }
         <Preview row={r} />
         <span className="names"><b>{r.medium === "sprite" ? T.spriteCount(new Set(r.files.map(f => f.sprite)).size) : T.fileCount(r.files.length)}</b>
           <small>{[...new Set(r.files.map(f => f.sprite || f.name))].slice(0, 4).join(", ")}{new Set(r.files.map(f => f.sprite || f.name)).size > 4 && " …"}</small></span>
-        <label><span>{T.assetKind}</span>{kindsFor(r.medium).length > 1
-          ? <select value={r.kind} disabled={isBusy || r.isOff} onChange={e => edit(r.key, { kind: e.target.value, sprite: r.sprite ?? (r.topic.split("/").at(-1) || r.files[0].name.replace(/\.\w+$/, "").replace(/[\s_-]*\d+$/, "")) })}>{kindsFor(r.medium).map((k: string) => <option key={k} value={k}>{T.importKinds[k as keyof Words["importKinds"]]}</option>)}</select>
+        <label><span>{T.assetKind}</span>{kindsFor(r.medium, type).length > 1
+          ? <select value={r.kind} disabled={isBusy || r.isOff} onChange={e => edit(r.key, { kind: e.target.value, sprite: r.sprite ?? (r.topic.split("/").at(-1) || r.files[0].name.replace(/\.\w+$/, "").replace(/[\s_-]*\d+$/, "")) })}>{kindsFor(r.medium, type).map((k: string) => <option key={k} value={k}>{T.importKinds[k as keyof Words["importKinds"]]}</option>)}</select>
           : <output>{T.importKinds[(r.medium === "sprite" ? "whole" : r.kind) as keyof Words["importKinds"]]}</output>}</label>
         {r.kind === "sprite" && <label><span>{T.assetName}</span><input value={r.sprite ?? ""} maxLength={60} disabled={isBusy || r.isOff} onChange={e => edit(r.key, { sprite: e.target.value })} /></label>}
         <label><span>{T.topic}</span><input value={r.topic} maxLength={80} placeholder={T.noTopic} disabled={isBusy || r.isOff} onChange={e => edit(r.key, { topic: e.target.value })} /></label>

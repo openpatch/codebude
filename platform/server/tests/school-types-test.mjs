@@ -184,7 +184,7 @@ await check("a collection: made on its page, offered by a task, and only what is
   await importer.locator("button", { hasText: "Add 3 files" }).click();
   await teacher.locator(".asset-tiles li", { hasText: "weather.csv" }).waitFor();
   fs.rmSync(from, { recursive: true });
-  assert.deepEqual((await ok(teacher, "GET", "collections/" + collection)).files.map(f => f.path), ["costumes/Sky/Star.svg", "costumes/Tiere/Hund.svg", "files/weather.csv", "sounds/ping.wav"]);
+  assert.deepEqual((await ok(teacher, "GET", "collections/" + collection)).files.map(f => f.path), ["files/weather.csv", "pictures/Sky/Star.svg", "pictures/Tiere/Hund.svg", "sounds/ping.wav"]);
   await teacher.locator(".asset-tiles li", { hasText: "Star.svg" }).getByRole("button", { name: /Change/ }).click();
   await dialog.locator(".fields input").first().fill("Sun");
   await dialog.locator(".choices #ok").click();
@@ -242,7 +242,7 @@ await check("a collection: made on its page, offered by a task, and only what is
   await importer.locator("button", { hasText: "Add 7 files to 3 collections" }).click();
   await teacher.locator(".asset-cards a", { hasText: "Woods" }).waitFor();
   const made = Object.fromEntries(await Promise.all((await ok(teacher, "GET", "collections")).map(async c => [c.name, (await ok(teacher, "GET", "collections/" + c.id)).files.map(f => f.path)])));
-  assert.deepEqual([made.Woods, made.Town, made.Game], [["costumes/Trees/elm.svg", "costumes/Trees/oak.svg"], ["costumes/house.svg", "sounds/bell.wav"], ["backdrops/Stage-1.svg", "sprites/Cat/Cat-1.svg", "sprites/Cat/code.scratch"]]);
+  assert.deepEqual([made.Woods, made.Town, made.Game], [["pictures/Trees/elm.svg", "pictures/Trees/oak.svg"], ["pictures/house.svg", "sounds/bell.wav"], ["backdrops/Stage-1.svg", "sprites/Cat/Cat-1.svg", "sprites/Cat/code.scratch"]]);
   await picture(teacher, "assets-list");
   await teacher.locator("main button", { hasText: "git" }).click();
   await dialog.locator("code", { hasText: "git/assets.git codebude-assets" }).waitFor();

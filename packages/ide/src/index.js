@@ -2465,7 +2465,14 @@ export class CodebudeIde extends HTMLElement {
       }
     })();
   }
-  #hasAssets(kind) { return !!this.#libraryFound?.[kind].items.length && this.#may("create"); }
+  /** { tags, items } for this type of project: only sprites have costumes and the stage backdrops, for all others these are pictures. */
+  #assetsOf(kind) {
+    const found = this.#libraryFound, isPlain = !this.#type.hasSprites && kind === "pictures", from = isPlain ? ["pictures", "costumes", "backdrops", "sprites"] : ["costumes", "backdrops"].includes(kind) ? [kind, "pictures"] : [kind];
+    if (!found) return { tags: [], items: [] };
+    const items = from.flatMap(k => isPlain && k === "sprites" ? found[k].items.flatMap(s => s.costumes.map(c => ({ ...c, tags: s.tags }))) : found[k].items);
+    return { tags: [...new Map(from.flatMap(k => found[k].tags).map(t => [t.key, t])).values()].filter(t => items.some(i => i.tags.includes(t.key))), items: from.length > 1 ? items.filter((i, n) => items.findIndex(x => x.url === i.url) === n) : items };
+  }
+  #hasAssets(kind) { return !!this.#assetsOf(kind).items.length && this.#may("create"); }
   /** Whether there is a button for the library. It is read when somebody opens it. */
   get #offersAssets() { return !!this.#type.ui.assets && [this.assetLibrary].flat().some(Boolean) && this.#may("create"); }
   async #openLibrary() {
@@ -2476,13 +2483,16 @@ export class CodebudeIde extends HTMLElement {
     const T = this.#text.assetLibrary, kinds = this.#type.ui.assets.filter(k => this.#hasAssets(k));
     if (!kinds.length) return void await this.#ask({ question: this.#libraryFound ? T.empty : T.failed, ok: "OK", only: true });
     const taken = await this.#takeAsset(kinds, this.#chosenFolder());
-    if (taken) this.#status(T.taken(taken.path));
+    if (!taken) return;
+    // a script or a style does nothing until the page names it
+    const line = !this.#type.isWeb || !this.#type.hasBrowser ? "" : /\.css$/i.test(taken.path) ? `<link rel="stylesheet" href="${taken.path}">` : /\.m?js$/i.test(taken.path) ? `<script src="${taken.path}"></script>` : "";
+    this.#status(line ? `${T.taken(taken.path)}. ${T.include(line)}` : T.taken(taken.path));
   }
   /** Asks for something from the library and puts it into `folder`; a sprite gets a folder of its own. Resolves to { path, centre }, or null. */
   async #takeAsset(kinds, folder = "") {
     const { chooseAsset, editorStyle, fileOf, loadCode, loadAsset, nameIn } = await loadTools(), T = this.#text, lang = T.isGerman ? "de" : "en", L = T.assetLibrary;
     this.#addStyle("editor-style", editorStyle);
-    const chosen = await chooseAsset(this.#root, { title: kinds.length > 1 || this.#type.ui.assets ? L.title : L[kinds[0]], kinds: kinds.map(kind => ({ kind, title: L.kinds[kind], ...this.#libraryFound[kind] })), lang, T: L });
+    const chosen = await chooseAsset(this.#root, { title: kinds.length > 1 || this.#type.ui.assets ? L.title : L[kinds[0]], kinds: kinds.map(kind => ({ kind, title: L.kinds[kind], ...this.#assetsOf(kind) })), lang, T: L });
     if (!chosen) return null;
     const { kind, item } = chosen;
     const clean = entry => nameIn(entry.name, lang).normalize("NFC").replace(/[\u0000-\u001f\\/:*?"<>|#%]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 80) || "_";

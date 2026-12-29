@@ -14,12 +14,13 @@ const README = `# Assets
 Each folder is a collection, with these folders in it. In between, you can use folders as topics.
 
     Sea animals/
-      costumes/Fish/cod.svg       pictures: svg, png, jpg, gif, bmp
-      backdrops/beach.png
+      pictures/Fish/cod.svg       svg, png, jpg, gif, bmp
       sounds/splash.wav           wav, mp3
       sprites/Crab/crab-1.svg     a folder for each sprite, with its pictures and sounds
       sprites/Crab/code.scratch   and its blocks, if it has some
-      files/tides.csv             everything else
+      files/tides.csv             everything else, also scripts and styles for websites
+      costumes/crab.svg           only for blocks: pictures for sprites
+      backdrops/beach.png         and for the stage
 
 What you push is in Codebude at once.
 `;

@@ -1,5 +1,5 @@
-// How files are put into a collection of assets: costumes/Animals/Dog.svg, sprites/Animals/Dog/dog.svg, files/weather.csv. The server has the same rules, see ../../server/assets.js.
-const KINDS = { costumes: /^(costumes|kostüme|kostueme)$/i, backdrops: /^(backdrops|bühnenbilder|buehnenbilder)$/i, sounds: /^(sounds|klänge|klaenge)$/i, sprites: /^(sprites|figuren)$/i, files: /^(files|dateien)$/i };
+// How files are put into a collection of assets: pictures/Animals/Dog.svg, sprites/Animals/Dog/dog.svg, files/weather.csv. The server has the same rules, see ../../server/assets.js.
+const KINDS = { pictures: /^(pictures|bilder)$/i, costumes: /^(costumes|kostüme|kostueme)$/i, backdrops: /^(backdrops|bühnenbilder|buehnenbilder)$/i, sounds: /^(sounds|klänge|klaenge)$/i, sprites: /^(sprites|figuren)$/i, files: /^(files|dateien)$/i };
 export const PICTURE = /\.(svg|png|jpe?g|gif|bmp)$/i, SOUND = /\.(wav|mp3)$/i;
 /** For one folder or file. */
 export const safe = text => text.normalize("NFC").replace(/[\u0000-\u001f\\/:*?"<>|#%]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, "");
@@ -45,10 +45,13 @@ export async function openSources(chosen, { unzip, readScratch }) {
 /**
  * Where files go, in rows that can still be changed: one for each topic and kind. If the folders are named like the kinds (costumes, Klänge, …), they say it; a folder with
  * code.scratch is a sprite; everything else goes where it fits. The other folders are the topics, without one that is around everything.
- * `isSplit`: the outermost folders are collections of their own.
+ * `isSplit`: the outermost folders are collections of their own. `type`: what the collection is for; in one for blocks, pictures are costumes, in a general one it is the other way round.
  * → { rows: [{ key, collection, medium, kind, topic, files: [{ name, sprite, source }] }], skipped: [{ path, why }], folders: names, around: name }
+
+ * @param {any[]} sources @param {boolean} isSplit @param {string | null} type
  */
-export function planImport(sources, isSplit = false) {
+export function planImport(sources, isSplit = false, type = null) {
+  const PLAIN = type === "blocks" ? { pictures: "costumes" } : type === "general" ? { costumes: "pictures", backdrops: "pictures" } : {};
   const all = sources.filter(s => !isNoise(s.path)).map(source => ({ source, parts: source.path.normalize("NFC").split("/") })), first = all[0]?.parts[0];
   const around = all.length && !kindOf(first) && all.every(({ parts }) => parts.length > 1 && parts[0] === first) ? first : "";
   if (around) for (const x of all) x.parts.shift();
@@ -60,8 +63,8 @@ export function planImport(sources, isSplit = false) {
     if (isOwn) folders.add(dirs[0]);
     const collection = isSplit && isOwn && !withBlocks.has(dirs[0]) ? nameFor(dirs.shift()) : "", at = dirs.findIndex(kindOf), found = at >= 0 ? kindOf(dirs[at]) : withBlocks.has(where) ? "sprites" : "";
     const topics = dirs.filter((_, n) => n !== at).map(safe).filter(Boolean), medium = found === "sprites" ? "sprite" : mediumOf(name);
-    const sprite = found === "sprites" ? topics.pop() : "", kind = found || { picture: "costumes", sound: "sounds", other: "files" }[medium];
-    const fits = !!name && (kind === "files" || kind === "sounds" && SOUND.test(name) || ["costumes", "backdrops"].includes(kind) && PICTURE.test(name) || kind === "sprites" && !!sprite && (mediumOf(name) !== "other" || name === "code.scratch"));
+    const sprite = found === "sprites" ? topics.pop() : "", said = found || { picture: "pictures", sound: "sounds", other: "files" }[medium], kind = PLAIN[said] ?? said;
+    const fits = !!name && (kind === "files" || kind === "sounds" && SOUND.test(name) || ["pictures", "costumes", "backdrops"].includes(kind) && PICTURE.test(name) || kind === "sprites" && !!sprite && (mediumOf(name) !== "other" || name === "code.scratch"));
     if (!fits) { skip(source, "unfit"); continue; }
     const topic = topics.join("/"), key = JSON.stringify([collection, kind, medium, topic]);
     if (!rows.has(key)) rows.set(key, { key, collection, medium, kind, topic, files: [] });
@@ -70,8 +73,9 @@ export function planImport(sources, isSplit = false) {
   const compare = new Intl.Collator(undefined, { numeric: true }).compare, order = Object.keys(KINDS);
   return { rows: [...rows.values()].sort((a, b) => compare(a.collection, b.collection) || order.indexOf(a.kind) - order.indexOf(b.kind) || compare(a.topic, b.topic)), skipped, folders: [...folders], around };
 }
-/** What the files of a row can be. "sprite": all of them are one sprite. */
-export const kindsFor = medium => ({ picture: ["costumes", "backdrops", "sprites", "sprite", "files"], sound: ["sounds", "files"], other: ["files"], sprite: ["sprites"] })[medium];
+/** @param {"picture" | "sound" | "other" | "sprite"} medium @param {string | null} type
+ * What the files of a row can be. "sprite": all of them are one sprite. */
+export const kindsFor = (medium, type = null) => ({ picture: [...type !== "blocks" ? ["pictures"] : [], ...type !== "general" ? ["costumes", "backdrops", "sprites", "sprite"] : [], "files"], sound: ["sounds", "files"], other: ["files"], sprite: ["sprites"] })[medium];
 /** → [{ collection, path, source }], each path once in its collection. `row.sprite`: the name for the kind "sprite". */
 export function placesOf(rows) {
   const taken = new Set();

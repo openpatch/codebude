@@ -1,26 +1,30 @@
-// The collection of costumes, backdrops, sounds and sprites that students choose from: a folder that whoever runs the server fills.
+// The collection of pictures, costumes, backdrops, sounds and sprites that students choose from: a folder that whoever runs the server fills.
 //
-//   costumes/Animals/Dog.svg          the folder in between is a category, and can be left out
+//   pictures/Animals/Dog.svg          the folder in between is a category, and can be left out
+//   costumes/Animals/Dog.svg          only projects with sprites know the difference: for all others, costumes and backdrops are pictures, too
 //   backdrops/Beach.png
 //   sounds/Voices/Bark.mp3
 //   sprites/Animals/Dog/dog-1.svg     each folder with files is a sprite: its pictures and sounds,
 //   sprites/Animals/Dog/code.scratch  and its blocks, if it has some
-//   files/Weather/2025.csv             everything else
+//   files/Weather/2025.csv             everything else, also scripts and styles for websites
 //
 // Or library.json, in the format of Blockflow, which then says everything. The same rules hold for the folder asset-library/ of a project: packages/ide/src/asset-library.js.
 import fs from "node:fs";
 import path from "node:path";
 
-const KINDS = { costumes: /^(costumes|kostüme|kostueme)$/i, backdrops: /^(backdrops|bühnenbilder|buehnenbilder)$/i, sounds: /^(sounds|klänge|klaenge)$/i, sprites: /^(sprites|figuren)$/i, files: /^(files|dateien)$/i };
+const KINDS = { pictures: /^(pictures|bilder)$/i, costumes: /^(costumes|kostüme|kostueme)$/i, backdrops: /^(backdrops|bühnenbilder|buehnenbilder)$/i, sounds: /^(sounds|klänge|klaenge)$/i, sprites: /^(sprites|figuren)$/i, files: /^(files|dateien)$/i };
 const PICTURE = /\.(svg|png|jpe?g|gif|bmp)$/i, SOUND = /\.(wav|mp3)$/i, CODE = /(^|\/)code\.scratch$/i;
 export const TYPES = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp", wav: "audio/wav", mp3: "audio/mpeg", json: "application/json; charset=utf-8", scratch: "application/json; charset=utf-8" };
 const compare = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).compare;
 
+/** What a collection is for: this decides what teachers are offered, and forbids nothing. If the manifest does not say it, the files do. */
+export const COLLECTION_TYPES = ["general", "blocks"];
+export const typeOfCollection = (said, paths) => COLLECTION_TYPES.includes(said) ? said : paths.some(p => /^(costumes|backdrops|sprites)\//.test(p)) ? "blocks" : "general";
 /** Whether this can be in a collection of a teacher: the folders have their English names there. */
 export const isAssetPath = p => {
   const [kind, ...parts] = p.split("/"), file = parts.at(-1);
   if (typeof p !== "string" || p.length > 300 || /[\u0000-\u001f\\]/.test(p) || !Object.hasOwn(KINDS, kind) || !file || parts.some(x => !x || x.startsWith("."))) return false;
-  return kind === "files" || kind === "sounds" && SOUND.test(file) || ["costumes", "backdrops"].includes(kind) && PICTURE.test(file) || kind === "sprites" && parts.length > 1 && (PICTURE.test(file) || SOUND.test(file) || file === "code.scratch");
+  return kind === "files" || kind === "sounds" && SOUND.test(file) || ["pictures", "costumes", "backdrops"].includes(kind) && PICTURE.test(file) || kind === "sprites" && parts.length > 1 && (PICTURE.test(file) || SOUND.test(file) || file === "code.scratch");
 };
 /** A collection is a folder for git, and its name is in lists with commas in task.md. */
 export const isCollectionName = n => n.length > 0 && n.length <= 60 && n === n.trim() && !/[\u0000-\u001f\\/:*?"<>|,]|^\.|\.$/.test(n) && !/^(server|none|(con|prn|aux|nul|com\d|lpt\d)(\..*)?)$/i.test(n);

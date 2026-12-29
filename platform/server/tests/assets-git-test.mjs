@@ -95,7 +95,7 @@ try {
     const text = await pushOk();
     assert.match(text, /2 collections with 5 files/);
     assert.match(text, /2 files are only in git/);
-    assert.match(text, /Sky\/notes\.txt: not in costumes/);
+    assert.match(text, /Sky\/notes\.txt: not in pictures/);
     assert.match(text, /a,b\/files\/x\.txt: this name/);
     const all = await collections();
     assert.deepEqual(Object.keys(all).sort(), ["Sea", "Sky"]);

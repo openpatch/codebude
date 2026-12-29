@@ -48,7 +48,7 @@ export const loadBlockflow = () => load("blockflow", () => extras.blockflow ? ex
  * (`exportProblems`). The file is called like the project, or `name`, with `ending`. `isWithOutput`: its button is above the output instead of beside Run. `isExport`: an entry for the menu with the files; without `isWithOutput` it has no button.
  * `capture(files, options)` of a runner: { canvas, width, height }, a picture of what these files show, for comparing with a template.
  */
-const ALL = ["costumes", "backdrops", "sounds", "files"], TEXT = ["problems", "console"], CLASSES = [...TEXT, "classes", "objects"];
+const ALL = ["pictures", "sounds", "files"], TEXT = ["problems", "console"], CLASSES = [...TEXT, "classes", "objects"];
 const stl = { id: "export-stl", isExport: true, name: "model", ending: ".stl", mime: "model/stl", save: async (runner, { contents }) => await runner.export(await contents()) };
 
 export const types = {
@@ -78,7 +78,7 @@ export const types = {
     runner: async options => new (await load("sql", () => import("@code-bude/sql")))(options),
   },
   typst: {
-    ending: ".typ", isSource: isTypst, isStart: isTypst, isMain: (files, path) => path === "main.typ", starter: { "main.typ": "\n" }, isShown: true, isLive: true, namesFiles: true, archive: "typst", ui: { panels: TEXT, assets: ["costumes", "backdrops", "files"] },
+    ending: ".typ", isSource: isTypst, isStart: isTypst, isMain: (files, path) => path === "main.typ", starter: { "main.typ": "\n" }, isShown: true, isLive: true, namesFiles: true, archive: "typst", ui: { panels: TEXT, assets: ["pictures", "files"] },
     actions: [{ id: "export-pdf", isWithOutput: true, isExport: true, name: "document", ending: ".pdf", mime: "application/pdf", save: async (runner, { contents }) => await runner.pdf(await contents()) }],
     runner: async options => new (await load("typst", () => import("@code-bude/typst")))(options),
   },

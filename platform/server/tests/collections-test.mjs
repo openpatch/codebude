@@ -62,7 +62,8 @@ try {
     for (const p of ["Cod.svg", "costumes/Cod.exe", "costumes/../x.svg", "/costumes/x.svg", "sprites/crab.svg", "costumes/.x.svg", "sounds/a.svg", "other/a.svg", "constructor/a.svg"]) assert.equal(await status(anna, "POST", `collections/${sea}/files`, { files: { [p]: b64("x") } }), 400, p);
     assert.equal(await status(anna, "POST", `collections/${sea}/files`, { files: { "files/big.bin": Buffer.alloc(20 * 2 ** 20 + 1).toString("base64") } }), 413);
     const [c] = await anna.ok("GET", "collections");
-    assert.deepEqual([c.name, c.counts, c.everybody, c.canFill, c.tasks], ["Sea", { costumes: 2, backdrops: 0, sounds: 1, sprites: 1, files: 1 }, false, true, 0]);
+    assert.equal(c.type, "blocks"); // it has costumes
+    assert.deepEqual([c.name, c.counts, c.everybody, c.canFill, c.tasks], ["Sea", { pictures: 0, costumes: 2, backdrops: 0, sounds: 1, sprites: 1, files: 1 }, false, true, 0]);
     for (const name of ["", "a, b", "Server", "none", "a/b", ".x", "x.", "con", "a?"]) assert.equal(await status(anna, "POST", "collections", { name }), 400, name);
     assert.equal(await status(anna, "POST", "collections", { name: "Sea" }), 409);
   });
@@ -216,6 +217,17 @@ try {
     fs.rmSync(home, { recursive: true, force: true });
     fs.renameSync(home + "-away", home);
   });
+  await check("what a collection is for", async () => {
+    const { id } = await anna.ok("POST", "collections", { name: "Web", type: "general" }), one = () => anna.ok("GET", "collections/" + id);
+    await anna.ok("POST", `collections/${id}/files`, { files: { "pictures/Icons/home.svg": b64("<svg/>"), "files/menu.js": b64("1"), "files/theme.css": b64("a{}"), "costumes/x.svg": b64("<svg/>") } });
+    assert.equal((await one()).type, "general"); // said is said
+    assert.equal(await status(anna, "PATCH", "collections/" + id, { type: "other" }), 400);
+    assert.equal(await status(anna, "POST", "collections", { name: "Other", type: "other" }), 400);
+    await anna.ok("PATCH", "collections/" + id, { name: "Web 2", type: "blocks" });
+    const c = await one(), manifest = JSON.parse(fs.readFileSync(path.join(data.collections.folder(data.get("SELECT teacher FROM collections WHERE id = ?", id).teacher), "Web 2/collection.json"), "utf8"));
+    assert.deepEqual([c.name, c.type, manifest], ["Web 2", "blocks", { id, type: "blocks" }]);
+    await anna.ok("DELETE", "collections/" + id);
+  });
   await check("a change that fails leaves everything as it was", async () => {
     const { id } = await anna.ok("POST", "collections", { name: "Safe" }), c = data.get("SELECT * FROM collections WHERE id = ?", id);
     await anna.ok("POST", `collections/${id}/files`, { files: { "files/a.txt": b64("a"), "files/b.txt": b64("b") } });
@@ -244,10 +256,10 @@ try {
     assert.deepEqual(places(["Pack/Kostüme/Tiere/Hund.svg", "Pack/sprites/Ball/ball.png", "Pack/sprites/lost.png", "Pack/costumes/readme.txt", "Pack/.git/x", "Pack/A/sounds/x.wav"]), { "Pack/Kostüme/Tiere/Hund.svg": "costumes/Tiere/Hund.svg", "Pack/sprites/Ball/ball.png": "sprites/Ball/ball.png", "Pack/A/sounds/x.wav": "sounds/A/x.wav" });
     assert.deepEqual(plan(["Pack/sprites/lost.png", "Pack/huge.png", "Pack/a.png", "Pack/Thumbs.db"]).skipped, [{ path: "Pack/sprites/lost.png", why: "unfit" }, { path: "Pack/huge.png", why: "large" }]);
     // others are topics, and a folder with blocks is a sprite
-    assert.deepEqual(places(["a.svg", "Sea/b.png", "Sea/d.mp3", "Sea/c.csv", "Crab/code.scratch", "Crab/crab.svg"]), { "a.svg": "costumes/a.svg", "Sea/b.png": "costumes/Sea/b.png", "Sea/d.mp3": "sounds/Sea/d.mp3", "Sea/c.csv": "files/Sea/c.csv", "Crab/code.scratch": "sprites/Crab/code.scratch", "Crab/crab.svg": "sprites/Crab/crab.svg" });
+    assert.deepEqual(places(["a.svg", "Sea/b.png", "Sea/d.mp3", "Sea/c.csv", "Crab/code.scratch", "Crab/crab.svg"]), { "a.svg": "pictures/a.svg", "Sea/b.png": "pictures/Sea/b.png", "Sea/d.mp3": "sounds/Sea/d.mp3", "Sea/c.csv": "files/Sea/c.csv", "Crab/code.scratch": "sprites/Crab/code.scratch", "Crab/crab.svg": "sprites/Crab/crab.svg" });
     // a collection for each folder
     const split = ["All/Sea, deep/Fish/cod.svg", "All/Sky/costumes/Birds/owl.svg", "All/lost.svg"];
-    assert.deepEqual(places(split, true), { "All/Sea, deep/Fish/cod.svg": "Sea deep: costumes/Fish/cod.svg", "All/Sky/costumes/Birds/owl.svg": "Sky: costumes/Birds/owl.svg", "All/lost.svg": "costumes/lost.svg" });
+    assert.deepEqual(places(split, true), { "All/Sea, deep/Fish/cod.svg": "Sea deep: pictures/Fish/cod.svg", "All/Sky/costumes/Birds/owl.svg": "Sky: costumes/Birds/owl.svg", "All/lost.svg": "pictures/lost.svg" });
     assert.deepEqual([plan(split, true).folders, plan(split, true).around], [["Sea, deep", "Sky"], "All"]);
     // what has been changed in the rows
     const [row] = plan(["Dog/dog-1.png", "Dog/dog-2.png", "x.svg"]).rows.filter(r => r.topic === "Dog"), as = change => placesOf([{ ...row, ...change }]).map(p => p.path);
@@ -256,7 +268,11 @@ try {
     assert.deepEqual(as({ kind: "backdrops", topic: " a / /b? " }), ["backdrops/a/b-/dog-1.png", "backdrops/a/b-/dog-2.png"]);
     // two files for one place
     const rows = plan(["A/x.png", "B/x.png"]).rows.map(r => ({ ...r, topic: "" }));
-    assert.deepEqual(placesOf(rows).map(p => p.path), ["costumes/x.png", "costumes/x 2.png"]);
+    assert.deepEqual(placesOf(rows).map(p => p.path), ["pictures/x.png", "pictures/x 2.png"]);
+    // into a collection that says what it is for
+    const kinds = type => planImport(["P/costumes/a.svg", "P/backdrops/b.svg", "P/pictures/c.svg", "P/d.svg"].map(p => ({ path: p, size: 1 })), false, type).rows.flatMap(r => r.files.map(f => r.kind + "/" + f.name)).sort();
+    assert.deepEqual(kinds("general"), ["pictures/a.svg", "pictures/b.svg", "pictures/c.svg", "pictures/d.svg"]);
+    assert.deepEqual(kinds("blocks"), ["backdrops/b.svg", "costumes/a.svg", "costumes/c.svg", "costumes/d.svg"]);
     assert.deepEqual(portions([["a", { length: 5 }], ["b", { length: 5 }], ["c", { length: 9 }]], 10).map(p => p.map(([n]) => n)), [["a", "b"], ["c"]]);
     assert.deepEqual(contentsOf([{ path: "sprites/Beach/Crab/a.svg", size: 1 }, { path: "sprites/Beach/Crab/code.scratch", size: 2 }]).sprites, [{ path: "sprites/Beach/Crab/", name: "Crab", topic: "Beach", picture: "sprites/Beach/Crab/a.svg", size: 3 }]);
   });

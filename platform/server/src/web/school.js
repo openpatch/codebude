@@ -672,8 +672,9 @@ export class School {
       return !!isDone;
     } })];
   }
+  #typeField(value) { return { id: "type", label: this.#T.collectionType, value, options: Object.entries(this.#T.collectionTypes).map(([value, text]) => ({ value, text })) }; }
   async #newCollection() {
-    const T = this.#T, v = await this.#ask({ title: T.newCollection.replace(" …", ""), text: T.newCollectionText, fields: [{ id: "name", label: T.name, maxLength: 60 }], ok: T.create });
+    const T = this.#T, v = await this.#ask({ title: T.newCollection.replace(" …", ""), text: T.newCollectionText, fields: [{ id: "name", label: T.name, maxLength: 60 }, this.#typeField("general")], ok: T.create });
     if (v) await this.#try(async () => this.#app.go(addressOf("collections", (await this.#call("POST", "collections", v)).id)));
   }
   async #drawCollection(id) {
@@ -686,7 +687,7 @@ export class School {
     return [createElement(Collection, {
       T, collection: c, isAdmin: this.#user.role === "admin",
       rename: () => update(async () => {
-        const v = await this.#ask({ title: T.renameCollection.replace(" …", ""), fields: [{ id: "name", label: T.name, value: c.name, maxLength: 60 }], ok: T.save });
+        const v = await this.#ask({ title: T.renameCollection.replace(" …", ""), fields: [{ id: "name", label: T.name, value: c.name, maxLength: 60 }, this.#typeField(c.type)], ok: T.save });
         return v ? this.#call("PATCH", at, v) : false;
       }),
       share: everybody => update(() => this.#call("PATCH", at, { everybody })),

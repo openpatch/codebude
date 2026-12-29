@@ -10,13 +10,13 @@ import { open } from "./ide-parts.mjs";
 const { all, base, example, run, printed, shot } = await open("python");
 // a website of somebody else, with a folder that the tool has listed
 const site = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-library-")), tool = "packages/ide/dist/package/asset-library.mjs", svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="#c33"/></svg>';
-for (const [f, text] of Object.entries({ "one/costumes/Obst/Roter Apfel.svg": svg, "one/files/Städte.csv": "name,people\nKöln,1087353\n", "one/files/Wetter/data.bin": "\u0001\u0002", "one/notes.txt": "no", "two/costumes/Birne.svg": svg, "two/sounds/Ping.wav": "RIFF", "empty/readme.txt": "" })) {
+for (const [f, text] of Object.entries({ "one/costumes/Obst/Roter Apfel.svg": svg, "one/files/Städte.csv": "name,people\nKöln,1087353\n", "one/files/Wetter/data.bin": "\u0001\u0002", "one/pictures/Haus.svg": svg, "one/files/theme.css": "body { color: rgb(1, 2, 3); }", "one/files/hello.js": "document.title = 1;", "one/backdrops/Strand.svg": svg, "one/sprites/Hund/hund.svg": svg, "one/notes.txt": "no", "two/costumes/Birne.svg": svg, "two/sounds/Ping.wav": "RIFF", "empty/readme.txt": "" })) {
   fs.mkdirSync(path.dirname(path.join(site, f)), { recursive: true });
   fs.writeFileSync(path.join(site, f), text);
 }
 const list = folder => execFileSync("node", [tool, path.join(site, folder)], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-assert.match(list("one"), /1 costumes, 2 files/);
-assert.match(list("one"), /1 costumes, 2 files/); // its own library.json is not in it
+assert.match(list("one"), /1 pictures, 1 costumes, 1 backdrops, 1 sprites, 4 files/);
+assert.match(list("one"), /1 pictures, 1 costumes, 1 backdrops, 1 sprites, 4 files/); // its own library.json is not in it
 list("two");
 assert.throws(() => list("empty"), /there are no folders/);
 assert.throws(() => list("missing"));
@@ -57,12 +57,12 @@ await all([
     assert.deepEqual(asked, []); // only when somebody wants it
     await p.click("#library-open");
     assert.deepEqual(await tabs(p), ["Pictures", "Sounds", "Files"]);
-    assert.deepEqual((await dialog(p).locator(".asset-item").allTextContents()).sort(), ["Birne", "Roter Apfel"]);
+    assert.deepEqual((await dialog(p).locator(".asset-item").allTextContents()).sort(), ["Birne", "Haus", "Roter Apfel", "Strand", "hund"]);
     // its style is there without an editor for pictures
     assert.equal(await dialog(p).locator(".asset-items").evaluate(e => getComputedStyle(e).display), "grid");
     await shot(p, "library-pictures");
     await dialog(p).locator("[role=tab]", { hasText: "Files" }).click();
-    assert.deepEqual(await dialog(p).locator(".asset-item").allTextContents(), ["Städte.csv", "data.bin"]);
+    assert.deepEqual(await dialog(p).locator(".asset-item").allTextContents(), ["hello.js", "Städte.csv", "theme.css", "data.bin"]);
     await shot(p, "library-files");
     await dialog(p).locator(".asset-item", { hasText: "Städte" }).click();
     await p.waitForFunction(() => document.querySelector("codebude-ide").files["Städte.csv"]?.includes("Köln"));
@@ -78,6 +78,29 @@ await all([
     await p.click("#library-open");
     await dialog(p).locator(".asset-item", { hasText: "Apfel" }).click();
     await p.waitForFunction(() => Object.keys(document.querySelector("codebude-ide").assets).filter(f => f.includes("Apfel")).length === 2);
+  }],
+  ["a website: pictures of all kinds, and what a script or a style needs", async p => {
+    await make(p, { libraries: "web", "asset-library": `${away}one/`, layout: "page" }, { "index.html": "<p>a</p>", "b.html": "" });
+    const take = async (tab, name) => {
+      await p.click("#library-open");
+      await tabs(p);
+      await dialog(p).locator("[role=tab]", { hasText: tab }).click();
+      await dialog(p).locator(".asset-item", { hasText: name }).click();
+      await dialog(p).waitFor({ state: "detached" });
+      await p.waitForFunction(n => { const ide = document.querySelector("codebude-ide"); return Object.keys({ ...ide.files, ...ide.assets }).some(f => f.startsWith(n)); }, name);
+      return p.evaluate(() => document.querySelector("codebude-ide").state.status);
+    };
+    assert.doesNotMatch(await take("Pictures", "Strand"), /Put this/);
+    assert.match(await take("Files", "theme.css"), /<link rel="stylesheet" href="theme\.css">/);
+    assert.match(await take("Files", "hello.js"), /<script src="hello\.js"><\/script>/);
+    assert.match(await p.evaluate(() => document.querySelector("codebude-ide").files["theme.css"]), /rgb/);
+  }],
+  ["Java: the same pictures", async p => {
+    await make(p, { libraries: "", "asset-library": `${away}one/`, layout: "page" }, { "Main.java": "class Main {}", "B.java": "class B {}" });
+    await p.click("#library-open");
+    assert.deepEqual(await tabs(p), ["Pictures", "Files"]);
+    await dialog(p).locator(".asset-item", { hasText: "Haus" }).click();
+    await p.waitForFunction(() => document.querySelector("codebude-ide").assets["Haus.svg"]);
   }],
   ["one folder is missing, or all are", async p => {
     await make(p, { libraries: "python", "asset-library": `${away}nothing/ ${away}two/`, layout: "page" }, PYTHON);
@@ -106,10 +129,10 @@ await all([
     await example(p, "classes");
     const before = await names(p);
     await p.click("#library-open");
-    assert.deepEqual(await tabs(p), ["Pictures", "Backdrops", "Sounds"]);
+    assert.deepEqual(await tabs(p), ["Pictures", "Sounds"]);
     await dialog(p).locator("[role=tab]").first().focus();
     await p.keyboard.press("ArrowRight");
-    assert.equal(await dialog(p).locator('[aria-selected="true"]').textContent(), "Backdrops");
+    assert.equal(await dialog(p).locator('[aria-selected="true"]').textContent(), "Sounds");
     await dialog(p).locator("[role=tab]").first().click();
     await dialog(p).locator(".asset-tags button", { hasText: "Animals" }).click();
     await dialog(p).locator("input[type=search]").fill("cat 1");

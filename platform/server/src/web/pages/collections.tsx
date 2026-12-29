@@ -6,9 +6,10 @@ import { Importer, sizeOf, type Chosen, type Send } from "./import-assets";
 
 type Words = typeof schoolWords.en;
 type Kind = keyof Words["assetKinds"];
-type Summary = { id: string; name: string; everybody: boolean; canFill: boolean; size: number; tasks: number; counts: Record<Kind, number>; pictures: string[] };
+type CollectionType = keyof Words["collectionTypes"];
+type Summary = { id: string; name: string; type: CollectionType; everybody: boolean; canFill: boolean; size: number; tasks: number; counts: Record<Kind, number>; pictures: string[] };
 export type Item = { path: string; name: string; topic: string; picture: string | null; size: number };
-type Content = { id: string; name: string; everybody: boolean; canFill: boolean; tasks: number; files: { path: string; size: number }[] };
+type Content = { id: string; name: string; type: CollectionType; everybody: boolean; canFill: boolean; tasks: number; files: { path: string; size: number }[] };
 type Open = Parameters<typeof Importer>[0]["open"];
 
 const fileOf = (id: string, path: string) => addressOf("home") + `api/assets/${id}/${encodeURIComponent(path)}`;
@@ -42,7 +43,7 @@ export function Collections({ T, collections, create, git, open, send }: { T: Wo
           <span className={`glimpse n${Math.min(4, c.pictures.length)}`} aria-hidden="true">{c.pictures.length ? c.pictures.slice(0, 4).map(p => <img key={p} src={fileOf(c.id, p)} alt="" loading="lazy" />) : <span className="paper">{c.size ? c.counts.sounds ? "♪" : "…" : "+"}</span>}</span>
           <b>{c.name}</b>
           <small>{(Object.keys(c.counts) as Kind[]).filter(k => c.counts[k]).map(k => `${T.assetKinds[k]}: ${c.counts[k]}`).join(" · ") || T.collectionEmpty}</small>
-          <small>{[c.size && sizeOf(c.size), c.tasks && T.inTasks(c.tasks)].filter(Boolean).join(" · ")}</small>
+          <small>{[T.collectionTypes[c.type], c.size && sizeOf(c.size), c.tasks && T.inTasks(c.tasks)].filter(Boolean).join(" · ")}</small>
         </a>)}</div></section>)}
     </>}
   </DropArea>;
@@ -68,9 +69,9 @@ export function Collection({ T, collection: c, isAdmin, rename, share, remove, o
       <button onClick={remove}>{T.deleteCollection}</button>
       <button className="main" onClick={() => setChosen([])}>{T.addToCollection}</button>
     </div>}</div>
-    <p className="soft facts">{[items.length ? T.assetCount(items.length) : T.collectionEmpty, items.length && sizeOf(c.files.reduce((n, f) => n + f.size, 0)), c.tasks && T.inTasks(c.tasks), c.everybody && T.forEverybodyTitle].filter(Boolean).join(" · ")}</p>
+    <p className="soft facts">{[T.collectionTypes[c.type], items.length ? T.assetCount(items.length) : T.collectionEmpty, items.length && sizeOf(c.files.reduce((n, f) => n + f.size, 0)), c.tasks && T.inTasks(c.tasks), c.everybody && T.forEverybodyTitle].filter(Boolean).join(" · ")}</p>
     {!c.canFill && <p className="soft">{T.onlyAdmins}</p>}
-    {chosen ? <Importer T={T} chosen={chosen} choose={setChosen} open={open} send={send} existing={c.files.map(f => f.path)} /> : <>
+    {chosen ? <Importer T={T} chosen={chosen} choose={setChosen} open={open} send={send} existing={c.files.map(f => f.path)} type={c.type} /> : <>
       {isAdmin && c.canFill && <p><label className="tick"><input type="checkbox" checked={c.everybody} onChange={e => share(e.target.checked)} />{T.shareCollection}</label></p>}
       {!items.length && c.canFill && <button className="empty" onClick={() => setChosen([])}><b>{T.addToCollection}</b><span>{T.collectionHint}</span></button>}
       {items.length > 1 && <div className="finding">
