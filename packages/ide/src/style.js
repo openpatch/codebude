@@ -139,6 +139,11 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   #work > #actions:has(.own) :is(.own ~ .own, #pause, #stop) { flex: 0 0 44px; }
   #work > #actions:has(.own) :is(.own ~ .own, #pause, #stop) span { display: none; }
 }
+/* With some fonts there is only room for the words. */
+@container actions (max-width: 400px) {
+  #work > #actions:has(#test:not([hidden])) :is(#run, #test) { padding: 0 4px; }
+  #work > #actions:has(#test:not([hidden])) :is(#run, #test) .icon { display: none; }
+}
 @container actions (max-width: 330px) {
   #work > #actions .own { flex: 0 0 44px; }
   #work > #actions .own span { display: none; }
