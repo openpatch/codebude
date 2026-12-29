@@ -69,6 +69,14 @@ ok("all");
 assert.deepEqual(read("all").pictures.library.map(e => [e.url, e.folder]), [["Web/costumes/x.svg", "Web/costumes"]]);
 assert.deepEqual(read("all").costumes.library, [{ name: "cod", url: "Sea/costumes/Fish/cod.svg", tags: ["Sea", "Fish"], folder: "Sea/Fish" }]);
 assert.deepEqual(read("all").collections, [{ name: "Sea", type: "blocks" }, { name: "Web", type: "general" }]);
+// a second time, nothing changes, not even the order
+put({ "same/collection.json": { type: "blocks" }, "same/sprites/Dog/dog.svg": "x", "same/sprites/Dog/code.scratch": "{}" });
+for (const f of ["same", "all"]) {
+  ok(f);
+  const before = fs.readFileSync(path.join(root, f, "library.json"), "utf8");
+  ok(f);
+  assert.equal(fs.readFileSync(path.join(root, f, "library.json"), "utf8"), before);
+}
 // what cannot be: nothing is written over
 put({ "bad/library.json": "{ no", "bad/a.svg": "x" });
 fails(/this is no JSON/, "bad");

@@ -1,5 +1,6 @@
 // node platform/server/tests/collections-test.mjs: collections of assets: who may see, fill and offer them, what a project can choose from, space, tidying and backups. Needs no browser.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -14,7 +15,8 @@ const folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-collections-")), 
 fs.mkdirSync(path.join(app, "asset-library"), { recursive: true });
 fs.writeFileSync(path.join(app, "index.html"), "<html><head></head></html>");
 fs.writeFileSync(path.join(app, "asset-library/library.json"), JSON.stringify({ costumes: { tags: [{ key: "animals", label: { en: "Animals", de: "Tiere" } }], library: [{ name: "cat", url: "costumes/cat.svg", tags: ["animals"] }] } }));
-const data = new Data(path.join(folder, "data")), server = createServer({ data, app, setupCode: "letmein", isLocalFine: true, log: { error: e => errors.push(e) } });
+const github = { git: `file://${folder}/hub/`, files: "" };
+const data = new Data(path.join(folder, "data")), server = createServer({ data, app, setupCode: "letmein", isLocalFine: true, github, log: { error: e => errors.push(e) } });
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const base = `http://127.0.0.1:${server.address().port}/`;
 let failed = 0;
@@ -71,7 +73,7 @@ const far = path.join(folder, "far"), farHits = [], farServer = http.createServe
   response.writeHead(200, { etag: tag }).end(bytes);
 });
 await new Promise(done => farServer.listen(0, "127.0.0.1", done));
-const farAt = `http://127.0.0.1:${farServer.address().port}/`, farFile = (name, text) => {
+const farAt = github.files = `http://127.0.0.1:${farServer.address().port}/`, farFile = (name, text) => {
   fs.mkdirSync(path.dirname(path.join(far, name)), { recursive: true });
   fs.writeFileSync(path.join(far, name), text);
 }, listFar = () => {
@@ -158,6 +160,56 @@ try {
     assert.ok(farHits.every(r => !r.headers.cookie && !r.headers.referer));
     for (const c of [heroes, pets]) await anna.ok("DELETE", "collections/" + c);
     assert.equal(data.get("SELECT count(*) AS n FROM fetched").n, 0);
+  });
+  await check("a repository on GitHub: one address, the language that fits, and git for all files", async () => {
+    const repository = path.join(folder, "hub/some/assets.git"), work = path.join(far, "some/assets/HEAD"), git = (...args) => execFileSync("git", ["-c", "user.name=x", "-c", "user.email=x@example.org", ...args], { cwd: work, stdio: "pipe" });
+    const put = (name, text) => farFile("some/assets/HEAD/" + name, text), publish = () => {
+      const { log } = console;
+      console.log = () => { };
+      try { assert.equal(listAssets([path.join(work, "de"), path.join(work, "de/Tiere"), path.join(work, "en")], "assets"), 0); } finally { console.log = log; }
+      git("add", "-A");
+      git("commit", "-qm", "x");
+      git("push", "-q", repository, "HEAD:main");
+    };
+    fs.mkdirSync(repository, { recursive: true });
+    execFileSync("git", ["init", "-q", "--bare", "-b", "main", repository]);
+    for (const k of ["allowFilter", "allowAnySHA1InWant"]) execFileSync("git", [`--git-dir=${repository}`, "config", `uploadpack.${k}`, "true"]);
+    put("library.json", '{ "languages": { "de": "de/library.json", "en": "en/library.json" } }');
+    put("de/Tiere/collection.json", '{ "type": "general" }');
+    put("de/Tiere/Kühe/Kuh 1 #2.svg", "Kuh");
+    put("de/Tiere/Hund.svg", "Hund");
+    put("en/Animals/collection.json", '{ "type": "general" }');
+    put("en/Animals/Dog.svg", "Dog");
+    git("init", "-q");
+    publish();
+    const found = await anna.ok("POST", "remote", { address: "https://github.com/some/assets", language: "de" });
+    assert.deepEqual(found, { address: farAt + "some/assets/HEAD/de/library.json", collections: [{ part: "Tiere", name: "Tiere", type: "general", left: 0, count: 2 }] });
+    assert.equal((await anna.ok("POST", "remote", { address: "github.com/some/assets", language: "fr" })).collections[0].name, "Animals");
+    // a single collection has a list, too
+    const single = await anna.ok("POST", "remote", { address: "https://github.com/some/assets/tree/HEAD/de/Tiere", language: "de" });
+    assert.deepEqual(single.collections, [{ part: "", name: "Tiere", type: "general", left: 0, count: 2 }]);
+    for (const [name, { address, collections: [c] }] of Object.entries({ Tiere: found, Einzeln: single })) {
+      const { id } = await anna.ok("POST", "collections", { name, type: c.type, source: address, part: c.part }), text = async p => (await anna.raw("GET", at(id, p))).text();
+      farHits.length = 0;
+      assert.deepEqual(await refresh(anna, id), [2, 0, 0, []]);
+      assert.deepEqual(farHits.map(r => path.basename(r.url)), ["library.json"], "all others come with git");
+      assert.deepEqual([await text("Hund.svg"), await text("Kühe/Kuh 1 #2.svg")], [name === "Tiere" ? "Hund" : "Hund 2", "Kuh"]);
+      assert.deepEqual(await refresh(anna, id), [0, 0, 0, []]);
+      put("de/Tiere/Hund.svg", "Hund 2" + (name === "Tiere" ? "" : "!"));
+      put(`de/Tiere/Neu ${name}.svg`, "neu");
+      publish();
+      assert.deepEqual(await refresh(anna, id), [1, 1, 0, []]);
+      assert.equal(await text("Hund.svg"), name === "Tiere" ? "Hund 2" : "Hund 2!");
+      await anna.ok("DELETE", "collections/" + id);
+      // the file of the first round is not there in the second one
+      fs.rmSync(path.join(work, `de/Tiere/Neu ${name}.svg`));
+      publish();
+    }
+    // without git, one file after the other
+    fs.renameSync(repository, repository + "-away");
+    const { id } = await anna.ok("POST", "collections", { name: "Tiere", type: "general", source: found.address, part: "Tiere" });
+    assert.deepEqual(await refresh(anna, id), [2, 0, 0, []]);
+    await anna.ok("DELETE", "collections/" + id);
   });
   await check("other names and topics", async () => {
     const move = (from, to) => status(anna, "POST", `collections/${sea}/change`, { move: [{ from, to }] }), paths = async () => (await anna.ok("GET", "collections/" + sea)).files.map(f => f.path);

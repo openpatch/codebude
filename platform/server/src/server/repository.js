@@ -22,9 +22,9 @@ const environment = (more = {}, config = {}) => {
   };
 };
 /** `input`: text, bytes, or parts one after the other, which are only made when git takes them. */
-export function git(folder, args, input = null) {
+export function git(folder, args, input = null, { signal } = {}) {
   return new Promise((done, failed) => {
-    const child = spawn("git", [`--git-dir=${folder}`, ...args], { env: environment(), stdio: ["pipe", "pipe", "pipe"], windowsHide: true }), out = [], problems = [];
+    const child = spawn("git", [`--git-dir=${folder}`, ...args], { env: environment(), stdio: ["pipe", "pipe", "pipe"], windowsHide: true, signal }), out = [], problems = [];
     child.stdout.on("data", d => out.push(d));
     child.stderr.on("data", d => problems.push(d));
     child.stdin.on("error", () => { });

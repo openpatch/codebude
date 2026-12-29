@@ -51,9 +51,9 @@ async function readBody(request) {
   throw new Refused(400, "invalid");
 }
 
-/** `isBehindProxy`: a web server in front does HTTPS and says who asks; `assets`: the folder with the asset library, if there is one; it is for everybody, also for IDEs on other websites; `isAssetsOnly`: without the small collection of the app.; `isLocalFine`: teachers may also copy asset libraries from addresses in the network of the server. */
-export function createServer({ data, app, assets = null, isAssetsOnly = false, isBehindProxy = false, setupCode = null, isLocalFine = false, log = console }) {
-  const files = readApp(app), api = createApi(data, { setupCode, isLocalFine, appFile: address => {
+/** `isBehindProxy`: a web server in front does HTTPS and says who asks; `assets`: the folder with the asset library, if there is one; it is for everybody, also for IDEs on other websites; `isAssetsOnly`: without the small collection of the app.; `isLocalFine`: teachers may also copy asset libraries from addresses in the network of the server; `github`: another place for its repositories, for tests. */
+export function createServer({ data, app, assets = null, isAssetsOnly = false, isBehindProxy = false, setupCode = null, isLocalFine = false, github, log = console }) {
+  const files = readApp(app), api = createApi(data, { setupCode, isLocalFine, github, appFile: address => {
     try { return files.get("/" + decodeURIComponent(address))?.bytes; } catch { }
   }, serverAssets: () => {
     const found = libraryFile("library.json") ?? (isAssetsOnly ? null : files.get("/asset-library/library.json"));

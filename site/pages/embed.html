@@ -203,7 +203,9 @@ document.body.append(ide);</code></pre>
   files/Weather/2025.csv        everything else</code></pre>
 <p>A website cannot say what is in a folder, so a small tool writes the list <code>library.json</code> into it. It needs <a href="https://nodejs.org">Node.js</a>:</p>
 <pre><code>npx @code-bude/cli assets my-assets</code></pre>
-<p>Start it again when you have changed something. New files are added to the list, and files that are gone are taken out. What you have changed in it by hand stays, such as names in several languages. If the folder has collections in it, as in a clone from a <a href="server.html#collection">server of Codebude</a>, they get one list together. Without npm, <code>node ide/asset-library.mjs my-assets</code> does the same.</p>
+<p>Start it again when you have changed something. New files are added to the list, and files that are gone are taken out. What you have changed in it by hand stays, such as names in several languages. If the folder has collections in it, as in a clone from a <a href="server.html#collection">server of Codebude</a>, they get one list together. If one page only needs one of them, make a list for each collection too: <code>npx @code-bude/cli assets my-assets my-assets/*/</code>.</p>
+<p>The address can also be a public repository on GitHub that has the list in it, or a folder in one: <code>asset-library="https://github.com/openpatch/codebude-assets/tree/main/en/Space"</code>. For several languages, put each into a folder of its own, and a <code>library.json</code> beside them: <code>{ "languages": { "de": "de/library.json", "en": "en/library.json" } }</code>.</p>
+<p>Without npm, <code>node ide/asset-library.mjs my-assets</code> does the same.</p>
 <p>So that nobody forgets it, let git do it with each commit. Put this into <code>.git/hooks/pre-commit</code>, and make the file executable:</p>
 <pre><code>#!/bin/sh
 npx --yes @code-bude/cli assets --staged my-assets</code></pre>

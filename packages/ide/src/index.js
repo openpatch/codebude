@@ -2460,7 +2460,7 @@ export class CodebudeIde extends HTMLElement {
     this.#libraryFound = null;
     return this.#libraryLoading = (async () => {
       try {
-        const { librariesIn, readLibraries } = await loadTools(), found = await readLibraries(librariesIn(this.assetLibrary));
+        const { librariesIn, readLibraries } = await loadTools(), found = await readLibraries(librariesIn(this.assetLibrary), this.#text.isGerman ? "de" : "en");
         if (this.#libraryFrom === now) this.#libraryFound = found;
       } catch (e) {
         console.warn("Codebude: no asset library", e);

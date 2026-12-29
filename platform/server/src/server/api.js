@@ -4,7 +4,7 @@ import path from "node:path";
 import { COLLECTION_TYPES, arrange, isAssetPath, typeOfAsset, withMore, LARGEST_ASSET, MOST_COLLECTIONS, MOST_FILES, hasClash, isCollectionName } from "./assets.js";
 import { newPseudonym } from "./pseudonyms.js";
 import { isFolder, slug, typeOf } from "./library.js";
-import { Unreachable, addressOfList, load, readRemote } from "./remote.js";
+import { GITHUB, Unreachable, addressOfList, load, readRemote, readRepository } from "./remote.js";
 import { Changed } from "./repository.js";
 import { hashCode, hashOf, hashPassword, isPassword, newCode, newId, newSalt } from "./data.js";
 import { STARTS } from "../shared/project-types.js";
@@ -90,7 +90,7 @@ class Attempts {
   }
 }
 
-export function createApi(data, { setupCode = null, appFile = () => null, serverAssets = () => null, isLocalFine = false } = {}) {
+export function createApi(data, { setupCode = null, appFile = () => null, serverAssets = () => null, isLocalFine = false, github = GITHUB } = {}) {
   const attempts = new Attempts(), db = data, { libraries } = data;
   const userOf = row => ({ id: row.id, name: row.name, role: row.role, fresh: !!row.fresh && row.role !== "student" });
   const info = () => ({ name: db.setting("name", "") });
@@ -155,7 +155,10 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
     return [...new Set([...first, ...all])].slice(0, 5);
   };
   /** Collections that are being copied from another server right now. */
-  const rounds = new Map(), roundOf = ({ files, done, added, changed, removed, failed }) => ({ done, total: files.length, isDone: files.length > 0 && done >= files.length, added, changed, removed, failed: failed.slice(0, 20) });
+  const rounds = new Map(), endRound = id => {
+    rounds.get(id)?.repository.then(r => r?.close());
+    rounds.delete(id);
+  }, roundOf = ({ files, done, added, changed, removed, failed }) => ({ done, total: files.length, isDone: files.length > 0 && done >= files.length, added, changed, removed, failed: failed.slice(0, 20) });
   const forEverybody = () => db.all("SELECT * FROM collections WHERE everybody = 1 ORDER BY name");
   const usable = user => db.all("SELECT * FROM collections WHERE teacher = ? OR everybody = 1 ORDER BY everybody, name", user.id);
   /** What a task offers: null, or { server, collections: ids }. What is not there (any more) is left out. */
@@ -729,13 +732,13 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
     },
     /** What there is at an address: { address, collections: [{ part, name, type, count, left }] } */
     "POST remote": async ({ body }) => {
-      const address = addressOfList(body.address);
-      return { address, collections: (await readRemote(address, { language: body.language, isLocalFine })).map(({ files, ...c }) => ({ ...c, count: files.length })) };
+      const { address, collections } = await readRemote(addressOfList(body.address, github), { language: body.language, isLocalFine });
+      return { address, collections: collections.map(({ files, ...c }) => ({ ...c, count: files.length })) };
     },
     "POST collections": ({ user, body }) => db.collections.write(user.id, () => {
       if (db.get("SELECT count(*) AS n FROM collections WHERE teacher = ?", user.id).n >= MOST_COLLECTIONS) no(400, "invalid");
       const made = newId(), type = body.type === undefined ? null : COLLECTION_TYPES.includes(body.type) ? body.type : no(400, "invalid");
-      const from = body.source === undefined ? {} : { source: addressOfList(body.source), part: typeof body.part === "string" && body.part.length <= 200 ? body.part : no(400, "invalid") };
+      const from = body.source === undefined ? {} : { source: addressOfList(body.source, github), part: typeof body.part === "string" && body.part.length <= 200 ? body.part : no(400, "invalid") };
       return db.collections.create({ id: made, name: collectionName(user, body.name), teacher: user.id, type, ...from }) ? { id: made } : no(409, "collectionTaken");
     }),
     "GET collections/:id": async ({ user, id }) => {
@@ -772,14 +775,16 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
      */
     "POST collections/:id/update": async ({ user, id, body }) => {
       const now = Date.now();
-      for (const [k, r] of rounds) if (now - r.time > 6e5) rounds.delete(k);
+      for (const [k, r] of rounds) if (now - r.time > 6e5) endRound(k);
       const c = ownCollection(user, id), { source, part } = db.collections.content(c);
       if (!source) no(404, "missing");
       if (body.isStart) {
         if (rounds.size >= 50) no(429, "busy");
-        const found = (await readRemote(source, { language: body.language, isLocalFine })).find(x => x.part === part) ?? no(404, "remoteList");
+        const found = (await readRemote(source, { language: body.language, isLocalFine })).collections.find(x => x.part === part) ?? no(404, "remoteList");
         if (found.files.length > MOST_FILES) no(413, "space");
-        const r = { user: user.id, time: now, files: found.files, done: 0, added: 0, changed: 0, removed: 0, failed: [], isBusy: false };
+        const r = { user: user.id, time: now, files: found.files, done: 0, added: 0, changed: 0, removed: 0, failed: [], isBusy: false }, known = new Map(db.all("SELECT path, tag FROM fetched WHERE collection = ?", c.id).map(f => [f.path, f.tag]));
+        r.repository = readRepository(found.files, (f, name) => known.get(f.path) === `git:${name}`, github);
+        endRound(c.id);
         rounds.set(c.id, r);
         return roundOf(r);
       }
@@ -787,15 +792,29 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
       if (!r || r.user !== user.id || r.isBusy) no(409, "changed");
       r.isBusy = true;
       try {
+        const repository = await Promise.race([r.repository, new Promise(done => setTimeout(done, 5000, undefined))]);
+        r.time = Date.now();
+        if (repository === undefined) return roundOf(r); // git is still loading
         const known = new Map(db.all("SELECT path, hash, tag FROM fetched WHERE collection = ?", c.id).map(f => [f.path, f])), here = p => {
           const file = db.collections.read(c, p);
           return file && hashOf(file.bytes);
-        }, isMine = p => (known.get(p)?.hash ?? null) !== here(p), got = [], failed = [], until = now + 6000;
+        }, isMine = p => (known.get(p)?.hash ?? null) !== here(p), got = [], failed = [], until = Date.now() + 6000, names = new Map();
         let next = r.done, size = 0;
         await Promise.all(Array.from({ length: 8 }, async () => {
           while (next < r.files.length && Date.now() < until && size < 24 * 2 ** 20) {
             const f = r.files[next++], old = known.get(f.path);
             if (old && isMine(f.path)) continue;
+            const name = repository?.nameOf(f.url);
+            if (name === null || repository?.sizeOf(name) > LARGEST_ASSET) {
+              failed.push(f.path);
+              continue;
+            }
+            if (name) {
+              if (old?.tag === `git:${name}`) continue;
+              size += repository.sizeOf(name);
+              names.set(f.path, name);
+              continue;
+            }
             try {
               const answer = await load(f.url, { tag: old?.tag, isLocalFine });
               if (!answer) continue;
@@ -807,6 +826,10 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
             }
           }
         }));
+        if (names.size) {
+          const contents = await repository.read(names.values());
+          for (const [p, name] of names) got.push({ path: p, bytes: contents.get(name), tag: `git:${name}`, hash: hashOf(contents.get(name)) });
+        }
         // one file can be missing; if nothing comes, the other server is gone
         if (failed.length && failed.length === next - r.done && !r.done) no(400, "remote");
         const isLast = next >= r.files.length;
@@ -842,7 +865,7 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
         });
         Object.assign(r, { done: next, time: Date.now() });
         r.failed.push(...failed);
-        if (isLast) rounds.delete(c.id);
+        if (isLast) endRound(c.id);
         return roundOf(r);
       } finally { r.isBusy = false; }
     },

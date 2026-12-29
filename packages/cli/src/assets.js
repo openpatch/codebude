@@ -59,7 +59,9 @@ export function update(old, fresh, files) {
   };
   // somebody may have put a file into another kind
   const known = new Set(ASSET_KINDS.filter(k => k !== "sprites").flatMap(k => listed(old?.[k]).library.map(e => plain(e?.url ?? ""))));
-  const { type: _type, collections: _collections, ...others } = old ?? {}, list = { ...others, ...fresh.type && { type: fresh.type }, ...fresh.collections && { collections: fresh.collections } };
+  // what has a place in the list keeps it, so that git only shows what is new
+  const list = { ...old };
+  for (const k of ["type", "collections"]) if (fresh[k]) list[k] = fresh[k]; else delete list[k];
   for (const kind of ASSET_KINDS) {
     const mine = listed(old?.[kind]), theirs = fresh[kind];
     let library;
@@ -77,7 +79,9 @@ export function update(old, fresh, files) {
         added.push(...urls({ costumes, sounds }).filter(u => !own.includes(u)));
         removed.push(...own.filter(u => !urls({ costumes, sounds }).includes(u)));
         const blocks = codeUrl && isThere(codeUrl) ? code : now?.code;
-        return costumes.length ? [{ ...others, costumes, sounds, ...blocks ? { code: blocks } : {} }] : [];
+        const next = { ...s, costumes, sounds, ...blocks ? { code: blocks } : {} };
+        if (!blocks) delete next.code;
+        return costumes.length ? [next] : [];
       });
       library.push(...rest);
       added.push(...[...rest].flatMap(urls));

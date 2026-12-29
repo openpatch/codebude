@@ -50,12 +50,19 @@ export function arrangeAssets(paths, entry, type = isForBlocks(paths) ? "blocks"
 const ENDINGS = { "image/svg+xml": "svg", "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/bmp": "bmp", "audio/wav": "wav", "audio/x-wav": "wav", "audio/mpeg": "mp3" };
 
 /** `source`: the address of a JSON file, or what is in it. → { costumes: { tags, items }, … }; addresses are whole ones. */
-export async function readLibrary(source) {
+export async function readLibrary(source, lang = "en") {
   let base = document.baseURI, content = source;
   if (typeof source === "string" || source instanceof URL) {
     const answer = await fetch(base = new URL(source, base).href);
     if (!answer.ok) throw new Error(`${base}: ${answer.status}`);
     content = await answer.json();
+    // one for each language
+    const languages = content?.languages, next = languages?.[lang] ?? languages?.en ?? Object.values(languages ?? {})[0];
+    if (typeof next === "string") {
+      const chosen = await fetch(base = new URL(next, base).href);
+      if (!chosen.ok) throw new Error(`${base}: ${chosen.status}`);
+      content = await chosen.json();
+    }
   }
   const at = entry => ({ name: entry.name, file: entry.file, url: new URL(entry.url, base).href, folder: folderOf(entry, []), centre: Number.isFinite(entry.centerX) && Number.isFinite(entry.centerY) ? [entry.centerX, entry.centerY] : null, tags: entry.tags ?? [] });
   /** The names of the folders that something is in. A library that does not know folders has categories. */
@@ -71,11 +78,15 @@ export async function readLibrary(source) {
     return [kind, { tags: tags.filter(t => items.some(i => i.tags.includes(t.key))), items }];
   }));
 }
-/** The addresses and contents that a page names: one or several, in an attribute with spaces between them. A folder stands for the library.json in it. */
-export const librariesIn = value => (Array.isArray(value) ? value : typeof value === "string" ? value.trim().split(/\s+/) : [value]).filter(Boolean).map(s => typeof s === "string" && s.endsWith("/") ? s + "library.json" : s);
+/** The addresses and contents that a page names: one or several, in an attribute with spaces between them. A folder stands for the library.json in it, and so does a repository on GitHub, or a folder in one. */
+export const librariesIn = value => (Array.isArray(value) ? value : typeof value === "string" ? value.trim().split(/\s+/) : [value]).filter(Boolean).map(s => {
+  if (typeof s !== "string") return s;
+  const [, owner, name, branch = "HEAD", folder = ""] = /^https:\/\/github\.com\/([^/?#]+)\/([^/?#]+?)(?:\.git)?(?:\/(?:tree|blob)\/([^/?#]+)(\/[^?#]*?)?)?\/?$/.exec(s) ?? [], at = owner ? `https://raw.githubusercontent.com/${owner}/${name}/${branch}${folder}` : s;
+  return at.endsWith("/") ? at + "library.json" : owner && !/\.json$/i.test(at) ? at + "/library.json" : at;
+});
 /** Several libraries as one; categories with the same key are the same. One that cannot be read is left out, unless there is no other. */
-export async function readLibraries(sources) {
-  const found = await Promise.allSettled(sources.map(readLibrary)), read = found.filter(r => r.status === "fulfilled").map(r => r.value), failed = found.filter(r => r.status === "rejected");
+export async function readLibraries(sources, lang) {
+  const found = await Promise.allSettled(sources.map(s => readLibrary(s, lang))), read = found.filter(r => r.status === "fulfilled").map(r => r.value), failed = found.filter(r => r.status === "rejected");
   for (const { reason } of failed) console.warn("Codebude: an asset library is missing,", reason);
   if (failed.length && !read.length) throw failed[0].reason;
   return Object.fromEntries(ASSET_KINDS.map(kind => [kind, {

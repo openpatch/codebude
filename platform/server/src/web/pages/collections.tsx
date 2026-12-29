@@ -14,7 +14,10 @@ type Open = Parameters<typeof Importer>[0]["open"];
 
 const fileOf = (id: string, path: string) => addressOf("home") + `api/assets/${id}/${encodeURIComponent(path)}`;
 
-const hostOf = (address: string) => URL.parse(address)?.host ?? address;
+const placeOf = (address: string) => {
+  const [, repository, branch, folder] = /^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\/(?:(.+)\/)?[^/]+$/.exec(address) ?? [];
+  return repository ? { href: `https://github.com/${repository}${folder ? `/tree/${branch}/${folder}` : ""}`, text: `github.com/${repository}` } : { href: address, text: URL.parse(address)?.host ?? address };
+};
 
 /** Files can be dropped anywhere on the page. */
 function DropArea({ onFiles, text, children }: { onFiles?: (files: Chosen[]) => void; text: string; children: ReactNode }) {
@@ -100,7 +103,7 @@ export function Collection({ T, collection: c, isAdmin, rename, share, remove, r
       <button className="main" onClick={() => setChosen([])}>{T.addToCollection}</button>
     </div>}</div>
     <p className="soft facts">{[T.collectionTypes[c.type], items.length ? T.assetCount(items.length) : T.collectionEmpty, items.length && sizeOf(c.files.reduce((n, f) => n + f.size, 0)), c.tasks && T.inTasks(c.tasks), c.everybody && T.forEverybodyTitle].filter(Boolean).join(" · ")}</p>
-    {c.source && <p className="soft facts">{T.copiedFrom} <a href={c.source} target="_blank" rel="noreferrer">{hostOf(c.source)}</a>{c.canFill && !chosen && <> · <button className="link" title={T.refreshText} onClick={refresh}>{T.refreshCollection}</button></>}</p>}
+    {c.source && <p className="soft facts">{T.copiedFrom} <a href={placeOf(c.source).href} target="_blank" rel="noreferrer">{placeOf(c.source).text}</a>{c.canFill && !chosen && <> · <button className="link" title={T.refreshText} onClick={refresh}>{T.refreshCollection}</button></>}</p>}
     {!c.canFill && <p className="soft">{T.onlyAdmins}</p>}
     {chosen ? <Importer T={T} chosen={chosen} choose={setChosen} open={open} send={send} existing={c.files.map(f => f.path)} type={c.type} into={at} /> : <>
       {isAdmin && c.canFill && <p><label className="tick"><input type="checkbox" checked={c.everybody} onChange={e => share(e.target.checked)} />{T.shareCollection}</label></p>}

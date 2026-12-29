@@ -1,9 +1,13 @@
 // Asset libraries on other servers: a teacher names the address of a library.json, and the server copies what is in it.
 import dns from "node:dns";
+import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
+import os from "node:os";
+import path from "node:path";
 import { COLLECTION_TYPES, LARGEST_ASSET, isAssetPath } from "./assets.js";
+import { blobs, git } from "./repository.js";
 
 const PATIENCE = 20000, LARGEST_LIST = 16 * 2 ** 20;
 /** `code`: "remote": it does not answer as it should; "remoteLocal": an address inside the network of the server; "remoteList": it is no library. */
@@ -71,12 +75,14 @@ export async function load(address, { tag = null, most = LARGEST_ASSET, isLocalF
   return load(next, { tag, most, isLocalFine }, left - 1);
 }
 
+/** Where GitHub has its repositories, and the single files in them. */
+export const GITHUB = { git: "https://github.com/", files: "https://raw.githubusercontent.com/" };
 /** What somebody types: without https://, a folder, or the page of a repository on GitHub. */
-export function addressOfList(text) {
+export function addressOfList(text, github = GITHUB) {
   const typed = String(text ?? "").trim(), url = URL.parse(/^[a-z][\w+.-]*:\/\//i.test(typed) ? typed : "https://" + typed);
   if (!typed || !url || !/^https?:$/.test(url.protocol) || url.href.length > 1000) throw new Unreachable("remote", typed);
   const [, owner, name, branch = "HEAD", folder = ""] = url.hostname === "github.com" && /^\/([^/]+)\/([^/]+?)(?:\.git)?(?:\/(?:tree|blob)\/([^/]+)(\/.*?)?)?\/?$/.exec(url.pathname) || [];
-  if (owner) url.href = `https://raw.githubusercontent.com/${owner}/${name}/${branch}${folder}`;
+  if (owner) url.href = `${github.files}${owner}/${name}/${branch}${folder}`;
   url.hash = "";
   if (!/\.json$/i.test(url.pathname)) url.pathname = url.pathname.replace(/\/*$/, "/library.json");
   return url.href;
@@ -128,10 +134,48 @@ export function collectionsIn(content, address, language = "en") {
   const folder = plain(base.pathname).split("/").filter(Boolean).at(-1);
   return [made("", clean(!folder || folder === "HEAD" ? base.pathname.split("/").filter(Boolean).at(-2) ?? base.hostname : folder), content.type, all)];
 }
-/** The library at an address. */
-export async function readRemote(address, { language, isLocalFine }) {
+/** The library at an address: { address, collections }. There can be one for each language: { languages: { de: "de/library.json", … } }; then `address` is the one that fits. */
+export async function readRemote(address, { language, isLocalFine }, isChosen = false) {
   const { bytes, address: at } = await load(address, { most: LARGEST_LIST, isLocalFine });
   let content;
   try { content = JSON.parse(bytes.toString().replace(/^\uFEFF/, "")); } catch { throw new Unreachable("remoteList", address); }
-  return collectionsIn(content, at, language);
+  const languages = content?.languages, next = languages && typeof languages === "object" ? languages[language] ?? languages.en ?? Object.values(languages)[0] : null;
+  if (typeof next === "string" && !isChosen && URL.canParse(next, at)) return readRemote(new URL(next, at).href, { language, isLocalFine }, true);
+  return { address, collections: collectionsIn(content, at, language) };
+}
+
+const LARGEST_COPY = 2 ** 30, LONGEST_COPY = 5 * 6e4;
+/**
+ * Files of a repository on GitHub all at once, with git: thousands of single requests would be refused. `files`: [{ path, url }], `isKnown(file, name)`: what does not have to be loaded, by the name that git gives to the content.
+ * → { nameOf(url): null if it is not there, undefined if it is no file of this repository, sizeOf(name), read(names): Map, close() }, or null if it cannot be done like this.
+ */
+export async function readRepository(files, isKnown, github = GITHUB) {
+  const partsOf = url => url.startsWith(github.files) ? /^([\w.-]+)\/([\w.-]+)\/([\w.-]+)\/(.+)$/.exec(url.slice(github.files.length)) : null, first = files.map(f => partsOf(f.url)).find(Boolean);
+  if (!first) return null;
+  const [, owner, repository, ref] = first, folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-assets-")), close = () => fs.rmSync(folder, { recursive: true, force: true }), stop = new AbortController(), signal = AbortSignal.any([stop.signal, AbortSignal.timeout(LONGEST_COPY)]);
+  const watch = setInterval(() => {
+    let size = 0;
+    for (const f of fs.readdirSync(folder, { recursive: true, withFileTypes: true })) if (f.isFile()) size += fs.statSync(path.join(f.parentPath, f.name), { throwIfNoEntry: false })?.size ?? 0;
+    if (size > LARGEST_COPY) stop.abort();
+  }, 1000);
+  try {
+    const run = (args, input) => git(folder, args, input, { signal }), load = ["-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--filter=blob:none"];
+    await run(["init", "-q", "--bare"]);
+    // first only the names of all files, and then the contents that are needed
+    fs.writeFileSync(path.join(folder, "config"), `[core]\n\trepositoryformatversion = 1\n\tbare = true\n[extensions]\n\tpartialClone = origin\n[remote "origin"]\n\turl = ${github.git}${owner}/${repository}.git\n\tpromisor = true\n\tpartialclonefilter = blob:none\n`);
+    await run([...load, "--depth=1", "origin", `+${ref}:refs/heads/copy`]);
+    const names = new Map((await run(["ls-tree", "-r", "-z", "refs/heads/copy"])).toString().split("\0").map(l => /^100\d+ blob (\w+)\t([^]*)$/.exec(l)).filter(Boolean).map(([, name, p]) => [p.normalize("NFC"), name]));
+    const nameOf = url => {
+      const [, o, r, b, p] = partsOf(url) ?? [];
+      return o !== owner || r !== repository || b !== ref ? undefined : names.get(plain(p.split(/[?#]/)[0])) ?? null;
+    };
+    const wanted = [...new Set(files.filter(f => nameOf(f.url) && !isKnown(f, nameOf(f.url))).map(f => nameOf(f.url)))], text = wanted.join("\n") + "\n";
+    if (wanted.length) await run([...load, "--stdin", "origin"], text);
+    const sizes = new Map(wanted.length ? (await run(["cat-file", "--batch-check=%(objectname) %(objectsize)"], text)).toString().trim().split("\n").map(l => l.split(" ")).map(([n, size]) => [n, Number(size)]) : []);
+    setTimeout(close, 18e5).unref(); // if nobody asks any more
+    return { nameOf, sizeOf: name => sizes.get(name), read: some => blobs(folder, some), close };
+  } catch {
+    close();
+    return null;
+  } finally { clearInterval(watch); }
 }

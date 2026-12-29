@@ -29,6 +29,8 @@ for (const f of ["Knight/extra/walk", "Boy/extra/walk", "ball", "../top"]) {
   fs.writeFileSync(path.join(site, "alike/Heroes", f + ".svg"), svg);
 }
 list("alike");
+fs.mkdirSync(path.join(site, "languages"));
+fs.writeFileSync(path.join(site, "languages/library.json"), JSON.stringify({ languages: { de: "../nothing/library.json", en: "../two/library.json" } }));
 assert.match(list("free"), /: 2 pictures, 3 files\n/); // any folders
 assert.throws(() => list("empty"), /there is nothing in it/);
 assert.throws(() => list("missing"));
@@ -134,6 +136,14 @@ await all([
     assert.equal(await dialog(p).locator(".where:visible").innerText(), "Obst");
     await dialog(p).locator(".close").click();
     assert.match(await p.evaluate(() => document.querySelector("codebude-ide").files["theme.css"]), /rgb/);
+  }],
+  ["a list for each language, and addresses on GitHub", async p => {
+    await make(p, { libraries: "python", "asset-library": `${away}languages/` }, PYTHON);
+    await p.click("#show-tree");
+    await p.click("#library-open");
+    assert.ok((await seen(p)).length);
+    const { librariesIn } = await import("../packages/ide/src/asset-library.js"), raw = "https://raw.githubusercontent.com/some/assets/";
+    assert.deepEqual(librariesIn("https://github.com/some/assets https://github.com/some/assets.git https://github.com/some/assets/tree/main/de/Under%20water/ https://example.org/a/ b.json"), [raw + "HEAD/library.json", raw + "HEAD/library.json", raw + "main/de/Under%20water/library.json", "https://example.org/a/library.json", "b.json"]);
   }],
   ["many files with the same name: the folder is in the name", async p => {
     await make(p, { libraries: "python", "asset-library": `${away}alike/` }, PYTHON);
