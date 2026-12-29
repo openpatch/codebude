@@ -1,4 +1,4 @@
-// What the server keeps: one SQLite file. Contents (files, changes) lie once each, packed, under their hash; and so do the pictures and sounds in them.
+// What the server keeps: one SQLite file, and beside it the libraries and the collections of assets. Contents (files, changes) lie once each, packed, under their hash; and so do the pictures and sounds in them.
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { Worker } from "node:worker_threads";
 import { gunzip, gzip, gzipSync } from "node:zlib";
 import { AssetRepositories } from "./asset-repository.js";
+import { Collections } from "./collections.js";
 import { Libraries } from "./library.js";
 
 const pack = promisify(gzip), unpack = promisify(gunzip), derive = promisify(scrypt);
@@ -128,8 +129,10 @@ const SCHEMA = [`
   CREATE TABLE offered (task TEXT NOT NULL REFERENCES tasks ON DELETE CASCADE, collection TEXT NOT NULL REFERENCES collections ON DELETE CASCADE, PRIMARY KEY (task, collection)) WITHOUT ROWID;
   CREATE INDEX offered_collection ON offered (collection);
 `, `
-  -- the name that git has for the content of an asset; null as long as nobody has asked
-  ALTER TABLE assets ADD COLUMN blob TEXT;
+  -- the files of the collections are in folders now, see collections.js
+  DROP TABLE assets;
+  -- only in backups: these files
+  CREATE TABLE asset_files (path TEXT PRIMARY KEY, data BLOB NOT NULL);
 `];
 /** The copy from before an update of the tables: scripts/deploy-server.sh puts it back if the new version does not start. */
 const BEFORE_UPDATE = "before-update.sqlite";
@@ -159,8 +162,10 @@ export class Data {
     if (version && version < SCHEMA.length) this.#copyBeforeUpdate();
     if (version < SCHEMA.length) this.all_or_nothing(() => { for (let i = version; i < SCHEMA.length; i++) this.database.exec(`${SCHEMA[i]}; PRAGMA user_version = ${i + 1};`); });
     this.libraries = new Libraries(path.join(folder, "libraries"));
+    this.collections = new Collections(path.join(folder, "collections"), this, newId);
     this.assets = new AssetRepositories(path.join(folder, "asset-repositories"), this);
     // the file is a backup that has been put in place
+    this.collections.restore();
     if (this.libraries.isAvailable) for (const { user, data } of this.all("SELECT * FROM bundles")) {
       if (user.startsWith(ASSETS)) this.assets.restore(user.slice(ASSETS.length), data);
       else this.libraries.restore(user, data);
@@ -232,23 +237,12 @@ export class Data {
     return content;
   }
 
-  /** A file of a collection: the same blob as in the projects it was copied into. `keepFile` it in the same transaction as what refers to it. */
-  async packFile(bytes) {
-    const hash = createHash("sha256").update("part:").update(bytes).digest("base64url");
-    return { hash, bytes, data: this.get("SELECT 1 FROM blobs WHERE hash = ?", hash) ? null : await pack(bytes), size: bytes.length };
-  }
-  keepFile({ hash, bytes, data }) {
-    if (!this.get("SELECT 1 FROM blobs WHERE hash = ?", hash)) this.run("INSERT INTO blobs VALUES (?, ?)", hash, data ?? gzipSync(bytes));
-    return hash;
-  }
-  async file(hash) { return unpack(this.get("SELECT data FROM blobs WHERE hash = ?", hash).data); }
-
   /** Bytes of everything a person keeps. */
   spaceOf(user) {
     return this.get(`WITH mine (hash) AS (
       SELECT base FROM projects WHERE user = ?1 UNION SELECT changes FROM projects WHERE user = ?1 UNION SELECT changes FROM versions WHERE user = ?1 UNION SELECT changes FROM submissions WHERE user = ?1 UNION SELECT content FROM exhibits WHERE user = ?1
       UNION SELECT base FROM tasks WHERE class IN (SELECT id FROM classes WHERE teacher = ?1))
-      SELECT coalesce(sum(length(data)), 0) AS size FROM blobs WHERE hash IN (SELECT hash FROM mine UNION SELECT part FROM parts WHERE content IN (SELECT hash FROM mine) UNION SELECT hash FROM assets WHERE collection IN (SELECT id FROM collections WHERE teacher = ?1))`, user).size;
+      SELECT coalesce(sum(length(data)), 0) AS size FROM blobs WHERE hash IN (SELECT hash FROM mine UNION SELECT part FROM parts WHERE content IN (SELECT hash FROM mine))`, user).size + this.collections.size(user);
   }
 
   /** One consistent file with everything, also while others write. It has its name only when it is complete. */
@@ -257,7 +251,7 @@ export class Data {
     fs.rmSync(unfinished, { force: true });
     try {
       await new Promise((done, failed) => {
-        const worker = new Worker(new URL("./copy.js", import.meta.url), { workerData: { from: path.join(this.folder, "codebude.sqlite"), to: unfinished, bundles } });
+        const worker = new Worker(new URL("./copy.js", import.meta.url), { workerData: { from: path.join(this.folder, "codebude.sqlite"), to: unfinished, bundles, collections: this.collections.root } });
         worker.on("error", failed);
         worker.on("exit", code => code ? failed(new Error(`The copy ended with ${code}`)) : done());
       });
@@ -279,9 +273,9 @@ export class Data {
       if (months) this.run("DELETE FROM users WHERE role = 'student' AND seen < ?", now - months * 30.5 * 864e5);
       this.run(`WITH used (hash) AS (SELECT base FROM projects WHERE base NOT NULL UNION SELECT changes FROM projects WHERE changes NOT NULL UNION SELECT changes FROM versions WHERE changes NOT NULL
         UNION SELECT base FROM tasks UNION SELECT base FROM submissions UNION SELECT changes FROM submissions WHERE changes NOT NULL UNION SELECT content FROM exhibits)
-        DELETE FROM blobs WHERE hash NOT IN (SELECT hash FROM used UNION SELECT part FROM parts WHERE content IN (SELECT hash FROM used) UNION SELECT hash FROM assets)`);
+        DELETE FROM blobs WHERE hash NOT IN (SELECT hash FROM used UNION SELECT part FROM parts WHERE content IN (SELECT hash FROM used))`);
     });
-    for (const all of [this.libraries, this.assets]) await all.tidy(user => !!this.get("SELECT 1 FROM users WHERE id = ?", user));
+    for (const all of [this.libraries, this.assets, this.collections]) await all.tidy(user => !!this.get("SELECT 1 FROM users WHERE id = ?", user));
     const folder = path.join(this.folder, "backups");
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
     // what a server that was stopped in the middle has left

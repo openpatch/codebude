@@ -157,21 +157,73 @@ try {
     await data.tidy();
     const got = Buffer.from(await (await anna.raw("GET", at(sea, "files/noise.bin"))).arrayBuffer());
     assert.ok(got.equals(bytes));
+    // plain files, as they are named
+    const home = path.join(folder, "data/collections", owner);
+    assert.ok(fs.readFileSync(path.join(home, "Sea/files/noise.bin")).equals(bytes));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(home, "Sea/collection.json"), "utf8")).id, sea);
+    // a backup is one file, and has them, too
     const copy = fs.readdirSync(path.join(folder, "data/backups")).find(f => /^codebude-.*sqlite$/.test(f));
     fs.mkdirSync(path.join(folder, "again"));
     fs.copyFileSync(path.join(folder, "data/backups", copy), path.join(folder, "again/codebude.sqlite"));
     const again = new Data(path.join(folder, "again"));
-    assert.ok((await again.file(again.get("SELECT hash FROM assets WHERE path = 'files/noise.bin'").hash)).equals(bytes));
+    assert.ok(again.collections.read(again.get("SELECT * FROM collections WHERE id = ?", sea), "files/noise.bin").bytes.equals(bytes));
+    assert.equal(again.get("SELECT count(*) AS n FROM asset_files").n, 0);
     again.close();
     // a sprite goes as a whole, and nothing else that begins like it
     await anna.ok("POST", `collections/${sea}/files`, { files: { "sprites/Beach/Crabs/a.svg": b64("<svg/>") } });
     await anna.ok("POST", `collections/${sea}/change`, { remove: ["sprites/Beach/Crab/"] });
     assert.deepEqual((await anna.ok("GET", "collections/" + sea)).files.map(f => f.path).filter(p => p.startsWith("sprites")), ["sprites/Beach/Crabs/a.svg"]);
-    const count = () => data.get("SELECT count(*) AS n FROM blobs").n, full = count();
     await anna.ok("DELETE", "collections/" + sea);
     assert.deepEqual((await anna.ok("GET", "tasks/" + task)).offer, { server: false, collections: [] });
-    await data.tidy();
-    assert.ok(count() < full);
+    assert.ok(!fs.existsSync(path.join(home, "Sea")));
+    assert.equal(data.collections.size(owner), 0);
+  });
+  await check("folders that somebody changes on the disk", async () => {
+    const owner = data.get("SELECT id FROM users WHERE name = 'Anna'").id, home = path.join(folder, "data/collections", owner), names = async () => Object.fromEntries((await anna.ok("GET", "collections")).filter(c => c.canFill).map(c => [c.name, c.id]));
+    fs.mkdirSync(path.join(home, "Woods/costumes/Trees"), { recursive: true });
+    fs.writeFileSync(path.join(home, "Woods/costumes/Trees/oak.svg"), "<svg/>");
+    fs.mkdirSync(path.join(home, "notes"));
+    fs.writeFileSync(path.join(home, "notes/readme.txt"), "no collection");
+    const { Woods, ...others } = await names();
+    assert.ok(Woods && !("notes" in others));
+    await anna.ok("PUT", "tasks/" + task, { ...project, title: "T", offer: { server: false, collections: [Woods] } });
+    // another name; and a copy, which is a collection of its own
+    fs.renameSync(path.join(home, "Woods"), path.join(home, "Forest"));
+    assert.equal((await names()).Forest, Woods);
+    fs.cpSync(path.join(home, "Forest"), path.join(home, "A copy"), { recursive: true });
+    const now = await names();
+    assert.equal(now.Forest, Woods);
+    assert.ok(now["A copy"] && now["A copy"] !== Woods);
+    // an id of somebody else gives nothing
+    const { id: bens } = await ben.ok("POST", "collections", { name: "Bens" });
+    fs.writeFileSync(path.join(home, "A copy/collection.json"), JSON.stringify({ id: bens, note: "stays" }));
+    assert.notEqual((await names())["A copy"], bens);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(home, "A copy/collection.json"), "utf8")).note, "stays");
+    assert.equal((await ben.ok("GET", "collections/" + bens)).name, "Bens");
+    // no links to somewhere else
+    fs.symlinkSync("/etc", path.join(home, "Forest/files"));
+    assert.equal(await status(anna, "GET", `assets/${Woods}/${encodeURIComponent("files/hostname")}`), 404);
+    assert.deepEqual((await anna.ok("GET", "collections/" + Woods)).files.map(f => f.path), ["costumes/Trees/oak.svg"]);
+    fs.rmSync(path.join(home, "Forest/files"));
+    // gone: a task still offers the one, nobody the other
+    fs.rmSync(path.join(home, "Forest"), { recursive: true });
+    fs.rmSync(path.join(home, "A copy"), { recursive: true });
+    const left = await names();
+    assert.deepEqual([left.Forest, left["A copy"]], [Woods, undefined]);
+    // a missing disk is no reason to forget them
+    fs.renameSync(home, home + "-away");
+    assert.equal((await names()).Forest, Woods);
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.renameSync(home + "-away", home);
+  });
+  await check("a change that fails leaves everything as it was", async () => {
+    const { id } = await anna.ok("POST", "collections", { name: "Safe" }), c = data.get("SELECT * FROM collections WHERE id = ?", id);
+    await anna.ok("POST", `collections/${id}/files`, { files: { "files/a.txt": b64("a"), "files/b.txt": b64("b") } });
+    // costumes is a file here, so nothing can be put into it
+    fs.writeFileSync(path.join(folder, "data/collections", c.teacher, "Safe/costumes"), "x");
+    assert.throws(() => data.collections.change(c, { remove: ["files/a.txt"], add: [["files/b.txt", Buffer.from("new")], ["costumes/x.svg", Buffer.from("x")]] }));
+    assert.deepEqual(data.collections.files(c).map(f => [f.path, data.collections.read(c, f.path).bytes.toString()]), [["files/a.txt", "a"], ["files/b.txt", "b"]]);
+    assert.deepEqual(fs.readdirSync(path.join(folder, "data/collections/.staging")), []);
   });
   await check("a teacher leaves: what is for everybody stays", async () => {
     const { password } = await admin.ok("POST", "admin/teachers", { name: "Cleo" }), cleo = person();
@@ -181,8 +233,10 @@ try {
     data.run("UPDATE collections SET everybody = 1 WHERE id = ?", shared);
     await admin.ok("DELETE", "admin/teachers/" + data.get("SELECT id FROM users WHERE name = 'Cleo'").id);
     assert.deepEqual(data.all("SELECT id FROM collections WHERE id IN (?, ?)", own, shared).map(c => c.id), [shared]);
+    assert.ok(fs.existsSync(path.join(folder, "data/collections/everybody/Shared/collection.json")));
     await admin.ok("PATCH", "collections/" + shared, { everybody: false }); // and has somebody again
     assert.equal((await admin.ok("GET", "collections/" + shared)).canFill, true);
+    assert.ok(!fs.existsSync(path.join(folder, "data/collections/everybody/Shared")));
   });
   await check("an import: what goes where", async () => {
     const plan = (paths, isSplit) => planImport(paths.map(p => ({ path: p, size: p.startsWith("Pack/huge") ? 3e7 : 5 })), isSplit), places = (...a) => Object.fromEntries(placesOf(plan(...a).rows).map(p => [p.source.path, (p.collection && p.collection + ": ") + p.path]));

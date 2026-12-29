@@ -134,6 +134,14 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
     const found = collectionOf(user, wanted);
     return canFill(user, found) ? found : no(404, "missing");
   };
+  /** Nobody else changes the collections of the same teacher meanwhile; whose it is, is looked up again when it is its turn. */
+  const changing = (user, wanted, job, find = ownCollection) => {
+    const { teacher } = find(user, wanted);
+    return db.collections.write(teacher, () => {
+      const c = find(user, wanted);
+      return c.teacher === teacher ? job(c) : no(409, "changed");
+    });
+  };
   /** Names go into task.md, with commas between them. */
   const collectionName = (user, value, but = "") => {
     const n = name(value);
@@ -170,7 +178,7 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
       return [kind, { tags: value?.tags ?? [], library: value?.enabled === false ? [] : list }];
     }));
     return collections.reduceRight((rest, c) => {
-      const found = arrange(db.all("SELECT path FROM assets WHERE collection = ?", c.id).map(a => a.path), f => ({ url: `assets/${c.id}/${encodeURIComponent(f)}`, file: f.slice(f.lastIndexOf("/") + 1) }));
+      const found = arrange(db.collections.files(c).map(a => a.path), f => ({ url: `assets/${c.id}/${encodeURIComponent(f)}`, file: f.slice(f.lastIndexOf("/") + 1) }));
       for (const kind of Object.values(found)) if (kind.library.length) {
         kind.tags = [{ key: c.name, label: c.name }, ...kind.tags.filter(t => t.key !== c.name)];
         for (const e of kind.library) e.tags = [...new Set([c.name, ...e.tags ?? []])];
@@ -396,9 +404,9 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
     "GET assets/:id/:file": async ({ user, id: wanted, file }) => {
       let at;
       try { at = decodeURIComponent(file); } catch { no(400, "invalid"); }
-      const found = db.get(`SELECT assets.hash FROM assets JOIN collections ON collections.id = assets.collection WHERE collections.id = ?1 AND assets.path = ?2 AND (collections.everybody = 1 OR collections.teacher = ?3
-        OR EXISTS (SELECT 1 FROM offered JOIN tasks ON tasks.id = offered.task JOIN members ON members.class = tasks.class WHERE offered.collection = ?1 AND members.user = ?3 AND tasks.published = 1 AND (tasks.start IS NULL OR tasks.start <= ?4)))`, id(wanted), at, user.id, Date.now()) ?? no(404, "missing");
-      return { bytes: await db.file(found.hash), type: typeOfAsset(at), tag: found.hash };
+      const c = db.get(`SELECT * FROM collections WHERE id = ?1 AND (everybody = 1 OR teacher = ?2
+        OR EXISTS (SELECT 1 FROM offered JOIN tasks ON tasks.id = offered.task JOIN members ON members.class = tasks.class WHERE offered.collection = ?1 AND members.user = ?2 AND tasks.published = 1 AND (tasks.start IS NULL OR tasks.start <= ?3)))`, id(wanted), user.id, Date.now());
+      return { ...c && db.collections.read(c, at) || no(404, "missing"), type: typeOfAsset(at) };
     },
     "GET tasks/:id": async ({ user, id }) => {
       const task = taskFor(user, id), isMine = task.teacher === user.id, kept = await db.content(task.base), r = parse(task.roles), library = isMine ? originOf(task, await tasksOf(user)) : null;
@@ -701,85 +709,84 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
     },
     // ---- the library
     // ---- collections of assets
-    "GET collections": ({ user }) => usable(user).map(c => {
-      const files = db.all("SELECT path, size FROM assets WHERE collection = ? ORDER BY path", c.id), found = arrange(files.map(f => f.path));
-      return {
-        id: c.id, name: c.name, everybody: !!c.everybody, canFill: canFill(user, c), size: files.reduce((n, f) => n + f.size, 0), counts: Object.fromEntries(Object.entries(found).map(([kind, { library }]) => [kind, library.length])),
-        pictures: files.filter(f => /^(costumes|backdrops|sprites)\/.*\.(svg|png|jpe?g|gif|bmp)$/i.test(f.path)).slice(0, 5).map(f => f.path), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n,
-      };
-    }),
-    "POST collections": ({ user, body }) => {
+    "GET collections": async ({ user }) => {
+      await db.collections.write(user.id, () => db.collections.scan(user.id));
+      return usable(user).map(c => {
+        const files = db.collections.files(c), found = arrange(files.map(f => f.path));
+        return {
+          id: c.id, name: c.name, everybody: !!c.everybody, canFill: canFill(user, c), size: files.reduce((n, f) => n + f.size, 0), counts: Object.fromEntries(Object.entries(found).map(([kind, { library }]) => [kind, library.length])),
+          pictures: files.filter(f => /^(costumes|backdrops|sprites)\/.*\.(svg|png|jpe?g|gif|bmp)$/i.test(f.path)).slice(0, 5).map(f => f.path), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n,
+        };
+      });
+    },
+    "POST collections": ({ user, body }) => db.collections.write(user.id, () => {
       if (db.get("SELECT count(*) AS n FROM collections WHERE teacher = ?", user.id).n >= MOST_COLLECTIONS) no(400, "invalid");
       const made = newId();
-      db.run("INSERT INTO collections (id, name, teacher, created) VALUES (?, ?, ?, ?)", made, collectionName(user, body.name), user.id, Date.now());
-      return { id: made };
+      return db.collections.create({ id: made, name: collectionName(user, body.name), teacher: user.id }) ? { id: made } : no(409, "collectionTaken");
+    }),
+    "GET collections/:id": async ({ user, id }) => {
+      const c = await changing(user, id, found => {
+        db.collections.scan(found.teacher);
+        return collectionOf(user, id);
+      }, collectionOf);
+      return { id: c.id, name: c.name, everybody: !!c.everybody, canFill: canFill(user, c), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n, files: db.collections.files(c) };
     },
-    "GET collections/:id": ({ user, id }) => {
-      const c = collectionOf(user, id);
-      return { id: c.id, name: c.name, everybody: !!c.everybody, canFill: canFill(user, c), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n, files: db.all("SELECT path, size FROM assets WHERE collection = ? ORDER BY path", c.id) };
-    },
-    "PATCH collections/:id": ({ user, id, body }) => {
-      const c = ownCollection(user, id);
+    "PATCH collections/:id": ({ user, id, body }) => changing(user, id, async c => {
       if (body.everybody !== undefined && user.role !== "admin") no(404, "missing");
+      const called = body.name === undefined ? c.name : collectionName(user, body.name, c.id);
+      // somebody has to own what is no longer for everybody
+      const teacher = body.everybody === false ? c.teacher ?? user.id : c.teacher, rename = () => db.collections.rename(c, called, teacher) || no(409, "collectionTaken");
+      await (teacher === c.teacher ? rename() : db.collections.write(teacher, rename));
+      if (body.everybody === undefined) return {};
       db.all_or_nothing(() => {
-        if (body.name !== undefined) db.run("UPDATE collections SET name = ? WHERE id = ?", collectionName(user, body.name, c.id), c.id);
-        if (body.everybody === undefined) return;
         db.run("UPDATE collections SET everybody = ? WHERE id = ?", +!!body.everybody, c.id);
-        // somebody has to own it, and the tasks of others cannot offer it any more
-        if (!body.everybody) {
-          db.run("UPDATE collections SET teacher = coalesce(teacher, ?) WHERE id = ?", user.id, c.id);
-          db.run("DELETE FROM offered WHERE collection = ?1 AND task IN (SELECT tasks.id FROM tasks JOIN classes ON classes.id = tasks.class WHERE classes.teacher <> (SELECT teacher FROM collections WHERE id = ?1))", c.id);
-        }
+        // the tasks of others cannot offer it any more
+        if (!body.everybody) db.run("DELETE FROM offered WHERE collection = ?1 AND task IN (SELECT tasks.id FROM tasks JOIN classes ON classes.id = tasks.class WHERE classes.teacher <> (SELECT teacher FROM collections WHERE id = ?1))", c.id);
       });
       return {};
-    },
-    "DELETE collections/:id": ({ user, id }) => {
-      db.run("DELETE FROM collections WHERE id = ?", ownCollection(user, id).id);
+    }),
+    "DELETE collections/:id": ({ user, id }) => changing(user, id, c => {
+      db.collections.remove(c);
       return {};
-    },
+    }),
     /** { files: { path: base64 } }; what has the same path is replaced. */
-    "POST collections/:id/files": async ({ user, id, body }) => {
-      const c = ownCollection(user, id), files = Object.entries(isMap(body.files, v => typeof v === "string") ? body.files : no(400, "invalid")).map(([p, data]) => [p.normalize("NFC"), Buffer.from(data, "base64")]);
-      if (!files.every(([p]) => isAssetPath(p))) no(400, "assetPath");
-      if (files.some(([, bytes]) => bytes.length > LARGEST_ASSET)) no(413, "assetSize");
-      const packed = await Promise.all(files.map(async ([p, bytes]) => [p, await db.packFile(bytes)]));
-      db.all_or_nothing(() => {
-        ownCollection(user, c.id);
-        checkSpace(user, { size: packed.reduce((n, [, x]) => n + (x.data?.length ?? 0), 0) });
-        for (const [p, x] of packed) db.run("INSERT INTO assets (collection, path, hash, size) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET hash = excluded.hash, size = excluded.size, blob = NULL", c.id, p, db.keepFile(x), x.size);
-        const paths = db.all("SELECT path FROM assets WHERE collection = ?", c.id).map(a => a.path);
-        if (paths.length > MOST_FILES) no(413, "space");
+    "POST collections/:id/files": ({ user, id, body }) => {
+      const add = Object.entries(isMap(body.files, v => typeof v === "string") ? body.files : no(400, "invalid")).map(([p, data]) => [p.normalize("NFC"), Buffer.from(data, "base64")]);
+      return changing(user, id, c => {
+        if (!add.every(([p]) => isAssetPath(p))) no(400, "assetPath");
+        if (add.some(([, bytes]) => bytes.length > LARGEST_ASSET)) no(413, "assetSize");
+        const sizes = new Map(db.collections.files(c).map(f => [f.path, f.size])), paths = new Set([...sizes.keys(), ...add.map(([p]) => p)]);
+        checkSpace(user, { size: add.reduce((n, [p, bytes]) => n + bytes.length - (sizes.get(p) ?? 0), 0) });
+        if (paths.size > MOST_FILES) no(413, "space");
         if (hasClash(paths)) no(409, "assetTaken");
+        db.collections.change(c, { add });
+        return {};
       });
-      return {};
     },
     /** { remove: [path], move: [{ from, to }] }: all of it, or nothing. A path is a file, or a sprite with "/" at the end. */
-    "POST collections/:id/change": ({ user, id, body }) => {
-      const c = ownCollection(user, id), { remove = [], move = [] } = body, isList = (list, fits) => Array.isArray(list) && list.length <= 2000 && list.every(fits), isText = v => typeof v === "string" && v !== "";
+    "POST collections/:id/change": ({ user, id, body }) => changing(user, id, c => {
+      const { remove = [], move = [] } = body, isList = (list, fits) => Array.isArray(list) && list.length <= 2000 && list.every(fits), isText = v => typeof v === "string" && v !== "";
       if (!isList(remove, isText) || !isList(move, m => isText(m?.from) && isText(m.to))) no(400, "invalid");
-      const all = new Map(db.all("SELECT * FROM assets WHERE collection = ?", c.id).map(a => [a.path, a])), gone = [];
-      const take = p => {
-        const found = [...all.values()].filter(a => p.endsWith("/") ? a.path.startsWith(p) : a.path === p);
+      const all = new Set(db.collections.files(c).map(f => f.path)), take = p => {
+        const found = [...all].filter(a => p.endsWith("/") ? a.startsWith(p) : a === p);
         if (!found.length) no(404, "missing");
-        for (const a of found) all.delete(a.path);
-        gone.push(...found);
+        for (const a of found) all.delete(a);
         return found;
       };
-      remove.forEach(take);
-      const moved = move.map(({ from, to }) => ({ from, to: to.normalize("NFC"), files: take(from) }));
+      const gone = remove.flatMap(take), moved = move.map(({ from, to }) => ({ from, to: to.normalize("NFC"), files: take(from) })), places = [];
       for (const { from, to, files } of moved) {
-        const places = files.map(a => to + a.path.slice(from.length));
-        if (from.endsWith("/") !== to.endsWith("/") || !places.every(p => isPath(p) && isAssetPath(p))) no(400, "assetPath");
-        if (places.some(p => all.has(p)) || to.endsWith("/") && [...all.keys()].some(p => p.startsWith(to))) no(409, "assetTaken");
-        files.forEach((a, n) => all.set(places[n], { ...a, path: places[n], isNew: true }));
+        const now = files.map(a => to + a.slice(from.length));
+        if (from.endsWith("/") !== to.endsWith("/") || !now.every(p => isPath(p) && isAssetPath(p))) no(400, "assetPath");
+        if (now.some(p => all.has(p)) || to.endsWith("/") && [...all].some(p => p.startsWith(to))) no(409, "assetTaken");
+        now.forEach((p, n) => {
+          all.add(p);
+          places.push([files[n], p]);
+        });
       }
-      if (hasClash(all.keys())) no(409, "assetTaken");
-      db.all_or_nothing(() => {
-        for (const a of gone) db.run("DELETE FROM assets WHERE collection = ? AND path = ?", c.id, a.path);
-        for (const a of all.values()) if (a.isNew) db.run("INSERT INTO assets VALUES (?, ?, ?, ?, ?)", c.id, a.path, a.hash, a.size, a.blob);
-      });
+      if (hasClash(all)) no(409, "assetTaken");
+      db.collections.change(c, { remove: gone, move: places });
       return {};
-    },
+    }),
 
     "GET library": async ({ user }) => {
       if (!libraries.isAvailable) return { isAvailable: false, tasks: [], keys: [] };
@@ -951,12 +958,11 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
       });
       return { name: person.name, password: first };
     },
-    "DELETE admin/teachers/:id": ({ user, id }) => {
+    "DELETE admin/teachers/:id": async ({ user, id }) => {
       const person = teacherOf(id);
       if (person.id === user.id) no(400, "yourself");
       if (db.get("SELECT 1 FROM classes WHERE teacher = ?", person.id)) no(409, "classes");
-      // what is for everybody stays, and belongs to the admins
-      db.run("DELETE FROM collections WHERE teacher = ? AND everybody = 0", person.id);
+      await db.collections.leave(person.id);
       db.run("DELETE FROM users WHERE id = ?", person.id);
       libraries.forget(person.id);
       db.assets.forget(person.id);

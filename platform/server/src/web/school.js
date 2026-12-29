@@ -663,6 +663,7 @@ export class School {
           known.set(name, last);
           await this.#import(last, some, isReplacing, n => progress(sent + n));
           sent += some.length;
+          this.#app.toast(this.#T.added(sent));
         }
         return true;
       });

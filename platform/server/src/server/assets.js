@@ -19,7 +19,7 @@ const compare = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).
 /** Whether this can be in a collection of a teacher: the folders have their English names there. */
 export const isAssetPath = p => {
   const [kind, ...parts] = p.split("/"), file = parts.at(-1);
-  if (p.length > 300 || !Object.hasOwn(KINDS, kind) || !file || parts.some(x => !x || x.startsWith("."))) return false;
+  if (typeof p !== "string" || p.length > 300 || /[\u0000-\u001f\\]/.test(p) || !Object.hasOwn(KINDS, kind) || !file || parts.some(x => !x || x.startsWith("."))) return false;
   return kind === "files" || kind === "sounds" && SOUND.test(file) || ["costumes", "backdrops"].includes(kind) && PICTURE.test(file) || kind === "sprites" && parts.length > 1 && (PICTURE.test(file) || SOUND.test(file) || file === "code.scratch");
 };
 /** A collection is a folder for git, and its name is in lists with commas in task.md. */

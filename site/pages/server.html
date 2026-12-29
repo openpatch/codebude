@@ -95,7 +95,9 @@ Catch all the **bees**.</code></pre>
   sounds/splash.wav
   sprites/Crab/crab-1.svg     a folder for each sprite
   files/tides.csv             everything else</pre>
-<p>What you push is in the tasks at once. What has been changed in the browser becomes a commit before git pulls or pushes. A push is refused as a whole if a file is larger than 20 MB or there is not enough space. If a folder gets a new name, the tasks still offer the collection. A collection whose folder is gone is deleted, unless a task offers it: then it stays, empty. Collections for everybody are only in the repository of whoever made them.</p>
+<p>What you push is in the tasks at once. What has been changed in the browser becomes a commit before git pulls or pushes. A push is refused as a whole if a file is larger than 20 MB or there is not enough space. The server puts a file <code>collection.json</code> into each folder: it has the id that the tasks refer to, so leave it there, and the folder can get another name. A collection whose folder is gone is deleted, unless a task offers it: then it stays, empty. Collections for everybody are only in the repository of whoever made them.</p>
+<h3>On the disk</h3>
+<p>The collections are plain folders, also without git: <code>collections/&lt;id of the teacher&gt;/Sea animals/costumes/…</code> in the folder with the data. Whoever runs the server can change them there; the page <b>Assets</b> shows it when it is opened again. Whether a collection is for everybody is not in these files, but in the database, so that nobody can push it.</p>
 <h3>Files of the server</h3>
 <p>Students can copy pictures, backdrops, sounds and other files from an asset library into their projects, and in projects with blocks whole sprites, too. Whoever runs the server can also put files on its disk, for everybody: make a folder <code>assets</code> in the folder with the data of the server (or say where it is with <code>--assets</code>) and put files into it. They are there at once, without a restart.</p>
 <pre><code>assets/

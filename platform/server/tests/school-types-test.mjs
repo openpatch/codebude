@@ -255,7 +255,7 @@ await check("a collection: made on its page, offered by a task, and only what is
   await dialog.locator("select").first().selectOption("Fish");
   await dialog.locator("select").nth(1).selectOption({ label: "Sea" });
   await dialog.locator(".choices #ok").click();
-  await toast(teacher, "are in the collection");
+  await toast(teacher, "have been added");
   await teacher.locator("#panel .offers label", { hasText: "of the server" }).locator("input").uncheck();
   await teacher.locator("#panel .offers label", { hasText: "Sea" }).locator("input").check();
   await teacher.locator("#panel .tick", { hasText: "visible" }).or(teacher.locator("#panel .fields .tick")).first().locator("input").check();

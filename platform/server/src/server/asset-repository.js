@@ -1,10 +1,13 @@
-// The collections of a teacher as a git repository: a folder for each one, and in it costumes/Animals/Dog.svg and so on, see assets.js.
-// The database is what counts. Before git reads anything, what has been changed in the browser becomes a commit; after a push, what is different in it is done in the database as well.
-import { randomBytes } from "node:crypto";
-import { hasClash, isAssetPath, isCollectionName } from "./assets.js";
-import { BRANCH, MB, Repositories, blobName, blobs, git, newest, quote } from "./repository.js";
+// The collections of a teacher with git: the repository has what is in their folder, see collections.js. It is made when git asks for it for the first time.
+// Before git reads anything, what has been changed in the folder becomes a commit; after a push, the folder gets what is in it.
+import fs from "node:fs";
+import path from "node:path";
+import { pipeline } from "node:stream/promises";
+import { isAssetPath, isCollectionName } from "./assets.js";
+import { MANIFEST } from "./collections.js";
+import { BRANCH, MB, Repositories, git, newest } from "./repository.js";
 
-/** The commit that the database has. If the server is stopped after a push, before the database has it, the rest is done the next time. */
+/** The commit that is in the folder. If the server is stopped after a push, before the folder has it, the rest is done the next time. */
 const APPLIED = "refs/codebude/applied";
 const README = `# Assets
 
@@ -26,120 +29,92 @@ export async function readAssets(folder, commit) {
   const found = new Map();
   if (!commit) return found;
   for (const line of (await git(folder, ["ls-tree", "-r", "-z", "-l", commit])).toString().split("\0")) {
-    const [, name, size, at] = /^100\d+ blob ([0-9a-f]+) +(\d+)\t([^]*)$/.exec(line) ?? []; // neither links nor other repositories
+    const [, mode, name, size, at] = /^(\d+) \w+ ([0-9a-f]+) +(\d+|-)\t([^]*)$/.exec(line) ?? [];
     if (!at) continue;
-    const path = at.normalize("NFC"), cut = path.indexOf("/"), collection = path.slice(0, Math.max(0, cut)), inside = path.slice(cut + 1);
-    if (cut > 0) found.set(path, { name, size: Number(size), at, collection, inside, why: !isAssetPath(inside) ? "unfit" : isCollectionName(collection) ? null : "folder" });
+    const cut = at.indexOf("/"), collection = at.slice(0, Math.max(0, cut)), inside = at.slice(cut + 1);
+    found.set(at, { name, size: Number(size) || 0, at, collection, inside, why: !/^100/.test(mode) ? "link" : cut < 0 ? "outside" : inside === MANIFEST ? "manifest" : !isAssetPath(inside) ? "unfit" : isCollectionName(collection) ? null : "folder" });
   }
   return found;
 }
-const onlyAssets = found => new Map([...found].filter(([, f]) => !f.why));
 
 export class AssetRepositories extends Repositories {
-  #data;
+  #data; #spool;
   hook = ["pre-receive", "assets-hook.js"];
   largestPush = 300 * MB;
   largest = 1000 * MB;
   constructor(root, data) {
     super(root);
     this.#data = data;
+    this.#spool = path.join(root, ".pushes");
   }
 
   async serve(request, response, user, rest, query, headers, { space, language }) {
-    const isAsking = rest === "info/refs";
-    if (isAsking) await this.write(user, () => this.#update(user, language));
+    const { collections } = this.#data, isAsking = rest === "info/refs";
+    if (isAsking) await collections.write(user, () => this.#update(user, language, query.get("service") === "git-receive-pack"));
     if (isAsking || rest !== "git-receive-pack") return super.serve(request, response, user, rest, query, headers);
-    await this.write(user, async () => {
-      // if something has been changed since git asked, it refuses the push by itself
-      await this.#update(user, language);
-      const data = this.#data, names = where => data.all(`SELECT name FROM collections WHERE ${where}`, user).map(c => c.name);
-      const about = { space, own: names("teacher = ?"), taken: names("everybody = 1 AND teacher IS NOT ?") };
-      await super.serve(request, response, user, rest, query, headers, { CODEBUDE_ASSETS: JSON.stringify(about) }, () => this.#apply(user));
-    });
+    // all of it first: nobody has to wait for a slow connection
+    const file = path.join(this.#spool, `${user}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    fs.mkdirSync(this.#spool, { recursive: true, mode: 0o700 });
+    try {
+      let size = 0;
+      const most = this.largestPush + MB;
+      await pipeline(request, async function* (parts) {
+        for await (const part of parts) {
+          if ((size += part.length) > most) throw new Error("The push is too large");
+          yield part;
+        }
+      }, fs.createWriteStream(file, { mode: 0o600 }));
+      await collections.write(user, async () => {
+        // if something has been changed since git asked, it refuses the push by itself
+        await this.#update(user, language, true);
+        const names = where => this.#data.all(`SELECT name FROM collections WHERE ${where}`, user).map(c => c.name), about = { space, own: names("teacher = ?"), taken: names("everybody = 1 AND teacher IS NOT ?") };
+        const kept = Object.assign(fs.createReadStream(file), { method: request.method, headers: request.headers });
+        await super.serve(kept, response, user, rest, query, headers, { CODEBUDE_ASSETS: JSON.stringify(about) }, () => this.#take(user));
+      });
+    } finally { fs.rmSync(file, { force: true }); }
   }
 
+  /** git with the folder of the teacher. Files are what they are: no links, no other line ends, no filters. */
+  async #git(user, ...args) {
+    const folder = await this.open(user), attributes = path.join(folder, "info/attributes"), work = this.#data.collections.folder(user);
+    if (!fs.existsSync(attributes)) {
+      fs.mkdirSync(path.dirname(attributes), { recursive: true });
+      fs.writeFileSync(attributes, "* -text -ident -filter -working-tree-encoding\n");
+    }
+    fs.mkdirSync(work, { recursive: true, mode: 0o700 });
+    return (await git(folder, ["-c", "core.symlinks=false", "-c", "core.autocrlf=false", "-c", "core.fileMode=false", `--work-tree=${work}`, ...args])).toString();
+  }
   async #applied(folder) { return (await git(folder, ["for-each-ref", "--format=%(objectname)", APPLIED])).toString().trim() || null; }
-  /** Does in the database what has been pushed. If this is not possible, the push has not happened. */
-  async #apply(user) {
+  /** Puts what has been pushed into the folder. If this is not possible, the push has not happened. */
+  async #take(user) {
     const folder = await this.open(user), from = await this.#applied(folder), to = await newest(folder);
-    if (from === to || !to) return;
-    try { await this.#take(user, folder, onlyAssets(await readAssets(folder, from)), onlyAssets(await readAssets(folder, to))); } catch (e) {
-      await git(folder, from ? ["update-ref", BRANCH, from] : ["update-ref", "-d", BRANCH]);
+    if (from === to || !from) return;
+    try { await this.#git(user, "reset", "--hard", "--quiet", to); } catch (e) {
+      await git(folder, ["update-ref", BRANCH, from]);
+      await this.#git(user, "reset", "--hard", "--quiet", from).catch(() => { });
       throw e;
     }
     await git(folder, ["update-ref", APPLIED, to]);
+    this.#data.collections.scan(user);
   }
-  /** Only what is different between the two: what somebody changes in the browser meanwhile stays. */
-  async #take(user, folder, before, after) {
-    const data = this.#data, byCollection = found => Map.groupBy(found.values(), f => f.collection), old = byCollection(before), now = byCollection(after), renamed = new Map();
-    // a folder with a new name is still the same collection, also for the tasks that offer it
-    for (const [name, files] of old) {
-      if (now.has(name)) continue;
-      const contents = new Set(files.map(f => f.name)), shared = n => now.get(n).filter(f => contents.has(f.name)).length;
-      const [best] = [...now.keys()].filter(n => !old.has(n) && !renamed.has(n)).sort((a, b) => shared(b) - shared(a));
-      if (best && shared(best) * 2 >= files.length) renamed.set(best, name);
-    }
-    const had = new Map([...before.values()].map(f => [`${[...renamed].find(([, name]) => name === f.collection)?.[0] ?? f.collection}/${f.inside}`, f]));
-    const gone = [...had.keys()].filter(p => !after.has(p)), wanted = [...after].filter(([p, f]) => had.get(p)?.name !== f.name).map(([, f]) => f), hashes = new Map();
-    for (let i = 0; i < wanted.length;) {
-      const some = [];
-      for (let size = 0; i < wanted.length && (!some.length || size + wanted[i].size <= 32 * MB); i++) {
-        some.push(wanted[i]);
-        size += wanted[i].size;
-      }
-      const packed = await Promise.all([...await blobs(folder, some.map(f => f.name))].map(async ([name, bytes]) => [name, await data.packFile(bytes)]));
-      data.all_or_nothing(() => { for (const [name, p] of packed) hashes.set(name, data.keepFile(p)); });
-    }
-    data.all_or_nothing(() => {
-      const own = name => data.get("SELECT * FROM collections WHERE teacher = ? AND name = ?", user, name);
-      for (const [to, from] of renamed) if (own(from) && !own(to)) data.run("UPDATE collections SET name = ? WHERE id = ?", to, own(from).id);
-      const split = p => [p.slice(0, p.indexOf("/")), p.slice(p.indexOf("/") + 1)], touched = new Set();
-      for (const [name, inside] of gone.map(split)) {
-        const c = own(name);
-        if (c) data.run("DELETE FROM assets WHERE collection = ? AND path = ?", c.id, inside);
-        if (c) touched.add(c.id);
-      }
-      for (const f of wanted) {
-        if (!own(f.collection)) data.run("INSERT INTO collections (id, name, teacher, created) VALUES (?, ?, ?, ?)", randomBytes(12).toString("base64url"), f.collection, user, Date.now());
-        const { id } = own(f.collection);
-        data.run("INSERT INTO assets (collection, path, hash, size, blob) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET hash = excluded.hash, size = excluded.size, blob = excluded.blob", id, f.inside, hashes.get(f.name), f.size, f.name);
-        touched.add(id);
-      }
-      for (const id of touched) {
-        if (hasClash(data.all("SELECT path FROM assets WHERE collection = ?", id).map(a => a.path))) throw new Error("A file and a folder have the same name");
-        // git has no empty folders; a collection that somebody still offers stays, without files
-        data.run("DELETE FROM collections WHERE id = ?1 AND everybody = 0 AND NOT EXISTS (SELECT 1 FROM assets WHERE collection = ?1) AND NOT EXISTS (SELECT 1 FROM offered WHERE collection = ?1)", id);
-      }
-    });
-  }
-
-  /** What has been changed in the browser becomes a commit. */
-  async #update(user, language) {
-    await this.#apply(user);
-    const data = this.#data, folder = await this.open(user), commit = await newest(folder), there = onlyAssets(await readAssets(folder, commit)), wanted = new Map();
-    for (const a of data.all("SELECT assets.*, collections.name FROM assets JOIN collections ON collections.id = assets.collection WHERE collections.teacher = ? ORDER BY collections.name, path", user)) {
-      if (!isCollectionName(a.name)) continue;
-      if (!a.blob) {
-        a.blob = blobName(await data.file(a.hash));
-        data.run("UPDATE assets SET blob = ? WHERE collection = ? AND path = ? AND hash = ?", a.blob, a.collection, a.path, a.hash);
-      }
-      wanted.set(`${a.name}/${a.path}`, a);
-    }
-    const gone = [...there].filter(([p]) => !wanted.has(p)), fresh = [...wanted].filter(([p, a]) => there.get(p)?.name !== a.blob);
-    if (commit && !gone.length && !fresh.length) return;
-    const lines = async function* () {
-      if (!commit) yield `M 100644 inline README.md\ndata ${Buffer.byteLength(README)}\n${README}\n`;
-      for (const [, f] of gone) yield `D ${quote(f.at)}\n`;
-      for (const [p, a] of fresh) {
-        const bytes = await data.file(a.hash);
-        if (there.has(p)) yield `D ${quote(there.get(p).at)}\n`;
-        yield `M 100644 inline ${quote(p)}\ndata ${bytes.length}\n`;
-        yield bytes;
-        yield "\n";
-      }
-    };
-    const names = [...new Set([...gone.map(([, f]) => f.collection), ...fresh.map(([, a]) => a.name)])];
-    await this.commit(user, commit, data.get("SELECT id, name FROM users WHERE id = ?", user), `${names.slice(0, 5).join(", ") || "Assets"}${names.length > 5 ? ", …" : ""} (${language === "de" ? "im Browser geändert" : "changed in the browser"})`, lines());
-    await git(folder, ["update-ref", APPLIED, await newest(folder)]);
+  /** What has been changed in the folder becomes a commit. */
+  async #update(user, language, isPush) {
+    await this.#take(user);
+    const { collections } = this.#data, folder = await this.open(user), commit = await newest(folder), work = collections.folder(user), readme = path.join(work, "README.md");
+    collections.scan(user);
+    fs.mkdirSync(work, { recursive: true, mode: 0o700 });
+    if (!commit && !fs.existsSync(readme)) fs.writeFileSync(readme, README);
+    await this.#git(user, "add", "--all", "--force");
+    const tree = (await this.#git(user, "write-tree")).trim();
+    if (commit && tree === (await git(folder, ["rev-parse", `${commit}^{tree}`])).toString().trim()) return;
+    const changed = (await this.#git(user, ...commit ? ["diff", "--cached", "--no-renames", "--name-status", "-z", commit] : ["ls-files", "-z"])).split("\0").filter(Boolean), names = [];
+    for (let i = 0; i < changed.length; i += commit ? 2 : 1) names.push(commit ? { how: changed[i], at: changed[i + 1] } : { how: "A", at: changed[i] });
+    // nobody has to pull only because new collections have got their ids: these come with the next change, or with a pull
+    if (commit && isPush && names.every(n => n.how === "A" && n.at.split("/").length === 2 && n.at.endsWith("/" + MANIFEST))) return;
+    const about = [...new Set(names.filter(n => n.at.includes("/")).map(n => n.at.split("/")[0]))], { id, name } = this.#data.get("SELECT id, name FROM users WHERE id = ?", user);
+    const message = `${about.slice(0, 5).join(", ") || "Assets"}${about.length > 5 ? ", …" : ""} (${language === "de" ? "im Browser geändert" : "changed in the browser"})`;
+    const made = (await git(folder, ["-c", `user.name=${name.replace(/[<>\n]/g, "") || "?"}`, "-c", `user.email=${id}@codebude.invalid`, "commit-tree", tree, ...commit ? ["-p", commit] : [], "-m", message])).toString().trim();
+    await git(folder, ["update-ref", BRANCH, made]);
+    await git(folder, ["update-ref", APPLIED, made]);
   }
 }

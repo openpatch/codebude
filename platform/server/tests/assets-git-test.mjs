@@ -72,7 +72,7 @@ const { id: sea } = await anna("POST", "collections", { name: "Sea" });
 await anna("POST", `collections/${sea}/files`, { files: { "costumes/Fish/Dorsch ä.svg": b64("<svg/>"), "files/tides.csv": b64("a,b") } });
 const { id: task } = await anna("POST", `classes/${room}/tasks`, { files: { "main.py": "1" }, assets: {}, libraries: ["python"], title: "T", text: "", published: true, offer: { server: false, collections: [sea] } });
 const collections = async () => Object.fromEntries((await anna("GET", "collections")).map(c => [c.name, c])), pathsOf = async id => (await anna("GET", "collections/" + id)).files.map(f => f.path);
-const user = data.get("SELECT id FROM users WHERE name = 'Anna'").id, repository = path.join(folder, "data/asset-repositories", user + ".git");
+const user = data.get("SELECT id FROM users WHERE name = 'Anna'").id, repository = path.join(folder, "data/asset-repositories", user + ".git"), files = path.join(folder, "data/collections", user);
 
 try {
   await check("only with a key; what was made in the browser is there", async () => {
@@ -101,16 +101,22 @@ try {
     assert.deepEqual(Object.keys(all).sort(), ["Sea", "Sky"]);
     assert.equal(all.Sea.id, sea);
     assert.deepEqual(await pathsOf(all.Sky.id), ["costumes/Birds/owl.png", "sprites/Star/code.scratch", "sprites/Star/star.svg"]);
-    const row = data.get("SELECT hash FROM assets WHERE path = 'costumes/Birds/owl.png'"), changed = data.get("SELECT hash FROM assets WHERE path = 'files/tides.csv'");
-    assert.ok((await data.file(row.hash)).equals(picture));
-    assert.equal((await data.file(changed.hash)).toString(), "c,d");
+    assert.ok(fs.readFileSync(path.join(files, "Sky/costumes/Birds/owl.png")).equals(picture));
+    assert.equal(fs.readFileSync(path.join(files, "Sea/files/tides.csv"), "utf8"), "c,d");
+    // the new collection has got an id on the disk; this is no reason to have to pull
+    put(here, { "Sky/files/more.txt": "more", ".gitattributes": "* text eol=crlf\n", "Sky/files/lines.txt": "a\nb\n" });
+    await pushOk();
+    assert.equal(fs.readFileSync(path.join(files, "Sky/files/lines.txt"), "utf8"), "a\nb\n");
+    assert.equal((await collections()).Sky.id, all.Sky.id);
+    await gitOk(here, "rm", "-q", ".gitattributes", "Sky/files/lines.txt", "Sky/files/more.txt");
+    await pushOk();
     // what is only in git stays there
     await gitOk(here, "pull");
     assert.ok(fs.existsSync(path.join(here, "Sky/notes.txt")));
   });
   await check("both at once: git asks for a pull, and nothing is lost", async () => {
     await anna("POST", `collections/${sea}/change`, { move: [{ from: "costumes/Fish/Dorsch ä.svg", to: "costumes/Cod.svg" }] });
-    await anna("POST", `collections/${sea}/files`, { files: { "sounds/splash.wav": b64("RIFF") } });
+    await anna("POST", `collections/${sea}/files`, { files: { "sounds/splash.wav": b64("RIFF"), "files/ignored.tmp": b64("x") } }); // .gitignore is for the computer, not for what is here
     put(here, { "Sea/files/new.csv": "1" });
     const { code, text } = await push();
     assert.notEqual(code, 0);
@@ -118,10 +124,12 @@ try {
     assert.notEqual((await git(here, "push", "--force", "origin", "main")).code, 0);
     await gitOk(here, "pull", "--rebase", "origin", "main");
     await gitOk(here, "push", "origin", "main");
-    assert.deepEqual(await pathsOf(sea), ["costumes/Cod.svg", "files/new.csv", "files/tides.csv", "sounds/splash.wav"]);
+    assert.deepEqual(await pathsOf(sea), ["costumes/Cod.svg", "files/ignored.tmp", "files/new.csv", "files/tides.csv", "sounds/splash.wav"]);
     assert.ok(!fs.existsSync(path.join(here, "Sea/costumes/Fish")) && fs.existsSync(path.join(here, "Sea/costumes/Cod.svg")));
   });
   await check("a folder with a new name is the same collection for the tasks", async () => {
+    await anna("POST", `collections/${sea}/change`, { remove: ["files/ignored.tmp"] });
+    await gitOk(here, "pull");
     fs.renameSync(path.join(here, "Sea"), path.join(here, "Ocean"));
     put(here, { "Ocean/files/extra.csv": "2" });
     await pushOk();
@@ -137,6 +145,8 @@ try {
     await admin("PATCH", "collections/" + all, { everybody: true });
     put(here, { "School/files/a.txt": "a", "Sea/files/b.txt": "b" });
     await refused(/already a collection for everybody with the name School/);
+    fs.symlinkSync("/etc/passwd", path.join(here, "Sea/files/link.txt"));
+    await refused(/link\.txt is a link/);
     put(here, { "Sea/files/large.bin": randomBytes(20 * 2 ** 20 + 1) });
     await refused(/large\.bin is larger than 20 MB/);
     put(here, Object.fromEntries(Array.from({ length: 2001 }, (_, i) => [`Many/files/${i}.txt`, "x"])));
@@ -155,17 +165,19 @@ try {
     } finally { data.spaceOf = real; }
   });
   await check("a server that stopped after a push does the rest later; what cannot be done has not been pushed", async () => {
-    const real = data.packFile, commit = await gitOk(here, "rev-parse", "HEAD");
-    data.packFile = async () => { throw new Error("the disk is full"); };
+    const commit = await gitOk(here, "rev-parse", "HEAD");
     put(here, { "Sea/files/late.txt": "late" });
+    // git cannot write into this folder
+    fs.writeFileSync(path.join(repository, "index.lock"), "");
     await push();
-    data.packFile = real;
-    assert.match(errors.splice(0).map(String).join(), /the disk is full/);
+    fs.rmSync(path.join(repository, "index.lock"));
+    assert.match(errors.splice(0).map(String).join(), /index\.lock/);
     assert.equal((await gitOk(folder, "--git-dir=" + repository, "rev-parse", "main")).trim(), commit.trim());
     // as if it had stopped before it could do anything
     await gitOk(here, "push", "origin", "main");
     await gitOk(folder, "--git-dir=" + repository, "update-ref", "refs/codebude/applied", commit.trim());
-    data.run("DELETE FROM assets WHERE path = 'files/late.txt'");
+    fs.rmSync(path.join(files, "Sea/files/late.txt"));
+    await gitOk(folder, "--git-dir=" + repository, "read-tree", commit.trim());
     await gitOk(here, "pull");
     assert.ok((await pathsOf(sea)).includes("files/late.txt"));
     assert.ok(fs.existsSync(path.join(here, "Sea/files/late.txt")));
