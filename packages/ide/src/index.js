@@ -10,6 +10,8 @@ import { gamePage } from "./game-page.js";
 import { blocksStyle } from "./edit-blocks-style.js";
 import { WrittenFiles, difference, droppedFiles, folderOf, fromBase64, isCollected, isJava, isText, kindOf, localStore, saveAs, shortName, toBase64, toText, unzip, withChanges, zip } from "./files.js";
 import { action, compact, page, player } from "./markup.js";
+import { Layout } from "./layout.js";
+import { actionsOf, codeEntries, drawActions, tabEntries, treeEntries } from "./menus.js";
 import { Palette } from "./palette.js";
 import { pathCompletion } from "./paths.js";
 import { markdown, preview } from "./preview.js";
@@ -118,9 +120,9 @@ export class CodebudeIde extends HTMLElement {
   #root; #$; #editor = null; #text = texts("en");
   #quickOpen = null; #gotoLine = null; #searchPanel = null;
   #original = { files: {}, assets: {} }; #assets = {}; #folder = ""; #hidden = new Set(); #locked = new Set();
-  #tree = null; #showTree = null; #sourceOf = new Set(); #opened = []; #initialOpen = []; #urls = new Map(); #previewing = null; #tools = new Map(); #store = undefined; #waiting = false; #opening = 0;
+  #tree = null; #sourceOf = new Set(); #opened = []; #initialOpen = []; #urls = new Map(); #previewing = null; #tools = new Map(); #store = undefined; #waiting = false; #opening = 0;
   #current = null; #jaja = null; #session = null; #screen = null;
-  #isPage = false; #view = "code"; #wanted = "stage"; #arrangement = "both"; #panel = "problems"; #palette = null; #blocks = []; #report = null; #diagram = null; #classes = null; #outdated = false; #pinned = { classes: new Map(), objects: new Map() }; #reading = 0; #objects = null;
+  #layout; #palette = null; #blocks = []; #report = null; #diagram = null; #classes = null; #outdated = false; #pinned = { classes: new Map(), objects: new Map() }; #reading = 0; #objects = null;
   /** Counts what was started; an answer to an older start is ignored. */
   #turn = 0; #busy = false; #errors = [];
   #printed = 0; #timer = 0; #saving = 0; #data = new WrittenFiles([]); #call = 0;
@@ -130,17 +132,16 @@ export class CodebudeIde extends HTMLElement {
     this.#root = this.attachShadow({ mode: "open", delegatesFocus: false });
     const spare = {}; // parts that this layout does not have
     this.#$ = id => this.#root.getElementById(id) ?? (spare[id] ??= Object.assign(document.createElement("button"), { innerHTML: "<span></span>" }));
+    this.#layout = new Layout(this, this.#root, this.#$, this.#host());
   }
+
+  get #isPage() { return this.#layout.isPage; }
 
   // ---- life of the element
 
   connectedCallback() {
     if (this.#editor) return;
-    this.#isPage = this.getAttribute("layout") === "page";
-    if (this.#isPage) {
-      this.#view = "stage";
-      this.#showFiles ??= !this.#narrow;
-    }
+    this.#layout.begin(this.getAttribute("layout") === "page");
     this.#root.innerHTML = `<style>${style}</style>${this.#isPage ? page : this.getAttribute("layout") === "player" ? player : compact}`;
     this.#label();
     this.#editor = new Editor(this.#$("editor"), this.#root, {
@@ -208,14 +209,13 @@ export class CodebudeIde extends HTMLElement {
     this.#diagram = new Diagram(this.#$("diagram"), {
       onOpen: id => this.#openClass(id),
       onMove: () => {
-        this.#pinned[this.#panel] = this.#diagram.pinned;
+        this.#pinned[this.panel] = this.#diagram.pinned;
         this.#$("arrange").hidden = false;
-        if (this.#panel === "classes") this.#saveSoon();
+        if (this.panel === "classes") this.#saveSoon();
       },
     });
+    this.#layout.watch();
     // of several IDEs on a page, only those that come into view are checked at once
-    this.#fit();
-    new ResizeObserver(() => this.#fit()).observe(this);
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(e => e.isIntersecting)) return;
       observer.disconnect();
@@ -290,7 +290,7 @@ export class CodebudeIde extends HTMLElement {
       this.#showTarget();
       this.#check();
       if (this.#isPage) {
-        this.#fillPanels();
+        this.#layout.fillPanels();
         this.#blocks = await jaja.blocks().catch(() => []);
         if (this.#loading !== key) return;
         this.#sides();
@@ -379,7 +379,7 @@ export class CodebudeIde extends HTMLElement {
     if (this.#tutorial) this.#tutorial.step = step ?? this.#keptStep();
     this.#initialOpen = opened ?? []; // set by `data-open` in the page, see #openContent
     this.#hasStarted = this.#isAuto = false;
-    this.#showTree = null;
+    this.#layout.closeTree();
     if (this.#jaja) this.#status(this.#text.ready);
     const mine = ++this.#opening, show = saved => {
       if (mine !== this.#opening) return;
@@ -417,18 +417,7 @@ export class CodebudeIde extends HTMLElement {
     this.#current = null;
     this.#editor.open(files);
     const paths = this.#visible(), first = this.#first(paths);
-    // a drawing to copy comes first
-    this.#pane = this.#comparison ? "visual" : "code";
-    if (this.#isPage) {
-      // Leave space for editing on phones. Running or finding errors opens the relevant panel.
-      this.#wanted = this.#view = "stage";
-      if (this.#arrangement === "code") this.#arrangement = "both";
-      this.#showView();
-      if (this.#narrow || this.#type.isQuiet) this.panel = null;
-      else if (this.panels.includes(this.#type.ui.opens)) this.panel = this.#type.ui.opens;
-      else if (!this.#type.isShown && !this.#usesStage() && this.panels.includes("classes")) this.panel = "classes";
-      else this.panel = this.#panel;
-    }
+    this.#layout.reset();
     // the main file and the files marked `data-open` start as tabs
     this.#opened = [...new Set([first, ...this.#initialOpen])].filter(p => paths.includes(p));
     this.showFile(first, undefined, undefined, true);
@@ -476,7 +465,7 @@ export class CodebudeIde extends HTMLElement {
     if (path !== this.#current) this.#tools.get(this.#current)?.tool.hide();
     this.#current = path;
     if (!this.#opened.includes(path)) this.#opened.push(path);
-    if (!stay) this.#toCode();
+    if (!stay) this.#layout.toCode();
     if (path in this.files && !this.#isPreviewed(path)) {
       this.#editor.show(path);
       if (line) this.#editor.reveal(line, column, true);
@@ -892,13 +881,13 @@ export class CodebudeIde extends HTMLElement {
     this.#outdated = !program.classes;
     if (program.classes) this.#classes = program.classes.filter(c => !this.#hidden.has(c.file));
     this.#tables = program.diagram ?? null;
-    if (this.#panel === "classes") {
+    if (this.panel === "classes") {
       const first = this.#$("diagram").hidden;
       this.#showDiagram();
       if (first) this.#diagram.fit();
     }
     // a panel of the type stays while somebody types
-    if (!this.#session && this.#isPage && !this.#isSolo && !this.#isOwn && this.panels.includes("problems") && program.messages.some(m => m.error)) this.panel = "problems";
+    if (!this.#session && this.#isPage && !this.#layout.isSolo && !this.#layout.isOwn && this.panels.includes("problems") && program.messages.some(m => m.error)) this.panel = "problems";
     const order = Object.keys(this.files);
     this.#errors = messages.filter(m => m.error).sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file) || a.line - b.line || a.column - b.column);
     const T = this.#text, byFile = {};
@@ -1132,7 +1121,7 @@ export class CodebudeIde extends HTMLElement {
     const turn = this.#turn, T = this.#text, all = this.#sources(tests), current = this.#current;
     let files = all;
     this.#busy = true;
-    if (!this.#isPage) this.#pane = "visual";
+    this.#layout.toOutput();
     this.#status(T.compiling);
     this.#buttons();
     const mine = () => turn === this.#turn;
@@ -1175,10 +1164,10 @@ export class CodebudeIde extends HTMLElement {
         for (const s of suites) if (unfit.has(s.file)) for (const test of s.tests) report.result(s.name, test, "error", `${T.testsDoNotFit}\n${unfit.get(s.file)}`);
         if (!program.tests.length) return this.#tested();
         report.next();
-      } else if (!this.#isDiagram && !this.#isOwn) {
+      } else if (!this.#layout.isDiagram && !this.#layout.isOwn) {
         // Keep diagrams open while a program runs so its objects can be watched.
         // On a phone the program needs the place; the console opens with the first text.
-        const mobileStage = this.#isPage && this.#narrow && (this.#type.isShown || this.#usesStage());
+        const mobileStage = this.#isPage && this.#layout.isNarrow && (this.#type.isShown || this.#usesStage());
         this.panel = !isTold && (this.#type.isQuiet || mobileStage) ? null : "console";
       }
       if (tests ? !program.tests.length : !program.mains.length) {
@@ -1212,7 +1201,7 @@ export class CodebudeIde extends HTMLElement {
         onObjects: objects => {
           if (!mine()) return;
           this.#objects = objects;
-          if (this.#panel === "objects") this.#showDiagram();
+          if (this.panel === "objects") this.#showDiagram();
         },
         onTest: ({ suite, test, ok, error }) => {
           if (!mine()) return;
@@ -1292,12 +1281,12 @@ export class CodebudeIde extends HTMLElement {
     this.#$("console").querySelector(".asked")?.remove();
     this.#liveConsole?.end();
     this.#report?.end();
-    this.#isStep = false;
-    if (this.#panel === "debugger") this.panel = this.#afterSteps;
-    if (this.#panel === "objects") this.#showDiagram();
+    this.#layout.isStep = false;
+    this.#layout.endSteps();
+    if (this.panel === "objects") this.#showDiagram();
     if (error) {
       this.#printError(error);
-      if (this.#isSolo && !this.#type.isShown) this.panel = "console";
+      if (this.#layout.isSolo && !this.#type.isShown) this.panel = "console";
     }
     this.#status({ finished: T.finished, stopped: T.stopped, error: T.failed }[state]);
     this.#editor.showPaused(null);
@@ -1356,14 +1345,14 @@ export class CodebudeIde extends HTMLElement {
     this.#liveConsole?.end();
     this.#liveConsole = null;
     this.#$("console").replaceChildren();
-    this.#root.querySelector('[data-panel="console"]')?.classList.remove("news");
-    this.#isStep = false;
+    this.#layout.markConsole(false);
+    this.#layout.isStep = false;
     this.#report = null;
     this.#$("report").hidden = true;
     this.#printed = 0;
     this.#objects = null;
     clearTimeout(this.#reading);
-    if (this.#panel === "objects") this.#showDiagram();
+    if (this.panel === "objects") this.#showDiagram();
     this.#editor.showPaused(null);
     this.#buttons();
   }
@@ -1381,10 +1370,10 @@ export class CodebudeIde extends HTMLElement {
   #showScreen(canvas, { width, height }) {
     this.#size = { width, height };
     this.#isLive = true;
-    const kept = this.#isDiagram || this.#isOwn ? this.#panel : null;
+    const kept = this.#layout.isDiagram || this.#layout.isOwn ? this.panel : null;
     if (this.#isPage) this.view = "stage";
     // somebody watches the objects or the memory
-    if (this.#isSolo && kept) this.panel = kept;
+    if (this.#layout.isSolo && kept) this.panel = kept;
     if (!this.#type.isShown) canvas.setAttribute("aria-label", this.#text.stage);
     const hint = document.createElement("p");
     hint.className = "soft";
@@ -1445,7 +1434,7 @@ export class CodebudeIde extends HTMLElement {
     this.#$("stage-full").disabled = true;
     if (call === 0) {
       this.#stageFull(false);
-      this.panel = this.#isOwn ? this.#panel : "debugger";
+      this.panel = this.#layout.isOwn ? this.panel : "debugger";
       this.#status(T.pausedIn(place.name, place.line));
     }
     this.#$("frames").textContent = "";
@@ -1483,222 +1472,86 @@ export class CodebudeIde extends HTMLElement {
     this.#buttons();
   }
 
-  /** On a phone the stage comes back, if there is one. */
-  get #afterSteps() { return this.#isSolo && this.views.length ? null : "console"; }
   #resumed(step) {
     this.#$("stage-full").disabled = false;
-    this.#isStep = !!step;
+    this.#layout.isStep = !!step;
     if (!step) this.#readSoon(300);
     this.#editor.showPaused(null);
     this.#buttons();
     if (step) return;
-    if (this.#panel === "debugger") this.panel = this.#afterSteps;
-    if (this.#isSolo && this.#panel === null) this.#turnTo("visual");
+    this.#layout.endSteps();
+    if (this.#layout.isSolo && this.panel === null) this.#layout.turnTo("visual");
     this.#status(this.#text.running);
     this.#$("stage").querySelector("canvas")?.focus();
   }
 
-  // ---- diagrams
+  // ---- what is seen
+
+  // What is seen is decided in layout.js; this is what a page can say about it.
 
   /** On a full page, what is shown beside the code: "stage" (the running program; before that, a surface for placing figures) or "reference". "classes" and "objects" still work, but open the panel below. */
-  get view() { return this.#view; }
-  set view(view) {
-    if (view === "classes" || view === "objects") { this.panel = view; return; }
-    if (!["stage", "reference"].includes(view) || !(this.#editor ? this.#isPage : this.getAttribute("layout") === "page")) return;
-    if (this.#editor && !this.views.includes(view)) return;
-    this.#wanted = this.#view = view;
-    if (!this.#editor) return;
-    if (this.#arrangement === "code") this.#arrangement = "both";
-    if (this.#isSolo) this.#turnTo("visual");
-    this.#showView();
-  }
-
+  get view() { return this.#layout.view; }
+  set view(view) { this.#layout.view = view; }
   /** What `view` can be for this program: stage and reference are for Scratch. */
-  get views() {
-    if (!this.#isPage) return [];
-    if (this.#type.isShown) return ["stage"];
-    const uses = this.#usesStage(), has = { stage: uses || !!this.#comparison || !!this.#$("stage").querySelector("canvas"), reference: uses && this.#isJava };
-    return Object.keys(has).filter(v => has[v]);
-  }
-
-  /** The panels that this type has, or those of them that the page names in the attribute `panels`. */
-  get #panelList() {
-    const named = this.getAttribute("panels")?.split(/[\s,]+/);
-    return this.#type.ui.panels.map(p => typeof p === "string" ? { id: p } : p).filter(p => !named || named.includes(p.id));
-  }
-  /** On a full page, what `panel` can be for this program: problems and console, the diagrams of its classes and objects (SQL: only the tables), and what its type has besides. The debugger comes and goes with pausing. */
-  get panels() {
-    if (!this.#isPage) return [];
-    // Python can do without classes
-    const list = this.#panelList.map(p => p.id), isDiagram = id => id === "classes" || id === "objects";
-    const hasClasses = this.#isJava || !!this.#type.hasTables || list.some(isDiagram) && (!!this.#classes?.length || Object.values(this.#sources()).some(text => /^class\s/m.test(text)));
-    const panels = list.filter(id => !isDiagram(id) || hasClasses);
-    // what a program says is never lost
-    if (!panels.includes("console") && this.#$("console").childNodes.length) panels.push("console");
-    return panels;
-  }
-  /** The panel, or what there is in its place. */
-  #fitting(panel) {
-    if (panel === null || panel === "debugger") return panel;
-    const panels = this.panels;
-    return panels.includes(panel) ? panel : panels.includes("console") ? "console" : panels[0] ?? null;
-  }
-  /** Whether the open panel is one that only this type has. */
-  get #isOwn() { return !!this.#panel && !["problems", "console", "classes", "objects", "debugger"].includes(this.#panel); }
-  /** The tabs of the panels that only this type has. */
-  #drawPanels() {
-    if (!this.#isPage) return;
-    for (const b of this.#root.querySelectorAll("#panels .own")) b.remove();
-    for (const { id, create } of this.#panelList) if (create) this.#root.querySelector('[data-panel="debugger"]').insertAdjacentHTML("beforebegin", `<button class="own" data-panel="${id}" part="tab">${icon(id)}<span></span></button>`);
-  }
-  #fillPanels() {
-    this.#$("own").replaceChildren(...this.#panelList.filter(p => p.create).map(({ id, create }) => {
-      const box = document.createElement("div");
-      box.dataset.own = id;
-      box.append(create(this.#jaja));
-      return box;
-    }));
-    this.panel = this.#panel;
-  }
-  /** Which panels there are; without any, the place below is gone. */
-  #showPanels() {
-    if (!this.#isPage) return;
-    if (this.#fitting(this.#panel) !== this.#panel) return void (this.panel = this.#panel);
-    const panels = this.panels, isPaused = this.#isStepping, isNeedless = this.#$("bottom").hidden = !panels.length && !isPaused && !this.#isSolo;
-    this.#showPane();
-    for (const b of this.#root.querySelectorAll("[data-panel]")) {
-      if (b.dataset.panel !== "debugger") b.hidden = !panels.includes(b.dataset.panel);
-      b.ariaPressed = String(b.dataset.panel === this.#panel);
-    }
-    this.#$("lower").hidden = isNeedless || this.#panel === null;
-    // someone who looks at a panel of the type goes on step by step there
-    this.#$("debugger").hidden = this.#panel !== "debugger" && !(this.#isOwn && isPaused);
-    this.#$("debugger").classList.toggle("steps-only", this.#isOwn);
-  }
-
-  /** On a full page: "code", "visual" (the stage and the reference) or "both". */
-  get arrangement() { return this.#isSolo && this.#isPage ? this.#pane : this.#arrangement; }
-  /** What `arrangement` can be: on a phone there is no room for both. */
-  get arrangements() { return !this.#isPage ? [] : !this.views.length ? ["code"] : this.#isSolo ? ["code", "visual"] : ["code", "both", "visual"]; }
-  set arrangement(value) {
-    if (!["code", "both", "visual"].includes(value)) return;
-    if (this.#editor && this.#isSolo && this.#isPage) {
-      if (value !== "both") this.#turnTo(value);
-      return;
-    }
-    this.#arrangement = value;
-    if (this.#editor) this.#showView();
-  }
-
-  get #narrow() { return this.#measure() !== null; }
-  /**
-   * What fits into the element: null: everything; "solo": one part at a time, chosen with buttons; "wide": a phone on its side, with code and stage beside each other;
-   * "tall": code above the stage, on a full page that is narrow and high.
-   */
-  #measure() {
-    const width = this.clientWidth || innerWidth, height = this.clientHeight || innerHeight;
-    if (this.getAttribute("layout") === "player") return null;
-    if (this.#isPage && height <= 480 && width >= 560 && width <= 1000) return "wide";
-    return width > 760 ? null : this.#isPage && height >= 900 ? "tall" : "solo";
-  }
-  #form = null;
-  /** The part that is seen when there is room for one: "code", or "visual": the stage, beside other content the output. A panel comes before both. */
-  #pane = "code";
-  get #isSolo() { return this.#form === "solo"; }
-  #fit() {
-    const form = this.#measure(), ide = this.#$("ide");
-    if (form === this.#form && ide.dataset.form) return;
-    const isFirst = !ide.dataset.form, wasSolo = this.#isSolo;
-    this.#form = form;
-    ide.dataset.form = form ?? "full";
-    // the output is not always seen; how it goes is
-    if (!this.#isPage && this.#root.getElementById("switch")) form === "solo" ? this.#$("switch").append(this.#$("status")) : this.#$("frames").before(this.#$("status"));
-    // less room: what runs stays in sight; without a program a panel does not cover the code, and it comes back later
-    if (!isFirst && this.#isSolo && !wasSolo) {
-      if (this.#session && this.#screen) this.#pane = "visual";
-      this.#folded = this.#session || !this.#isPage ? null : this.#panel;
-      if (this.#folded) this.panel = null;
-    } else if (wasSolo && !this.#isSolo && this.#folded) {
-      if (this.#isPage && this.#panel === null) this.panel = this.#folded;
-      this.#folded = null;
-    }
-    this.#sides();
-    this.#showPanels();
-  }
-  #folded = null;
-  /** Whether somebody goes through the program step by step: then the code and the debugger share the place. */
-  get #isStepping() { return !!this.#session?.paused || this.#isStep && !!this.#session; }
-  #isStep = false;
-  #showPane() {
-    const visual = this.#root.querySelector('[data-pane="visual"]'), isSplit = this.#isStepping && (!this.#isPage || this.#panel === "debugger" || this.#isOwn), hasPanel = this.#isPage && this.#panel !== null;
-    if (!visual) return;
-    visual.hidden = this.#isPage && !this.views.length;
-    const pane = this.#$("ide").dataset.pane = isSplit ? "split" : hasPanel ? "panel" : visual.hidden ? "code" : this.#pane;
-    for (const b of this.#root.querySelectorAll("button[data-pane]")) b.ariaPressed = String(b.dataset.pane === pane || pane === "split" && !this.#isPage);
-  }
-  /** Shows the code or the stage, in place of anything else if there is room for one part only. */
-  #turnTo(pane) {
-    this.#pane = pane;
-    if (this.#isPage && this.#panel !== null) this.panel = null;
-    this.#sides();
-  }
-  /** The code has to be seen. */
-  #toCode() {
-    if (!this.#isSolo) { if (this.#arrangement === "visual") this.arrangement = "both"; }
-    else if (!this.#isStepping) this.#turnTo("code");
-  }
-  #showFiles = null;
-  /** Whether there is a file tree: not with `file-tree="none"`, and for some types only from the second file on. */
-  get canShowFiles() { return this.getAttribute("file-tree") !== "none" && !(this.#isPage && this.#type.ui.files === "several" && this.#visible().length < 2); }
-  /** On a full page: whether the files are shown beside the editor. */
-  get showFiles() { return this.#showFiles ?? true; }
-  set showFiles(value) {
-    this.#showFiles = !!value;
-    if (!this.#editor || !this.#isPage) return;
-    this.#sides();
-    this.#files();
-  }
-
+  get views() { return this.#layout.views; }
   /** On a full page, the panel below: "problems", "console", "classes" (the class diagram), "objects" (the running program's objects), "debugger" (while paused), or null when it is folded. */
-  get panel() { return this.#panel; }
-  set panel(panel) {
-    this.#panel = panel;
-    if (!this.#isPage) return;
-    // what this project does not have
-    if (this.#editor) this.#panel = panel = this.#fitting(panel);
-    this.#$("bottom").classList.toggle("folded", panel === null);
-    this.#$("fold").ariaExpanded = String(panel !== null);
-    this.#$("lower").hidden = panel === null;
-    this.#showPanels();
-    const shown = { problems: "problems", console: "results", classes: "diagrams", objects: "diagrams", debugger: "debugger" }[panel] ?? (panel && "own");
-    for (const e of this.#$("own").children) e.hidden = e.dataset.own !== panel;
-    for (const id of ["problems", "results", "diagrams", "own"]) this.#$(id).hidden = id !== shown;
-    for (const b of this.#root.querySelectorAll("[data-panel]")) b.ariaPressed = String(b.dataset.panel === panel);
-    if (panel === "console") this.#root.querySelector('[data-panel="console"]').classList.remove("news");
-    if (panel === "console") this.#$("console").scrollTop = this.#$("console").scrollHeight;
-    if (panel === "classes" || panel === "objects") {
-      for (const kind of ["classes", "objects"]) for (const e of this.#root.querySelectorAll("#options ." + kind)) e.hidden = panel !== kind || !!this.#type.hasTables;
-      this.#showDiagram();
-      this.#diagram?.fit();
-      this.#readObjects();
-    }
+  get panel() { return this.#layout.panel; }
+  set panel(panel) { this.#layout.panel = panel; }
+  /** On a full page, what `panel` can be for this program: problems and console, the diagrams of its classes and objects (SQL: only the tables), and what its type has besides. The debugger comes and goes with pausing. */
+  get panels() { return this.#layout.panels; }
+  /** On a full page: "code", "visual" (the stage and the reference) or "both". */
+  get arrangement() { return this.#layout.arrangement; }
+  set arrangement(value) { this.#layout.arrangement = value; }
+  /** What `arrangement` can be: on a phone there is no room for both. */
+  get arrangements() { return this.#layout.arrangements; }
+  /** On a full page: whether the files are shown beside the editor. */
+  get showFiles() { return this.#layout.showFiles; }
+  set showFiles(value) { this.#layout.showFiles = value; }
+  /** Whether there is a file tree: not with `file-tree="none"`, and for some types only from the second file on. */
+  get canShowFiles() { return this.#layout.canShowFiles; }
+
+  /** What the layout asks, see `Host` in layout.js. */
+  #host() {
+    const ide = this;
+    return {
+      get type() { return ide.#type; },
+      get jaja() { return ide.#jaja; },
+      get isReady() { return !!ide.#editor; },
+      get isRunning() { return !!ide.#session; },
+      get isPaused() { return !!ide.#session?.paused; },
+      get hasScreen() { return !!ide.#screen; },
+      get hasStage() { return ide.#usesStage(); },
+      get hasReference() { return ide.#isJava && ide.#usesStage(); },
+      // Python can do without classes
+      get hasClasses() { return ide.#isJava || !!ide.#type.hasTables || !!ide.#classes?.length || Object.values(ide.#sources()).some(text => /^class\s/m.test(text)); },
+      get hasComparison() { return !!ide.#comparison; },
+      get isBehind() { return ide.#isBehind; },
+      get isDesigned() { return ide.#isDesigned; },
+      get isPreviewed() { return ide.#current !== null && ide.#isPreviewed(ide.#current); },
+      get fileCount() { return ide.#visible().length; },
+      onSides: () => this.#sides(),
+      onView: () => this.#showView(),
+      onFiles: () => this.#files(),
+      onDiagram: () => {
+        this.#showDiagram();
+        this.#diagram?.fit();
+        this.#readObjects();
+      },
+      onResize: () => { if (this.#isPage && this.#layout.isDiagram) this.#diagram.arrange(); },
+    };
   }
+  /** Whether a template, or the difference to it, is shown in place of the program. */
+  get #isBehind() { return !!this.#comparison && this.#comparison.mode !== "yours"; }
 
   /** Which parts are visible. */
   #sides() {
-    const isPreview = this.#current !== null && this.#isPreviewed(this.#current), isAlone = this.#isPage && !this.views.length, arrangement = isAlone ? "code" : !this.#isSolo ? this.#arrangement : this.#isStepping ? "code" : this.#pane, beside = arrangement !== "code";
-    this.#showPane();
-    this.#$("editor").hidden = isPreview;
-    this.#$("preview").hidden = !isPreview;
-    this.#$("side").hidden = !this.#treeIsOpen();
-    this.#$("show-tree").hidden = !this.canShowFiles;
-    const comparison = this.#comparison, isBehind = !!comparison && comparison.mode !== "yours";
-    this.#$("compare").hidden = !isBehind || this.#isPage && this.#view !== "stage";
+    const comparison = this.#comparison, isBehind = this.#isBehind, isOutput = !this.#isPage || this.#layout.view === "stage";
+    this.#$("compare").hidden = !isBehind || !isOutput;
     this.#$("output-title").hidden = !!comparison;
     for (const b of this.#root.querySelectorAll("[data-compare]")) {
       b.hidden = !comparison;
       b.disabled = !comparison?.has(b.dataset.compare);
-      b.ariaPressed = String(comparison?.mode === b.dataset.compare && (!this.#isPage || this.#view === "stage"));
+      b.ariaPressed = String(comparison?.mode === b.dataset.compare && isOutput);
     }
     // how close it is takes the place of the status, unless that says more
     const isBusy = !this.#jaja || this.#busy || !!this.#session && !this.#type.isLive && !comparison?.result || this.#errors.length > 0;
@@ -1707,40 +1560,18 @@ export class CodebudeIde extends HTMLElement {
     comparison?.label(this.#$("score"));
     this.#$("stage-full").classList.toggle("unneeded", isBehind);
     this.#$("stage").classList.toggle("behind", isBehind);
-    if (!this.#isPage) return;
-    const views = this.views, view = views.includes(this.#wanted) ? this.#wanted : views[0];
-    for (const b of this.#root.querySelectorAll("[data-view]")) b.hidden = !views.includes(b.dataset.view);
-    this.#showPanels();
-    // a website is only its page: the little browser around it has what the bar would have
-    if (this.#isPage) this.#$("visual").firstElementChild.hidden = !!this.#type.hasBrowser && !comparison;
-    this.#$("arrangement").hidden = isAlone;
-    if (view && view !== this.#view) {
-      // the program uses Scratch now, or no longer; what the user had chosen comes back with it
-      this.#view = view;
-      return this.#showView();
-    }
-    for (const b of this.#root.querySelectorAll("[data-view]")) b.ariaPressed = String(b.dataset.view === this.#view && !(this.#view === "stage" && isBehind));
-    this.#$("project").hidden = arrangement === "visual";
-    this.#$("visual").hidden = !beside;
-    this.#$("splitter").hidden = arrangement !== "both";
-    this.#$("panes").dataset.show = arrangement;
-    const isDesigned = this.#isDesigned;
-    this.#$("stage").hidden = this.#view !== "stage" || isDesigned;
-    this.#$("frames").hidden = isDesigned;
-    this.#$("reference").hidden = this.#view !== "reference";
-    this.#$("designer").hidden = !isDesigned || isBehind;
-    const code = this.#current !== null && isJava(this.#current) ? this.files[this.#current] ?? "" : "", hasBlocks = this.#blocks.length > 0 && !!code && arrangement !== "visual" && this.#usesStage() && !this.#locked.has(this.#current) && !this.hasAttribute("readonly");
+    if (!this.#layout.update()) return this.#showView();
+    if (this.#isPage) this.#showPalette();
+  }
+  #showPalette() {
+    const code = this.#current !== null && isJava(this.#current) ? this.files[this.#current] ?? "" : "", hasBlocks = this.#blocks.length > 0 && !!code && this.#layout.seen !== "visual" && this.#usesStage() && !this.#locked.has(this.#current) && !this.hasAttribute("readonly");
     this.#$("palette").hidden = !hasBlocks;
     if (hasBlocks) this.#palette.show(this.#blocks, this.#text, /\bextends\s+\w*Stage\b/.test(code) ? "Stage" : /\bextends\s+\w*Sprite\b/.test(code) ? "Sprite" : null);
   }
 
-  /** In the compact layout the tree is there when the user has opened it; it holds the actions for the files. */
-  #treeIsOpen() { return this.canShowFiles && !!(this.#isPage ? this.#showFiles : this.#showTree); }
-
   #showView() {
     this.#sides();
     if (!this.#isPage) return;
-    for (const b of this.#root.querySelectorAll("button[data-show]")) b.ariaPressed = String(b.dataset.show === this.#arrangement);
     this.#showReference();
     this.#showDesigner();
   }
@@ -1751,7 +1582,7 @@ export class CodebudeIde extends HTMLElement {
   /** The program shows its window: from its start until it ends. */
   #isLive = false;
   /** Whether the stage is there for placing figures. */
-  get #isDesigned() { return this.#isPage && this.#view === "stage" && !this.#isLive && this.#hasStage(); }
+  get #isDesigned() { return this.#isPage && this.view === "stage" && !this.#isLive && this.#hasStage(); }
   #hasStage() { return this.#libraries.includes("scratch") && Object.values(this.#sources()).some(text => /\bextends\s+Stage\b/.test(text)); }
   async #designerParts() {
     const parts = await import("./designer.js");
@@ -1852,7 +1683,7 @@ export class CodebudeIde extends HTMLElement {
     const jaja = this.#jaja;
     if (!jaja) return [];
     if (this.#entries?.jaja !== jaja) this.#entries = { jaja, list: jaja.reference().catch(() => []) };
-    return this.#usesStage() || this.#view === "reference" ? this.#entries.list : [];
+    return this.#usesStage() || this.view === "reference" ? this.#entries.list : [];
   }
   #ownClasses() { return [...new Set(Object.entries(this.#sources()).flatMap(([, text]) => [...text.matchAll(/^\s*(?:(?:public|abstract|final|sealed)\s+)*(?:class|interface|enum|record)\s+(\w+)/gm)].map(m => m[1])))].map(name => ({ name, path: null })); }
 
@@ -1906,7 +1737,6 @@ export class CodebudeIde extends HTMLElement {
   }
 
   // ---- the menus at a right click
-  #hints() { return this.#text.isGerman ? { ctrl: "Strg", del: "Entf" } : { ctrl: "Ctrl", del: "Del" }; }
   /** Where the class that a file is named after is declared in it, or -1. */
   #ownClass(path) {
     const found = isJava(path) && new RegExp(`\\b(?:class|interface|enum|record)\\s+(?=${shortName(path).slice(0, -5).replaceAll("$", "\\$")}\\b)`).exec(this.files[path] ?? "");
@@ -1914,55 +1744,36 @@ export class CodebudeIde extends HTMLElement {
   }
   /** `path`: a file, a folder with "/" at the end, or "" below the files. */
   #treeMenu(path, x, y) {
-    const T = this.#text, may = (...a) => this.#may(...a), isFolder = path.endsWith("/") || !path, folder = isFolder ? path : folderOf(path), inside = isFolder ? this.#visible().filter(p => p.startsWith(path)) : [path];
-    const isSprite = this.#isSprite(this.#whole(path)), isFixed = inside.some(p => this.#locked.has(p)) || this.#isStage(path), isWritten = inside.some(p => this.#data.has(p)), at = this.#ownClass(path);
-    const add = [{ text: T.menu.newFile, action: () => this.#newFile("", folder), disabled: !may("create") }, { text: T.menu.upload, action: () => this.#upload(folder), disabled: !may("upload") }];
-    const lastJava = !isFolder && this.#type.isStart(path) && this.#visible().filter(p => this.#type.isStart(p)).length < 2;
-    openMenu(this.#root, x, y, !path ? add : [
-      ...isFolder ? [] : [{ text: T.menu.open, action: () => this.showFile(path) }, null],
-      ...at >= 0 ? [{ text: T.menu.renameClass, action: () => this.#renameSymbol(at, path), disabled: isFixed || !may("rename") }] : [],
-      { text: isSprite ? T.menu.renameSprite : isFolder ? T.menu.renameFolder : T.menu.renameFile, action: () => this.#rename(path), disabled: isFixed || isWritten || !may("rename") },
-      ...isFolder && !isSprite ? [] : [{ text: T.menu.duplicate, action: () => this.#duplicate(path), disabled: !may("create") || this.#isStage(path) }],
-      { text: T.menu.remove, action: () => this.#remove(path), disabled: isFixed || lastJava || !may("delete") }, null,
-      ...isFolder ? [] : [{ text: T.menu.save, action: () => this.#saveFile(path) }],
-      { text: T.menu.copyPath, action: () => this.#copy(isFolder ? path.slice(0, -1) : path) }, null, ...add,
-    ]);
+    const isFolder = path.endsWith("/") || !path, folder = isFolder ? path : folderOf(path), inside = isFolder ? this.#visible().filter(p => p.startsWith(path)) : [path], at = this.#ownClass(path), isStage = this.#isStage(path);
+    openMenu(this.#root, x, y, treeEntries({
+      T: this.#text, path, isStage, isSprite: this.#isSprite(this.#whole(path)), isFixed: inside.some(p => this.#locked.has(p)) || isStage, isWritten: inside.some(p => this.#data.has(p)), hasClass: at >= 0,
+      isLast: !isFolder && this.#type.isStart(path) && this.#visible().filter(p => this.#type.isStart(p)).length < 2, may: (...a) => this.#may(...a),
+    }, {
+      create: () => this.#newFile("", folder), upload: () => this.#upload(folder), open: () => this.showFile(path), renameClass: () => this.#renameSymbol(at, path), rename: () => this.#rename(path),
+      duplicate: () => this.#duplicate(path), remove: () => this.#remove(path), save: () => this.#saveFile(path), copyPath: () => this.#copy(isFolder ? path.slice(0, -1) : path),
+    }));
   }
   #tabMenu(path, x, y) {
-    const T = this.#text, at = this.#ownClass(path), isFixed = !this.#may("rename") || this.#locked.has(path) || this.#isStage(path);
-    const close = keep => {
+    const at = this.#ownClass(path), close = keep => {
       this.#opened = this.#opened.filter(keep);
       if (this.#opened.includes(this.#current)) this.#files();
       else this.showFile(this.#opened.at(-1));
     };
-    openMenu(this.#root, x, y, [
-      { text: T.close, action: () => close(p => p !== path), disabled: this.#opened.length < 2 }, { text: T.menu.closeOthers, action: () => close(p => p === path), disabled: this.#opened.length < 2 }, null,
-      // in the compact layout a tab is only closed; renaming is in the tree
-      ...this.#isPage ? [...at >= 0 ? [{ text: T.menu.renameClass, action: () => this.#renameSymbol(at, path), disabled: isFixed }] : [], { text: this.#whole(path) !== path ? T.menu.renameSprite : T.menu.renameFile, action: () => this.#rename(path), disabled: isFixed || this.#data.has(path) }] : [],
-      { text: T.menu.copyPath, action: () => this.#copy(path) },
-    ]);
+    openMenu(this.#root, x, y, tabEntries({
+      T: this.#text, isOnly: this.#opened.length < 2, canRename: this.#isPage, isSprite: this.#whole(path) !== path, isFixed: !this.#may("rename") || this.#locked.has(path) || this.#isStage(path), isWritten: this.#data.has(path), hasClass: at >= 0,
+    }, { close: () => close(p => p !== path), closeOthers: () => close(p => p === path), renameClass: () => this.#renameSymbol(at, path), rename: () => this.#rename(path), copyPath: () => this.#copy(path) }));
   }
   #codeMenu(x, y) {
-    const T = this.#text, { ctrl } = this.#hints(), file = this.#current, position = this.#editor.at(x, y);
+    const file = this.#current, editor = this.#editor, position = editor.at(x, y);
     if (file === null || position === null) return false;
-    const { name, from, selected, line } = this.#editor.choose(position), isFixed = this.hasAttribute("readonly") || this.#locked.has(file), copy = () => this.#copy(selected);
-    const isName = !!this.#type.names && this.#type.isSource(file) && this.#type.isName(name);
-    const depth = this.#editor.historyDepth;
-    openMenu(this.#root, x, y, [
-      ...isName ? [
-        { text: T.menu.definition(name), hint: `${ctrl}+${T.menu.click}`, action: () => this.#follow(from) },
-        { text: T.menu.usages(name), action: () => this.#showUsages(from, x, y) },
-        { text: T.menu.renameName(name), hint: "F2", action: () => this.#renameSymbol(from), disabled: isFixed }, null,
-      ] : [],
-      { text: T.menu.undo, hint: ctrl + "+Z", disabled: isFixed || depth.undo === 0, action: () => this.#editor.command("undo") },
-      { text: T.menu.redo, hint: ctrl + "+Y", disabled: isFixed || depth.redo === 0, action: () => this.#editor.command("redo") }, null,
-      { text: T.menu.cut, hint: ctrl + "+X", disabled: isFixed || !selected, action: async () => { if (await copy()) this.#editor.type(""); } },
-      { text: T.menu.copy, hint: ctrl + "+C", disabled: !selected, action: copy },
-      { text: T.menu.paste, hint: ctrl + "+V", disabled: isFixed, action: () => this.#paste() },
-      { text: T.menu.selectAll, hint: ctrl + "+A", action: () => this.#editor.selectAll() },
-      ...this.#canComment ? [null, { text: T.commentHere, action: () => this.#editor.comment(line) }] : [],
-      ...this.#type.hasPause && this.#type.isSource(file) ? [null, { text: T.menu.breakpoint, hint: "F9", action: () => this.#editor.toggleBreakpoint(line) }] : [],
-    ]);
+    const { name, from, selected, line } = editor.choose(position), isSource = this.#type.isSource(file), copy = () => this.#copy(selected);
+    openMenu(this.#root, x, y, codeEntries({
+      T: this.#text, name: this.#type.names && isSource && this.#type.isName(name) ? name : null, selected, isFixed: this.hasAttribute("readonly") || this.#locked.has(file), depth: editor.historyDepth,
+      canComment: this.#canComment, canPause: this.#type.hasPause && isSource,
+    }, {
+      definition: () => this.#follow(from), usages: () => this.#showUsages(from, x, y), renameName: () => this.#renameSymbol(from), undo: () => editor.command("undo"), redo: () => editor.command("redo"),
+      cut: async () => { if (await copy()) editor.type(""); }, copy, paste: () => this.#paste(), selectAll: () => editor.selectAll(), comment: () => editor.comment(line), breakpoint: () => editor.toggleBreakpoint(line),
+    }));
     return true;
   }
 
@@ -2068,7 +1879,7 @@ export class CodebudeIde extends HTMLElement {
     this.#showReference(wanted);
   }
   async #showReference(wanted = null) {
-    if (this.#view === "reference") this.#manual?.show(await this.#reference(), this.#text, wanted);
+    if (this.view === "reference") this.#manual?.show(await this.#reference(), this.#text, wanted);
   }
   #codeFor(entry) {
     const args = `(${entry.params.map(p => p.name).join(", ")})`;
@@ -2083,17 +1894,18 @@ export class CodebudeIde extends HTMLElement {
     if (static_) this.#editor.addImport(this.#current, "import org.openpatch.scratch.*;");
   }
 
-  get #isDiagram() { return this.#panel === "classes" || this.#panel === "objects"; }
+  // ---- diagrams
+
   #showDiagram() {
-    if (!this.#isPage || !this.#isDiagram || !this.#diagram) return;
-    const T = this.#text, isObjects = this.#panel === "objects", on = id => this.#$(id).checked;
+    if (!this.#isPage || !this.#layout.isDiagram || !this.#diagram) return;
+    const T = this.#text, isObjects = this.panel === "objects", on = id => this.#$(id).checked;
     const { boxes, links } = isObjects ? objectDiagram(this.#objects ?? { objects: [] })
       : this.#type.hasTables ? this.#tables ?? { boxes: [], links: [] } : classDiagram(this.#classes ?? [], { attributes: on("attributes"), methods: on("methods"), library: on("library") });
     if (isObjects && this.#session) {
       const alive = new Set(boxes.map(b => b.id));
       for (const id of this.#pinned.objects.keys()) if (!alive.has(id)) this.#pinned.objects.delete(id);
     }
-    this.#diagram.pinned = this.#pinned[this.#panel];
+    this.#diagram.pinned = this.#pinned[this.panel];
     this.#diagram.show(boxes, links, { wrap: isObjects });
     this.#$("arrange").hidden = this.#diagram.pinned.size === 0;
     const message = boxes.length ? "" : isObjects ? this.#objects ? T.noObjects : T.notRunning : this.#classes || !this.#jaja ? T.noClasses : this.#outdated ? T.syntaxErrors : "";
@@ -2110,7 +1922,7 @@ export class CodebudeIde extends HTMLElement {
   }
 
   #readObjects() {
-    if (this.#panel !== "objects" || !this.#session) return;
+    if (this.panel !== "objects" || !this.#session) return;
     this.#objects = this.#session.objects();
     this.#showDiagram();
     if (!this.#session.paused && this.#$("live").checked) this.#readSoon(1000);
@@ -2118,7 +1930,7 @@ export class CodebudeIde extends HTMLElement {
 
   /** From an object to its class in the diagram, from there to the code. */
   #openClass(id) {
-    if (this.#panel === "objects") {
+    if (this.panel === "objects") {
       const name = this.#objects?.objects.find(o => String(o.id) === id)?.className;
       if (!this.#classes?.some(c => c.name === name)) return;
       this.panel = "classes";
@@ -2143,10 +1955,10 @@ export class CodebudeIde extends HTMLElement {
   #print(text, kind = "out") {
     const box = this.#$("console"), asked = box.querySelector(".asked"), last = asked ? asked.previousSibling : box.lastChild;
     // the first text is seen, unless somebody watches step by step
-    const isBeside = (this.#isSolo || this.#form === "wide") && this.views.length > 0;
+    const { keepsStage } = this.#layout;
     // the stage is not covered by it: a dot says that there is something
-    if (isBeside && this.#panel !== "console") this.#root.querySelector('[data-panel="console"]').classList.add("news");
-    if (!this.#printed && this.#isPage && !isBeside && (this.#isOwn ? !this.#editor.breakpoints[this.#current]?.length : this.#panel === null && this.#narrow && !this.#type.isQuiet)) this.panel = "console";
+    if (keepsStage && this.panel !== "console") this.#layout.markConsole(true);
+    if (!this.#printed && this.#isPage && !keepsStage && (this.#layout.isOwn ? !this.#editor.breakpoints[this.#current]?.length : this.panel === null && this.#layout.isNarrow && !this.#type.isQuiet)) this.panel = "console";
     text = text.slice(-MAX_OUTPUT / 2);
     this.#printed += text.length;
     if (this.#printed > MAX_OUTPUT) {
@@ -2162,8 +1974,8 @@ export class CodebudeIde extends HTMLElement {
       span.append(text);
       asked ? asked.before(span) : box.append(span);
       if (this.#isPage && this.#root.querySelector('[data-panel="console"]').hidden) {
-        this.#showPanels();
-        if (!this.#type.isQuiet && !isBeside) this.panel = "console";
+        this.#layout.showPanels();
+        if (!this.#type.isQuiet && !keepsStage) this.panel = "console";
       }
     }
     box.scrollTop = box.scrollHeight;
@@ -2337,7 +2149,7 @@ export class CodebudeIde extends HTMLElement {
       path, error: wrong.has(path), locked: this.#locked.has(path), written: this.#data.has(path) && !(path in files), remarked: remarked.has(path) && this.#text.comment,
     })), current);
     this.#drawOpened(wrong, remarked);
-    this.#$("show-tree").ariaExpanded = String(this.#treeIsOpen());
+    this.#$("show-tree").ariaExpanded = String(this.#layout.isTreeOpen);
     this.#$("show-tree").classList.toggle("error", wrong.size > 0 && !wrong.has(current));
     this.#buttons();
   }
@@ -2406,31 +2218,12 @@ export class CodebudeIde extends HTMLElement {
       list.push(row);
     }
     this.#$("problems").replaceChildren(...list);
-    this.#showPanels();
+    this.#layout.showPanels();
   }
 
   /** What only this type of project has: buttons, and entries for a menu. Their ids are names for `command`. */
-  get actions() {
-    const isReady = !!this.#jaja && !this.#busy && this.#current !== null && !this.#isActing;
-    return (this.#type.actions ?? []).filter(a => a.isPossible?.() ?? true).map(({ id, isWithOutput = false, isExport = false }) => ({ id, text: this.#text.actions[id][0], menu: this.#text.actions[id][2] ?? this.#text.actions[id][0], isWithOutput, isExport, isEnabled: isWithOutput || isExport || isReady }));
-  }
+  get actions() { return actionsOf(this.#type, this.#text, !!this.#jaja && !this.#busy && this.#current !== null && !this.#isActing); }
   #isActing = false;
-  #drawActions() {
-    for (const b of this.#root.querySelectorAll("button.own")) b.remove();
-    for (const { id, isWithOutput, isExport, isEnabled } of this.actions) {
-      if (isExport && !isWithOutput) continue;
-      // on a full page, what belongs to the output is in the menu; a player has only that
-      const next = isWithOutput ? this.#root.querySelector("#head #stage-full") : this.#root.querySelector("#actions #test");
-      if (!next) continue;
-      next.insertAdjacentHTML("beforebegin", action(id));
-      const button = next.previousElementSibling, [text, about] = this.#text.actions[id];
-      button.className = "own";
-      button.lastElementChild.textContent = button.ariaLabel = text;
-      if (about) button.title = about;
-      button.disabled = !isEnabled;
-      button.onclick = () => this.command(id);
-    }
-  }
   /** Lets the editor of this type do something. It also says how it went, so it is shown. */
   async #inEditor(method) {
     const all = this.#visible().filter(this.#type.isSource), path = all.includes(this.#current) ? this.#current : all.find(p => this.#type.isMain(this.files, p)) ?? all[0];
@@ -2439,7 +2232,7 @@ export class CodebudeIde extends HTMLElement {
     this.#buttons();
     try {
       if (path !== this.#current) this.showFile(path);
-      else this.#toCode();
+      else this.#layout.toCode();
       await (await this.#tool(path))[method]();
     } catch (e) {
       console.error(e);
@@ -2457,18 +2250,13 @@ export class CodebudeIde extends HTMLElement {
       this.#$(id).lastElementChild.textContent = T[id];
       this.#$(id).title = T[id];
     }
-    this.#drawActions();
+    drawActions(this.#root, this.actions, { T, markup: action, run: id => this.command(id) });
     write("cancel", T.cancel);
     write("files-title", T.files);
     write("keys", T.keys);
     write("title", this.getAttribute("name") ?? "");
-    for (const b of this.#root.querySelectorAll("button[data-show]")) b.textContent = T.arrangements[b.dataset.show];
-    this.#drawPanels();
-    for (const b of this.#root.querySelectorAll("button[data-pane]")) b.lastElementChild.textContent = b.dataset.pane === "code" ? T.arrangements.code : this.#isPage ? T.stage : T.output;
-    for (const b of this.#root.querySelectorAll("[data-panel]")) b.lastElementChild.textContent = { problems: T.problems, console: T.console, classes: T.viewClasses, objects: T.viewObjects, debugger: T.debugger, ...T.panels }[b.dataset.panel];
+    this.#layout.label(T);
     if (!this.#screen) this.#emptyStage();
-    const views = { stage: T.stage, reference: T.reference };
-    for (const b of this.#root.querySelectorAll("[data-view]")) b.textContent = views[b.dataset.view];
     for (const b of this.#root.querySelectorAll("[data-compare]")) b.textContent = b.dataset.compare === "yours" ? T.output : T.compare[b.dataset.compare];
     this.#$("views").ariaLabel = T.views;
     if (this.#isPage) for (const id of ["attributes", "methods", "library", "live"]) this.#$(id).nextElementSibling.textContent = T[id];
@@ -2500,13 +2288,7 @@ export class CodebudeIde extends HTMLElement {
       if (this.#isPage) this.view = "stage";
       if (this.#comparison) this.#comparison.mode = b.dataset.compare;
     };
-    for (const b of this.#root.querySelectorAll("button[data-show]")) b.onclick = () => { this.arrangement = b.dataset.show; };
-    for (const b of this.#root.querySelectorAll("button[data-pane]")) b.onclick = () => this.#turnTo(b.dataset.pane);
-    this.#$("panels").onclick = e => {
-      const panel = e.target.closest("[data-panel]")?.dataset.panel;
-      if (panel) this.panel = this.#narrow && this.#panel === panel ? null : panel;
-    };
-    click("fold", () => { this.panel = this.#panel === null ? "console" : null; });
+    this.#layout.listen();
     const editor = this.#$("editor"), isBlock = e => e.dataTransfer?.types.includes("text/x-codebude-block");
     editor.addEventListener("dragover", e => {
       if (!isBlock(e)) return;
@@ -2528,21 +2310,12 @@ export class CodebudeIde extends HTMLElement {
     click("smaller", () => this.#diagram.zoom(1 / 1.2));
     click("arrange", () => {
       this.#diagram.reset();
-      this.#pinned[this.#panel] = this.#diagram.pinned;
+      this.#pinned[this.panel] = this.#diagram.pinned;
       this.#$("arrange").hidden = true;
-      if (this.#panel === "classes") this.#saveSoon();
+      if (this.panel === "classes") this.#saveSoon();
     });
     click("picture", async () => {
-      saveAs(await this.#diagram.toPng(), this.#panel + ".png");
-    });
-    click("show-tree", () => {
-      if (this.#isPage) {
-        this.showFiles = !this.#showFiles;
-        this.dispatchEvent(new CustomEvent("codebude-files", { bubbles: true, composed: true, detail: { shown: this.#showFiles } }));
-        return;
-      }
-      this.#showTree = !this.#treeIsOpen();
-      this.#files();
+      saveAs(await this.#diagram.toPng(), this.panel + ".png");
     });
     click("toggle", () => this.#toggleSource());
     // the wheel moves the tabs sideways, without Shift; at an end the page scrolls on
@@ -2565,7 +2338,6 @@ export class CodebudeIde extends HTMLElement {
     const before = this.#root.querySelector("slot[name=before]"), filled = () => this.#$("before").classList.toggle("filled", before.assignedNodes().length > 0);
     before.onslotchange = filled;
     filled();
-    this.#split();
     click("full", () => this.#fullScreen());
     click("stage-full", () => this.#stageFull());
     this.addEventListener("fullscreenchange", () => {
@@ -2842,40 +2614,6 @@ export class CodebudeIde extends HTMLElement {
   }
 
   /** The borders that can be moved: beside the editor, and above the panel at the bottom. */
-  #split() {
-    const movable = (bar, area, part, name, upright) => {
-      const size = () => upright ? part.offsetHeight / area.offsetHeight * 100 : part.offsetWidth / area.offsetWidth * 100;
-      const set = share => {
-        const value = Math.min(85, Math.max(upright ? 8 : 15, share));
-        area.style.setProperty(name, value + "%");
-        bar.ariaValueNow = String(Math.round(value));
-        if (this.#isPage && this.#isDiagram) this.#diagram.arrange();
-      };
-      // whether the part whose size is set comes after the border
-      const isAfter = () => !!(bar.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING) !== getComputedStyle(part).order > 0;
-      bar.onpointerdown = e => {
-        bar.setPointerCapture(e.pointerId);
-        area.classList.add("resizing");
-        const box = area.getBoundingClientRect(), after = isAfter();
-        bar.onpointermove = m => set(upright ? (box.bottom - m.clientY) / box.height * 100 : (after ? box.right - m.clientX : m.clientX - box.left) / box.width * 100);
-      };
-      bar.onlostpointercapture = () => {
-        bar.onpointermove = null;
-        area.classList.remove("resizing");
-      };
-      bar.onkeydown = e => {
-        const step = (upright ? { ArrowUp: 3, ArrowDown: -3 } : isAfter() ? { ArrowLeft: 3, ArrowRight: -3 } : { ArrowLeft: -3, ArrowRight: 3 })[e.key];
-        if (!step) return;
-        e.preventDefault();
-        set(size() + step);
-      };
-    };
-    if (this.#isPage) {
-      movable(this.#$("splitter"), this.#$("panes"), this.#$("visual"), "--split", false);
-      movable(this.#$("lower"), this.#$("main"), this.#$("bottom"), "--lower", true);
-    } else movable(this.#$("splitter"), this.#$("columns"), this.#$("output"), "--split", false);
-  }
-
   /** For menus: "new", "new-picture", "new-drawing", "new-sound", "new-map", "new-tutorial" (tutorial.md, shown step by step), "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "export-pdf" (Typst), "export-sb3" (projects with sprites), "export-database" (SQL), "reset", "full", "undo", "redo", "find", "comment", "quick-open", "goto-line", "search-files"; and the ids of `actions`. */
   async command(name) {
     const own = this.#type.actions?.find(a => a.id === name);
