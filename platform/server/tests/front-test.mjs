@@ -114,7 +114,7 @@ await check("without an account: the front page, a project from it, the whole ga
   await guest.goto(base);
   assert.deepEqual(await cards(guest), ["Maze 3", "Clock"]);
   assert.equal(await guest.locator(".page h1").textContent(), "What do you want to make?");
-  assert.equal(await guest.locator(".tiles button").count(), 11);
+  assert.equal(await guest.locator(".tiles button").count(), 12);
   await picture(guest, "front");
   await guest.click(".exhibit:has-text('Maze 3')");
   await guest.click(".poster:enabled");

@@ -47,6 +47,7 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `playground/calliope-test.mjs [folder or -] [part]` | the Calliope mini: every block of MakeCode drawn and compiled, `.hex` files and back, the simulator, a pretended Calliope at USB (DAPLink and J-Link), the editor |
 | `playground/blockflow-test.mjs [folder or -] [part]` | sprites and blocks: playing, editing blocks, costumes, renaming, `.sb3` files |
 | `playground/asset-library-test.mjs` | the asset library in projects of all types, and the tool that lists a folder |
+| `platform/server/tests/collections-test.mjs` | collections of assets: rights, tasks, space and backups |
 | `platform/server/tests/assets-test.mjs` | the folder with costumes and sounds that a server offers |
 | `playground/svg-test.mjs [folder or -] [part]` | the editor for drawings (SVG): drawing, changing, groups, points, and what files by strangers may not do |
 | `playground/ev3/lego.sh <ev3sources> <program>`, `playground/ev3/compare.mjs <program> [how many]` | builds LEGO's interpreter for a PC and compares random programs with it (needs `gcc -m32`) |

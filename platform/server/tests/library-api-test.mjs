@@ -68,10 +68,11 @@ const project = { title: "Bienen jagen!", text: "Schreibe **los**.", files: { "B
 const own = async at => teacher.ok("GET", "library/task?path=" + encodeURIComponent(at)), list = async () => (await teacher.ok("GET", "library")).tasks;
 
 await check("task.md: with and without its first lines, as people write it", async () => {
-  assert.deepEqual(readAbout("---\ntitle: \"A: b\"\r\ntype: python\r\nauthor: me\r\n---\r\n\r\nText\r\n---\r\nmore\r\n"), { title: "A: b", type: "python", libraries: undefined, more: ["author: me"], text: "Text\n---\nmore" });
-  assert.deepEqual(readAbout("# Bees\n\nCatch them"), { title: "Bees", type: "", libraries: undefined, more: [], text: "Catch them" });
-  assert.deepEqual(readAbout("---\nlibraries: [scratch, 'nrw']\n---"), { title: "", type: "", libraries: ["scratch", "nrw"], more: [], text: "" });
+  assert.deepEqual(readAbout("---\ntitle: \"A: b\"\r\ntype: python\r\nauthor: me\r\n---\r\n\r\nText\r\n---\r\nmore\r\n"), { title: "A: b", type: "python", libraries: undefined, offer: null, more: ["author: me"], text: "Text\n---\nmore" });
+  assert.deepEqual(readAbout("# Bees\n\nCatch them"), { title: "Bees", type: "", libraries: undefined, offer: null, more: [], text: "Catch them" });
+  assert.deepEqual(readAbout("---\nlibraries: [scratch, 'nrw']\n---"), { title: "", type: "", libraries: ["scratch", "nrw"], offer: null, more: [], text: "" });
   assert.deepEqual(readAbout("---\ntitle: x\nlibraries: none\n---\n").libraries, []);
+  assert.deepEqual(["server, Tiere im Meer", "Tiere", "none"].map(x => readAbout(`---\nassets: ${x}\n---\n`).offer), [{ server: true, names: ["Tiere im Meer"] }, { server: false, names: ["Tiere"] }, { server: false, names: [] }]);
   assert.equal(slug("Über-Größe: Teil 2!"), "ueber-groesse-teil-2");
   // every ending the app knows
   const known = [...fs.readFileSync(new URL("../../../packages/ide/src/files.js", import.meta.url), "utf8").matchAll(/\/\\\.\(?([\w|?]+)\)?\$\/i/g)].flatMap(m => m[1].split("|")).flatMap(e => e.includes("?") ? [e.replace("?", ""), e.replace(/.\?/, "")] : [e]);
@@ -94,7 +95,7 @@ await check("a library of one's own: only for teachers; a task made in the brows
   assert.equal(made.path, "java/bienen-jagen");
   const { version, ...found } = await own("java/bienen-jagen");
   assert.equal(version, made.version);
-  assert.deepEqual(found, { path: "java/bienen-jagen", title: project.title, text: project.text, type: "java", libraries: project.libraries, problems: [], roles: project.roles, files: project.files, assets: { "bee.png": project.assets["bee.png"], "example.png": { data: Buffer.from([137, 80, 78, 71, 0, 255]).toString("base64") } } });
+  assert.deepEqual(found, { path: "java/bienen-jagen", title: project.title, text: project.text, type: "java", libraries: project.libraries, offer: null, problems: [], roles: project.roles, files: project.files, assets: { "bee.png": project.assets["bee.png"], "example.png": { data: Buffer.from([137, 80, 78, 71, 0, 255]).toString("base64") } } });
   assert.deepEqual((await other.ok("GET", "library")).tasks, []);
   await other.no("missing", "GET", "library/task?path=java/bienen-jagen");
   assert.equal((await teacher.ok("PUT", "library/task", project)).path, "java/bienen-jagen-2");
@@ -129,14 +130,19 @@ await check("a push: new and changed tasks, and git says what is wrong", async (
   const { files, solution, roles } = await own("python/würfel");
   assert.deepEqual([files, solution, roles], [{ "main.py": "print(1)\n" }, { files: { "main.py": "print(6)\n" }, assets: {} }, {}]);
 });
-await check("sprites with blocks, a collection and a tutorial: blocks are text", async () => {
-  put(here, { "bloecke/meer/task.md": "---\ntitle: Meer\ntype: blockflow\n---\n", "bloecke/meer/start/Fisch/code.scratch": "{}", "bloecke/meer/given/asset-library/sprites/Meer/Krabbe/code.scratch": "{}", "bloecke/meer/given/asset-library/sprites/Meer/Krabbe/krabbe.svg": "<svg/>", "bloecke/meer/given/tutorial.md": "# Los\n" });
+await check("sprites with blocks, collections and a tutorial: blocks are text", async () => {
+  put(here, { "bloecke/meer/task.md": "---\ntitle: Meer\ntype: blockflow\nassets: server, Meerestiere, Fehlt\n---\n", "bloecke/meer/start/Fisch/code.scratch": "{}", "bloecke/meer/given/tutorial.md": "# Los\n" });
   await gitOk(here, "add", "-A");
   await gitOk(here, "commit", "-m", "meer");
   await gitOk(here, "push", "origin", "main");
-  const { files, assets, roles } = await own("bloecke/meer");
-  assert.deepEqual([Object.keys(files).sort(), Object.keys(assets)], [["Fisch/code.scratch", "asset-library/sprites/Meer/Krabbe/code.scratch", "tutorial.md"], ["asset-library/sprites/Meer/Krabbe/krabbe.svg"]]);
-  assert.deepEqual([roles["tutorial.md"], roles["asset-library/sprites/Meer/Krabbe/krabbe.svg"]], ["readonly", "readonly"]);
+  const { files, roles, offer, problems, ...rest } = await own("bloecke/meer"), { id } = await teacher.ok("POST", "collections", { name: "Meerestiere" });
+  assert.deepEqual([Object.keys(files).sort(), roles["tutorial.md"]], [["Fisch/code.scratch", "tutorial.md"], "readonly"]);
+  // a collection is named in task.md; one that is not there is told
+  assert.deepEqual([offer, problems.map(x => [x.code, x.file])], [{ server: true, collections: [] }, [["collection", "Meerestiere"], ["collection", "Fehlt"]]]);
+  assert.deepEqual((await own("bloecke/meer")).offer, { server: true, collections: [id] });
+  await teacher.ok("PUT", "library/task", { ...rest, files, roles, from: "bloecke/meer", path: "bloecke/meer", offer: { server: false, collections: [id] } });
+  await gitOk(here, "pull");
+  assert.match(fs.readFileSync(path.join(here, "bloecke/meer/task.md"), "utf8"), /^assets: Meerestiere$/m);
   await gitOk(here, "rm", "-rq", "bloecke");
   await gitOk(here, "commit", "-m", "ohne meer");
   await gitOk(here, "push", "origin", "main");

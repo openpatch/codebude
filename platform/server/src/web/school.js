@@ -8,13 +8,15 @@ import { saveAs, withChanges, zip } from "./standalone/codebude-files.js";
 import { ideLib, loadIde } from "./lib/ide-lib.js";
 import { Problem, decodeProject, decodeSolution, encodeProject, located, serverStore, talkTo } from "./lib/server-store.js";
 import { schoolWords } from "./school-words.js";
-import { TYPES, hasEntry, hasSprites, isCollected, isTutorial } from "./lib/types.js";
+import { TYPES, hasEntry, hasSprites, isTutorial } from "./lib/types.js";
 import { testTasks } from "./lib/unit-test.js";
 import { addressOf, routeOf, root } from "./routes";
 import { gitDialog } from "./components/git-dialog.js";
 import { Admin } from "./pages/admin";
 import { Classroom } from "./pages/classroom";
 import { Library } from "./pages/library";
+import { Collection, Collections } from "./pages/collections";
+import { join, portions, safe, sortFolder } from "./lib/collections.js";
 import { Live } from "./pages/live";
 import { progressOf, stateOf } from "./lib/progress.js";
 import { Featured, Gallery } from "./pages/gallery";
@@ -123,7 +125,7 @@ export class School {
 
   /** Shows the page of an address. */
   async open({ name, id, query }) {
-    const page = { home: "home", classes: "class", admin: "admin", gallery: id ? "exhibit" : "gallery", studios: "studio", library: "library", live: "live" }[name];
+    const page = { home: "home", classes: "class", admin: "admin", gallery: id ? "exhibit" : "gallery", studios: "studio", library: "library", live: "live", collections: id ? "collection" : "collections" }[name];
     // the login is a page of its own, which is loaded
     if (name === "login" || this.#isGuest && !["home", "gallery"].includes(name)) return location.assign(addressOf(name, id));
     if (page) {
@@ -235,21 +237,21 @@ export class School {
           { ...link(T.overview, { name: "home" }, addressOf("home")), icon: "home" },
           ...!classes.length ? [] : classes.length === 1 ? [{ ...link(classes[0].name, { name: "class", id: classes[0].id }, addressOf("classes", classes[0].id)), icon: "people" }]
             : [{ text: T.classesMenu, icon: "people", isActive: name === "class", entries: () => classes.map(c => ({ text: c.name, href: addressOf("classes", c.id), checked: isHere({ name: "class", id: c.id }) })) }],
-          ...!person || this.isStudent ? [] : [{ ...link(T.library, { name: "library" }, addressOf("library")), icon: "library" }],
+          ...!person || this.isStudent ? [] : [{ ...link(T.library, { name: "library" }, addressOf("library")), icon: "library" }, { ...link(T.assets, { name: "collections" }, addressOf("collections")), isActive: ["collections", "collection"].includes(name), icon: "assets" }],
           { ...link(T.gallery, { name: "gallery" }, addressOf("gallery")), isActive: this.#isGallery, icon: "gallery" },
           ...person?.role === "admin" ? [{ ...link("Server", { name: "admin" }, addressOf("admin")), icon: "admin" }] : [],
         ],
         entries: !person ? this.#app.lookEntries : () => [{ label: person.name }, ...this.isStudent ? [] : [{ text: T.account, action: () => this.#changePassword() }], ...this.#app.lookEntries(), null, { text: T.logout, action: () => this.#logout() }],
       }, ...parts.filter(Boolean));
       this.drawState();
-      const title = name === "admin" ? T.admin : name === "library" ? T.library : name === "live" ? this.#shownName : this.#isGallery ? this.#shownName || T.gallery : name === "class" && this.#classes?.find(c => String(c.id) === String(id))?.name;
+      const title = name === "admin" ? T.admin : name === "library" ? T.library : name === "collections" ? T.assets : name === "collection" ? this.#shownName : name === "live" ? this.#shownName : this.#isGallery ? this.#shownName || T.gallery : name === "class" && this.#classes?.find(c => String(c.id) === String(id))?.name;
       document.title = title ? `${title} – Codebude` : "Codebude";
     };
     try {
       // the navigation lists the classes; the start page asks for them itself
       if (!this.isStudent && !this.#isGuest && this.#page.name !== "home") this.#classes = await this.#call("GET", "classes");
       const { lost } = this.#app;
-      show(lost && make("p", { className: "notice", textContent: lost }), ...await { home: () => this.#drawHome(), class: () => this.#drawClass(), admin: () => this.#drawAdmin(), library: () => this.#drawLibrary(), live: () => this.#drawLive(), gallery: () => this.#drawGallery(), studio: () => this.#drawGallery(id), exhibit: () => this.#drawExhibit(id) }[this.#page.name]());
+      show(lost && make("p", { className: "notice", textContent: lost }), ...await { home: () => this.#drawHome(), class: () => this.#drawClass(), admin: () => this.#drawAdmin(), library: () => this.#drawLibrary(), collections: () => this.#drawCollections(), collection: () => this.#drawCollection(id), live: () => this.#drawLive(), gallery: () => this.#drawGallery(), studio: () => this.#drawGallery(id), exhibit: () => this.#drawExhibit(id) }[this.#page.name]());
     } catch (e) {
       if (mine !== this.#drawing) return;
       if (e.code === "missing" && this.#page.name !== "home") {
@@ -612,9 +614,9 @@ export class School {
     if (!list.length) return this.#app.toast(T.downloadNone);
     const names = this.#names, safe = n => n.replace(/[\\/:*?"<>|\p{C}]+/gu, " ").replace(/^\.+/, "").trim() || "_", out = [], bytes = t => new TextEncoder().encode(t);
     for (const s of list) {
-      const folder = `${safe(s.task)}/${safe(names[s.user] ? `${names[s.user]} (${s.student})` : s.student)}/${new Date(s.time).toISOString().slice(0, 16).replace(/[T:]/g, "-")}`, { files, assets } = withChanges(decodeProject(s), s.changes), isLeftOut = p => hasSprites(s.libraries) && isCollected(p);
-      for (const [p, t] of Object.entries(files)) if (!isLeftOut(p)) out.push([`${folder}/${p}`, bytes(t)]);
-      for (const [p, a] of Object.entries(assets)) if (a instanceof Uint8Array && !isLeftOut(p)) out.push([`${folder}/${p}`, a]);
+      const folder = `${safe(s.task)}/${safe(names[s.user] ? `${names[s.user]} (${s.student})` : s.student)}/${new Date(s.time).toISOString().slice(0, 16).replace(/[T:]/g, "-")}`, { files, assets } = withChanges(decodeProject(s), s.changes);
+      for (const [p, t] of Object.entries(files)) out.push([`${folder}/${p}`, bytes(t)]);
+      for (const [p, a] of Object.entries(assets)) if (a instanceof Uint8Array) out.push([`${folder}/${p}`, a]);
       const about = [this.#time(s.time), T.states[s.state], s.results && T.tests(s.results), s.feedback?.text, ...(s.feedback?.comments ?? []).map(c => `${T.commentText(c.file, c.line)}: ${c.text}`)].filter(Boolean);
       out.push([`${folder}/${safe(T.review)}.txt`, bytes(about.join("\n\n") + "\n")]);
     }
@@ -642,6 +644,79 @@ export class School {
         if (v) await update(async () => this.#cards([await this.#call("POST", "admin/teachers", v)]));
       },
     })];
+  }
+
+  // ---- collections of pictures, sounds and other files, which are copied into projects
+  /** Where the IDE finds what there is to choose from in a project; null for the small library of the app. */
+  assetsFor(project) { return !this.hasAccount ? null : `api/assets${project.task && this.isStudent ? `?task=${encodeURIComponent(project.task)}` : ""}`; }
+  async #drawCollections() {
+    return [createElement(Collections, { T: this.#T, collections: await this.#call("GET", "collections"), create: () => this.#newCollection() })];
+  }
+  async #newCollection() {
+    const T = this.#T, v = await this.#ask({ title: T.newCollection.replace(" …", ""), text: T.newCollectionText, fields: [{ id: "name", label: T.name, maxLength: 60 }], ok: T.create });
+    if (v) await this.#try(async () => this.#app.go(addressOf("collections", (await this.#call("POST", "collections", v)).id)));
+  }
+  async #drawCollection(id) {
+    const T = this.#T, c = await this.#call("GET", `collections/${id}`), at = `collections/${id}`, update = job => this.#try(async () => {
+      if (await job() !== false) this.draw(true);
+    });
+    this.#shownName = c.name;
+    return [createElement(Collection, {
+      T, collection: c, isAdmin: this.#user.role === "admin",
+      rename: () => update(async () => {
+        const v = await this.#ask({ title: T.renameCollection.replace(" …", ""), fields: [{ id: "name", label: T.name, value: c.name, maxLength: 60 }], ok: T.save });
+        return v ? this.#call("PATCH", at, v) : false;
+      }),
+      share: everybody => update(() => this.#call("PATCH", at, { everybody })),
+      remove: () => this.#try(async () => {
+        if (!await this.#ask({ title: T.deleteCollection.replace(" …", ""), text: T.deleteCollectionText(c.name, c.tasks), ok: T.remove })) return;
+        await this.#call("DELETE", at);
+        await this.#app.go(addressOf("collections"));
+      }),
+      add: () => update(async () => {
+        const files = await this.#askAssets(c);
+        return files.length ? this.#sendAssets(id, files) : false;
+      }),
+      addFolder: chosen => update(async () => {
+        const places = sortFolder(chosen.map(f => f.path));
+        if (!places.size) return this.#app.toast(T.nothingFits), false;
+        await this.#sendAssets(id, await Promise.all(chosen.filter(f => places.has(f.path)).map(async f => [places.get(f.path), new Uint8Array(await f.file.arrayBuffer())])));
+      }),
+      change: (item, kind) => update(async () => {
+        const isSprite = kind === "sprites", dot = isSprite ? -1 : item.name.lastIndexOf("."), ending = dot > 0 ? item.name.slice(dot) : "";
+        const v = await this.#ask({ title: T.changeAsset, fields: [{ id: "name", label: T.name, value: dot > 0 ? item.name.slice(0, dot) : item.name, maxLength: 80 }, { id: "topic", label: T.assetTopic, value: item.topic, maxLength: 80 }], ok: T.save });
+        if (!v || !safe(v.name)) return false;
+        const to = join(kind, ...v.topic.split("/").map(safe), safe(v.name)) + (isSprite ? "/" : ending);
+        return to !== item.path ? this.#call("POST", `${at}/move`, { from: item.path, to }) : false;
+      }),
+      drop: item => update(() => this.#call("DELETE", `${at}/files?path=${encodeURIComponent(item.path)}`)),
+    })];
+  }
+  /** Asks for files, what they are, and their topic. → [[path, bytes]] */
+  async #askAssets(c) {
+    const T = this.#T, { make } = this.#app, topics = [...new Set(c.files.map(f => f.path.split("/").slice(1, f.path.startsWith("sprites/") ? -2 : -1).join("/")).filter(Boolean))].sort();
+    const kind = this.#input({ value: "costumes", options: Object.entries(T.assetKinds).map(([value, text]) => ({ value, text })) }), list = make("datalist", { id: "topics" }, ...topics.map(value => make("option", { value })));
+    const topic = this.#input({ maxLength: 80 }), nameInput = this.#input({ maxLength: 60 }), chosen = make("input", { type: "file", multiple: true, required: true }), nameBox = this.#labelled({ label: T.assetName }, nameInput), fit = () => {
+      nameBox.hidden = kind.value !== "sprites";
+      chosen.accept = { sounds: ".wav,.mp3", sprites: ".svg,.png,.jpg,.jpeg,.gif,.bmp,.wav,.mp3,.scratch", files: "" }[kind.value] ?? ".svg,.png,.jpg,.jpeg,.gif,.bmp";
+    };
+    topic.setAttribute("list", "topics");
+    kind.addEventListener("change", fit);
+    fit();
+    if (!await this.#app.dialog({ title: T.addToCollection.replace(" …", ""), content: make("div", { className: "fields" }, this.#labelled({ label: T.assetKind }, kind), this.#labelled({ label: T.files }, chosen), nameBox, this.#labelled({ label: T.assetTopic }, topic), list), ok: T.add })) return [];
+    const files = await Promise.all([...chosen.files].map(async f => [safe(f.name), new Uint8Array(await f.arrayBuffer())])), first = files.find(([p]) => !/\.(wav|mp3|scratch)$/i.test(p))?.[0] ?? files[0]?.[0] ?? "";
+    const sprite = kind.value !== "sprites" ? "" : safe(nameInput.value) || first.replace(/\.\w+$/, "").replace(/[\s_-]*\d+$/, "") || "_";
+    return files.map(([p, bytes]) => [join(kind.value, ...topic.value.split("/").map(safe), sprite, p), bytes]);
+  }
+  async #sendAssets(id, files) {
+    const all = portions(files);
+    let sent = 0;
+    for (const some of all) {
+      if (all.length > 1) this.#app.toast(this.#T.sending(sent, files.length));
+      await this.#call("POST", `collections/${id}/files`, { files: Object.fromEntries(Object.entries(encodeProject({ files: {}, assets: Object.fromEntries(some) }).assets).map(([p, a]) => [p, a.data])) });
+      sent += some.length;
+    }
+    this.#app.toast(this.#T.added(files.length));
   }
 
   // ---- beside the IDE
@@ -841,15 +916,15 @@ export class School {
       found = { ...withChanges(project, project.changes), libraries: project.libraries };
       for (const [p, bytes] of found.written) found.assets[p] = new Uint8Array(bytes.buffer);
     } else if (kind === "library") {
-      const { text, roles, solution, title: name, path, version, ...task } = await this.#call("GET", `library/task?path=${encodeURIComponent(id)}`);
+      const { text, roles, solution, offer, title: name, path, version, ...task } = await this.#call("GET", `library/task?path=${encodeURIComponent(id)}`);
       found = decodeProject(task);
-      more = { text, roles, solution, title: title || name, ...to ? { origin: { path, version } } : {} };
+      more = { text, roles, solution, offer, title: title || name, ...to ? { origin: { path, version } } : {} };
     } else {
-      const { text, roles, solution, ...task } = await this.#call("GET", `tasks/${id}`);
+      const { text, roles, solution, offer, ...task } = await this.#call("GET", `tasks/${id}`);
       found = decodeProject(task);
-      more = { text, roles, solution };
+      more = { text, roles, solution, offer };
     }
-    return this.#startEdit({ id: null, class: to, item: to ? null : { path: null, version: null }, title: title || found.name?.[language] || T.newTask.replace(" …", ""), text: "", start: null, due: null, published: false, roles: {}, ...more }, found, true);
+    return this.#startEdit({ id: null, class: to, item: to ? null : { path: null, version: null }, title: title || found.name?.[language] || T.newTask.replace(" …", ""), text: "", start: null, due: null, published: false, roles: {}, offer: null, ...more }, found, true);
   }
   /** A task in the library: `item` says where it is and what was read. */
   async #editItem(at) {
@@ -970,13 +1045,9 @@ export class School {
       else task.roles[p] = role;
       if (role === "target" || was === "target") ide.compareWith(template());
     };
-    /** The folder asset-library/ and the tutorial: there is nothing to choose for them. */
-    const fixedLines = () => {
-      const n = [...Object.keys(ide.files), ...Object.keys(ide.assets)].filter(isInLibrary).length;
-      const line = (title, about) => make("p", { className: "collected" }, make("b", { textContent: title }), make("small", { className: "soft", textContent: about }));
-      return [...n ? [line(T.collection(n), T.collectionText)] : [], ...Object.keys(ide.files).filter(isTutorial).sort().map(p => line(p, T.tutorialText))];
-    };
-    const hasSolution = p => Object.hasOwn(edit.solution.files, p) || Object.hasOwn(edit.solution.assets, p), files = make("div", { className: "roles" }), isInLibrary = p => hasSprites(edit.project.libraries) && isCollected(p), drawFiles = () => files.replaceChildren(...fixedLines(), ...[...Object.keys(ide.files), ...Object.keys(ide.assets)].filter(p => !isInLibrary(p) && !isTutorial(p)).sort().map(p => this.#labelled({ label: hasSolution(p) ? T.withSolution(p) : p }, this.#input({ value: task.roles[p] ?? "edit", options: Object.entries(T.roles).filter(([value]) => value !== "target" || canCompare && p in ide.assets && /\.(png|jpe?g|gif|webp|svg)$/i.test(p)).map(([value, text]) => ({ value, text })), onchange: e => {
+    /** The tutorial: there is nothing to choose for it. */
+    const fixedLines = () => Object.keys(ide.files).filter(isTutorial).sort().map(p => make("p", { className: "collected" }, make("b", { textContent: p }), make("small", { className: "soft", textContent: T.tutorialText })));
+    const hasSolution = p => Object.hasOwn(edit.solution.files, p) || Object.hasOwn(edit.solution.assets, p), files = make("div", { className: "roles" }), drawFiles = () => files.replaceChildren(...fixedLines(), ...[...Object.keys(ide.files), ...Object.keys(ide.assets)].filter(p => !isTutorial(p)).sort().map(p => this.#labelled({ label: hasSolution(p) ? T.withSolution(p) : p }, this.#input({ value: task.roles[p] ?? "edit", options: Object.entries(T.roles).filter(([value]) => value !== "target" || canCompare && p in ide.assets && /\.(png|jpe?g|gif|webp|svg)$/i.test(p)).map(([value, text]) => ({ value, text })), onchange: e => {
       setRole(p, e.target.value);
       touch();
     } }))));
@@ -1011,8 +1082,8 @@ export class School {
     let known = "";
     const watch = () => {
       const paths = [...Object.keys(ide.files), ...Object.keys(ide.assets)].sort(), now = paths.join("\n");
-      // a collection or a tutorial is for the students, but they cannot change it
-      for (const p of paths) if (isInLibrary(p) || isTutorial(p)) task.roles[p] = "readonly";
+      // a tutorial is for the students, but they cannot change it
+      for (const p of paths) if (isTutorial(p)) task.roles[p] = "readonly";
       // a new file of the solution is for nobody else
       if (edit.isSolution && now !== known && known) for (const p of paths) if (!Object.hasOwn(edit.start.files, p) && !Object.hasOwn(edit.start.assets, p)) task.roles[p] ??= "teacher";
       if (now !== known) drawFiles();
@@ -1049,32 +1120,25 @@ export class School {
       }
       drawFiles();
     }));
-    /** Puts files, or a sprite of this project, into the collection of the task. */
-    const addAssets = this.#button(T.addAssets, () => this.#try(async () => {
-      show(false);
-      const sprites = Object.keys(ide.files).filter(p => /^[^/]+\/code\.scratch$/i.test(p) && !/^Stage\//i.test(p)).map(p => p.split("/")[0]).sort();
-      const kind = this.#input({ value: "costumes", options: [...Object.entries(T.assetKinds).map(([value, text]) => ({ value, text })), ...sprites.map(s => ({ value: `/${s}`, text: T.assetFrom(s) }))] });
-      const topic = this.#input({ maxLength: 60 }), chosen = make("input", { type: "file", multiple: true }), [topicBox, nameInput] = [this.#labelled({ label: T.assetTopic }, topic), this.#input({ maxLength: 60 })];
-      const nameBox = this.#labelled({ label: T.assetName }, nameInput), filesBox = this.#labelled({ label: T.files }, chosen), fit = () => {
-        nameBox.hidden = kind.value !== "sprites";
-        filesBox.hidden = kind.value.startsWith("/");
-        chosen.required = !filesBox.hidden;
-        chosen.accept = kind.value === "sounds" ? ".wav,.mp3" : kind.value === "sprites" ? ".svg,.png,.jpg,.jpeg,.gif,.bmp,.wav,.mp3,.scratch" : ".svg,.png,.jpg,.jpeg,.gif,.bmp";
-      };
-      kind.addEventListener("change", fit);
-      fit();
-      if (!await this.#app.dialog({ title: T.addAssets.replace(" …", ""), text: T.addAssetsText, content: make("div", { className: "fields" }, this.#labelled({ label: T.assetKind }, kind), nameBox, topicBox, filesBox), ok: T.add })) return;
-      const safe = text => text.normalize("NFC").replace(/[\u0000-\u001f\\/:*?"<>|#%]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, ""), sprite = kind.value.startsWith("/") ? kind.value.slice(1) : null;
-      const found = sprite ? (await ide.readFiles()).filter(([p]) => p.startsWith(`${sprite}/`)).map(([p, bytes]) => [p.slice(sprite.length + 1), bytes])
-        : await Promise.all([...chosen.files].map(async f => [safe(f.name), new Uint8Array(await f.arrayBuffer())]));
-      if (!found.length) return;
-      const first = found.find(([p]) => !/\.(wav|mp3|scratch)$/i.test(p))?.[0] ?? found[0][0], called = sprite ?? (safe(nameInput.value) || first.replace(/\.\w+$/, "").replace(/[\s_-]*\d+$/, "") || "_");
-      const folder = ["asset-library", sprite ? "sprites" : kind.value, safe(topic.value), sprite || kind.value === "sprites" ? called : ""].filter(Boolean).join("/");
-      for (const [p, bytes] of found) ide.setFile(`${folder}/${p}`, /\.scratch$/i.test(p) ? new TextDecoder().decode(bytes) : bytes);
-      touch();
-      watch();
-      drawFiles();
-    }));
+    /** Which collections there are to choose from in this task. */
+    const offers = make("div", { className: "offers" }), drawOffers = async () => {
+      const all = await this.#call("GET", "collections"), given = () => task.offer ?? { server: true, collections: all.filter(c => c.everybody).map(c => c.id) };
+      const tick = (label, isOn, change) => this.#labelled({ label, type: "checkbox" }, this.#input({ type: "checkbox", value: isOn, onchange: e => {
+        task.offer = structuredClone(given());
+        change(e.target.checked);
+        touch();
+      } }));
+      const own = all.filter(c => !c.everybody), sprites = !hasSprites(edit.project.libraries) ? [] : Object.keys(ide.files).filter(p => /^[^/]+\/code\.scratch$/i.test(p) && !/^Stage\//i.test(p)).map(p => p.split("/")[0]).sort();
+      offers.replaceChildren(make("p", { className: "soft", textContent: T.offerText }), tick(T.serverAssets, given().server, isOn => { task.offer.server = isOn; }), ...all.map(c => tick(c.everybody ? T.ofEverybody(c.name) : c.name, given().collections.includes(c.id), isOn => {
+        task.offer.collections = [...task.offer.collections.filter(x => x !== c.id), ...isOn ? [c.id] : []];
+      })), make("p", { className: "actions" }, make("a", { href: addressOf("collections"), textContent: T.toAssets }), ...!own.length || !sprites.length ? [] : [this.#button(T.keepSprite, () => this.#try(async () => {
+        // with its blocks
+        const v = await this.#ask({ title: T.keepSprite.replace(" …", ""), text: T.keepSpriteText, fields: [{ id: "sprite", label: T.sprite, options: sprites.map(value => ({ value, text: value })) }, { id: "collection", label: T.collection, options: own.map(c => ({ value: c.id, text: c.name })) }], ok: T.add });
+        if (v) await this.#sendAssets(v.collection, (await ide.readFiles()).filter(([p]) => p.startsWith(`${v.sprite}/`)).map(([p, bytes]) => [`sprites/${p}`, bytes]));
+      }))]));
+    };
+    const canChoose = hasEntry(this.#app.typeOf(edit.project), "assetLibrary") || hasSprites(edit.project.libraries);
+    if (canChoose) this.#try(drawOffers);
     const makeTemplate = this.#button(T.makeTemplate, () => this.#try(async () => {
       makeTemplate.disabled = true;
       try {
@@ -1107,7 +1171,7 @@ export class School {
       }
     };
     const saveItem = async () => {
-      const kept = await careful(isForced => this.#call("PUT", "library/task", { title: task.title, text: task.text, ...encoded(), from: item.path, path: place.value.trim(), version: isForced ? null : item.version, language }));
+      const kept = await careful(isForced => this.#call("PUT", "library/task", { title: task.title, text: task.text, offer: task.offer, ...encoded(), from: item.path, path: place.value.trim(), version: isForced ? null : item.version, language }));
       if (!kept) return false;
       Object.assign(item, kept);
       place.value = kept.path;
@@ -1168,7 +1232,7 @@ export class School {
       origin.replaceChildren(...library?.isNewer ? [make("p", { className: "notice" }, T.newerText + " ", update)] : [], make("p", { className: "soft" }, library && !library.isGone ? make("a", { href: addressOf("item", "", { path: library.path }), textContent: T.fromLibrary(library.path) }) : "", " ", keep));
     };
     if (!item) drawOrigin();
-    box.replaceChildren(make("h2", { textContent: T.editTask }), make("section", { className: "sides tests" }, sides, sideText, make("p", { className: "actions" }, check), outcome), ...(task.problems ?? []).map(x => make("p", { className: "notice", textContent: T.itemProblems[x.code](x.file, x.other) })), make("div", { className: "fields" }, titleBox, textBox, ...item ? [withText(this.#labelled({ label: T.folder }, place), T.folderText)] : [publishBox, withText(startBox, T.startText), withText(dueBox, T.dueText)]), origin, ...!isJava ? [] : [make("h3", { textContent: T.libraries }), libraries], make("h3", { textContent: T.files }), files, make("p", { className: "actions" }, addTutorial, ...hasSprites(edit.project.libraries) ? [addAssets] : [], ...hasEntry(type, "newTest") ? [addTest] : [], ...canCompare ? [makeTemplate] : []), make("p", { className: "soft", textContent: T.rolesText }), make("p", { className: "actions" }, save, ...more, remove, item ? this.#button(T.back, () => this.#app.go(addressOf("library"))) : this.#back(task.class)));
+    box.replaceChildren(make("h2", { textContent: T.editTask }), make("section", { className: "sides tests" }, sides, sideText, make("p", { className: "actions" }, check), outcome), ...(task.problems ?? []).map(x => make("p", { className: "notice", textContent: T.itemProblems[x.code](x.file, x.other) })), make("div", { className: "fields" }, titleBox, textBox, ...item ? [withText(this.#labelled({ label: T.folder }, place), T.folderText)] : [publishBox, withText(startBox, T.startText), withText(dueBox, T.dueText)]), origin, ...!isJava ? [] : [make("h3", { textContent: T.libraries }), libraries], ...canChoose ? [make("h3", { textContent: T.offer }), offers] : [], make("h3", { textContent: T.files }), files, make("p", { className: "actions" }, addTutorial, ...hasEntry(type, "newTest") ? [addTest] : [], ...canCompare ? [makeTemplate] : []), make("p", { className: "soft", textContent: T.rolesText }), make("p", { className: "actions" }, save, ...more, remove, item ? this.#button(T.back, () => this.#app.go(addressOf("library"))) : this.#back(task.class)));
   }
   /** To the class. */
   #back(id) {

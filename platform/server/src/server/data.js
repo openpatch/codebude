@@ -116,6 +116,16 @@ const SCHEMA = [`
   -- pictures and sounds of a content lie in blobs of their own. A content that is in here is kept as [content without them, [[path, part], …]], all others as they are
   CREATE TABLE parts (content TEXT NOT NULL REFERENCES blobs ON DELETE CASCADE, part TEXT NOT NULL REFERENCES blobs, PRIMARY KEY (content, part)) WITHOUT ROWID;
   CREATE INDEX parts_part ON parts (part);
+`, `
+  -- pictures, sounds and other files that are copied into projects: of a teacher, or (made so by an admin) for everybody. A file is a blob like the parts above
+  CREATE TABLE collections (id TEXT PRIMARY KEY, name TEXT NOT NULL, teacher TEXT REFERENCES users ON DELETE SET NULL, everybody INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
+  CREATE INDEX collections_teacher ON collections (teacher);
+  CREATE TABLE assets (collection TEXT NOT NULL REFERENCES collections ON DELETE CASCADE, path TEXT NOT NULL, hash TEXT NOT NULL REFERENCES blobs, size INTEGER NOT NULL, PRIMARY KEY (collection, path)) WITHOUT ROWID;
+  CREATE INDEX assets_hash ON assets (hash);
+  -- what there is to choose from in a task. offer: null for everything that is for everybody, also what comes later; otherwise the collections in "offered", and 1 or 0 for the files of the server itself
+  ALTER TABLE tasks ADD COLUMN offer INTEGER;
+  CREATE TABLE offered (task TEXT NOT NULL REFERENCES tasks ON DELETE CASCADE, collection TEXT NOT NULL REFERENCES collections ON DELETE CASCADE, PRIMARY KEY (task, collection)) WITHOUT ROWID;
+  CREATE INDEX offered_collection ON offered (collection);
 `];
 /** The copy from before an update of the tables: scripts/deploy-server.sh puts it back if the new version does not start. */
 const BEFORE_UPDATE = "before-update.sqlite";
@@ -213,12 +223,23 @@ export class Data {
     return content;
   }
 
+  /** A file of a collection: the same blob as in the projects it was copied into. `keepFile` it in the same transaction as what refers to it. */
+  async packFile(bytes) {
+    const hash = createHash("sha256").update("part:").update(bytes).digest("base64url");
+    return { hash, bytes, data: this.get("SELECT 1 FROM blobs WHERE hash = ?", hash) ? null : await pack(bytes), size: bytes.length };
+  }
+  keepFile({ hash, bytes, data }) {
+    if (!this.get("SELECT 1 FROM blobs WHERE hash = ?", hash)) this.run("INSERT INTO blobs VALUES (?, ?)", hash, data ?? gzipSync(bytes));
+    return hash;
+  }
+  async file(hash) { return unpack(this.get("SELECT data FROM blobs WHERE hash = ?", hash).data); }
+
   /** Bytes of everything a person keeps. */
   spaceOf(user) {
     return this.get(`WITH mine (hash) AS (
       SELECT base FROM projects WHERE user = ?1 UNION SELECT changes FROM projects WHERE user = ?1 UNION SELECT changes FROM versions WHERE user = ?1 UNION SELECT changes FROM submissions WHERE user = ?1 UNION SELECT content FROM exhibits WHERE user = ?1
       UNION SELECT base FROM tasks WHERE class IN (SELECT id FROM classes WHERE teacher = ?1))
-      SELECT coalesce(sum(length(data)), 0) AS size FROM blobs WHERE hash IN (SELECT hash FROM mine UNION SELECT part FROM parts WHERE content IN (SELECT hash FROM mine))`, user).size;
+      SELECT coalesce(sum(length(data)), 0) AS size FROM blobs WHERE hash IN (SELECT hash FROM mine UNION SELECT part FROM parts WHERE content IN (SELECT hash FROM mine) UNION SELECT hash FROM assets WHERE collection IN (SELECT id FROM collections WHERE teacher = ?1))`, user).size;
   }
 
   /** One consistent file with everything, also while others write. It has its name only when it is complete. */
@@ -249,7 +270,7 @@ export class Data {
       if (months) this.run("DELETE FROM users WHERE role = 'student' AND seen < ?", now - months * 30.5 * 864e5);
       this.run(`WITH used (hash) AS (SELECT base FROM projects WHERE base NOT NULL UNION SELECT changes FROM projects WHERE changes NOT NULL UNION SELECT changes FROM versions WHERE changes NOT NULL
         UNION SELECT base FROM tasks UNION SELECT base FROM submissions UNION SELECT changes FROM submissions WHERE changes NOT NULL UNION SELECT content FROM exhibits)
-        DELETE FROM blobs WHERE hash NOT IN (SELECT hash FROM used UNION SELECT part FROM parts WHERE content IN (SELECT hash FROM used))`);
+        DELETE FROM blobs WHERE hash NOT IN (SELECT hash FROM used UNION SELECT part FROM parts WHERE content IN (SELECT hash FROM used) UNION SELECT hash FROM assets)`);
     });
     await this.libraries.tidy(user => !!this.get("SELECT 1 FROM users WHERE id = ?", user));
     const folder = path.join(this.folder, "backups");

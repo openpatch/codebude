@@ -1,6 +1,6 @@
 // The types of projects. A project says which one it is with its libraries: "web", "python", "sql", "typst", "p5", "openscad", "pythonscad", "ev3", "calliope", "blockflow" or "assembler"; anything else is Java.
 import { findMains, findTests } from "@code-bude/jaja";
-import { isCollected, isJava, shortName, zip } from "./files.js";
+import { isJava, shortName, zip } from "./files.js";
 import { ASSEMBLER_NAMES } from "./assembler-language.js";
 import { STARTS } from "./type-files.js";
 import { SketchRunner, isSketch } from "./p5.js";
@@ -8,7 +8,7 @@ import { drawsInPython, findPythonTests } from "./python.js";
 import { WebRunner, isPage, isWebSource } from "./web.js";
 
 const is = pattern => path => pattern.test(path);
-const isPython = is(STARTS.python), isSql = is(STARTS.sql), isTypst = is(STARTS.typst), isRobot = is(STARTS.ev3), isModel = is(STARTS.openscad), isCalliope = is(STARTS.calliope), isAssembler = is(STARTS.assembler), isSprite = path => STARTS.blockflow.test(path) && !isCollected(path);
+const isPython = is(STARTS.python), isSql = is(STARTS.sql), isTypst = is(STARTS.typst), isRobot = is(STARTS.ev3), isModel = is(STARTS.openscad), isCalliope = is(STARTS.calliope), isAssembler = is(STARTS.assembler), isSprite = is(STARTS.blockflow);
 const JAVA_NAMES = new Set("abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new null package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false".split(" "));
 
 /** A runner of its own package, loaded when a project needs it. */

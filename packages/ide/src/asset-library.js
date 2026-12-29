@@ -8,7 +8,7 @@ const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).c
 
 /**
  * What library.json says for the files in a folder, or null. `paths` begin in the folder. The same rules as on the server, see platform/server/src/server/assets.js (a test compares them).
- * `entry(path)` → { url, load }: where the file is, and how to read it.
+ * `entry(path)` → { url }: where the file is.
  */
 export function arrangeAssets(paths, entry) {
   const found = Object.fromEntries(ASSET_KINDS.map(k => [k, { tags: [], library: [] }])), sprites = new Map();
@@ -45,7 +45,7 @@ export async function readLibrary(source) {
     if (!answer.ok) throw new Error(`${base}: ${answer.status}`);
     content = await answer.json();
   }
-  const at = entry => ({ name: entry.name, file: entry.file, load: entry.load, url: new URL(entry.url, base).href, centre: Number.isFinite(entry.centerX) && Number.isFinite(entry.centerY) ? [entry.centerX, entry.centerY] : null, tags: entry.tags ?? [] });
+  const at = entry => ({ name: entry.name, file: entry.file, url: new URL(entry.url, base).href, centre: Number.isFinite(entry.centerX) && Number.isFinite(entry.centerY) ? [entry.centerX, entry.centerY] : null, tags: entry.tags ?? [] });
   const files = list => (list ?? []).filter(e => e?.name && e.url).map(at);
   return Object.fromEntries(ASSET_KINDS.map(kind => {
     const given = content?.[kind], { library = [], tags = [], enabled = true } = Array.isArray(given) ? { library: given } : given ?? {};
@@ -67,8 +67,7 @@ export async function readLibraries(sources) {
 /** A name can be one for each language. */
 export const nameIn = (name, lang) => typeof name === "string" ? name : String(name?.[lang] ?? name?.en ?? Object.values(name ?? {})[0] ?? "");
 /** { bytes, ending } of an entry. */
-export async function loadAsset({ url, file, load }) {
-  if (load) return { bytes: await load(), ending: file.slice(file.lastIndexOf(".") + 1).toLowerCase() };
+export async function loadAsset({ url }) {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
   const ending = /\.(\w+)$/.exec(new URL(url).pathname)?.[1].toLowerCase() ?? ENDINGS[answer.headers.get("content-type")?.split(";")[0].trim()];
@@ -79,8 +78,7 @@ export async function loadAsset({ url, file, load }) {
 /** What a file is called where it lies: the blocks of a sprite name its costumes like that. */
 export const fileOf = ({ url, file }) => file ?? decodeURIComponent(new URL(url).pathname.split("/").at(-1));
 /** The text of a sprite's code.scratch. */
-export async function loadCode({ url, load }) {
-  if (load) return new TextDecoder().decode(await load());
+export async function loadCode({ url }) {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
   return answer.text();

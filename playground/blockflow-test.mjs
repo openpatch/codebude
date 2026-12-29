@@ -29,8 +29,6 @@ const top = (opcode, more) => block(opcode, { topLevel: true, x: 40, y: 40, ...m
   assert.deepEqual(toProject(new Map(Object.entries(odd.files))).project.targets.map(t => t.name).slice(1), ["a/b", "A-B", "con", "a/b "]);
   assert.throws(() => readSprite("{"));
   assert.throws(() => readSprite('{"blocks": []}'));
-  // a sprite of a collection is no part of the program
-  assert.equal(toProject(new Map([...files, ["asset-library/sprites/Sea/Crab/code.scratch", "{}"], ["asset-library/sprites/Crab/code.scratch", "{}"]])).project.targets.length, toProject(files).project.targets.length);
   // what its blocks need from the stage comes along: a variable with the same name is the same, one with the same id and another name is not
   const taken = adopt(writeSprite({ isStage: true, variables: { own: ["mine", 1] }, blocks: {
     a: top("data_changevariableby", { inputs: { VALUE: [3, [12, "Points", "p"], [4, "1"]] }, fields: { VARIABLE: ["Score", "s"] } }), b: top("data_setvariableto", { fields: { VARIABLE: ["mine", "own"] } }),
@@ -474,16 +472,17 @@ await Promise.all([
 
   part("library", "app/#example=blockflow-empty", async ide => {
     const { p } = ide, dialog = p.locator("codebude-ide dialog.asset-library"), text = bytes => new TextDecoder().decode(bytes);
-    // the folder asset-library/ of a task: hidden, and the only collection
+    // a library with a sprite that brings its blocks
     const crab = writeSprite({ costume: "crab-2.svg", size: 50, costumes: [{ file: "crab-1.svg", rotationCenterX: 1, rotationCenterY: 2 }, { file: "crab-2.svg" }], blocks: {
       a: top("event_whenflagclicked", { next: "b" }), b: block("data_changevariableby", { parent: "a", inputs: { VALUE: [1, [4, "7"]] }, fields: { VARIABLE: ["Punkte", "far"] } }),
     } });
     await p.evaluate(([crab, picture]) => {
       const ide = document.createElement("codebude-ide"), bytes = new TextEncoder().encode(picture);
-      for (const [k, v] of Object.entries({ libraries: "blockflow", layout: "page", lang: "de", "asset-library": "/app/asset-library/library.json", style: "height: 100vh" })) ide.setAttribute(k, v);
+      for (const [k, v] of Object.entries({ libraries: "blockflow", layout: "page", lang: "de", style: "height: 100vh" })) ide.setAttribute(k, v);
       document.querySelector("codebude-ide").replaceWith(ide);
-      const library = { "asset-library/costumes/Meer/Seestern.svg": bytes, "asset-library/sprites/Meer/Krabbe/crab-1.svg": bytes, "asset-library/sprites/Meer/Krabbe/crab-2.svg": bytes };
-      ide.open({ files: { "Stage/code.scratch": JSON.stringify({ isStage: true, variables: { here: ["Punkte", 3] }, monitors: [{ id: "here", mode: "default", opcode: "data_variable", params: { VARIABLE: "Punkte" }, spriteName: null, value: 0, width: 0, height: 0, x: 5, y: 5, visible: true }] }), "Fisch/code.scratch": "", "asset-library/sprites/Meer/Krabbe/code.scratch": crab }, assets: { "Fisch/fisch.svg": bytes, ...library }, hidden: [...Object.keys(library), "asset-library/sprites/Meer/Krabbe/code.scratch"] });
+      const url = (type, content) => `data:${type},${encodeURIComponent(content)}`, entry = file => ({ name: file.replace(/\.\w+$/, ""), file, url: url("image/svg+xml", picture) });
+      ide.assetLibrary = { costumes: [entry("Seestern.svg")], sprites: [{ name: "Krabbe", costumes: [entry("crab-1.svg"), entry("crab-2.svg")], code: { name: "code", file: "code.scratch", url: url("application/json", crab) } }] };
+      ide.open({ files: { "Stage/code.scratch": JSON.stringify({ isStage: true, variables: { here: ["Punkte", 3] }, monitors: [{ id: "here", mode: "default", opcode: "data_variable", params: { VARIABLE: "Punkte" }, spriteName: null, value: 0, width: 0, height: 0, x: 5, y: 5, visible: true }] }), "Fisch/code.scratch": "" }, assets: { "Fisch/fisch.svg": bytes } });
     }, [crab, text(svg(40, 30, "#f60"))]);
     await p.waitForFunction(() => document.querySelector("codebude-ide").state.ready);
     await ide.show("Fisch/code.scratch");

@@ -155,45 +155,83 @@ await check("a drawing to copy: the template comes from the solution, students s
   await teacher.waitForSelector("#panel .tests .passed:has-text('Looks like the template')");
   await picture(teacher, "template-review");
 });
-await check("costumes and sprites to choose from in a task: only what is taken is in the student's project", async () => {
+await check("a collection: made on its page, offered by a task, and only what is taken is in the student's project", async () => {
+  const star = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="#fc0"/></svg>'), dialog = teacher.locator("dialog:modal");
+  await teacher.goto(base + "collections");
+  await teacher.locator("main button.main").click();
+  await dialog.locator(".fields input").first().fill("Sea");
+  await dialog.locator(".choices #ok").click();
+  await teacher.waitForURL(/collections\/[\w-]+$/);
+  const collection = teacher.url().split("/").at(-1);
+  await teacher.locator("main button.main").click();
+  await dialog.locator("input[type=file]").setInputFiles([{ name: "Star.svg", mimeType: "image/svg+xml", buffer: star }]);
+  await dialog.locator("label:has-text('Topic') input").fill("Sky");
+  await picture(teacher, "assets-dialog");
+  await dialog.locator(".choices #ok").click();
+  await teacher.locator(".asset-tiles li", { hasText: "Star.svg" }).waitFor();
+  // a whole folder: what fits goes where it belongs
+  const from = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-assets-"));
+  for (const [f, bytes] of Object.entries({ "Pack/Tiere/Hund.svg": star, "Pack/weather.csv": "a,b", "Pack/ping.wav": "RIFF", "Pack/.DS_Store": "x" })) {
+    fs.mkdirSync(path.dirname(path.join(from, f)), { recursive: true });
+    fs.writeFileSync(path.join(from, f), bytes);
+  }
+  await teacher.locator("main input[webkitdirectory]").setInputFiles(path.join(from, "Pack"));
+  await teacher.locator(".asset-tiles li", { hasText: "weather.csv" }).waitFor();
+  fs.rmSync(from, { recursive: true });
+  assert.deepEqual((await ok(teacher, "GET", "collections/" + collection)).files.map(f => f.path), ["costumes/Sky/Star.svg", "costumes/Tiere/Hund.svg", "files/weather.csv", "sounds/ping.wav"]);
+  await teacher.locator(".asset-tiles li", { hasText: "Star.svg" }).getByRole("button", { name: /Change/ }).click();
+  await dialog.locator(".fields input").first().fill("Sun");
+  await dialog.locator(".choices #ok").click();
+  await teacher.locator(".asset-tiles li", { hasText: "Sun.svg" }).waitFor();
+  await teacher.waitForFunction(() => [...document.querySelectorAll(".asset-tiles img")].every(i => i.complete && i.naturalWidth));
+  await picture(teacher, "assets-page");
+  const size = teacher.viewportSize();
+  await teacher.setViewportSize({ width: 390, height: 800 });
+  assert.ok(await teacher.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing is wider than a phone");
+  await picture(teacher, "assets-phone");
+  await teacher.setViewportSize(size);
+  await teacher.goto(base + "collections");
+  await teacher.locator(".library li", { hasText: "Sea" }).waitFor();
+  await picture(teacher, "assets-list");
+  // in a task: also a sprite of the project, with its blocks
   await teacher.goto(`${base}classes/${room.id}/tasks/new?from=example%20blockflow-fish&title=Sea`);
   await ready(teacher);
-  const add = async (kind, topic, files = null) => {
-    await teacher.locator("#panel button:has-text('to choose from')").click();
-    await teacher.locator("dialog select").selectOption(kind);
-    await teacher.locator("dialog label:has-text('Topic') input").fill(topic);
-    if (files) await teacher.locator("dialog input[type=file]").setInputFiles(files);
-    await picture(teacher, "assets-dialog");
-    await teacher.locator("dialog .choices #ok[value=ok]").click();
-  };
-  await add("costumes", "Sea", [{ name: "Star.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>') }]);
-  await teacher.waitForSelector("#panel .collected:has-text('1 file')");
-  await add("/Fish", "");
-  await teacher.waitForSelector("#panel .collected:has-text('4 files')");
-  assert.equal(await teacher.locator("#panel .roles label:has-text('asset-library/')").count(), 0);
-  await teacher.locator("#panel label:has-text('visible') input[type=checkbox], #panel .tick input").first().check();
+  await teacher.locator("#panel .offers button").click();
+  await dialog.locator("select").first().selectOption("Fish");
+  await dialog.locator(".choices #ok").click();
+  await toast(teacher, "are in the collection");
+  await teacher.locator("#panel .offers label", { hasText: "of the server" }).locator("input").uncheck();
+  await teacher.locator("#panel .offers label", { hasText: "Sea" }).locator("input").check();
+  await teacher.locator("#panel .tick", { hasText: "visible" }).or(teacher.locator("#panel .fields .tick")).first().locator("input").check();
+  await teacher.locator("#panel .offers").scrollIntoViewIfNeeded();
   await picture(teacher, "assets-teacher");
   await button(teacher, "Save", "#panel");
   await toast(teacher, "aved");
-  const id = /tasks\/([\w-]+)/.exec(teacher.url())[1], { roles } = await ok(student, "GET", "tasks/" + id);
-  assert.deepEqual(roles, Object.fromEntries(["costumes/Sea/Star.svg", "sprites/Fish/code.scratch", "sprites/Fish/fish-1.svg", "sprites/Fish/fish-2.svg"].map(f => [`asset-library/${f}`, "hidden"])));
+  const id = /tasks\/([\w-]+)/.exec(teacher.url())[1];
+  assert.deepEqual((await ok(teacher, "GET", "tasks/" + id)).offer, { server: false, collections: [collection] });
   await student.goto(base + "tasks/" + id);
   await ready(student);
-  assert.ok(!(await student.locator("#side").innerText()).includes("asset-library"));
-  await student.locator('codebude-ide .sprite-panel [data-key="add-sprite"]').click();
+  const add = student.locator('codebude-ide .sprite-panel [data-key="add-sprite"]'), items = student.locator("dialog.asset-library .asset-item");
+  await add.click();
   await student.locator("[role=menuitem]", { hasText: "From the asset library" }).click();
-  assert.deepEqual(await student.locator("dialog.asset-library .asset-item").allInnerTexts(), ["Fish"]);
-  await student.locator("dialog.asset-library .asset-item").click();
+  await items.first().waitFor();
+  assert.deepEqual(await items.allInnerTexts(), ["Fish"]);
+  await picture(student, "assets-choose");
+  await items.first().click();
   await student.waitForFunction(() => document.querySelector("codebude-ide").files["Fish 2/code.scratch"]?.includes("blocks"));
   await button(student, "Hand in", "#panel");
   await toast(student, "Handed in");
   const { changes } = await student.evaluate(() => ({ changes: document.querySelector("codebude-ide").changes }));
   assert.deepEqual(Object.keys(changes.assets).sort(), ["Fish 2/fish-1.svg", "Fish 2/fish-2.svg"]);
-  await picture(student, "assets-student");
-  // a copy is the student's own, without the collection
-  await menu(student, "Duplicate project");
-  await student.waitForFunction(() => !location.pathname.includes("/tasks/") && document.querySelector("codebude-ide")?.state.ready);
-  assert.deepEqual(await student.evaluate(() => { const { files, assets } = document.querySelector("codebude-ide"); return Object.keys({ ...files, ...assets }).filter(f => /^asset-library|^Fish 2/.test(f)).sort(); }), ["Fish 2/code.scratch", "Fish 2/fish-1.svg", "Fish 2/fish-2.svg"]);
+  // what has been taken stays, whatever happens to the collection
+  await teacher.goto(base + "collections/" + collection);
+  await teacher.locator("main button", { hasText: "Delete collection" }).click();
+  await dialog.locator("text=also from 1 task").waitFor();
+  await dialog.locator(".choices #ok").click();
+  await teacher.waitForURL(/collections$/);
+  await student.reload();
+  await ready(student);
+  assert.ok(await student.evaluate(() => "Fish 2/fish-1.svg" in document.querySelector("codebude-ide").assets));
 });
 await check("where to go: a list for several classes, at the bottom when narrow", async () => {
   await ok(teacher, "POST", "classes", { name: "9b" });

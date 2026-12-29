@@ -16,12 +16,21 @@ const PICTURE = /\.(svg|png|jpe?g|gif|bmp)$/i, SOUND = /\.(wav|mp3)$/i, CODE = /
 export const TYPES = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp", wav: "audio/wav", mp3: "audio/mpeg", json: "application/json; charset=utf-8", scratch: "application/json; charset=utf-8" };
 const compare = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).compare;
 
+/** Whether this can be in a collection of a teacher: the folders have their English names there. */
+export const isAssetPath = p => {
+  const [kind, ...parts] = p.split("/"), file = parts.at(-1);
+  if (!Object.hasOwn(KINDS, kind) || !file || parts.some(x => x.startsWith("."))) return false;
+  return kind === "files" || kind === "sounds" && SOUND.test(file) || ["costumes", "backdrops"].includes(kind) && PICTURE.test(file) || kind === "sprites" && parts.length > 1 && (PICTURE.test(file) || SOUND.test(file) || file === "code.scratch");
+};
+export const typeOfAsset = p => TYPES[path.posix.extname(p).slice(1).toLowerCase()] ?? "application/octet-stream";
+
 /** What library.json says for the files in a folder. */
-export function listAssets(folder) {
-  const all = fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => path.relative(folder, path.join(f.parentPath, f.name)).replaceAll("\\", "/"))
-    .filter(f => !f.split("/").some(p => p.startsWith("."))).sort(compare);
+export const listAssets = folder => arrange(fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => path.relative(folder, path.join(f.parentPath, f.name)).replaceAll("\\", "/")).filter(f => !f.split("/").some(p => p.startsWith("."))));
+/** The same for a list of files. `item(path)`: what an entry has besides its name. */
+export function arrange(paths, more = f => ({ url: f.split("/").map(encodeURIComponent).join("/") })) {
+  const all = [...paths].sort(compare);
   const found = Object.fromEntries(Object.keys(KINDS).map(k => [k, { tags: [], library: [] }])), sprites = new Map();
-  const item = f => ({ name: path.posix.basename(f).replace(/\.\w+$/, "").normalize("NFC"), url: f.split("/").map(encodeURIComponent).join("/") });
+  const item = f => ({ name: path.posix.basename(f).replace(/\.\w+$/, "").normalize("NFC"), ...more(f) });
   const tagged = (kind, entry, tag) => {
     if (tag && !found[kind].tags.some(t => t.key === tag)) found[kind].tags.push({ key: tag, label: tag });
     found[kind].library.push({ ...entry, ...tag ? { tags: [tag] } : {} });
@@ -34,7 +43,10 @@ export function listAssets(folder) {
     else if (between.length && (PICTURE.test(f) || SOUND.test(f) || CODE.test(f))) {
       const key = between.join("/");
       if (!sprites.has(key)) sprites.set(key, { name: between.at(-1), costumes: [], sounds: [] });
-      if (CODE.test(f)) sprites.get(key).code = item(f).url;
+      if (CODE.test(f)) {
+        const { url, file } = item(f);
+        sprites.get(key).code = file ? { name: "code", url, file } : url;
+      }
       else sprites.get(key)[PICTURE.test(f) ? "costumes" : "sounds"].push(item(f));
     }
   }
@@ -42,7 +54,7 @@ export function listAssets(folder) {
   return found;
 }
 
-/** The collection of the server, and after it the small one of the app (`more`, what its library.json says). A category with the same name is the same. */
+/** The collection `own`, and after it another one (`more`, what its library.json says). A category with the same name is the same. */
 export function withMore(own, more) {
   const listed = value => Array.isArray(value) ? { tags: [], library: value } : { tags: value?.tags ?? [], library: value?.library ?? [] }, plain = name => String(name).toLowerCase();
   return Object.fromEntries(Object.keys(KINDS).map(kind => {

@@ -1,6 +1,7 @@
 // What people may ask the server for. A request that is not for them gets the same answer as one for something that does not exist.
 import fs from "node:fs";
 import path from "node:path";
+import { arrange, isAssetPath, typeOfAsset, withMore } from "./assets.js";
 import { newPseudonym } from "./pseudonyms.js";
 import { Changed, isFolder, slug, typeOf } from "./library.js";
 import { hashCode, hashOf, hashPassword, isPassword, newCode, newId, newSalt } from "./data.js";
@@ -15,7 +16,7 @@ export class Refused extends Error {
 }
 const no = (status, code) => { throw new Refused(status, code); };
 
-const HOUR = 36e5, AUTOMATIC = 30, SPACE = 300 * 2 ** 20;
+const HOUR = 36e5, AUTOMATIC = 30, SPACE = 300 * 2 ** 20, LARGEST_ASSET = 20 * 2 ** 20;
 /** The name of a version that another device had written. The app has words for it. */
 const OTHER = "@other";
 
@@ -62,14 +63,11 @@ function taskBase(value) {
 /** The project of a task in the library. */
 const fromItem = ({ files, assets, libraries, solution }) => ({ files, assets, ...libraries ? { libraries } : {}, ...solution ? { solution } : {} });
 
-/** The folder asset-library/ of a project with sprites: costumes, sounds and sprites to choose from. */
-const isCollected = (p, libraries) => !!libraries?.includes("blockflow") && /^asset-library\/[^/]+\/./i.test(p);
 const isTutorial = p => /^tutorial(\.(de|en))?\.md$/i.test(p);
 /** The project a student gets: without the files that are only for teachers. */
 const forStudent = ({ files, assets, libraries }, r) => {
   const mine = o => Object.fromEntries(Object.entries(o).filter(([p]) => r[p] !== "teacher"));
-  const found = { files: mine(files), assets: mine(assets), libraries }, unseen = Object.keys({ ...found.files, ...found.assets }).filter(p => isCollected(p, libraries) || isTutorial(p));
-  // of a collection, students only see what they choose from it; a tutorial is a card
+  const found = { files: mine(files), assets: mine(assets), libraries }, unseen = Object.keys({ ...found.files, ...found.assets }).filter(isTutorial); // it is a card
   return { ...found, roles: { ...Object.fromEntries(Object.entries(r).filter(([, x]) => x !== "teacher")), ...Object.fromEntries(unseen.map(p => [p, "hidden"])) } };
 };
 
@@ -90,7 +88,7 @@ class Attempts {
   }
 }
 
-export function createApi(data, { setupCode = null, appFile = () => null } = {}) {
+export function createApi(data, { setupCode = null, appFile = () => null, serverAssets = () => null } = {}) {
   const attempts = new Attempts(), db = data, { libraries } = data;
   const userOf = row => ({ id: row.id, name: row.name, role: row.role, fresh: !!row.fresh && row.role !== "student" });
   const info = () => ({ name: db.setting("name", "") });
@@ -128,6 +126,58 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
     const task = taskFor(user, wanted);
     return task.teacher === user.id ? task : no(404, "missing");
   };
+  // ---- the asset library: collections that teachers fill, and the files of the server itself
+  const canFill = (user, c) => c.teacher === user.id || !!c.everybody && user.role === "admin";
+  const collectionOf = (user, wanted) => db.get("SELECT * FROM collections WHERE id = ? AND (teacher = ? OR everybody = 1)", id(wanted), user.id) ?? no(404, "missing");
+  const ownCollection = (user, wanted) => {
+    const found = collectionOf(user, wanted);
+    return canFill(user, found) ? found : no(404, "missing");
+  };
+  /** Names go into task.md, with commas between them. */
+  const collectionName = (user, value, but = "") => {
+    const n = name(value);
+    if (n.includes(",") || /^(server|none)$/i.test(n)) no(400, "name");
+    return db.get("SELECT 1 FROM collections WHERE name = ? AND id <> ? AND (teacher = ? OR everybody = 1)", n, but, user.id) ? no(409, "collectionTaken") : n;
+  };
+  const forEverybody = () => db.all("SELECT * FROM collections WHERE everybody = 1 ORDER BY name");
+  const usable = user => db.all("SELECT * FROM collections WHERE teacher = ? OR everybody = 1 ORDER BY everybody, name", user.id);
+  /** What a task offers: null, or { server, collections: ids }. What is not there (any more) is left out. */
+  const offer = (user, value) => {
+    if (value === null || value === undefined) return null;
+    if (!Array.isArray(value.collections)) no(400, "invalid");
+    const known = new Set(usable(user).map(c => c.id));
+    return { server: !!value.server, collections: [...new Set(value.collections)].filter(c => known.has(c)) };
+  };
+  const offerOf = task => task.offer === null ? null : { server: !!task.offer, collections: db.all("SELECT collection FROM offered WHERE task = ?", task.id).map(o => o.collection) };
+  const keepOffer = (task, value) => {
+    db.run("UPDATE tasks SET offer = ? WHERE id = ?", value && +value.server, task);
+    db.run("DELETE FROM offered WHERE task = ?", task);
+    for (const c of value?.collections ?? []) db.run("INSERT INTO offered VALUES (?, ?)", task, c);
+  };
+  /** The task library names collections, because numbers would say nothing to whoever edits it. */
+  const withNames = value => value && { server: value.server, names: value.collections.map(c => db.get("SELECT name FROM collections WHERE id = ?", c).name) };
+  const withIds = (user, value) => {
+    if (!value) return { offer: null, missing: [] };
+    const ids = new Map(usable(user).map(c => [c.name, c.id]));
+    return { offer: { server: value.server, collections: value.names.flatMap(n => ids.get(n) ?? []) }, missing: value.names.filter(n => !ids.has(n)) };
+  };
+  /** One library of several collections, as the IDE reads it. Each collection is a category, too. */
+  const libraryOf = (collections, hasServer) => {
+    const server = hasServer ? serverAssets() : null, at = entry => ({ ...entry, ...entry.url ? { url: "../asset-library/" + entry.url } : {} });
+    const own = server && Object.fromEntries(Object.entries(server).map(([kind, value]) => {
+      const list = (Array.isArray(value) ? value : value?.library ?? []).map(e => ({ ...at(e), ...e.costumes ? { costumes: e.costumes.map(at) } : {}, ...e.sounds ? { sounds: e.sounds.map(at) } : {}, ...e.code ? { code: typeof e.code === "string" ? "../asset-library/" + e.code : at(e.code) } : {} }));
+      return [kind, { tags: value?.tags ?? [], library: value?.enabled === false ? [] : list }];
+    }));
+    return collections.reduceRight((rest, c) => {
+      const found = arrange(db.all("SELECT path FROM assets WHERE collection = ?", c.id).map(a => a.path), f => ({ url: `assets/${c.id}/${encodeURIComponent(f)}`, file: f.slice(f.lastIndexOf("/") + 1) }));
+      for (const kind of Object.values(found)) if (kind.library.length) {
+        kind.tags = [{ key: c.name, label: c.name }, ...kind.tags.filter(t => t.key !== c.name)];
+        for (const e of kind.library) e.tags = [...new Set([c.name, ...e.tags ?? []])];
+      }
+      return withMore(found, rest);
+    }, own);
+  };
+
   // ---- the library, see library.js
   const words = (language, de, en) => language === "de" ? de : en;
   const itemOf = async (user, wanted) => {
@@ -142,13 +192,13 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
   };
   const tasksOf = async user => libraries.isAvailable ? (await libraries.read(user.id)).tasks : null;
   /** A checked project into the library: { title, text, project, roles } to a folder. */
-  const intoLibrary = async (user, { from = null, to, version = null, title, text: about, project, roles: r, language }) => {
+  const intoLibrary = async (user, { from = null, to, version = null, title, text: about, project, roles: r, offer: given = null, language }) => {
     if (!libraries.isAvailable) no(503, "git");
     const bytesOf = ({ files, assets }) => new Map([...Object.entries(files).map(([p, t]) => [p, Buffer.from(t)]), ...Object.entries(assets).map(([p, a]) => [p, typeof a === "string" ? appFile(a) ?? no(400, "invalid") : Buffer.from(a.data, "base64")])]);
     const contents = bytesOf(project), solution = bytesOf(project.solution ?? { files: {}, assets: {} });
     if (to !== from && !isFolder(to)) no(400, "folder");
     try {
-      return await libraries.save(user.id, user, { from, to, version, title, text: about, libraries: project.libraries ?? null, roles: r, contents, solution }, `${title} (${from === null ? words(language, "im Browser angelegt", "made in the browser") : words(language, "im Browser geändert", "changed in the browser")})`);
+      return await libraries.save(user.id, user, { from, to, version, title, text: about, libraries: project.libraries ?? null, offer: withNames(given), roles: r, contents, solution }, `${title} (${from === null ? words(language, "im Browser angelegt", "made in the browser") : words(language, "im Browser geändert", "changed in the browser")})`);
     } catch (e) {
       if (e instanceof Changed) no(409, "changed");
       if (e.message === "taken") no(409, "folderTaken");
@@ -336,9 +386,22 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
       : db.all(`SELECT id, name, code, open, (SELECT count(*) FROM members WHERE class = classes.id) AS students, (SELECT count(*) FROM tasks WHERE class = classes.id) AS tasks,
           (SELECT count(*) FROM submissions AS s JOIN tasks ON tasks.id = s.task WHERE tasks.class = classes.id AND s.state = 'new' AND NOT EXISTS (SELECT 1 FROM submissions AS n WHERE n.task = s.task AND n.user = s.user AND n.rowid > s.rowid)) AS waiting
           FROM classes WHERE teacher = ? ORDER BY created DESC`, user.id),
+    /** What there is to choose from: in a task what it offers, in other projects everything. The IDE reads it from this address. */
+    "GET assets": ({ user, query }) => {
+      const task = query.get("task") ? taskFor(user, query.get("task")) : null, given = task && offerOf(task);
+      if (given) return libraryOf(db.all("SELECT collections.* FROM collections JOIN offered ON offered.collection = collections.id WHERE offered.task = ? ORDER BY everybody, name", task.id), given.server);
+      return libraryOf(task || user.role === "student" ? forEverybody() : usable(user), true);
+    },
+    "GET assets/:id/:file": async ({ user, id: wanted, file }) => {
+      let at;
+      try { at = decodeURIComponent(file); } catch { no(400, "invalid"); }
+      const found = db.get(`SELECT assets.hash FROM assets JOIN collections ON collections.id = assets.collection WHERE collections.id = ?1 AND assets.path = ?2 AND (collections.everybody = 1 OR collections.teacher = ?3
+        OR EXISTS (SELECT 1 FROM offered JOIN tasks ON tasks.id = offered.task JOIN members ON members.class = tasks.class WHERE offered.collection = ?1 AND members.user = ?3 AND tasks.published = 1 AND (tasks.start IS NULL OR tasks.start <= ?4)))`, id(wanted), at, user.id, Date.now()) ?? no(404, "missing");
+      return { bytes: await db.file(found.hash), type: typeOfAsset(at), tag: found.hash };
+    },
     "GET tasks/:id": async ({ user, id }) => {
       const task = taskFor(user, id), isMine = task.teacher === user.id, kept = await db.content(task.base), r = parse(task.roles), library = isMine ? originOf(task, await tasksOf(user)) : null;
-      return { id: task.id, class: task.class, className: task.className, title: task.title, text: task.text, start: task.start, due: task.due, published: !!task.published, base: hashOf(task.base + task.roles), ...isMine ? { ...kept, roles: r, library } : forStudent(kept, r) };
+      return { id: task.id, class: task.class, className: task.className, title: task.title, text: task.text, start: task.start, due: task.due, published: !!task.published, base: hashOf(task.base + task.roles), ...isMine ? { ...kept, roles: r, library, offer: offerOf(task) } : forStudent(kept, r) };
     },
     "GET tasks/:id/submissions": ({ user, id }) => {
       const task = taskFor(user, id);
@@ -481,7 +544,7 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
       if (task) {
         // others are not to see what belongs to the teacher
         const r = parse(task.roles);
-        for (const o of [content.files, content.assets]) for (const p in o) if (["teacher", "hidden", "target"].includes(r[p]) || isCollected(p, content.libraries)) delete o[p];
+        for (const o of [content.files, content.assets]) for (const p in o) if (["teacher", "hidden", "target"].includes(r[p])) delete o[p];
       }
       if (!Object.keys(content.files).some(p => STARTS[Object.keys(STARTS).find(t => content.libraries?.includes(t)) ?? "java"].test(p))) no(400, "invalid");
       const packed = await db.pack(content);
@@ -636,6 +699,76 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
       return {};
     },
     // ---- the library
+    // ---- collections of assets
+    "GET collections": ({ user }) => usable(user).map(c => {
+      const files = db.all("SELECT path, size FROM assets WHERE collection = ? ORDER BY path", c.id), found = arrange(files.map(f => f.path));
+      return {
+        id: c.id, name: c.name, everybody: !!c.everybody, canFill: canFill(user, c), size: files.reduce((n, f) => n + f.size, 0), counts: Object.fromEntries(Object.entries(found).map(([kind, { library }]) => [kind, library.length])),
+        pictures: files.filter(f => /^(costumes|backdrops|sprites)\/.*\.(svg|png|jpe?g|gif|bmp)$/i.test(f.path)).slice(0, 5).map(f => f.path), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n,
+      };
+    }),
+    "POST collections": ({ user, body }) => {
+      if (db.get("SELECT count(*) AS n FROM collections WHERE teacher = ?", user.id).n >= 200) no(400, "invalid");
+      const made = newId();
+      db.run("INSERT INTO collections (id, name, teacher, created) VALUES (?, ?, ?, ?)", made, collectionName(user, body.name), user.id, Date.now());
+      return { id: made };
+    },
+    "GET collections/:id": ({ user, id }) => {
+      const c = collectionOf(user, id);
+      return { id: c.id, name: c.name, everybody: !!c.everybody, canFill: canFill(user, c), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n, files: db.all("SELECT path, size FROM assets WHERE collection = ? ORDER BY path", c.id) };
+    },
+    "PATCH collections/:id": ({ user, id, body }) => {
+      const c = ownCollection(user, id);
+      if (body.everybody !== undefined && user.role !== "admin") no(404, "missing");
+      db.all_or_nothing(() => {
+        if (body.name !== undefined) db.run("UPDATE collections SET name = ? WHERE id = ?", collectionName(user, body.name, c.id), c.id);
+        if (body.everybody === undefined) return;
+        db.run("UPDATE collections SET everybody = ? WHERE id = ?", +!!body.everybody, c.id);
+        // somebody has to own it, and the tasks of others cannot offer it any more
+        if (!body.everybody) {
+          db.run("UPDATE collections SET teacher = coalesce(teacher, ?) WHERE id = ?", user.id, c.id);
+          db.run("DELETE FROM offered WHERE collection = ?1 AND task IN (SELECT tasks.id FROM tasks JOIN classes ON classes.id = tasks.class WHERE classes.teacher <> (SELECT teacher FROM collections WHERE id = ?1))", c.id);
+        }
+      });
+      return {};
+    },
+    "DELETE collections/:id": ({ user, id }) => {
+      db.run("DELETE FROM collections WHERE id = ?", ownCollection(user, id).id);
+      return {};
+    },
+    /** { files: { path: base64 } }; what has the same path is replaced. */
+    "POST collections/:id/files": async ({ user, id, body }) => {
+      const c = ownCollection(user, id), files = Object.entries(isMap(body.files, v => typeof v === "string") ? body.files : no(400, "invalid")).map(([p, data]) => [p.normalize("NFC"), Buffer.from(data, "base64")]);
+      if (!files.every(([p]) => isAssetPath(p))) no(400, "assetPath");
+      if (files.some(([, bytes]) => bytes.length > LARGEST_ASSET)) no(413, "assetSize");
+      const packed = await Promise.all(files.map(async ([p, bytes]) => [p, await db.packFile(bytes)]));
+      db.all_or_nothing(() => {
+        ownCollection(user, c.id);
+        checkSpace(user, { size: packed.reduce((n, [, x]) => n + (x.data?.length ?? 0), 0) });
+        for (const [p, x] of packed) db.run("INSERT INTO assets VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET hash = excluded.hash, size = excluded.size", c.id, p, db.keepFile(x), x.size);
+        if (db.get("SELECT count(*) AS n FROM assets WHERE collection = ?", c.id).n > 2000) no(413, "space");
+      });
+      return {};
+    },
+    /** `path`: a file, or a sprite with "/" at the end. */
+    "DELETE collections/:id/files": ({ user, id, query }) => {
+      const c = ownCollection(user, id), p = String(query.get("path") ?? "");
+      db.run("DELETE FROM assets WHERE collection = ?1 AND (path = ?2 OR substr(?2, -1) = '/' AND substr(path, 1, length(?2)) = ?2)", c.id, p);
+      return {};
+    },
+    "POST collections/:id/move": ({ user, id, body }) => {
+      const c = ownCollection(user, id), from = String(body.from ?? ""), to = String(body.to ?? "").normalize("NFC"), all = db.all("SELECT * FROM assets WHERE collection = ?", c.id), isMoved = p => p === from || from.endsWith("/") && p.startsWith(from);
+      const moved = all.filter(a => isMoved(a.path)).map(a => ({ ...a, to: to + a.path.slice(from.length) })), others = new Set(all.filter(a => !isMoved(a.path)).map(a => a.path));
+      if (!moved.length) no(404, "missing");
+      if (from.endsWith("/") !== to.endsWith("/") || !moved.every(a => isPath(a.to) && isAssetPath(a.to))) no(400, "assetPath");
+      if (moved.some(a => others.has(a.to)) || to.endsWith("/") && [...others].some(p => p.startsWith(to))) no(409, "assetTaken");
+      db.all_or_nothing(() => {
+        for (const a of moved) db.run("DELETE FROM assets WHERE collection = ? AND path = ?", c.id, a.path);
+        for (const a of moved) db.run("INSERT INTO assets VALUES (?, ?, ?, ?)", c.id, a.to, a.hash, a.size);
+      });
+      return {};
+    },
+
     "GET library": async ({ user }) => {
       if (!libraries.isAvailable) return { isAvailable: false, tasks: [], keys: [] };
       const { tasks } = await libraries.read(user.id), given = db.all("SELECT tasks.id, tasks.origin, tasks.version, classes.name AS className FROM tasks JOIN classes ON classes.id = tasks.class WHERE classes.teacher = ? AND origin NOT NULL ORDER BY tasks.created DESC", user.id);
@@ -647,13 +780,14 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
     },
     "GET library/task": async ({ user, query }) => {
       await itemOf(user, query.get("path"));
-      return libraries.task(user.id, query.get("path"));
+      const task = await libraries.task(user.id, query.get("path")), { offer: given, missing } = withIds(user, task.offer);
+      return { ...task, offer: given, problems: [...task.problems, ...missing.map(n => ({ code: "collection", file: n }))] };
     },
     /** `from`: where the task was, null for a new one; `path`: where it goes, empty for a folder named after the title; `version`: what was changed, null to overwrite. */
     "PUT library/task": async ({ user, body }) => {
       const project = taskBase(body), title = text(body.title, 100, "name"), from = body.from ? (await itemOf(user, body.from)).path : null;
       const to = String(body.path ?? "").trim().replace(/^\/+|\/+$/g, "") || from || (libraries.isAvailable ? await freeFolder(user, project, title) : "");
-      const kept = await intoLibrary(user, { from, to, version: from !== null && body.version ? String(body.version) : null, title, text: String(body.text ?? "").slice(0, 100000), project, roles: parse(roles(body.roles, { ...project.files, ...project.assets })), language: body.language });
+      const kept = await intoLibrary(user, { from, to, version: from !== null && body.version ? String(body.version) : null, title, text: String(body.text ?? "").slice(0, 100000), project, roles: parse(roles(body.roles, { ...project.files, ...project.assets })), offer: offer(user, body.offer), language: body.language });
       // the tasks of classes go on belonging to it
       if (from !== null && from !== to) db.run("UPDATE tasks SET origin = ? WHERE origin = ? AND class IN (SELECT id FROM classes WHERE teacher = ?)", to, from, user.id);
       return { path: kept.path, version: kept.version };
@@ -673,6 +807,7 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
         return rows.map(row => {
           const task = newId();
           db.run("INSERT INTO tasks (id, class, title, text, start, due, published, base, roles, created, origin, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", task, row.id, title, about, start, due, +!!body.published, packed.hash, JSON.stringify(r), Date.now(), item.path, version);
+          keepOffer(task, withIds(user, full.offer).offer);
           return { id: task, class: row.id };
         });
       });
@@ -684,6 +819,7 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
         checkSpace(user, packed);
         db.keep(packed);
         db.run("UPDATE tasks SET title = ?, text = ?, base = ?, roles = ?, origin = ?, version = ? WHERE id = ?", item.title, item.text, packed.hash, JSON.stringify(item.roles), item.path, item.version, id);
+        keepOffer(id, withIds(user, item.offer).offer);
       });
       return {};
     },
@@ -691,7 +827,7 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
     "POST tasks/:id/library": async ({ user, id, body }) => {
       if (!libraries.isAvailable) no(503, "git");
       const task = ownTask(user, id), origin = originOf(task, await tasksOf(user)), project = await db.content(task.base), from = origin?.version ? origin.path : null;
-      const kept = await intoLibrary(user, { from, to: from ?? await freeFolder(user, project, task.title), version: from !== null && !body.isForced ? task.version : null, title: task.title, text: task.text, project, roles: parse(task.roles), language: body.language });
+      const kept = await intoLibrary(user, { from, to: from ?? await freeFolder(user, project, task.title), version: from !== null && !body.isForced ? task.version : null, title: task.title, text: task.text, project, roles: parse(task.roles), offer: offerOf(task), language: body.language });
       db.run("UPDATE tasks SET origin = ?, version = ? WHERE id = ?", kept.path, kept.version, id);
       return { path: kept.path };
     },
@@ -755,7 +891,7 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
     },
   };
   async function saveTask({ user, id, body }, old) {
-    const row = old ? null : classOf(user, id), project = taskBase(body), packed = await db.pack(project), [start, due] = times(body);
+    const row = old ? null : classOf(user, id), project = taskBase(body), packed = await db.pack(project), [start, due] = times(body), given = offer(user, body.offer);
     // made from the library: later versions of it are told
     const origin = !old && typeof body.origin?.path === "string" && /^[0-9a-f]{40,64}$/.test(body.origin.version) ? [body.origin.path.slice(0, 1000), body.origin.version] : [null, null];
     const values = [text(body.title, 100, "name"), String(body.text ?? "").slice(0, 100000), start, due, +!!body.published, packed.hash, roles(body.roles, { ...project.files, ...project.assets })];
@@ -764,10 +900,12 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
       db.keep(packed);
       if (old) {
         db.run("UPDATE tasks SET title = ?, text = ?, start = ?, due = ?, published = ?, base = ?, roles = ? WHERE id = ?", ...values, old.id);
+        keepOffer(old.id, given);
         return { id: old.id };
       }
       const task = newId();
       db.run("INSERT INTO tasks (title, text, start, due, published, base, roles, id, class, created, origin, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ...values, task, row.id, Date.now(), ...origin);
+      keepOffer(task, given);
       return { id: task };
     });
   }
@@ -803,6 +941,8 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
       const person = teacherOf(id);
       if (person.id === user.id) no(400, "yourself");
       if (db.get("SELECT 1 FROM classes WHERE teacher = ?", person.id)) no(409, "classes");
+      // what is for everybody stays, and belongs to the admins
+      db.run("DELETE FROM collections WHERE teacher = ? AND everybody = 0", person.id);
       db.run("DELETE FROM users WHERE id = ?", person.id);
       libraries.forget(person.id);
       return {};
@@ -819,7 +959,7 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
     return { method, pattern: new RegExp(`^${address.replace(/:\w+/g, "([^/]+)")}$`), names, job, allowed };
   }));
 
-  /** Answers `{ answer, cookie }` or `{ file, name }`. */
+  /** Answers `{ answer, cookie }`, `{ file, name }` or `{ bytes, type, tag }`. */
   return Object.assign(async function api({ method, address, query, body, token, from }) {
     const user = token ? db.get("SELECT users.* FROM sessions JOIN users ON users.id = sessions.user WHERE sessions.hash = ? AND sessions.ends > ?", hashOf(token), Date.now()) ?? null : null;
     for (const { method: m, pattern, names, job, allowed } of routes) {
@@ -833,7 +973,7 @@ export function createApi(data, { setupCode = null, appFile = () => null } = {})
         if (Date.now() - user.seen > HOUR) db.run("UPDATE users SET seen = ? WHERE id = ?", Date.now(), user.id);
       }
       const answer = await job({ user, token, query, body: body ?? {}, address: from, ...Object.fromEntries(names.map((n, i) => [n, found[i + 1]])) });
-      return answer?.cookie || answer?.file ? answer : { answer };
+      return answer?.cookie || answer?.file || answer?.bytes ? answer : { answer };
     }
     return no(404, "missing");
   }, {

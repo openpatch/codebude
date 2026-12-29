@@ -8,7 +8,7 @@ import { Editor } from "./editor.js";
 import { codebude, scratch } from "./runtime-licenses.js";
 import { gamePage } from "./game-page.js";
 import { blocksStyle } from "./edit-blocks-style.js";
-import { WrittenFiles, difference, droppedFiles, folderOf, fromBase64, isCollected, isJava, isText, kindOf, localStore, saveAs, shortName, toBase64, toText, unzip, withChanges, zip } from "./files.js";
+import { WrittenFiles, difference, droppedFiles, folderOf, fromBase64, isJava, isText, kindOf, localStore, saveAs, shortName, toBase64, toText, unzip, withChanges, zip } from "./files.js";
 import { action, compact, page, player } from "./markup.js";
 import { Layout } from "./layout.js";
 import { actionsOf, codeEntries, drawActions, tabEntries, treeEntries } from "./menus.js";
@@ -100,7 +100,7 @@ const loadTools = () => tools ??= import("./editors.js").catch(e => {
 });
 
 /** Files that are blocks have no other look, in no layout. */
-const isBlocks = path => kindOf(path) === "sprite" && !isCollected(path) || !!typeWithEditor(path);
+const isBlocks = path => kindOf(path) === "sprite" || !!typeWithEditor(path);
 
 /** Files with a preview and a text to edit. */
 const hasBoth = path => ["markdown", "map", "palette", "shader"].includes(kindOf(path));
@@ -602,7 +602,7 @@ export class CodebudeIde extends HTMLElement {
 
   /** The editor for a file. It stays, with what can be undone, as long as the file is open and nobody else changes it. */
   async #tool(path) {
-    if (kindOf(path) === "sprite" && !isCollected(path)) return this.#spriteTool(path);
+    if (kindOf(path) === "sprite") return this.#spriteTool(path);
     if (isBlocks(path)) return this.#blocksTool(path);
     const { openEditor, editorStyle } = await loadTools(), content = this.#content(path), isGerman = this.#text.isGerman, old = this.#tools.get(path), hasScratch = this.#libraries.includes("scratch");
     if (old && old.content === content && old.isGerman === isGerman && old.hasScratch === hasScratch) {
@@ -2356,7 +2356,7 @@ export class CodebudeIde extends HTMLElement {
       const on = e.target.closest?.("[data-path]")?.dataset.path;
       const dropped = await droppedFiles(e.dataTransfer);
       if (dropped.length === 1 && /\.zip$/i.test(dropped[0][0])) await this.#openArchive(dropped[0][1]);
-      else await this.#add(dropped, this.#type.hasSprites && dropped.every(([name]) => isCollected(name)) ? "" : on !== undefined ? folderOf(on) : this.#type.hasSprites ? this.#chosenFolder() : "");
+      else await this.#add(dropped, on !== undefined ? folderOf(on) : this.#type.hasSprites ? this.#chosenFolder() : "");
     }, true);
     click("new", () => {
       const { left, bottom } = this.#$("new").getBoundingClientRect();
@@ -2449,18 +2449,15 @@ export class CodebudeIde extends HTMLElement {
     this.#assetLibrary = source;
     if (this.#editor) this.#files();
   }
-  /** The files in the folder asset-library/ of a task: they are hidden, and only what is chosen is copied into the project. */
-  #collected() { return this.#type?.hasSprites ? [...Object.keys(this.files), ...Object.keys(this.#assets)].filter(isCollected).map(path => [path, this.files[path] ?? this.#assets[path]]) : []; }
-  /** Reads the library, once for the same sources: that of the project if it has one, otherwise that of the page. */
+  /** Reads the library, once for the same sources. */
   #findAssets() {
-    const own = this.#collected(), now = own.length ? own.flat() : [this.assetLibrary].flat(), old = this.#libraryFrom;
+    const now = [this.assetLibrary].flat(), old = this.#libraryFrom;
     if (old && now.length === old.length && now.every((x, i) => x === old[i])) return this.#libraryLoading;
     this.#libraryFrom = now;
     this.#libraryFound = null;
     return this.#libraryLoading = (async () => {
       try {
-        const { arrangeAssets, librariesIn, readLibraries } = await loadTools(), urls = new Map(await Promise.all(own.map(async ([path]) => [path, await this.#url(path)]))), root = "asset-library/";
-        const mine = arrangeAssets(own.map(([path]) => path.slice(root.length)), path => ({ url: urls.get(root + path), load: () => this.#bytes(root + path) })), found = await readLibraries(mine ? [mine] : librariesIn(this.assetLibrary));
+        const { librariesIn, readLibraries } = await loadTools(), found = await readLibraries(librariesIn(this.assetLibrary));
         if (this.#libraryFrom === now) this.#libraryFound = found;
       } catch (e) {
         console.warn("Codebude: no asset library", e);

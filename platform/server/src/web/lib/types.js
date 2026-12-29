@@ -41,8 +41,6 @@ export const typeOfLibraries = libraries => (libraries ?? []).find(l => l !== "j
 export const hasSprites = libraries => typeOfLibraries(libraries) === "blockflow";
 /** The tutorial of a project, which is shown as a card. */
 export const isTutorial = path => /^tutorial(\.(de|en))?\.md$/i.test(path);
-/** In a project with sprites: a file of the folder asset-library/, a collection of costumes, sounds and sprites to choose from. */
-export const isCollected = path => /^asset-library\/[^/]+\/./i.test(path);
 
 /** The type's symbol on its colour. */
 export function typeIcon(type) {

@@ -14,6 +14,8 @@ const LARGEST = 48 * 2 ** 20;
 const POLICY = "default-src 'none'; script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'";
 const COMMON = { "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "content-security-policy": POLICY, "cross-origin-opener-policy": "same-origin" };
 
+/** Nothing in a picture may do anything if somebody opens it as a page. */
+const ASSET_POLICY = "sandbox; default-src 'none'; style-src 'unsafe-inline'";
 /** Pages that students write run in a frame of their own (web-frame.html): `sandbox` takes away its origin, so that their scripts reach neither the app nor its cookie, and nothing comes from other servers. */
 const FRAME_POLICY = "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-downloads; default-src data: blob: 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
 
@@ -53,7 +55,16 @@ async function readBody(request) {
 export function createServer({ data, app, assets = null, isAssetsOnly = false, isBehindProxy = false, setupCode = null, log = console }) {
   const files = readApp(app), api = createApi(data, { setupCode, appFile: address => {
     try { return files.get("/" + decodeURIComponent(address))?.bytes; } catch { }
+  }, serverAssets: () => {
+    const found = libraryFile("library.json") ?? (isAssetsOnly ? null : files.get("/asset-library/library.json"));
+    try { return found && JSON.parse(found.bytes); } catch { return null; }
   } });
+  /** A file of the folder with the asset library, or null. It comes before the small one of the app. */
+  function libraryFile(name) {
+    if (!assets || !fs.existsSync(assets)) return null;
+    const small = isAssetsOnly ? null : files.get("/asset-library/library.json");
+    return assetFile(assets, name, small && JSON.parse(small.bytes));
+  }
 
   /** git asks for a name and a password: any name, and a key that was made in the library. */
   async function answerGit(request, response, url) {
@@ -93,6 +104,10 @@ export function createServer({ data, app, assets = null, isAssetsOnly = false, i
         });
         return;
       }
+      if (found.bytes) {
+        const headers = { ...COMMON, "content-security-policy": ASSET_POLICY, "content-type": found.type, "cache-control": "private, no-cache", etag: `"${found.tag}"` };
+        return void (request.headers["if-none-match"]?.includes(found.tag) ? response.writeHead(304, headers).end() : response.writeHead(200, { ...headers, "content-length": found.bytes.length }).end(found.bytes));
+      }
       const { cookie } = found;
       send(200, found.answer, cookie ? { "set-cookie": `${cookieName}=${cookie.token}; Path=/; HttpOnly; SameSite=Strict${isSecure ? "; Secure" : ""}${!cookie.token ? "; Max-Age=0" : cookie.stay ? "; Max-Age=7776000" : ""}` } : {});
     } catch (e) {
@@ -113,12 +128,11 @@ export function createServer({ data, app, assets = null, isAssetsOnly = false, i
     if (url.pathname.startsWith("/asset-library/") && (isAssetsOnly || assets && fs.existsSync(assets))) {
       // the server's own collection comes before the one of the app
       let found = null;
-      const small = isAssetsOnly ? null : files.get("/asset-library/library.json");
-      try { found = assets && fs.existsSync(assets) && assetFile(assets, decodeURIComponent(url.pathname.slice("/asset-library/".length)), small && JSON.parse(small.bytes)); } catch (e) { if (!(e instanceof URIError)) log.error(e); }
+      try { found = libraryFile(decodeURIComponent(url.pathname.slice("/asset-library/".length))); } catch (e) { if (!(e instanceof URIError)) log.error(e); }
       file = !found ? isAssetsOnly ? null : file : { ...found, tag: `"${createHash("sha256").update(found.bytes).digest("base64url").slice(0, 22)}"`, isFromLibrary: true };
     }
     if (!file) return response.writeHead(404, { ...COMMON, "content-type": TYPES.txt }).end("not found");
-    const isFrame = file === files.get("/web-frame.html"), headers = { ...COMMON, ...isFrame ? { "content-security-policy": FRAME_POLICY } : file.isFromLibrary ? { "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'", "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" } : {}, "content-type": file.type, "cache-control": isFrame ? "max-age=604800" : "no-cache", etag: file.tag, vary: "accept-encoding" };
+    const isFrame = file === files.get("/web-frame.html"), headers = { ...COMMON, ...isFrame ? { "content-security-policy": FRAME_POLICY } : file.isFromLibrary ? { "content-security-policy": ASSET_POLICY, "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" } : {}, "content-type": file.type, "cache-control": isFrame ? "max-age=604800" : "no-cache", etag: file.tag, vary: "accept-encoding" };
     if (request.headers["if-none-match"]?.includes(file.tag)) return response.writeHead(304, headers).end();
     const canPack = file.canPack && /\bgzip\b/.test(request.headers["accept-encoding"] ?? ""), bytes = canPack ? file.packed ??= gzipSync(file.bytes) : file.bytes;
     response.writeHead(200, { ...headers, "content-length": bytes.length, ...canPack ? { "content-encoding": "gzip" } : {} });

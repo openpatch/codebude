@@ -17,7 +17,7 @@ export async function drawMap(path, text, files, names = null) {
 
 /** What a new file holds. */
 export { askFields } from "./edit-parts.js";
-export { arrangeAssets, chooseAsset, fileOf, loadCode, loadAsset, nameIn, librariesIn, readLibraries } from "./asset-library.js";
+export { chooseAsset, fileOf, loadCode, loadAsset, nameIn, librariesIn, readLibraries } from "./asset-library.js";
 import { libraryStyle } from "./asset-library.js";
 export const emptyFile = (kind, path = "", isBackdrop = false) => /\.svg$/i.test(path) ? isBackdrop ? newDrawing(480, 360) : newDrawing() : kind === "map" ? newMap() : kind === "palette" ? newPalette() : kind === "shader" ? newShader() : kind === "image" ? newPicture() : writeWav(silence());
 

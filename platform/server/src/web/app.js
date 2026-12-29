@@ -9,7 +9,7 @@ import { showShell, clearShell } from "./components/layout";
 import { symbols } from "./components/icons.js";
 import { Projects } from "./pages/projects";
 import { navigate } from "./router";
-import { TYPES, hasEntry, hasSprites, isCollected, typeIcon, typeOfLibraries } from "./lib/types.js";
+import { TYPES, hasEntry, typeIcon, typeOfLibraries } from "./lib/types.js";
 import { pythonTestFor, testFor, testable, testableInPython } from "./lib/unit-test.js";
 import { addressOf, routeOf, root } from "./routes";
 
@@ -182,7 +182,7 @@ async function openProject(project) {
   ide = document.createElement("codebude-ide");
   ide.setAttribute("layout", "page");
   ide.setAttribute("name", project.name);
-  ide.setAttribute("asset-library", new URL("asset-library/library.json", root).href);
+  ide.setAttribute("asset-library", new URL(school?.assetsFor(project) ?? "asset-library/library.json", root).href);
   if (project.libraries) ide.setAttribute("libraries", project.libraries.join(" "));
   const files = settings.get("files");
   if (files !== undefined) ide.showFiles = files === "yes";
@@ -484,7 +484,6 @@ async function backUp() {
     folders.add(name);
     about.push({ name: p.name, folder: name, time: p.time, ...p.libraries ? { libraries: p.libraries } : {} });
     const { files: texts, assets, written } = withChanges(p, p.changes);
-    if (p.task && hasSprites(p.libraries)) for (const all of [texts, assets]) for (const path in all) if (isCollected(path)) delete all[path];
     for (const [path, text] of Object.entries(texts)) files.push([`${name}/${path}`, new TextEncoder().encode(text)]);
     for (const [path, from] of [...Object.entries(assets), ...written]) {
       if (typeof from !== "string") files.push([`${name}/${path}`, new Uint8Array(from.buffer, from.byteOffset, from.byteLength)]);
@@ -525,7 +524,7 @@ const pack = async text => {
 const unpack = async text => new Response(new Blob([Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
 
 async function share() {
-  const files = !hasSprites(current.libraries) ? ide.files : Object.fromEntries(Object.entries(ide.files).filter(([p]) => !isCollected(p)));
+  const { files } = ide;
   const link = new URL("#p=" + await pack(JSON.stringify({ n: current.name, f: files, ...typeOf(current) === "java" ? {} : { l: typeOf(current) } })), addressOf("home")).href;
   if (link.length > 30000) return toast(T.tooLong);
   try {
@@ -687,10 +686,7 @@ async function rename() {
 }
 async function copy() {
   const { name, files, assets, libraries } = current, now = ide.changes;
-  if (!current.task || !hasSprites(libraries)) return void await addProject(T.copyOf(name), { files, assets, libraries, changes: now });
-  // the collection of a task stays with the task; what was taken from it is there
-  const all = withChanges(current, now), own = from => Object.fromEntries(Object.entries(from).filter(([p]) => !isCollected(p)));
-  await addProject(T.copyOf(name), { files: own(all.files), assets: own(all.assets), libraries });
+  await addProject(T.copyOf(name), { files, assets, libraries, changes: now });
 }
 async function remove() {
   if (!await dialog({ title: T.delete.replace(" …", ""), text: T.deleteQuestion(current.name) })) return;

@@ -1,0 +1,190 @@
+// node platform/server/tests/collections-test.mjs: collections of assets: who may see, fill and offer them, what a project can choose from, space, tidying and backups. Needs no browser.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { Data } from "../src/server/data.js";
+import { createServer } from "../src/server/server.js";
+import { contentsOf, portions, sortFolder } from "../src/web/lib/collections.js";
+
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-collections-")), app = path.join(folder, "app"), errors = [];
+fs.mkdirSync(path.join(app, "asset-library"), { recursive: true });
+fs.writeFileSync(path.join(app, "index.html"), "<html><head></head></html>");
+fs.writeFileSync(path.join(app, "asset-library/library.json"), JSON.stringify({ costumes: { tags: [{ key: "animals", label: { en: "Animals", de: "Tiere" } }], library: [{ name: "cat", url: "costumes/cat.svg", tags: ["animals"] }] } }));
+const data = new Data(path.join(folder, "data")), server = createServer({ data, app, setupCode: "letmein", log: { error: e => errors.push(e) } });
+await new Promise(done => server.listen(0, "127.0.0.1", done));
+const base = `http://127.0.0.1:${server.address().port}/`;
+let failed = 0;
+async function check(name, job) {
+  try {
+    await job();
+    console.log("ok      " + name);
+  } catch (e) {
+    failed++;
+    console.log("FAILED  " + name + "\n" + String(e.stack ?? e).split("\n").slice(0, 12).join("\n"));
+  }
+}
+const person = () => {
+  let cookie = "";
+  const raw = (method, address, body, headers = {}) => fetch(base + "api/" + address, { method, headers: { cookie, ...headers, ...method === "GET" ? {} : { "content-type": "application/json" } }, body: method === "GET" ? undefined : JSON.stringify(body ?? {}) });
+  const ask = async (...what) => {
+    const answer = await raw(...what), set = answer.headers.get("set-cookie");
+    if (set) cookie = set.split(";")[0];
+    return { status: answer.status, value: await answer.json() };
+  };
+  return Object.assign(ask, { raw, async ok(...what) {
+    const { status, value } = await ask(...what);
+    assert.equal(status, 200, `${what.slice(0, 2).join(" ")}: ${JSON.stringify(value)}`);
+    return value;
+  } });
+};
+const status = async (who, ...what) => (await who.raw(...what)).status, b64 = text => Buffer.from(text).toString("base64"), at = (c, p) => `assets/${c}/${encodeURIComponent(p)}`;
+const names = library => Object.fromEntries(Object.entries(library).map(([k, v]) => [k, (v.library ?? v).map(e => e.name).sort()]).filter(([, v]) => v.length));
+const admin = person(), anna = person(), ben = person(), student = person(), stranger = person(), nobody = person();
+await admin.ok("POST", "setup", { code: "letmein", name: "Admin", password: "admin-password" });
+for (const [who, name] of [[anna, "Anna"], [ben, "Ben"]]) {
+  const { password } = await admin.ok("POST", "admin/teachers", { name });
+  await who.ok("POST", "login", { name, password });
+  await who.ok("POST", "password", { old: password, password: name + "-password" });
+}
+const classes = {};
+for (const [who, pupil, name] of [[anna, student, "9a"], [ben, stranger, "9b"]]) {
+  const { id } = await who.ok("POST", "classes", { name }), { code } = await who.ok("GET", "classes/" + id);
+  classes[name] = id;
+  await pupil.ok("POST", "join", { code });
+}
+const project = { files: { "main.py": "print(1)\n" }, assets: {}, libraries: ["python"], text: "", published: true }, give = (who, room, more) => who.ok("POST", `classes/${room}/tasks`, { ...project, title: "T", ...more });
+const { id: sea } = await anna.ok("POST", "collections", { name: "Sea" });
+
+try {
+  await check("what goes in, and where", async () => {
+    await anna.ok("POST", `collections/${sea}/files`, { files: { "costumes/Fish/Cod.svg": b64("<svg/>"), "costumes/Kelp.png": b64("kelp"), "sounds/Splash.wav": b64("RIFF"), "files/Tides/2025.csv": b64("a,b"), "sprites/Crab/crab.svg": b64("<svg/>"), "sprites/Crab/code.scratch": b64("{}") } });
+    for (const p of ["Cod.svg", "costumes/Cod.exe", "costumes/../x.svg", "/costumes/x.svg", "sprites/crab.svg", "costumes/.x.svg", "sounds/a.svg", "other/a.svg", "constructor/a.svg"]) assert.equal(await status(anna, "POST", `collections/${sea}/files`, { files: { [p]: b64("x") } }), 400, p);
+    assert.equal(await status(anna, "POST", `collections/${sea}/files`, { files: { "files/big.bin": Buffer.alloc(20 * 2 ** 20 + 1).toString("base64") } }), 413);
+    const [c] = await anna.ok("GET", "collections");
+    assert.deepEqual([c.name, c.counts, c.everybody, c.canFill, c.tasks], ["Sea", { costumes: 2, backdrops: 0, sounds: 1, sprites: 1, files: 1 }, false, true, 0]);
+    for (const name of ["", "a, b", "Server", "none"]) assert.equal(await status(anna, "POST", "collections", { name }), 400, name);
+    assert.equal(await status(anna, "POST", "collections", { name: "Sea" }), 409);
+  });
+  await check("other names and topics", async () => {
+    const move = (from, to) => status(anna, "POST", `collections/${sea}/move`, { from, to }), paths = async () => (await anna.ok("GET", "collections/" + sea)).files.map(f => f.path);
+    assert.equal(await move("sprites/Crab/", "sprites/Beach/Crab/"), 200);
+    assert.equal(await move("costumes/Kelp.png", "costumes/Plants/Kelp.png"), 200);
+    assert.deepEqual(await paths(), ["costumes/Fish/Cod.svg", "costumes/Plants/Kelp.png", "files/Tides/2025.csv", "sounds/Splash.wav", "sprites/Beach/Crab/code.scratch", "sprites/Beach/Crab/crab.svg"]);
+    assert.equal(await move("costumes/Fish/Cod.svg", "costumes/Plants/Kelp.png"), 409);
+    assert.equal(await move("costumes/Fish/Cod.svg", "costumes/Fish/Cod.txt"), 400);
+    assert.equal(await move("costumes/Fish/Cod.svg", "costumes/Fish/"), 400);
+    assert.equal(await move("sprites/Beach/Crab/", "costumes/Crab/"), 400); // blocks are no picture
+    assert.equal(await move("nothing", "costumes/a.svg"), 404);
+  });
+  await check("a collection is only for its teacher, until a task offers it", async () => {
+    for (const who of [ben, admin]) {
+      for (const what of [["GET", "collections/" + sea], ["PATCH", "collections/" + sea, { name: "x" }], ["DELETE", "collections/" + sea], ["POST", `collections/${sea}/files`, { files: {} }], ["GET", at(sea, "costumes/Fish/Cod.svg")]]) assert.equal(await status(who, ...what), 404, what.join(" "));
+      assert.deepEqual(await who.ok("GET", "collections"), []);
+    }
+    for (const what of [["GET", "collections"], ["POST", "collections", { name: "x" }], ["GET", at(sea, "costumes/Fish/Cod.svg")]]) assert.equal(await status(student, ...what), 404);
+    assert.equal(await status(nobody, "GET", at(sea, "costumes/Fish/Cod.svg")), 401);
+    assert.equal(await status(nobody, "GET", "assets"), 401);
+    assert.deepEqual(names(await anna.ok("GET", "assets")).costumes, ["Cod", "Kelp", "cat"]);
+    assert.deepEqual(names(await student.ok("GET", "assets")), { costumes: ["cat"] });
+  });
+  let task;
+  await check("a task offers what its teacher has chosen", async () => {
+    task = (await give(anna, classes["9a"], { offer: { server: false, collections: [sea, "unknown"] } })).id;
+    const found = await student.ok("GET", "assets?task=" + task);
+    assert.deepEqual(names(found), { costumes: ["Cod", "Kelp"], sounds: ["Splash"], sprites: ["Crab"], files: ["2025.csv"] });
+    // the name of a collection is a category, too
+    assert.deepEqual(found.costumes.library.find(e => e.name === "Cod").tags, ["Sea", "Fish"]);
+    // the addresses are beside the one of the list
+    const picture = await student.raw("GET", new URL(found.costumes.library.find(e => e.name === "Cod").url, "http://x/api/assets").pathname.slice(5));
+    assert.deepEqual([picture.status, picture.headers.get("content-type"), await picture.text()], [200, "image/svg+xml", "<svg/>"]);
+    assert.match(picture.headers.get("content-security-policy"), /^sandbox/);
+    assert.equal(await status(student, "GET", at(sea, "costumes/Fish/Cod.svg"), null, { "if-none-match": picture.headers.get("etag") }), 304);
+    assert.equal(found.sprites.library[0].code.file, "code.scratch");
+    assert.equal(await status(stranger, "GET", at(sea, "costumes/Fish/Cod.svg")), 404);
+    assert.equal(await status(stranger, "GET", "assets?task=" + task), 404);
+    // what the task offers is nothing for the student to know otherwise
+    assert.equal((await student.ok("GET", "tasks/" + task)).offer, undefined);
+    assert.deepEqual((await anna.ok("GET", "tasks/" + task)).offer, { server: false, collections: [sea] });
+    // new files are there at once
+    await anna.ok("POST", `collections/${sea}/files`, { files: { "costumes/Eel.svg": b64("<svg/>") } });
+    assert.ok(names(await student.ok("GET", "assets?task=" + task)).costumes.includes("Eel"));
+    // nobody can offer what is not theirs
+    const { id } = await give(ben, classes["9b"], { offer: { server: true, collections: [sea] } });
+    assert.deepEqual((await ben.ok("GET", "tasks/" + id)).offer, { server: true, collections: [] });
+  });
+  await check("not before the task is seen", async () => {
+    await anna.ok("PUT", "tasks/" + task, { ...project, title: "T", published: false, offer: { server: false, collections: [sea] } });
+    assert.equal(await status(student, "GET", at(sea, "costumes/Fish/Cod.svg")), 404);
+    await anna.ok("PUT", "tasks/" + task, { ...project, title: "T", start: Date.now() + 1e6, offer: { server: false, collections: [sea] } });
+    assert.equal(await status(student, "GET", at(sea, "costumes/Fish/Cod.svg")), 404);
+    await anna.ok("PUT", "tasks/" + task, { ...project, title: "T", offer: { server: false, collections: [sea] } });
+    assert.equal(await status(student, "GET", at(sea, "costumes/Fish/Cod.svg")), 200);
+  });
+  await check("for everybody: only admins", async () => {
+    assert.equal(await status(anna, "PATCH", "collections/" + sea, { everybody: true }), 404);
+    const { id: all } = await admin.ok("POST", "collections", { name: "School" }), { id: open } = await give(anna, classes["9a"], {});
+    await admin.ok("POST", `collections/${all}/files`, { files: { "costumes/Logo.svg": b64("<svg/>") } });
+    await admin.ok("PATCH", "collections/" + all, { everybody: true });
+    // without a choice, a task offers it, and so does every other project
+    for (const [who, query] of [[student, ""], [stranger, ""], [student, "?task=" + open], [ben, ""]]) assert.ok(names(await who.ok("GET", "assets" + query)).costumes.includes("Logo"), query);
+    assert.deepEqual(names(await student.ok("GET", "assets?task=" + task)).costumes, ["Cod", "Eel", "Kelp"]);
+    assert.equal((await ben.ok("GET", "collections"))[0].canFill, false);
+    assert.equal(await status(ben, "POST", `collections/${all}/files`, { files: { "costumes/x.svg": "" } }), 404);
+    const { id } = await give(ben, classes["9b"], { offer: { server: false, collections: [all] } });
+    assert.equal(await status(stranger, "GET", at(all, "costumes/Logo.svg")), 200);
+    // no longer for everybody: also not in the tasks of others
+    await admin.ok("PATCH", "collections/" + all, { everybody: false });
+    assert.equal(await status(stranger, "GET", at(all, "costumes/Logo.svg")), 404);
+    assert.deepEqual((await ben.ok("GET", "tasks/" + id)).offer, { server: false, collections: [] });
+    assert.deepEqual(names(await stranger.ok("GET", "assets?task=" + id)), {});
+  });
+  await check("space, tidying and backups", async () => {
+    const owner = data.get("SELECT id FROM users WHERE name = 'Anna'").id, before = data.spaceOf(owner), bytes = Buffer.from(Array.from({ length: 50000 }, (_, i) => (i * 7919) % 251 ^ i >> 8 & 255));
+    await anna.ok("POST", `collections/${sea}/files`, { files: { "files/noise.bin": bytes.toString("base64") } });
+    assert.ok(data.spaceOf(owner) > before);
+    await data.tidy();
+    const got = Buffer.from(await (await anna.raw("GET", at(sea, "files/noise.bin"))).arrayBuffer());
+    assert.ok(got.equals(bytes));
+    const copy = fs.readdirSync(path.join(folder, "data/backups")).find(f => /^codebude-.*sqlite$/.test(f));
+    fs.mkdirSync(path.join(folder, "again"));
+    fs.copyFileSync(path.join(folder, "data/backups", copy), path.join(folder, "again/codebude.sqlite"));
+    const again = new Data(path.join(folder, "again"));
+    assert.ok((await again.file(again.get("SELECT hash FROM assets WHERE path = 'files/noise.bin'").hash)).equals(bytes));
+    again.close();
+    // a sprite goes as a whole, and nothing else that begins like it
+    await anna.ok("POST", `collections/${sea}/files`, { files: { "sprites/Beach/Crabs/a.svg": b64("<svg/>") } });
+    await anna.ok("DELETE", `collections/${sea}/files?path=${encodeURIComponent("sprites/Beach/Crab/")}`);
+    assert.deepEqual((await anna.ok("GET", "collections/" + sea)).files.map(f => f.path).filter(p => p.startsWith("sprites")), ["sprites/Beach/Crabs/a.svg"]);
+    const count = () => data.get("SELECT count(*) AS n FROM blobs").n, full = count();
+    await anna.ok("DELETE", "collections/" + sea);
+    assert.deepEqual((await anna.ok("GET", "tasks/" + task)).offer, { server: false, collections: [] });
+    await data.tidy();
+    assert.ok(count() < full);
+  });
+  await check("a teacher leaves: what is for everybody stays", async () => {
+    const { password } = await admin.ok("POST", "admin/teachers", { name: "Cleo" }), cleo = person();
+    await cleo.ok("POST", "login", { name: "Cleo", password });
+    await cleo.ok("POST", "password", { old: password, password: "cleo-password" });
+    const { id: own } = await cleo.ok("POST", "collections", { name: "Mine" }), { id: shared } = await cleo.ok("POST", "collections", { name: "Shared" });
+    data.run("UPDATE collections SET everybody = 1 WHERE id = ?", shared);
+    await admin.ok("DELETE", "admin/teachers/" + data.get("SELECT id FROM users WHERE name = 'Cleo'").id);
+    assert.deepEqual(data.all("SELECT id FROM collections WHERE id IN (?, ?)", own, shared).map(c => c.id), [shared]);
+    await admin.ok("PATCH", "collections/" + shared, { everybody: false }); // and has somebody again
+    assert.equal((await admin.ok("GET", "collections/" + shared)).canFill, true);
+  });
+  await check("a folder is sorted in the browser", () => {
+    assert.deepEqual(Object.fromEntries(sortFolder(["Pack/Kostüme/Tiere/Hund.svg", "Pack/sprites/Ball/ball.png", "Pack/sprites/lost.png", "Pack/costumes/readme.txt", "Pack/.git/x"])), { "Pack/Kostüme/Tiere/Hund.svg": "costumes/Tiere/Hund.svg", "Pack/sprites/Ball/ball.png": "sprites/Ball/ball.png" });
+    assert.deepEqual(Object.fromEntries(sortFolder(["a.svg", "Pack/Sea/b.png", "Pack/c.csv", "Pack/Sea/d.mp3"])), { "a.svg": "costumes/a.svg", "Pack/Sea/b.png": "costumes/Sea/b.png", "Pack/c.csv": "files/c.csv", "Pack/Sea/d.mp3": "sounds/Sea/d.mp3" });
+    assert.deepEqual(portions([["a", { length: 5 }], ["b", { length: 5 }], ["c", { length: 9 }]], 10).map(p => p.map(([n]) => n)), [["a", "b"], ["c"]]);
+    assert.deepEqual(contentsOf([{ path: "sprites/Beach/Crab/a.svg", size: 1 }, { path: "sprites/Beach/Crab/code.scratch", size: 2 }]).sprites, [{ path: "sprites/Beach/Crab/", name: "Crab", topic: "Beach", picture: "sprites/Beach/Crab/a.svg", size: 3 }]);
+  });
+  assert.deepEqual(errors, []);
+} finally {
+  server.close();
+  server.closeAllConnections();
+  data.close();
+  fs.rmSync(folder, { recursive: true, force: true });
+}
+console.log(failed ? `${failed} failed` : "all fine");
+process.exit(failed ? 1 : 0);

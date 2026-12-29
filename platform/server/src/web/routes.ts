@@ -7,6 +7,7 @@ const pages = {
   home: "", projects: "projects/:id", classes: "classes/:id", new: "classes/:id/tasks/new",
   tasks: "tasks/:id", submissions: "submissions/:id", admin: "admin", login: "login",
   gallery: "gallery/:id?", studios: "studios/:id", library: "library", item: "library/task",
+  collections: "collections/:id?",
   live: "live/:id", work: "live/:id/:student",
 } as const;
 type PageName = keyof typeof pages;

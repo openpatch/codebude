@@ -93,7 +93,7 @@ export interface Project {
 export class CodebudeIde extends HTMLElement {
   /** Opens a project, with the changes that were kept. */
   open(project: Project): void;
-  /** The asset library: what readers can copy into their project. The address of a JSON file or of a folder (with "/" at the end) with a library.json, its content, or a list of these. Also the attribute `asset-library`, with spaces between addresses. A project with sprites that has files in asset-library/ offers these instead. */
+  /** The asset library: what readers can copy into their project. The address of a JSON file or of a folder (with "/" at the end) with a library.json, its content, or a list of these. Also the attribute `asset-library`, with spaces between addresses. */
   assetLibrary: string | AssetLibrary | (string | AssetLibrary)[] | null;
   /** Where changes are kept; with `storage-key`, this browser's localStorage. Set it before the element is on the page. */
   storage: Storage | null;

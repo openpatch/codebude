@@ -55,13 +55,16 @@ const plain = value => {
   return /^'.*'$/.test(value) ? value.slice(1, -1).replaceAll("''", "'") : value;
 };
 const quoted = value => /^[\s"'&*!|>%@`#[\]{}?,-]|: | #|:$|\s$/.test(value) ? JSON.stringify(value) : value;
-/** { title, type, libraries, text, more: lines with other names, which are kept } */
+/** `assets: server, Animals` are the collections that the task offers: `offer`, null for those for everybody. { title, type, libraries, offer, text, more: lines with other names, which are kept } */
 export function readAbout(source) {
-  const all = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"), head = /^---[ \t]*\n([^]*?)(?:^|\n)---[ \t]*(?:\n|$)/.exec(all), found = { title: "", type: "", libraries: undefined, more: [] };
+  const all = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"), head = /^---[ \t]*\n([^]*?)(?:^|\n)---[ \t]*(?:\n|$)/.exec(all), found = { title: "", type: "", libraries: undefined, offer: null, more: [] };
   for (const line of head?.[1].split("\n") ?? []) {
-    const [, name, value] = /^(title|type|libraries)[ \t]*:[ \t]*(.*?)[ \t]*$/.exec(line) ?? [];
+    const [, name, value] = /^(title|type|libraries|assets)[ \t]*:[ \t]*(.*?)[ \t]*$/.exec(line) ?? [];
     if (name === "libraries") found.libraries = value.replace(/[[\]"']/g, "").split(/[\s,]+/).filter(l => l && l !== "none");
-    else if (name) found[name] = plain(value).trim();
+    else if (name === "assets") {
+      const names = plain(value).split(",").map(n => n.trim()).filter(n => n && n !== "none");
+      found.offer = { server: names.includes("server"), names: names.filter(n => n !== "server") };
+    } else if (name) found[name] = plain(value).trim();
     else if (line.trim()) found.more.push(line);
   }
   let text = (head ? all.slice(head[0].length) : all).replace(/^\n+/, "");
@@ -76,9 +79,9 @@ export function readAbout(source) {
   return { ...found, title: found.title.slice(0, 100), text: text.trimEnd() };
 }
 export const typeOf = libraries => libraries?.find(l => Object.hasOwn(TYPES, l)) ?? "java";
-const writeAbout = ({ title, text, libraries, more = [] }) => {
+const writeAbout = ({ title, text, libraries, offer = null, more = [] }) => {
   const type = typeOf(libraries);
-  return `---\ntitle: ${quoted(title)}\ntype: ${type}\n${type === "java" && libraries ? `libraries: ${libraries.join(", ") || "none"}\n` : ""}${more.map(l => l + "\n").join("")}---\n\n${text.trimEnd()}\n`;
+  return `---\ntitle: ${quoted(title)}\ntype: ${type}\n${type === "java" && libraries ? `libraries: ${libraries.join(", ") || "none"}\n` : ""}${offer ? `assets: ${quoted([...offer.server ? ["server"] : [], ...offer.names].join(", ") || "none")}\n` : ""}${more.map(l => l + "\n").join("")}---\n\n${text.trimEnd()}\n`;
 };
 
 /** "Bienen jagen!" → "bienen-jagen" */
@@ -183,7 +186,7 @@ export class Libraries {
   async task(user, wanted) {
     const found = (await this.read(user)).tasks.get(wanted);
     if (!found) return null;
-    const { path: at, title, text, libraries, type, version, problems } = found, contents = await blobs(await this.#open(user), [...found.files, ...found.solutions].map(f => f.name)), roles = [], start = { files: [], assets: [] }, solution = { files: [], assets: [] };
+    const { path: at, title, text, libraries, type, offer, version, problems } = found, contents = await blobs(await this.#open(user), [...found.files, ...found.solutions].map(f => f.name)), roles = [], start = { files: [], assets: [] }, solution = { files: [], assets: [] };
     for (const f of [...found.files, ...found.solutions]) {
       const { files, assets } = found.solutions.includes(f) ? solution : start;
       const bytes = contents.get(f.name);
@@ -193,7 +196,7 @@ export class Libraries {
       else assets.push([f.path, { data: bytes.toString("base64") }]);
       if (f.role !== "edit" && files === start.files) roles.push([f.path, f.role]);
     }
-    return { path: at, title, text, libraries, type, version, problems, roles: Object.fromEntries(roles), files: Object.fromEntries(start.files), assets: Object.fromEntries(start.assets),
+    return { path: at, title, text, libraries, type, offer, version, problems: [...problems], roles: Object.fromEntries(roles), files: Object.fromEntries(start.files), assets: Object.fromEntries(start.assets),
       ...found.solutions.length ? { solution: { files: Object.fromEntries(solution.files), assets: Object.fromEntries(solution.assets) } } : {} };
   }
 
@@ -218,7 +221,7 @@ export class Libraries {
    * Keeps a task in the folder `to`; `from`: where it was, null for a new one. `version`: what the change was made from, null to overwrite whatever is there.
    * `contents`, `solution`: Map(path in the project → bytes). What else is in the folder stays. Returns the task as `read` has it.
    */
-  save(user, author, { from = null, to, version = null, title, text, libraries, roles, contents, solution = new Map() }, message) {
+  save(user, author, { from = null, to, version = null, title, text, libraries, offer = null, roles, contents, solution = new Map() }, message) {
     return this.#write(user, async () => {
       const { commit, entries, tasks } = await this.read(user), old = from === null ? null : tasks.get(from);
       if (from !== null && !old || old && version && old.version !== version) throw new Changed();
@@ -226,7 +229,7 @@ export class Libraries {
         const taken = p => entries.has(p) || [...entries.keys()].some(e => e.startsWith(p + "/")), parents = to.split("/").map((_, i, all) => all.slice(0, i + 1).join("/"));
         if (taken(to) || to.startsWith(from + "/") || parents.some(p => tasks.has(p) || entries.has(p))) throw new Error("taken");
       }
-      const wanted = new Map([["task.md", Buffer.from(writeAbout({ title, text, libraries, more: old?.more }))], ...[...contents].map(([p, bytes]) => [`${FOLDERS[roles[p]] ?? FOLDERS.edit}/${p}`, bytes]), ...[...solution].map(([p, bytes]) => [`${FOLDERS.teacher}/${p}`, bytes])]);
+      const wanted = new Map([["task.md", Buffer.from(writeAbout({ title, text, libraries, offer, more: old?.more }))], ...[...contents].map(([p, bytes]) => [`${FOLDERS[roles[p]] ?? FOLDERS.edit}/${p}`, bytes]), ...[...solution].map(([p, bytes]) => [`${FOLDERS.teacher}/${p}`, bytes])]);
       const quote = p => `"${p.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("\n", "\\n")}"`, lines = [];
       if (old && to !== from) lines.push(`R ${quote(from)} ${quote(to)}\n`);
       for (const f of old ? [...old.files, ...old.solutions] : []) if (!wanted.has(f.at.slice(from.length + 1))) lines.push(`D ${quote(to + f.at.slice(from.length))}\n`);
