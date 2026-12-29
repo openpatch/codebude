@@ -88,7 +88,7 @@ await check("tidied while something is packed or read", async () => {
 await check("data from before: a copy is made, all of it can be read, and the same content is still the same", async () => {
   await data.tidy();
   // as version 7 had it
-  data.database.exec("DROP TABLE offered; DROP TABLE asset_files; DROP TABLE collections; ALTER TABLE tasks DROP COLUMN offer; DROP TABLE parts; PRAGMA user_version = 7");
+  data.database.exec("DROP TABLE fetched; DROP TABLE offered; DROP TABLE asset_files; DROP TABLE collections; ALTER TABLE tasks DROP COLUMN offer; DROP TABLE parts; PRAGMA user_version = 7");
   const text = JSON.stringify(work("old")), hash = hashOf(text);
   data.run("INSERT INTO blobs VALUES (?, ?)", hash, gzipSync(text));
   data.run("INSERT INTO projects (id, user, name, changes, time, rev) VALUES ('old', 'tom', 'p', ?, 0, 1)", hash);

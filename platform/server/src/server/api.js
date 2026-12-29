@@ -1119,9 +1119,9 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
     }
     return no(404, "missing");
   }, {
-    /** Whose key for git this is. */
     /** Bytes that somebody can still add. */
     spaceLeft: user => SPACE - db.spaceOf(user.id),
+    /** Whose key for git this is. */
     userOfKey(key) {
       const row = /^cb-[\w-]{32}$/.test(key) && db.get("SELECT keys.id AS key, keys.used, users.* FROM keys JOIN users ON users.id = keys.user WHERE keys.hash = ? AND users.role <> 'student' AND users.fresh = 0", hashOf(key));
       if (!row) return null;
