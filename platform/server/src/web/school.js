@@ -1335,7 +1335,7 @@ export class School {
     };
     /** Takes in what is new. Texts change in place, so that the cursor and a running program stay. */
     const take = () => {
-      const { files, assets } = withChanges(project, waiting), now = ide.files, isSmall = Object.keys(now).every(p => p in files) && JSON.stringify(waiting?.assets ?? {}) === JSON.stringify(project.changes?.assets ?? {}) && JSON.stringify(waiting?.written ?? {}) === JSON.stringify(project.changes?.written ?? {});
+      const { files } = withChanges(project, waiting), now = ide.files, isSmall = Object.keys(now).every(p => p in files) && JSON.stringify(waiting?.assets ?? {}) === JSON.stringify(project.changes?.assets ?? {}) && JSON.stringify(waiting?.written ?? {}) === JSON.stringify(project.changes?.written ?? {});
       const { cursor } = ide;
       if (known !== null && isSmall && JSON.stringify(ide.changes) === known) for (const [p, text] of Object.entries(files)) { if (now[p] !== text) ide.setFile(p, text); }
       project.changes = waiting;

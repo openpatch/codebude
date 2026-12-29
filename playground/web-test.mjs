@@ -164,7 +164,7 @@ console.log("drawn", im.width, im.height);`,
     await f.locator("#p:has-text('after')").waitFor();
   }],
   ["console: values that open, tables, groups, places, and typing JavaScript", async p => {
-    const f = await start(p, {
+    await start(p, {
       "index.html": html(`<b id="x" class="y"><i>z</i></b><script src="x.js"></script>`),
       "x.js": `const team = [{ name: "Ada", age: 36 }];\nclass Dog { constructor() { this.legs = 4; } bark() {} }\nlet rex = new Dog();\nfunction tell() {\n  console.log("dog", rex);\n}\ntell();\nfor (let i = 0; i < 5; i++) console.log("again");\nconsole.warn("%cred%c and %s is %d", "color: red; position: fixed", "", "Ada", 36.5);\nconsole.group("outer"); console.log("inner"); console.groupCollapsed("folded"); console.log("deep"); console.groupEnd(); console.groupEnd(); console.log("after");\n`,
     });

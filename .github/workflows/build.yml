@@ -59,6 +59,7 @@ jobs:
         working-directory: codebude
         run: |
           pnpm install --frozen-lockfile
+          pnpm lint
           pnpm test:cdn
           pnpm build
           node scripts/site.mjs

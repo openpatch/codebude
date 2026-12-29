@@ -183,7 +183,7 @@ function apply(text, edits) {
 /** A page as it is written into the frame, in two parts: between them comes what modules need. */
 export function preparePage(path, text) {
   const tree = htmlLanguage.parser.parse(text), edits = [];
-  for (const { name, value, isLoaded, from, to } of addresses(tree, text)) {
+  for (const { value, isLoaded, from, to } of addresses(tree, text)) {
     const at = isLoaded && place(path, value);
     if (!at) continue;
     const isQuoted = /["']/.test(text[from - 1]);
@@ -266,7 +266,7 @@ class BrowserBar {
 /** A page that is shown. Every run, every link and every refresh gets a frame of its own. */
 class WebSession {
   paused = false; stack = []; state = "running";
-  #box = document.createElement("div"); #frame = null; #files; #bytes = new Map(); #options; #stored; #page; #waiting = new Map(); #count = 0; #listener; #bar; #view = document.createElement("div");
+  #box = document.createElement("div"); #frame = null; #files; #options; #stored; #page; #waiting = new Map(); #count = 0; #listener; #bar; #view = document.createElement("div");
   // where the user has been: { page, search, hash, state, shown }, `shown` is the frame of that page
   #past = []; #at = -1; #isGone = false;
 

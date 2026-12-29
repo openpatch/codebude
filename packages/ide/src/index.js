@@ -187,7 +187,7 @@ export class CodebudeIde extends HTMLElement {
         const lineStart = text.lastIndexOf("\n", match.from - 1) + 1;
         this.showFile(path, match.line, match.from - lineStart + 1);
       },
-      onReplaceAll: (query, replacement, result) => this.#replaceAll(query, replacement),
+      onReplaceAll: (query, replacement) => this.#replaceAll(query, replacement),
       readOnly: () => this.hasAttribute("readonly"),
     });
     this.#palette = new Palette(this.#$("palette"), code => this.#insertBlock(code));

@@ -45,7 +45,6 @@ const disk = (file, content) => p.evaluate(async ([file, content]) => {
     await out.close();
   } catch { return null; }
 }, [file, content]);
-const later = f => p.waitForFunction(f);
 
 await p.goto(base + "app/#example=classes");
 await ready();

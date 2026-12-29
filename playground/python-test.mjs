@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { open } from "./ide-parts.mjs";
 
-const { start, run, state, printed, ended, line, example, shot, context, all } = await open("python");
+const { start, run, state, printed, ended, line, shot, all } = await open("python");
 const evaluate = (p, f, arg) => p.evaluate(`(${f})(document.querySelector("codebude-ide"), ${JSON.stringify(arg ?? null)})`);
 /** The colours in the picture of the program: { "255,0,0": count }. */
 const colours = p => p.evaluate(async () => {

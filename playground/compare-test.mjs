@@ -17,7 +17,7 @@ const wanted = process.argv[4];
 const types = await Promise.all(Object.keys(cases).filter(t => !wanted || t === wanted).map(async t => [t, await open(t)]));
 const result = p => p.waitForFunction(() => document.querySelector("codebude-ide").state.compare, null, { timeout: 25000 }).then(r => r.jsonValue()).catch(async () => assert.fail(`no result: ${await p.evaluate(`JSON.stringify(${ide}.state)`)}`));
 const mode = (p, name) => p.locator(name === "yours" ? '#views :is([data-view="stage"], [data-compare="yours"])' : `#views [data-compare="${name}"]`);
-const prepare = async ([type, tools], p, files, compare, options = {}) => {
+const prepare = async ([, tools], p, files, compare, options = {}) => {
   await tools.start(p, files, { run: false, ...options });
   await p.evaluate(([files, compare]) => {
     window.told = [];

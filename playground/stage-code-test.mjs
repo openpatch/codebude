@@ -25,7 +25,7 @@ check("fields, inherited looks, the window's size", () => {
   assert.equal(files["MyStage.java"].match(/setSize/g).length, 1);
 });
 check("variables of the constructor and figures without a name", () => {
-  let s = stage('  public MyStage() {\n    Cat weit = new Cat();\n    this.add(weit);\n    this.add(new Cat());\n    add(new Coin(100, -50));\n    Sprite bunny = new Sprite();\n    bunny.addCostume("bunny1_stand");\n    this.add(bunny);\n  }');
+  const s = stage('  public MyStage() {\n    Cat weit = new Cat();\n    this.add(weit);\n    this.add(new Cat());\n    add(new Coin(100, -50));\n    Sprite bunny = new Sprite();\n    bunny.addCostume("bunny1_stand");\n    this.add(bunny);\n  }');
   assert.deepEqual(names(), ["weit", "Cat", "Coin", "bunny"]);
   assert.deepEqual(at(s.figures[2]), [100, -50]);
   assert.equal(s.figures[3].costumes[0].path, "bunny1_stand");

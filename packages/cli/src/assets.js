@@ -75,7 +75,7 @@ export function update(old, fresh, files) {
       library = mine.library.flatMap(s => {
         const own = urls(s), now = [...rest].find(t => urls(t).some(u => own.includes(u)));
         rest.delete(now);
-        const costumes = merge(s?.costumes ?? [], now?.costumes ?? []), sounds = merge(s?.sounds ?? [], now?.sounds ?? []), { code, ...others } = s ?? {}, codeUrl = typeof code === "string" ? { url: code } : code;
+        const costumes = merge(s?.costumes ?? [], now?.costumes ?? []), sounds = merge(s?.sounds ?? [], now?.sounds ?? []), { code } = s ?? {}, codeUrl = typeof code === "string" ? { url: code } : code;
         added.push(...urls({ costumes, sounds }).filter(u => !own.includes(u)));
         removed.push(...own.filter(u => !urls({ costumes, sounds }).includes(u)));
         const blocks = codeUrl && isThere(codeUrl) ? code : now?.code;
@@ -111,12 +111,11 @@ export function assets(args, name) {
   for (const folder of positionals.length ? positionals : ["."]) {
     const target = path.join(folder, "library.json");
     if (!fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) { fail(`${folder}: there is no such folder`); continue; }
-    let files, text = null, old = null;
+    let files, old = null;
     try { files = values.staged ? git(folder, "ls-files", "-z").split("\0").filter(Boolean) : filesIn(folder); } catch (e) { fail(`${folder}: git cannot say what is in it. ${String(e.stderr ?? e.message).trim()}`); continue; }
     files = files.filter(f => f !== "library.json" && !f.split("/").some(p => p.startsWith(".") || p === "node_modules"));
     if (fs.existsSync(target)) {
-      text = fs.readFileSync(target, "utf8");
-      try { old = JSON.parse(text); } catch (e) {
+      try { old = JSON.parse(fs.readFileSync(target, "utf8")); } catch (e) {
         // it may have been written by hand
         if (!values.fresh) { fail(`${target}: this is no JSON, so it stays as it is (${e.message}). --fresh makes it anew.`); continue; }
       }

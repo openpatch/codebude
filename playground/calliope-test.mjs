@@ -91,7 +91,7 @@ const fits = async (p, name) => {
     assert.deepEqual(outside, [], `at ${width}`);
   }
 };
-const { base, start, state, shot, all, example: show, ended, printed, run } = await open("calliope");
+const { base, start, shot, all, example: show, ended, printed, run } = await open("calliope");
 const blocks = p => p.waitForSelector(".codebude-calliope .blocklyBlockCanvas .blocklyDraggable");
 const file = p => p.evaluate(() => document.querySelector("codebude-ide").files["main.calliope"]);
 /** The frame with the simulator, once the Calliope is drawn. */

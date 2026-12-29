@@ -223,7 +223,7 @@ export function boot() {
     get pathname() { return place.pathname; }, get origin() { return place.origin; }, get host() { return place.host; }, get hostname() { return place.hostname; }, get protocol() { return place.protocol; }, get port() { return place.port; },
     assign: to => go(to), replace: to => go(to, true), reload: () => go(place.href), toString: () => place.href,
   };
-  Object.defineProperty(guard, "place", { get: () => location_, set: to => go(to) });
+  Object.defineProperty(guard, "place", { get: () => location_, set: to => { go(to); } });
   Object.defineProperty(window, "$codebude", { value: guard });
   for (const name of ["alert", "confirm", "prompt"]) {
     window[name] = (...values) => {

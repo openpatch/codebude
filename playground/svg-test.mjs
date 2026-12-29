@@ -170,7 +170,7 @@ await Promise.all([
     await t.click(50, 50);
     await t.click(50, 20);
     await t.drag([50, 20], [50, 5]);
-    let [a] = await t.shapes();
+    const [a] = await t.shapes();
     assert.equal(a.name, "path");
     assert.equal(a.id, "a");
     near(a.y, 5), near(a.y + a.h, 80), near(a.x, 20);
@@ -178,7 +178,7 @@ await Promise.all([
     // a point more on a side, moved, and away again
     await t.click(140, 30);
     await t.twice(130, 20);
-    let nodes = (await t.shapes())[1].d;
+    const nodes = (await t.shapes())[1].d;
     assert.match(nodes, /^M100 20L1[23]\d(\.\d+)? 20L160 20L160 80Z$/);
     await t.drag([130, 20], [130, 5]);
     near((await t.shapes())[1].y, 5);

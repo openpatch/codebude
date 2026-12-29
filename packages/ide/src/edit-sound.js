@@ -296,7 +296,7 @@ export class SoundEditor {
       this.#choose(this.#anchor, at);
     };
     canvas.onpointermove = e => { if (this.#anchor !== null) this.#choose(this.#anchor, sample(e)); };
-    canvas.onpointerup = canvas.onpointercancel = e => {
+    canvas.onpointerup = canvas.onpointercancel = () => {
       if (this.#anchor === null) return;
       // a click that shook a little selects nothing
       if ((this.#to - this.#from) / this.sound.rate / this.#span * canvas.clientWidth < 3) this.#choose(this.#anchor, this.#anchor);

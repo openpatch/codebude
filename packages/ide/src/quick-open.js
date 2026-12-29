@@ -159,10 +159,10 @@ export class QuickOpen {
  * `root`: the shadow root; `texts`: the IDE's texts; `onGo(line)`: 1-based.
  */
 export class GoToLine {
-  #dialog; #input; #onGo; #max = 1; #texts;
+  #dialog; #input; #onGo; #max = 1; #invalid;
 
   constructor(root, texts, onGo) {
-    this.#texts = texts;
+    this.#invalid = texts.gotoLine.invalid;
     this.#onGo = onGo;
     this.#dialog = document.createElement("dialog");
     this.#dialog.className = "goto-line";
@@ -183,7 +183,7 @@ export class GoToLine {
           this.#dialog.close();
           this.#onGo(line);
         } else {
-          this.#dialog.querySelector(".problem").textContent = texts.gotoLine.invalid(this.#max);
+          this.#dialog.querySelector(".problem").textContent = this.#invalid(this.#max);
         }
       } else if (e.key === "Escape") {
         e.preventDefault();
@@ -210,7 +210,7 @@ export class GoToLine {
 
   /** Updates the texts, e.g. when the language changes. Re-renders the label. */
   set texts(value) {
-    this.#texts = value;
+    this.#invalid = value.gotoLine.invalid;
     this.#dialog.querySelector("label span").textContent = value.gotoLine.label;
   }
 }

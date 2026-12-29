@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { open } from "./ide-parts.mjs";
 
-const { start, run, state, printed, shot, base, context, all } = await open("sql");
+const { start, run, state, printed, shot, context, all } = await open("sql");
 const setup = `-- the school
 CREATE TABLE class (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
 CREATE TABLE pupil (

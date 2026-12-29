@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { open } from "./ide-parts.mjs";
 
-const { start, run, state, printed, shot, all } = await open("typst");
+const { start, state, printed, shot, all } = await open("typst");
 const ide = "document.querySelector('codebude-ide')";
 const pages = (p, n) => p.waitForFunction(n => document.querySelector("codebude-ide").shadowRoot.querySelectorAll(".typst img").length === n, n).catch(async () => assert.fail(`not ${n} pages: ${JSON.stringify(await state(p))}`));
 /** How much is drawn on the first page. */

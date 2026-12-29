@@ -39,13 +39,13 @@ export function told(lines, isGerman) {
   for (const all of lines) {
     if (NOISE.test(all) || seen.has(all) && !all.startsWith("ECHO")) continue;
     seen.add(all);
-    const [, sort, rest] = /^(ECHO|WARNING|ERROR|DEPRECATED): ([^]*)$/.exec(all) ?? [, null, all];
+    const [, sort, rest] = /^(ECHO|WARNING|ERROR|DEPRECATED): ([^]*)$/.exec(all) ?? [all, null, all];
     if (!sort) continue;
     if (sort === "ECHO") {
       found.push({ kind: "echo", text: rest });
       continue;
     }
-    const [, text, file, line] = /^([^]*?)\.? in file (?:\/project\/)?(.+?), line (\d+)\s*$/.exec(rest) ?? [, rest];
+    const [, text, file, line] = /^([^]*?)\.? in file (?:\/project\/)?(.+?), line (\d+)\s*$/.exec(rest) ?? [rest, rest];
     const [pattern, title, about] = words[isGerman ? "de" : "en"].find(([p]) => p.test(text)) ?? [], groups = pattern?.exec(text).slice(1) ?? [];
     found.push({ kind: sort === "ERROR" ? "error" : "warning", text, file, line: line && Number(line), title: pattern ? typeof title === "string" ? title : title(...groups) : text, about: about ?? "" });
   }

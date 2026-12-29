@@ -9,9 +9,8 @@ const make = (name, props = {}, ...children) => {
 const FIRST = ["Sprite", "Stage", "Window", "Text", "Pen", "Random", "Operators", "Color", "Timer", "Vector2"];
 
 export class Reference {
-  #box; #entries = []; #text; #search; #list; #onInsert;
+  #entries = []; #text; #search; #list; #onInsert;
   constructor(box, onInsert) {
-    this.#box = box;
     this.#onInsert = onInsert;
     this.#search = make("input", { type: "search", spellcheck: false, oninput: () => this.#fill() });
     this.#list = make("div", { className: "entries", tabIndex: -1 });

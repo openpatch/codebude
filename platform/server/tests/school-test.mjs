@@ -49,7 +49,7 @@ const menu = async (p, head, item) => {
 const answer = (p, ok = "#ok") => p.click(`dialog ${ok}`);
 
 const teacher = await enter("teacher");
-let password, code, student, mia;
+let password, student, mia;
 await check("set up, a class, a student with a first password", async () => {
   await fill(teacher, { "Code from the server": "letmein", "Name of the school": "Lake School", "New password (": "password-t", "New password again": "password-x" });
   await teacher.locator(".login input[autocomplete=username]").fill("Ms Lake");
@@ -61,7 +61,7 @@ await check("set up, a class, a student with a first password", async () => {
   await click(teacher, "New class", "#start .actions");
   await fill(teacher, { "Name of the class": "10a" }, "dialog");
   await answer(teacher);
-  code = await teacher.locator(".code b").textContent();
+  await teacher.locator(".code b").waitFor();
   await click(teacher, "Add students");
   await fill(teacher, { Names: "Mia Realname\nTom Realname\n" }, "dialog");
   await answer(teacher);

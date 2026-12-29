@@ -137,7 +137,7 @@ export function create(session) {
         }
         if (now >= step.wake) {
           const start = performance.now();
-          let done = false;
+          let done;
           try { done = session.advance(step, STEP); } finally { step.busy += performance.now() - start; }
           if (done) {
             if (step.seconds > 0.01) cost = cost * 0.7 + 0.3 * step.busy / step.seconds;

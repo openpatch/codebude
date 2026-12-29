@@ -74,10 +74,6 @@ export class SearchPanel {
     this.#replaceRow = this.#dialog.querySelector(".search-replace");
     this.#replaceAllBtn = this.#dialog.querySelector(".replace-all");
 
-    if (readOnly()) {
-      this.#replaceToggle.hidden = true;
-      this.#replaceRow.hidden = true;
-    }
 
     this.#patternInput.addEventListener("input", () => this.#schedule());
     this.#patternInput.addEventListener("keydown", e => {
@@ -99,6 +95,9 @@ export class SearchPanel {
 
   /** Shows the dialog, optionally pre-filling the pattern with `seed`. */
   show(seed = "") {
+    const isLocked = this.#readOnly();
+    this.#replaceToggle.hidden = isLocked;
+    this.#replaceRow.hidden = isLocked || !this.#showReplace;
     if (seed && !seed.includes("\n")) this.#patternInput.value = seed;
     this.#run();
     this.#dialog.showModal();
@@ -163,7 +162,6 @@ export class SearchPanel {
 
   #run() {
     clearTimeout(this.#timer);
-    const T = this.#texts.search;
     const query = this.#query();
     this.#error = null;
     this.#result = null;

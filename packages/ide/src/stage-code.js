@@ -489,7 +489,7 @@ export function remove(stage, f) {
   const { c } = stage, ranges = [f.add, f.statement, ...f.calls, f.field?.names.length === 1 ? f.field : null].filter(Boolean);
   if (f.name !== null) {
     if (f.field && f.field.names.length > 1) return null;
-    let rest = c.code.slice(c.from, c.to).split("");
+    const rest = c.code.slice(c.from, c.to).split("");
     for (const r of ranges) rest.fill(" ", r.from - c.from, r.to - c.from);
     if (new RegExp(`\\b${f.name}\\b`).test(rest.join(""))) return null;
   }

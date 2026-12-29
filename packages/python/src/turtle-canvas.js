@@ -443,7 +443,7 @@ const distanceToPolyline = (coords, x, y, closed) => {
  * One drawing surface per pyide element.
  * @param {string} id the pyide element's id
  */
-export const createTurtleCanvas = (id) => {
+export const createTurtleCanvas = () => {
   let model = createScene();
   let view = createScene();
   let nextItemId = 1;

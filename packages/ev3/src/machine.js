@@ -21,7 +21,7 @@ export function shown(v) {
 
 export class Machine {
   isOver = false;
-  #code; #robot; #threads; #globals; #at = 0; #random;
+  #code; #robot; #threads; #globals; #random;
 
   /** `robot`: what the instructions do, see robot.js. */
   constructor(bytes, robot, random = Math.random) {

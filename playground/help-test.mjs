@@ -134,7 +134,7 @@ await Promise.all([
   (async () => {
     const p = await open("game", "de-DE"), files = await p.evaluate(() => document.querySelector("codebude-ide").files), sprite = Object.keys(files).find(f => /extends Sprite/.test(files[f]));
     await check("Scratch for Java: methods with their description in German", async () => {
-      const text = files[sprite], end = text.lastIndexOf("}"), at = /void run\(\)[^{]*\{/.exec(text);
+      const text = files[sprite], at = /void run\(\)[^{]*\{/.exec(text);
       await write(p, text.slice(0, at.index + at[0].length) + "\n    this.|\n" + text.slice(at.index + at[0].length), sprite);
       await p.keyboard.type("mov");
       assert.match((await list(p))[0], /^move\(double steps\)$/);

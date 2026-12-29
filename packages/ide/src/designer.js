@@ -628,7 +628,7 @@ export class Designer {
   #place(f) {
     const v = this.#drag?.figure === f ? this.#drag.values : null, get = key => v?.[key] ?? f[key].value, p = this.#worn.get(f), scale = get("size") / 100, direction = get("direction");
     let [w, h] = p ? measure(p).map(n => n / p.density) : [80, 40];
-    let ox = f.center ? f.center[0] - w / 2 : 0, oy = f.center ? f.center[1] - h / 2 : 0;
+    const ox = f.center ? f.center[0] - w / 2 : 0, oy = f.center ? f.center[1] - h / 2 : 0;
     if (this.#isText(f)) [w, h] = this.#textSize(f);
     const left = Math.sin(direction * Math.PI / 180) < -1e-9, isTurned = f.style === "ALL_AROUND" && !this.#isText(f);
     return { x: get("x") + this.#stage.width / 2, y: this.#stage.height / 2 - get("y"), scale: this.#isText(f) ? 1 : scale, mirrored: f.style === "LEFT_RIGHT" && left, angle: isTurned ? (direction - 90) * Math.PI / 180 : 0, w, h, ox, oy };

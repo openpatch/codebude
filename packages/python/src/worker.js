@@ -96,7 +96,7 @@ function flush(isLast = true) {
 }
 
 // ---- waiting
-let input = null, resume = null, isAsked = false;
+let input = null, resume = null;
 const sleeping = new Set(), channel = new MessageChannel(), turns = [];
 channel.port1.onmessage = () => turns.shift()?.();
 const turn = () => new Promise(done => {

@@ -378,7 +378,7 @@ await check("frames in files: making, adding, moving, deleting, onion skin, code
   await button("A file for each frame");
   await button("Make frames");
   await p.waitForFunction(() => document.querySelector("codebude-ide").assets["turn2.png"]);
-  const frames = () => p.locator(".frames-panel .frame small").allTextContents().then(t => t.join()), mine = () => p.locator(".frames-panel .frame.mine small").textContent(), shows = n => p.waitForFunction(n => document.querySelector("codebude-ide").shadowRoot.querySelector(".frames-panel:not([hidden]) .frame.mine small")?.textContent === n, n);
+  const frames = () => p.locator(".frames-panel .frame small").allTextContents().then(t => t.join()), shows = n => p.waitForFunction(n => document.querySelector("codebude-ide").shadowRoot.querySelector(".frames-panel:not([hidden]) .frame.mine small")?.textContent === n, n);
   await shows("1");
   await p.locator('.tool [title="Palette"]').selectOption({ label: "Basic colours" });
   await p.click('.swatches [title="#1f7a3a"]');

@@ -117,7 +117,7 @@ const numbersIn = r => r.columns.map((_, i) => r.rows.some(row => typeof row[i] 
 
 class Session {
   paused = false; state = "running"; stack = [];
-  #database; #options; #T; #box = make("div", { className: "sql", tabIndex: 0 }); #path; #list = []; #files;
+  #database; #options; #T; #box = make("div", { className: "sql", tabIndex: 0 }); #path; #list = [];
 
   constructor(database, options, isGerman) {
     this.#database = database;
@@ -127,7 +127,6 @@ class Session {
   }
   /** `files`: Map of path to text or bytes. */
   async show(files, path) {
-    this.#files = files;
     this.#path = path;
     this.#options.onPage?.(path);
     let answer;

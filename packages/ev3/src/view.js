@@ -39,7 +39,7 @@ export const viewStyle = `
 
 export class View {
   element; showTrail = true;
-  #robot; #place; #canvas; #lcd; #keys; #fallen; #isGerman; #hint; #home; #trailLabel; #scale = 1; #x = 0; #y = 0; #drag = null; #frame = 0; #seen = "";
+  #robot; #place; #canvas; #lcd; #keys; #fallen; #isGerman; #home; #trailLabel; #scale = 1; #x = 0; #y = 0; #drag = null; #frame = 0; #seen = "";
 
   constructor(robot, isGerman) {
     this.#robot = robot;

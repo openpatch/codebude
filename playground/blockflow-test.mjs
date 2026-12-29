@@ -125,7 +125,7 @@ await Promise.all([
     await p.keyboard.type("9");
     await p.keyboard.press("Enter");
     await ide.until("the number is in the file", async () => (await blocksOf(ide, "Fish/code.scratch")).some(b => b.inputs?.DX?.[1]?.[1] === "9"));
-    let now = await ide.files();
+    const now = await ide.files();
     assert.equal(now["Food/code.scratch"], old["Food/code.scratch"]);
     assert.equal(now["Stage/code.scratch"], old["Stage/code.scratch"]);
     // and back

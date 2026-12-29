@@ -12,7 +12,7 @@ let copiedTiles = null, copiedObject = null;
 export class MapEditor {
   #T; #options; #map; #history; #view; #tools; #images = new Map(); #layer = null; #set = null; #brush = { w: 1, h: 1, cells: [0] }; #area = null; #object = null;
   #start = null; #hover = null; #isChanged = false; #polygon = []; #hasGrid = true; #palette; #paletteFrom = null; #busy = Promise.resolve(); #isDestroyed = false;
-  #layers; #fields = {}; #form; #sets; #status; #undo; #redo; #opacity; #message = ""; #overview; #small = null;
+  #layers; #form; #sets; #status; #undo; #redo; #opacity; #message = ""; #overview; #small = null;
 
   /** `files`: `text(path)`, `image(path)`; `pictures()`: paths for new tilesets; `onChange(text)`. */
   static async open(text, options) {
@@ -305,7 +305,7 @@ export class MapEditor {
   #snap(n, size, e) { return e?.altKey ? Math.round(n) : Math.round(n / (size / 2)) * size / 2; }
 
   #stamp(x, y) {
-    const { w, h, cells } = this.#brush;
+    const { w, cells } = this.#brush;
     cells.forEach((gid, i) => { if (gid) this.#map.setCell(this.#layer, x + i % w, y + Math.floor(i / w), gid); });
     this.#isChanged = true;
   }

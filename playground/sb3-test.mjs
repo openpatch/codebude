@@ -75,7 +75,7 @@ const score = ["score", "v1"], word = ["my word!", "v2"], items = ["class", "l1"
 const read = v => b("data_variable", {}, { VARIABLE: v }), log = v => b("data_addtolist", { ITEM: v }, { LIST: ["log", "l2"] });
 const flag = b("event_whenflagclicked"), image = 'data:<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><rect width="60" height="40" fill="COLOR"/></svg>'.slice(5);
 const svg = (id, color, x = 30, y = 20) => ({ name: id + " 1", assetId: id, md5ext: id + ".svg", dataFormat: "svg", rotationCenterX: x, rotationCenterY: y });
-const math = (op, a, c) => b("operator_" + op, { NUM1: a, NUM2: c }), rule = (op, a, c) => b("operator_" + op, { OPERAND1: a, OPERAND2: c }), effect = (name, value) => ({ EFFECT: name });
+const math = (op, a, c) => b("operator_" + op, { NUM1: a, NUM2: c }), rule = (op, a, c) => b("operator_" + op, { OPERAND1: a, OPERAND2: c }), effect = name => ({ EFFECT: name });
 
 const stage = target({ isStage: true, name: "Stage", currentCostume: 0, costumes: [{ ...svg("sky", "") }], sounds: [{ name: "pop", assetId: "pop", md5ext: "pop.wav", dataFormat: "wav" }], variables: { v1: ["score", 0], v2: ["my word!", "hello"] }, lists: { l1: ["class", ["a", 2]], l2: ["log", []] } })
   .script(b("event_whenstageclicked"), b("looks_nextbackdrop")).script(flag, b("sensing_resettimer"), b("looks_switchbackdropto", { BACKDROP: menu("BACKDROP", "next backdrop") }), b("control_create_clone_of", { CLONE_OPTION: menu("CLONE_OPTION", "Ball 2") }))

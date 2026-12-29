@@ -76,7 +76,7 @@ export class SvgEditor {
     this.#art = make("div", { className: "svg-art" });
     this.#art.attachShadow({ mode: "open" }).innerHTML = "<style>svg:first-of-type { display: block; width: 100% !important; height: 100% !important; overflow: visible !important; } * { animation: none !important; transition: none !important; }</style>";
     this.#view = new View({
-      label: T.drawing, draw: (c, pixel) => this.#draw(c, pixel), down: (p, e) => this.#down(this.#inside(p), e), move: (p, e) => this.#move(this.#inside(p), e), up: (p, e) => this.#up(this.#inside(p), e), cancel: () => this.#cancel(),
+      label: T.drawing, draw: (c, pixel) => this.#draw(c, pixel), down: (p, e) => this.#down(this.#inside(p), e), move: (p, e) => this.#move(this.#inside(p), e), up: p => this.#up(this.#inside(p)), cancel: () => this.#cancel(),
       hover: p => {
         this.#mouse = p && this.#inside(p);
         if (this.#mouse) this.#view.canvas.style.cursor = this.#cursor(this.#mouse);
@@ -707,7 +707,7 @@ export class SvgEditor {
     for (const [key, value] of Object.entries(attributes)) e.setAttribute(key, typeof value === "number" ? round(value) : value);
   }
 
-  #up(p, e) {
+  #up(p) {
     const s = this.#start, tool = this.#tools.value;
     this.#start = this.#draft = null;
     if (!s) return;
@@ -929,7 +929,7 @@ export class SvgEditor {
     this.#status.textContent = `${w} × ${h}${hint ? " · " + hint : ""}`;
   }
   #draw(c, pixel) {
-    const [x, y, w, h] = this.#box, { zoom, canvas } = this.#view, corner = this.#view.toWindow(0, 0), place = canvas.getBoundingClientRect(), ratio = devicePixelRatio || 1;
+    const [x, y, w, h] = this.#box, { zoom, canvas } = this.#view, corner = this.#view.toWindow(0, 0), place = canvas.getBoundingClientRect();
     Object.assign(this.#art.style, { left: `${corner[0] - place.left}px`, top: `${corner[1] - place.top}px`, width: `${w * zoom}px`, height: `${h * zoom}px` });
     // what is outside of the page is not part of the picture
     c.save();

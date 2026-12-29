@@ -11,7 +11,7 @@ const base = {
 globalThis.$N = new Proxy(base, {
   get(target, key) {
     if (key in target) return target[key];
-    return (...args) => key.endsWith(".createSurface") ? nextSurface++ : 0;
+    return () => key.endsWith(".createSurface") ? nextSurface++ : 0;
   },
 });
 const J = await import(pathToFileURL(resolve(process.argv[2])).href);

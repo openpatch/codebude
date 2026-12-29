@@ -79,7 +79,7 @@ function execute(path, text, withRows) {
       if (next.done) return { results, error: null };
       s = next.value;
       // SQLite gives the comments above it, too
-      const sql = s.getSQL().replace(before, ""), columns = s.getColumnNames(), changed = db.getRowsModified();
+      const sql = s.getSQL().replace(before, ""), columns = s.getColumnNames();
       const entry = { path, at, line: text.slice(0, at).split("\n").length, sql: sql.trim(), title, columns, rows: [], count: 0, changes: 0 };
       if (withRows || !columns.length) {
         while (s.step()) {

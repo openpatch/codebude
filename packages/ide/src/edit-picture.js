@@ -35,7 +35,7 @@ const MARKS = ["hitbox", "centre", "slice"];
 export class PictureEditor {
   #T; #options; #history; #layers; #active = 0; #shown; #view; #tools; #floating = null; #area = null; #stroke = null; #start = null; #last = null; #mouse = null;
   #colour = [0, 0, 0, 255]; #size = 1; #hitbox = []; #corner = -1; #centre = null; #hasGrid = true; #saving = Promise.resolve(); #isDestroyed = false;
-  #fields = {}; #status; #undo; #redo; #animation = null; #frames = null; #slice = null; #guide = -1; #hasFacing = false; #owners = []; #marksOf = {}; #cell = null; #density = 1; #turning = 0; #turnBox; #boxes = new Map(); #picked = null; #canCopy = true; #side; #list; #colours = null; #swatches;
+  #fields = {}; #status; #undo; #redo; #animation = null; #frames = null; #slice = null; #guide = -1; #hasFacing = false; #owners = []; #marksOf = {}; #cell = null; #density = 1; #turning = 0; #turnBox; #boxes = new Map(); #picked = null; #canCopy = true; #side; #list; #swatches;
 
   /** `bytes`: a PNG; `onChange(bytes)`: after each change; `ask(label, value)`: a text or null; `codePath`: the path as a program names it. */
   static async open(bytes, options) {
@@ -115,7 +115,7 @@ export class PictureEditor {
       this.#marksChanged();
     }, { text: true });
     f.middle = button("centre", T.centreMiddle, () => this.#putCentre(c => [c.w / 2, c.h / 2]), { text: true });
-    f.feet = button("down", T.centreFeet, () => this.#putCentre(c => {
+    f.feet = button("down", T.centreFeet, () => this.#putCentre(() => {
       const [x, y, w, h] = this.#paintedBox();
       return [x + w / 2, y + h];
     }), { text: true });
