@@ -33,7 +33,8 @@ await all([
       assert.deepEqual(await tabs(p), panels, id);
       assert.deepEqual(await ide(p, "actions.filter(a => a.isExport).map(a => a.id)"), exports, id);
       assert.equal(await ide(p, "canShowFiles"), hasTree, id);
-      assert.equal(await p.locator("#side").isVisible(), hasTree, id);
+      // sprites are below the stage: their tree waits until somebody opens it
+      assert.equal(await p.locator("#side").isVisible(), hasTree && id !== "blockflow-fish", id);
       assert.equal(await p.locator("#show-tree").isVisible(), hasTree, id);
     }
   }],

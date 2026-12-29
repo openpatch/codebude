@@ -1,8 +1,12 @@
 // What is in the menus at a right click, and the buttons that only one type of project has. The IDE says what is possible and does it: `act` holds a function for each entry.
 
-/** For a file, a folder (with "/" at the end) or a sprite in the tree; `path` is "" below the files. `hasClass`: a Java file with the class it is named after; `isLast`: a project needs one file to start. */
-export function treeEntries({ T, path, isSprite, isStage, isFixed, isWritten, isLast, hasClass, may }, act) {
+/** For a file, a folder (with "/" at the end) or a sprite in the tree; `path` is "" below the files. `hasClass`: a Java file with the class it is named after; `isLast`: a project needs one file to start; `isShort`: only what is done with the thing itself, for a tile below the stage. */
+export function treeEntries({ T, path, isSprite, isStage, isFixed, isWritten, isLast, hasClass, isShort, may }, act) {
   const isFolder = path.endsWith("/"), add = [{ text: T.menu.newFile, action: act.create, disabled: !may("create") }, { text: T.menu.upload, action: act.upload, disabled: !may("upload") }];
+  if (isShort) return [
+    { text: isSprite ? T.menu.renameSprite : T.menu.renameFile, action: act.rename, disabled: isFixed || isWritten || !may("rename") }, { text: T.menu.duplicate, action: act.duplicate, disabled: !may("create") || isStage },
+    { text: T.menu.remove, action: act.remove, disabled: isFixed || isLast || !may("delete") }, ...isFolder ? [] : [null, { text: T.menu.save, action: act.save }],
+  ];
   return !path ? add : [
     ...isFolder ? [] : [{ text: T.menu.open, action: act.open }, null],
     ...hasClass ? [{ text: T.menu.renameClass, action: act.renameClass, disabled: isFixed || !may("rename") }] : [],

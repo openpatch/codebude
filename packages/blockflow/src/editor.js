@@ -1,4 +1,4 @@
-// The editor for a file code.scratch: Scratch's blocks, and above them what the sprite is like when the program starts.
+// The editor for a file code.scratch: Scratch's blocks. What the sprite is like when the program starts is below the stage, see sprite-panel.js.
 // Blockly does not work inside a shadow root, so its part is a child of the IDE that is shown through a slot. There is one for each IDE; it moves to the editor that is seen.
 import { say } from "./index.js";
 import { blockColors as colours } from "./gui/colours.js";
@@ -6,22 +6,13 @@ import connect from "./gui/blocks.js";
 import makeToolbox from "./gui/make-toolbox-xml.js";
 import { blockMessages } from "./messages.js";
 import { readSprite } from "./project.js";
+import { icon } from "./icons.js";
+import { SpritePanel } from "./sprite-panel.js";
 import { make, words } from "./texts.js";
 
 /** Pictures and pointers of the blocks. Who moves the files of this package says here where they are. */
 export const places = { media: new URL("./media/", import.meta.url).href };
 
-const ICONS = {
-  pencil: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', brush: '<path d="M19 4L10 13M9 14c-3 0-3 3-5 5 3 1 7 0 7-3z"/><path d="M18 14v7M14.500 17.500h7"/>', sound: '<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M18 9v7M14.500 12.500h7"/>',
-  place: '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>', across: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>', up: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>', arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>', fold: '<path d="M12 6l-6 6 6 6M19 6l-6 6 6 6"/>', more: '<path d="M4 5h4l1.500 1.500h2L13 5h7v6h-7l-1.500 1.500h-2L8 11H4zM16 14.500v7M12.500 18h7"/>',
-};
-const icon = name => {
-  const box = make("i", { ariaHidden: "true" });
-  box.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
-  return box;
-};
-/** Where a sprite starts is shown for all or for none. */
-let areSettingsOpen = false;
 /** Whether only the kinds of blocks are shown, for more room; this browser remembers it. */
 const FOLDED = "codebude-ide/blocks-folded";
 let isFolded = false;
@@ -29,27 +20,9 @@ try { isFolded = localStorage[FOLDED] === "true"; } catch { /* no storage */ }
 
 export const editorStyle = `
 .sprite-editor { flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; font: 14px/1.4 system-ui, sans-serif; }
-.sprite-editor .sprite-bar { container-type: inline-size; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line, #ddd); background: var(--panel, #f5f5f5); }
-.sprite-editor i { display: inline-grid; } .sprite-editor i svg { width: 20px; height: 20px; }
-.sprite-editor .bar-row { display: flex; align-items: center; gap: 10px; }
-@container (max-width: 520px) { .settings span { display: none; } } @container (max-width: 400px) { .add span { display: none; } }
-.sprite-editor .costumes { flex: 0 1 auto; min-width: 72px; display: flex; gap: 6px; overflow-x: auto; padding: 2px; } .sprite-editor .costumes:empty { display: none; }
-.sprite-editor .sprite-bar button { height: auto; min-height: 44px; border-radius: 10px; }
-.sprite-editor .sprite-bar .costume { position: relative; flex: none; display: grid; justify-items: center; width: 68px; padding: 3px; border-width: 2px; }
-.sprite-editor .costume img { width: 56px; height: 36px; object-fit: contain; pointer-events: none; } .sprite-editor .costume span { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 14px; }
-.sprite-editor .costume[aria-pressed=true] { border-color: var(--accent, #007864); }
-.sprite-editor .costume i { position: absolute; top: 2px; right: 2px; padding: 2px; border-radius: 6px; background: var(--accent, #007864); color: var(--on-accent, #fff); } .sprite-editor .costume i svg { width: 13px; height: 13px; }
-.sprite-editor :is(.add, .settings) { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; }
-.sprite-editor .settings { margin-inline-start: auto; } .sprite-editor .settings[aria-expanded=true] { border-color: var(--accent, #007864); background: var(--hover, #eee); }
-.sprite-editor .panel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 4px 2px; } .sprite-editor .panel p { flex: 1 0 100%; margin: 0; color: var(--soft, #666); font-size: 13px; }
-.sprite-editor .setting { display: inline-flex; align-items: center; gap: 6px; } .sprite-editor .setting i { color: var(--accent, #007864); }
-.sprite-editor input[type=range] { width: 110px; min-height: 0; padding: 0; border: 0; background: none; accent-color: var(--accent, #007864); }
-.sprite-editor .dial { width: 40px; height: 40px; display: grid; place-items: center; border: 2px solid var(--accent, #007864); border-radius: 50%; background: var(--background, #fff); cursor: grab; touch-action: none; } .sprite-editor .dial.off { cursor: default; opacity: .6; }
-.sprite-editor :is(input, select, button) { font: inherit; color: inherit; box-sizing: border-box; min-height: 30px; padding: 3px 8px; border: 1px solid var(--line, #ccc); border-radius: 6px; background: var(--background, #fff); }
-.sprite-editor input[type=number] { width: 72px; } .sprite-editor input[type=checkbox] { min-height: 0; width: 16px; height: 16px; accent-color: var(--accent, #007864); } .sprite-editor select { max-width: 160px; }
-.sprite-editor button { cursor: pointer; } .sprite-editor button:hover { background: var(--hover, #eee); }
-.sprite-editor :focus-visible { outline: 2px solid var(--accent, #007864); outline-offset: 1px; }
 .sprite-editor .says { flex: none; padding: 8px 12px; background: var(--panel, #f5f5f5); border-bottom: 1px solid var(--line, #ddd); } .sprite-editor .says[hidden] { display: none; }
+.sprite-editor .says button { font: inherit; color: inherit; min-height: 30px; padding: 3px 8px; border: 1px solid var(--line, #ccc); border-radius: 6px; background: var(--background, #fff); cursor: pointer; } .sprite-editor .says button:hover { background: var(--hover, #eee); }
+.sprite-editor :focus-visible { outline: 2px solid var(--accent, #007864); outline-offset: 1px; }
 .sprite-editor .sprite-blocks { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 `;
 const HEAD = `
@@ -404,25 +377,25 @@ class Board {
   }
 }
 
-const boards = new WeakMap();
+/** For each IDE one editor with blocks, and one panel below the stage. */
+const boards = new WeakMap(), panels = new WeakMap();
 let count = 0;
 
 export class SpriteEditor {
   element; slot = `sprite-${++count}`; path; options;
-  #board = null; #bar; #says; #place; #sizes; #text; #isGone = false; #timer = 0;
+  #board = null; #says; #place; #sizes; #text; #isGone = false; #timer = 0;
 
   /**
    * `host`: the element of the IDE; `path`; `isGerman`; `readOnly`; `runner()`: the runner of the IDE, or null while it loads;
-   * `ask({ title, fields })`: a dialog, see askFields in the IDE; `newFile(path)`: a new picture or sound, resolves to its path; `upload(folder)`; `open(path)`; `menu(x, y, entries)`.
+   * `ask({ title, fields })`: a dialog, see askFields in the IDE; `menu(x, y, entries)`; what the panel below the stage needs besides, see sprite-panel.js.
    */
   constructor(text, options) {
     this.options = options;
     this.path = options.path;
     this.#text = text;
-    this.#bar = make("div", { className: "sprite-bar", role: "toolbar", ariaLabel: words(options.isGerman).bar });
     this.#says = make("div", { className: "says", role: "status", hidden: true });
     this.#place = make("div", { className: "sprite-blocks" }, make("slot", { name: this.slot }));
-    this.element = make("section", { className: "tool sprite-editor" }, make("style", { textContent: editorStyle }), this.#bar, this.#says, this.#place);
+    this.element = make("section", { className: "tool sprite-editor" }, make("style", { textContent: editorStyle }), this.#says, this.#place);
     // Blockly measures its place, so it begins when it can be seen
     this.#sizes = new ResizeObserver(() => this.refresh());
     this.#sizes.observe(this.#place);
@@ -433,13 +406,19 @@ export class SpriteEditor {
   /** It is shown, maybe again. */
   refresh() {
     clearTimeout(this.#timer);
-    if (this.#isGone || !this.#place.clientWidth || !this.#place.clientHeight) return;
+    // one that was replaced is told a last time that its size has changed
+    if (this.#isGone || !this.element.isConnected) return;
     const engine = this.#engine, T = this.#T;
+    // on a phone the panel is seen when the blocks are not
+    if (engine) this.#panel(engine).show(this.path, this.options);
+    if (!this.#place.clientWidth || !this.#place.clientHeight) {
+      if (!engine) this.#timer = setTimeout(() => this.refresh(), 150);
+      return;
+    }
     let isDamaged = false;
     try { readSprite(this.#text); } catch { isDamaged = true; }
     if (isDamaged || engine?.problem) {
       this.#board?.leave(this);
-      this.#bar.replaceChildren();
       if (engine) this.#listen(engine);
       return this.say(say(isDamaged ? { kind: "damaged" } : engine.problem, T).filter(Boolean).join(". "), true);
     }
@@ -455,123 +434,22 @@ export class SpriteEditor {
     if (!boards.has(engine)) boards.set(engine, new Board(engine, this.options.host));
     this.#board = boards.get(engine);
     this.#board.show(this);
-    this.#showBar();
   }
   #listen(engine) {
-    engine.onLoaded = () => this.refresh();
-    engine.onPlaced = path => { if (path === this.path) this.#showBar(); };
+    engine.onLoaded = () => {
+      this.refresh();
+      panels.get(engine)?.refresh();
+    };
+    engine.onPlaced = () => panels.get(engine)?.refresh();
   }
-
-  // ---- above the blocks: the costumes as pictures, and where the sprite starts
-
-  #barSeen = ""; #pictures = new Map(); #settings = null;
-  #showBar() {
-    const T = this.#T, engine = this.#engine, t = engine?.of(this.path);
-    if (!t) return;
-    const { sprite } = t, { isStage } = sprite, costumes = engine.costumes(this.path), { readOnly } = this.options, folder = this.path.replace(/code\.scratch$/i, "");
-    this.#settings?.(sprite);
-    const chosen = costumes.includes(sprite.costume) ? sprite.costume : costumes[0], seen = JSON.stringify([isStage, readOnly, chosen, areSettingsOpen, costumes.map(c => [c, this.#picture(folder + c)])]);
-    if (seen === this.#barSeen) return;
-    this.#barSeen = seen;
-    const tile = file => {
-      const name = file.replace(/\.\w+$/, ""), isChosen = file === chosen, title = isChosen && !readOnly ? T.edit(name) : name;
-      const picture = make("img", { src: this.#picture(folder + file), alt: "", draggable: false });
-      const b = make("button", { type: "button", className: "costume", title, ariaLabel: title, ariaPressed: String(isChosen), disabled: readOnly && !isChosen, onclick: () => {
-        if (!isChosen) engine.place(this.path, { costume: file });
-        else this.options.open(folder + file);
-      } }, picture, make("span", {}, name), ...isChosen && !readOnly ? [icon("pencil")] : []);
-      b.dataset.key = `costume ${file}`;
-      return b;
-    };
-    const add = (key, sign, text, entries) => {
-      const b = make("button", { type: "button", className: "add", title: text, ariaLabel: text, ariaHasPopup: "menu", onclick: () => {
-        const { left, bottom } = b.getBoundingClientRect();
-        this.options.menu(left, bottom + 4, entries());
-      } }, icon(sign), make("span", {}, text));
-      b.dataset.key = key;
-      return b;
-    };
-    const create = async (name, isCostume) => {
-      const path = await this.options.newFile(folder + name);
-      // what is drawn is seen on the stage
-      if (path && isCostume) engine.place(this.path, { costume: path.slice(folder.length) });
-    };
-    const choose = kind => !this.options.hasMedia?.(kind) ? [] : [{ text: T.collection, action: async () => {
-      const found = await this.options.takeMedia(kind, folder);
-      if (!found) return;
-      if (kind !== "sounds") engine.addCostume(this.path, found.path, found.centre);
-      else this.say(T.added(found.path.slice(folder.length).replace(/\.\w+$/, "")));
-    } }];
-    const upload = { text: T.upload, action: () => this.options.upload(folder) };
-    const settings = make("button", { type: "button", className: "settings", title: T.settings, ariaLabel: T.settings, ariaExpanded: String(areSettingsOpen), onclick: () => {
-      areSettingsOpen = !areSettingsOpen;
-      this.#showBar();
-    } }, icon("place"), make("span", {}, T.settings));
-    settings.dataset.key = "settings";
-    const focused = this.#bar.getRootNode().activeElement?.dataset?.key, list = make("div", { className: "costumes", role: "group", ariaLabel: isStage ? T.backdrops : T.costumes }, ...costumes.map(tile)), { scrollLeft = 0 } = this.#bar.querySelector(".costumes") ?? {};
-    this.#settings = null;
-    this.#bar.replaceChildren(make("div", { className: "bar-row" }, list,
-      ...readOnly ? [] : [add("add-costume", "brush", isStage ? T.backdrop : T.costume, () => [...choose(isStage ? "backdrops" : "costumes"), { text: T.draw, action: () => create(`${isStage ? T.backdrop : T.costume}.svg`, true) }, upload]),
-        add("add-sound", "sound", T.sound, () => [...choose("sounds"), { text: T.record, action: () => create(`${T.sound}.wav`) }, upload])],
-      ...isStage ? [] : [settings]), ...isStage || !areSettingsOpen ? [] : [this.#makeSettings(sprite)]);
-    list.scrollLeft = scrollLeft;
-    if (focused) [...this.#bar.querySelectorAll("[data-key]")].find(e => e.dataset.key === focused)?.focus();
-  }
-  /** The address of a costume as a picture. It is another one after every change. */
-  #picture(file) {
-    const content = this.#engine.content(file), old = this.#pictures.get(file);
-    if (old && old.content === content) return old.url;
-    if (old) URL.revokeObjectURL(old.url);
-    const url = content?.length ? URL.createObjectURL(new Blob([content], { type: /\.svg$/i.test(file) ? "image/svg+xml" : "" })) : "";
-    this.#pictures.set(file, { content, url });
-    return url;
-  }
-  #makeSettings(sprite) {
-    const T = this.#T, { readOnly: disabled } = this.options, place = values => this.#engine.place(this.path, values), all = [];
-    const field = (key, normal, min, max, type = "number", ends = [min, max]) => {
-      const input = make("input", { type, min: ends[0], max: ends[1], disabled, ariaLabel: T[key] });
-      input.dataset.key = type === "number" ? key : `${key} ${type}`;
-      // a number that is being typed is not written over, whatever else is drawn again
-      let isTyping = false;
-      if (type === "number") {
-        input.oninput = () => { isTyping = true; };
-        input.onblur = () => { isTyping = false; };
-      }
-      input[type === "number" ? "onchange" : "oninput"] = () => {
-        isTyping = false;
-        if (Number.isFinite(input.valueAsNumber)) place({ [key]: Math.min(max, Math.max(min, input.valueAsNumber)) });
-      };
-      all.push(s => { if (!isTyping) input.value = Math.round((s[key] ?? normal) * 100) / 100; });
-      return input;
-    };
-    const row = (text, ...parts) => make("div", { className: "setting" }, make("span", {}, text), ...parts);
-    const visible = make("input", { type: "checkbox", disabled, onchange: () => place({ visible: visible.checked }) });
-    visible.dataset.key = "visible";
-    // an arrow that is turned by hand; the number beside it is for the keyboard
-    const dial = make("div", { className: "dial", title: T.turn }, icon("arrow")), turn = e => {
-      const r = dial.getBoundingClientRect(), angle = Math.round(Math.atan2(e.clientX - r.x - r.width / 2, r.y + r.height / 2 - e.clientY) * 12 / Math.PI) * 15;
-      place({ direction: angle === -180 ? 180 : angle });
-    };
-    dial.classList.toggle("off", disabled);
-    if (!disabled) {
-      dial.onpointerdown = e => {
-        dial.setPointerCapture(e.pointerId);
-        turn(e);
-      };
-      dial.onpointermove = e => { if (dial.hasPointerCapture(e.pointerId)) turn(e); };
+  #panel(engine) {
+    if (!panels.has(engine)) {
+      panels.set(engine, new SpritePanel(engine));
+      this.#listen(engine);
     }
-    all.push(s => {
-      visible.checked = s.visible ?? true;
-      dial.firstElementChild.style.transform = `rotate(${(s.direction ?? 90) - 90}deg)`;
-    });
-    this.#settings = s => { for (const f of all) f(s); };
-    const panel = make("div", { className: "panel" },
-      row(T.x, icon("across"), field("x", 0, -1000, 1000)), row(T.y, icon("up"), field("y", 0, -1000, 1000)),
-      row(T.size, field("size", 100, 1, 1000, "range", [10, 300]), field("size", 100, 1, 1000)), row(T.direction, dial, field("direction", 90, -180, 180)),
-      make("label", { className: "setting" }, visible, T.visible), make("p", {}, T.drag));
-    this.#settings(sprite);
-    return panel;
+    return panels.get(engine);
   }
+
   /** The menu with more kinds of blocks, below the categories. */
   moreBlocks(x, y) {
     const T = this.#T;
@@ -599,7 +477,6 @@ export class SpriteEditor {
     this.#isGone = true;
     clearTimeout(this.#timer);
     this.#sizes.disconnect();
-    for (const { url } of this.#pictures.values()) URL.revokeObjectURL(url);
     this.#board?.leave(this);
   }
 }

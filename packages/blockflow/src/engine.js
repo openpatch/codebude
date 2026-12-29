@@ -264,6 +264,10 @@ export class Engine {
     const t = this.of(path);
     return t ? this.#costumes(t) : [];
   }
+  sounds(path) {
+    const t = this.of(path);
+    return t ? entriesOf(t.sprite, t.path, [...this.#files.keys()], isSound).map(e => e.file) : [];
+  }
   reset() {
     const { vm } = this, { runtime } = vm, [stage] = this.targets, monitors = new Map((stage?.sprite.monitors ?? []).map(m => [keyOf(m), m]));
     vm.stopAll();
@@ -294,6 +298,7 @@ export class Engine {
     this.wake();
     this.reset();
     this.isRunning = true;
+    this.stage.element.classList.add("running");
     this.#ended = onEnd;
     this.vm.greenFlag();
     // without any script for the flag, the engine does not tell that they are over
@@ -310,6 +315,7 @@ export class Engine {
   }
   stop() {
     this.isRunning = false;
+    this.stage.element.classList.remove("running");
     this.#ended = null;
     this.stage.end();
     this.vm.stopAll();

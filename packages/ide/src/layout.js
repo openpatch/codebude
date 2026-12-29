@@ -31,6 +31,8 @@ export class Layout {
   /** The panel that comes back when there is more room. */
   #folded = null;
   #showFiles = null; #showTree = false;
+  /** For types whose files are at hand elsewhere (`files: "closed"` in types.js): whether the tree was opened in this project. */
+  #wasOpened = false;
   /** The program does one step at the moment. */
   isStep = false;
 
@@ -60,6 +62,7 @@ export class Layout {
   reset() {
     this.#pane = this.#host.hasComparison ? "visual" : "code";
     if (!this.isPage) return;
+    this.#wasOpened = false;
     // Leave space for editing on phones. Running or finding errors opens the relevant panel.
     this.#wanted = this.#view = "stage";
     if (this.#arrangement === "code") this.#arrangement = "both";
@@ -173,15 +176,26 @@ export class Layout {
   // ---- files
 
   get canShowFiles() { return this.#element.getAttribute("file-tree") !== "none" && !(this.isPage && this.#host.type.ui.files === "several" && this.#host.fileCount < 2); }
-  get showFiles() { return this.#showFiles ?? true; }
+  get #startsClosed() { return this.#host.type.ui.files === "closed"; }
+  get showFiles() { return this.#startsClosed ? this.#wasOpened : this.#showFiles ?? true; }
   set showFiles(value) {
-    this.#showFiles = !!value;
+    if (this.#startsClosed && this.#host.isReady) this.#wasOpened = !!value;
+    else this.#showFiles = !!value;
     if (!this.#host.isReady || !this.isPage) return;
     this.#host.onSides();
     this.#host.onFiles();
   }
   /** In the compact layout the tree is there when the user has opened it; it holds the actions for the files. */
-  get isTreeOpen() { return this.canShowFiles && !!(this.isPage ? this.#showFiles : this.#showTree); }
+  get isTreeOpen() { return this.canShowFiles && !!(this.isPage ? this.showFiles : this.#showTree); }
+  /** By hand. Pages can remember it for other projects, but not where the tree is closed at the beginning anyway. */
+  toggleFiles() {
+    if (!this.isPage) {
+      this.#showTree = !this.isTreeOpen;
+      return this.#host.onFiles();
+    }
+    this.showFiles = !this.showFiles;
+    if (!this.#startsClosed) this.#element.dispatchEvent(new CustomEvent("codebude-files", { bubbles: true, composed: true, detail: { shown: this.showFiles } }));
+  }
   closeTree() { this.#showTree = false; }
 
   // ---- panels
@@ -315,15 +329,7 @@ export class Layout {
       if (panel) this.panel = this.isNarrow && this.#panel === panel ? null : panel;
     };
     this.#$("fold").onclick = () => { this.panel = this.#panel === null ? "console" : null; };
-    this.#$("show-tree").onclick = () => {
-      if (this.isPage) {
-        this.showFiles = !this.#showFiles;
-        this.#element.dispatchEvent(new CustomEvent("codebude-files", { bubbles: true, composed: true, detail: { shown: this.#showFiles } }));
-        return;
-      }
-      this.#showTree = !this.isTreeOpen;
-      this.#host.onFiles();
-    };
+    this.#$("show-tree").onclick = () => this.toggleFiles();
     this.#split();
   }
 

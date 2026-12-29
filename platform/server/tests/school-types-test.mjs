@@ -180,7 +180,7 @@ await check("costumes and sprites to choose from in a task: only what is taken i
   await student.goto(base + "tasks/" + id);
   await ready(student);
   assert.ok(!(await student.locator("#side").innerText()).includes("media"));
-  await student.locator("codebude-ide #new").click();
+  await student.locator('codebude-ide .sprite-panel [data-key="add-sprite"]').click();
   await student.locator("[role=menuitem]", { hasText: "From the collection" }).click();
   assert.deepEqual(await student.locator("dialog.media .media-item").allInnerTexts(), ["Fish"]);
   await student.locator("dialog.media .media-item").click();

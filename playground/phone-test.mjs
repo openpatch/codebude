@@ -137,6 +137,23 @@ await all(Object.entries(TYPES).flatMap(([type, [id, shown]]) => [
     await p.tap('codebude-ide #debugger [data-step=""]');
     await p.waitForFunction(() => document.querySelector("codebude-ide").shadowRoot.querySelector("#ide").dataset.pane === "visual");
   })],
+  ["sprites are chosen below the stage, and it stays in sight", phone(async p => {
+    await example(p, "blockflow-fish");
+    await tab(p, "visual");
+    const panel = p.locator("codebude-ide .sprite-panel"), sprite = name => panel.locator(".pick.sprite", { hasText: name }), costumes = async () => (await panel.locator(".pick.costume").allTextContents()).join();
+    for (const [name, wanted] of [["Food", "food"], ["Fish", "fish-1,fish-2"], ["Food", "food"]]) {
+      await sprite(name).tap();
+      await p.waitForFunction(n => document.querySelector("codebude-ide").shadowRoot.querySelector('.pick.sprite[aria-pressed="true"]')?.textContent === n, name);
+      assert.equal(await costumes(), wanted);
+      assert.equal(await PANE(p), "visual");
+    }
+    const { x, width } = await size(p, ".sprite-panel .places");
+    assert.ok(x >= 0 && x + width <= 390);
+    await shot(p, "phone-sprites");
+    await tab(p, "code");
+    await p.waitForFunction(() => document.querySelector("codebude-ide").shadowRoot.querySelector('#open-files [aria-selected="true"]')?.textContent.includes("Food"));
+    await p.locator(".codebude-sprites .blocklyBlockCanvas > .blocklyDraggable").first().waitFor();
+  })],
   ["the blocks for sprites come and go", phone(async p => {
     await example(p, "blockflow-fish");
     const flyout = p.locator(".codebude-sprites .blocklyToolboxFlyout"), blocks = () => p.evaluate(() => (document.querySelector("codebude-ide").files["Fish/code.scratch"].match(/"opcode"/g) ?? []).length);

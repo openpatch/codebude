@@ -91,7 +91,7 @@ const attempt = async ({ type, files, lines = [], wanted, tests, canvas, frame, 
   if (canvas) await until("canvas", () => root().querySelector("#stage canvas"));
   if (picture) await until("picture", () => root().querySelector("#stage img")?.naturalWidth > 100);
   if (blocks) await until("blocks", () => ide.querySelector(".codebude-blocks .runs"));
-  if (sprites) await until("blocks and a stage", () => ide.state.running && ide.querySelector(".blocklyBlockCanvas .blocklyDraggable") && root().querySelector(".blockflow-view .monitor") && root().querySelectorAll(".sprite-bar .costume").length >= 2 && root().textContent.includes("fish-2"));
+  if (sprites) await until("blocks and a stage", () => ide.state.running && ide.querySelector(".blocklyBlockCanvas .blocklyDraggable") && root().querySelector(".blockflow-view .monitor") && root().querySelectorAll(".sprite-panel .costume").length >= 2 && root().textContent.includes("fish-2"));
   if (frame) await until("frame", () => root().querySelector("#stage iframe"));
   if (compare) await until("compared", () => ide.state.compare?.isSolved);
   await wait(200);

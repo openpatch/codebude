@@ -61,7 +61,7 @@ async function part(name, address, job) {
     /** Waits until the blocks of a file are there. */
     show: async f => {
       await p.evaluate(f => document.querySelector("codebude-ide").showFile(f), f);
-      await p.waitForFunction(() => { const e = document.querySelector("codebude-ide").shadowRoot.querySelector(".sprite-editor"); return e?.querySelector(".sprite-bar").childElementCount && document.querySelector(".codebude-sprites .blocklyFlyout"); });
+      await p.waitForFunction(() => { const e = document.querySelector("codebude-ide").shadowRoot; return e.querySelector(".sprite-editor") && e.querySelector(".sprite-panel")?.childElementCount && document.querySelector(".codebude-sprites .blocklyFlyout"); });
       await p.waitForTimeout(500);
     },
     until: async (what, check) => {
@@ -94,9 +94,8 @@ const blocksOf = async (ide, f) => Object.values((await ide.sprite(f)).blocks ??
 
 await Promise.all([
   part("play", "app/#example=blockflow-fish", async ide => {
-    const { p } = ide, y = p.locator('.sprite-bar [data-key="y"]');
+    const { p } = ide, y = p.locator('.sprite-panel [data-key="y"]');
     await ide.show("Fish/code.scratch");
-    await p.locator(".sprite-bar .settings").click();
     // as high as the food
     await y.fill("60");
     await y.press("Enter");
@@ -135,8 +134,7 @@ await Promise.all([
     await p.keyboard.press("Control+z");
     await ide.until("undone", async () => !(await blocksOf(ide, "Fish/code.scratch")).some(b => b.inputs?.DX?.[1]?.[1] === "9"));
     // where it starts, by number and by dragging
-    await p.locator(".sprite-bar .settings").click();
-    const x = p.locator('.sprite-bar [data-key="x"]');
+    const x = p.locator('.sprite-panel [data-key="x"]');
     await x.fill("-50");
     // whatever is drawn again meanwhile leaves alone what is being typed
     await p.setViewportSize({ width: 1390, height: 850 });
@@ -154,15 +152,15 @@ await Promise.all([
     await ide.until("dragged", async () => { const s = await ide.sprite("Fish/code.scratch"); return Math.abs(s.x - 20) < 3 && Math.abs(s.y - 40) < 3; });
     assert.equal(await x.inputValue(), String((await ide.sprite("Fish/code.scratch")).x));
     // the arrow is turned by hand, and the size has a slider
-    const dial = await p.locator(".sprite-bar .dial").boundingBox();
-    await p.mouse.move(dial.x + 34, dial.y + 20);
+    const dial = await p.locator(".sprite-panel .dial").boundingBox();
+    await p.mouse.move(dial.x + 30, dial.y + 17);
     await p.mouse.down();
-    await p.mouse.move(dial.x + 20, dial.y + 38, { steps: 6 });
+    await p.mouse.move(dial.x + 17, dial.y + 33, { steps: 6 });
     await p.mouse.up();
-    await p.locator('.sprite-bar input[type="range"]').fill("150");
+    await p.locator('.sprite-panel input[type="range"]').fill("150");
     await ide.until("turned and larger", async () => { const s = await ide.sprite("Fish/code.scratch"); return s.direction === 180 && s.size === 150; });
     if (pictures) await p.screenshot({ path: path.join(pictures, "settings.png") });
-    await p.locator('.sprite-bar [data-key="size"]').fill("100");
+    await p.locator('.sprite-panel [data-key="size"]').fill("100");
     await p.keyboard.press("Enter");
     // a variable for all sprites is one of the stage
     await ide.category("Variablen");
@@ -197,7 +195,7 @@ await Promise.all([
     await p.locator(".codebude-sprites .blocklyFlyout .blocklyDraggable", { hasText: "schalte Stift ein" }).waitFor();
     // the stage has other blocks
     await ide.show("Stage/code.scratch");
-    assert.match(await p.locator(".sprite-bar").textContent(), /Bühnenbild/);
+    assert.match(await p.locator(".sprite-panel").textContent(), /Bühnenbild/);
     await ide.category("Bewegung");
     await p.waitForTimeout(400);
     assert.equal(await p.locator(".codebude-sprites .blocklyFlyout .blocklyDraggable", { hasText: "er Schritt" }).count(), 0);
@@ -225,6 +223,71 @@ await Promise.all([
     await ide.stop();
   }),
 
+  part("sprites", "app/#example=blockflow-fish", async ide => {
+    const { p } = ide, panel = p.locator(".sprite-panel"), sprite = name => panel.locator(".pick.sprite", { hasText: name });
+    const inMenu = text => p.locator("[role=menuitem]", { hasText: text }).click(), names = async () => (await panel.locator(".pick.sprite").allTextContents()).join(), tree = () => p.locator("codebude-ide #side").isVisible();
+    await panel.locator(".pick.sprite").first().waitFor();
+    assert.equal(await names(), "Bühne,Food,Fish");
+    // the files are at hand here; the tree is there for whoever wants it, and closed again in the next project
+    assert.equal(await tree(), false);
+    await p.click("#show-tree");
+    assert.equal(await tree(), true);
+    await p.click("#show-tree");
+    // below the stage, and nothing above the blocks
+    const [stage, below, blocks, work] = await Promise.all([".blockflow-view .screen", ".sprite-panel", ".sprite-blocks", "#project"].map(s => p.locator("codebude-ide " + s).first().boundingBox()));
+    assert.ok(below.y >= stage.y + stage.height - 1 && stage.height > 300, JSON.stringify([stage, below]));
+    assert.ok(blocks.height > work.height - 45, JSON.stringify([blocks, work]));
+    // another sprite: its blocks and its values
+    await sprite("Food").click();
+    await ide.until("the food", async () => await sprite("Food").getAttribute("aria-pressed") === "true" && (await panel.locator(".pick.costume").allTextContents()).join() === "food");
+    await panel.locator('[data-key="visible"]').click();
+    await ide.until("hidden", async () => (await ide.sprite("Food/code.scratch")).visible === false);
+    assert.equal((await ide.sprite("Fish/code.scratch")).visible ?? true, true);
+    await panel.locator('[data-key="visible"]').click();
+    await ide.until("visible", async () => (await ide.sprite("Food/code.scratch")).visible === true);
+    // the stage has a backdrop, but no place
+    await sprite("Bühne").click();
+    await ide.until("the stage", async () => (await panel.locator(".pick.costume").allTextContents()).join() === "sea");
+    assert.equal(await panel.locator(".places").count(), 0);
+    // copy, name, remove
+    await sprite("Fish").click({ button: "right" });
+    await inMenu("Duplizieren");
+    await ide.until("the copy", async () => (await names()).includes("Fish 2"));
+    await ide.until("the copy is chosen", async () => await sprite("Fish 2").getAttribute("aria-pressed") === "true");
+    await panel.locator('.tile.sprite .dots').click();
+    await inMenu("umbenennen");
+    await p.locator("codebude-ide dialog:modal input").fill("Hai");
+    await p.keyboard.press("Enter");
+    await ide.until("the new name", async () => (await names()).includes("Hai"));
+    await ide.until("still chosen", async () => await sprite("Hai").getAttribute("aria-pressed") === "true");
+    if (pictures) await p.screenshot({ path: path.join(pictures, "sprites.png") });
+    await panel.locator('.tile.sprite .dots').click();
+    await inMenu("öschen");
+    await p.locator("codebude-ide dialog:modal button#ok").click();
+    await ide.until("gone", async () => await names() === "Bühne,Food,Fish");
+    // what is typed here does not steer the game
+    await sprite("Fish").click();
+    await ide.run();
+    const x = panel.locator('[data-key="x"]');
+    await x.focus();
+    const start = await ide.monitor();
+    await p.keyboard.down("ArrowRight");
+    await p.waitForTimeout(1200);
+    await p.keyboard.up("ArrowRight");
+    assert.equal(await ide.monitor(), start, "the fish stays where it is");
+    await ide.stop();
+    // beside other content they are there before the first run, too
+    await p.evaluate(() => {
+      const old = document.querySelector("codebude-ide"), ide = document.createElement("codebude-ide"), { files, assets } = old;
+      for (const [k, v] of Object.entries({ libraries: "blockflow", lang: "de", style: "display: block; width: 1000px" })) ide.setAttribute(k, v);
+      old.replaceWith(ide);
+      ide.open({ files, assets });
+    });
+    await p.locator(".sprite-panel .pick.sprite").first().waitFor();
+    assert.equal(await p.locator(".sprite-panel .pick.sprite").count(), 3);
+    if (pictures) await p.screenshot({ path: path.join(pictures, "sprites-beside.png") });
+  }),
+
   part("rename", "app/#example=blockflow-fish", async ide => {
     const { p } = ide, tree = () => p.evaluate(() => { const i = document.querySelector("codebude-ide"); return [...Object.keys(i.files), ...Object.keys(i.assets)].sort(); });
     const rename = async (from, to) => {
@@ -241,9 +304,8 @@ await Promise.all([
     assert.ok((await blocksOf(ide, "Food/code.scratch")).some(b => b.fields?.TOUCHINGOBJECTMENU?.[0] === "Wal"), "the other sprite still looks for it");
     // what is changed in the moment after a renaming, before the engine has the new files, does not bring the old names back
     await ide.show("Wal/code.scratch");
-    await p.locator(".sprite-bar .settings").click();
     await p.evaluate(() => {
-      const i = document.querySelector("codebude-ide"), x = i.shadowRoot.querySelector('.sprite-bar [data-key="x"]'), wait = () => {
+      const i = document.querySelector("codebude-ide"), x = i.shadowRoot.querySelector('.sprite-panel [data-key="x"]'), wait = () => {
         if (!("Wal/wal-1.svg" in i.assets)) return setTimeout(wait);
         x.value = "33";
         x.dispatchEvent(new Event("change"));
@@ -258,6 +320,7 @@ await Promise.all([
     await ide.until("runs", async () => (await ide.state()).running);
     await ide.stop();
     // a copy has the costumes too, and the stage stays
+    await p.locator("codebude-ide #show-tree").click();
     await p.locator('codebude-ide #tree [data-path="Wal/"]').click({ button: "right" });
     await p.locator("[role=menuitem]", { hasText: "Duplizieren" }).click();
     await ide.until("the copy", async () => (await tree()).filter(f => f.startsWith("Wal 2/")).join() === "Wal 2/code.scratch,Wal 2/fish-2.svg,Wal 2/wal-1.svg");
@@ -315,18 +378,18 @@ await Promise.all([
     if (pictures) await p.screenshot({ path: path.join(pictures, "centre.png") });
     // a new costume from the bar above the blocks
     await ide.show("Fish/code.scratch");
-    await p.locator('.sprite-bar [data-key="add-costume"]').click();
+    await p.locator('.sprite-panel [data-key="add-costume"]').click();
     await p.locator("[role=menuitem]", { hasText: "Selbst malen" }).click();
     await p.locator(".svg-editor").waitFor();
     assert.ok((await assets()).includes("Fish/Kostüm.svg"));
     await ide.show("Fish/code.scratch");
-    await ide.until("the new costume can be chosen", async () => (await p.locator(".sprite-bar .costume").allTextContents()).join() === "fish-1,fish-2,Kostüm");
-    await ide.until("the pictures", () => p.locator(".sprite-bar .costume img").evaluateAll(l => l.every(i => i.naturalWidth > 0)));
-    assert.equal(await p.locator('.sprite-bar .costume[aria-pressed="true"]').textContent(), "Kostüm");
+    await ide.until("the new costume can be chosen", async () => (await p.locator(".sprite-panel .pick.costume").allTextContents()).join() === "fish-1,fish-2,Kostüm");
+    await ide.until("the pictures", () => p.locator(".sprite-panel .pick.costume img").evaluateAll(l => l.every(i => i.naturalWidth > 0)));
+    assert.equal(await p.locator('.sprite-panel .pick.costume[aria-pressed="true"]').textContent(), "Kostüm");
     // a click chooses one, and another click edits it
-    await p.locator(".sprite-bar .costume", { hasText: "fish-2" }).click();
+    await p.locator(".sprite-panel .pick.costume", { hasText: "fish-2" }).click();
     assert.equal((await ide.sprite("Fish/code.scratch")).costume, "fish-2.svg");
-    await p.locator(".sprite-bar .costume", { hasText: "fish-2" }).click();
+    await p.locator(".sprite-panel .pick.costume", { hasText: "fish-2" }).click();
     await p.locator(".svg-editor").waitFor();
     await ide.show("Fish/code.scratch");
     await ide.run();
@@ -361,7 +424,7 @@ await Promise.all([
   part("collection", "app/#example=blockflow-fish", async ide => {
     const { p } = ide, dialog = p.locator("codebude-ide dialog.media"), assets = () => p.evaluate(() => Object.keys(document.querySelector("codebude-ide").assets));
     const choose = async (key, name) => {
-      await p.locator(`.sprite-bar [data-key="${key}"]`).click();
+      await p.locator(`.sprite-panel [data-key="${key}"]`).click();
       await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
       await dialog.waitFor();
       if (pictures) {
@@ -372,29 +435,29 @@ await Promise.all([
     };
     await ide.show("Fish/code.scratch");
     await choose("add-costume", "Rakete");
-    await ide.until("the costume is worn", async () => (await p.locator('.sprite-bar .costume[aria-pressed="true"]').allTextContents()).join() === "Rakete");
+    await ide.until("the costume is worn", async () => (await p.locator('.sprite-panel .pick.costume[aria-pressed="true"]').allTextContents()).join() === "Rakete");
     assert.deepEqual((await ide.sprite("Fish/code.scratch")).costumes.map(c => c.file), ["fish-1.svg", "fish-2.svg", "Rakete.svg"]);
     // a search without accents, a category, and a sound to listen to
-    await p.locator('.sprite-bar [data-key="add-sound"]').click();
+    await p.locator('.sprite-panel [data-key="add-sound"]').click();
     await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
     await dialog.locator("input").fill("munz");
     assert.equal(await dialog.locator(".media-item").count(), 1);
     await dialog.locator(".play").click();
     await dialog.getByText("Münze", { exact: true }).click();
     await ide.until("the sound", async () => (await assets()).includes("Fish/Münze.wav"));
-    await p.locator(".sprite-editor .says", { hasText: "Münze" }).waitFor();
+    await p.locator(".sprite-panel .note", { hasText: "Münze" }).waitFor();
     // a backdrop
     await ide.show("Stage/code.scratch");
     await choose("add-costume", "Weltraum");
     await ide.until("the backdrop", async () => (await ide.sprite("Stage/code.scratch")).costume === "Weltraum.svg");
     // a whole sprite, twice
     for (const folder of ["Katze", "Katze 2"]) {
-      await p.locator("codebude-ide #new").click();
+      await p.locator('.sprite-panel [data-key="add-sprite"]').click();
       await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
       await dialog.getByText("Katze", { exact: true }).click();
       await ide.until(folder, async () => (await assets()).filter(f => f.startsWith(folder + "/")).sort().join() === ["Katze 1.svg", "Katze 2.svg", "Plopp.wav"].map(f => `${folder}/${f}`).join());
     }
-    await ide.until("its costumes", async () => (await p.locator(".sprite-bar .costume").allTextContents()).join() === "Katze 1,Katze 2");
+    await ide.until("its costumes", async () => (await p.locator(".sprite-panel .pick.costume").allTextContents()).join() === "Katze 1,Katze 2");
     await ide.run();
     await ide.until("runs", async () => (await ide.state()).running);
     if (pictures) await p.screenshot({ path: path.join(pictures, "collection-run.png") });
@@ -402,7 +465,7 @@ await Promise.all([
     // an own one, with the addresses of the page; without one there is nothing to choose
     await p.evaluate(() => { document.querySelector("codebude-ide").media = { costumes: [{ name: "Mein Bild", url: "/app/media/costumes/ball.svg", centerX: 5, centerY: 6 }] }; });
     await p.waitForTimeout(200);
-    await p.locator('.sprite-bar [data-key="add-sound"]').click();
+    await p.locator('.sprite-panel [data-key="add-sound"]').click();
     assert.equal(await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).count(), 0);
     await p.keyboard.press("Escape");
     await choose("add-costume", "Mein Bild");
@@ -425,16 +488,16 @@ await Promise.all([
     await p.waitForFunction(() => document.querySelector("codebude-ide").state.ready);
     await ide.show("Fisch/code.scratch");
     assert.ok(!(await p.locator("codebude-ide #tree").innerText()).includes("media"));
-    await p.locator('.sprite-bar [data-key="add-costume"]').click();
+    await p.locator('.sprite-panel [data-key="add-costume"]').click();
     await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
     assert.deepEqual(await dialog.locator(".media-item").allInnerTexts(), ["Seestern"]);
     await dialog.getByText("Seestern", { exact: true }).click();
     await ide.until("the costume", async () => (await ide.sprite("Fisch/code.scratch")).costume === "Seestern.svg");
     // no sounds in it: then there are none to choose, not those of the page
-    await p.locator('.sprite-bar [data-key="add-sound"]').click();
+    await p.locator('.sprite-panel [data-key="add-sound"]').click();
     assert.equal(await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).count(), 0);
     await p.keyboard.press("Escape");
-    await p.locator("codebude-ide #new").click();
+    await p.locator('.sprite-panel [data-key="add-sprite"]').click();
     await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
     if (pictures) await p.screenshot({ path: path.join(pictures, "media-sprites.png") });
     await dialog.getByText("Krabbe", { exact: true }).click();
@@ -467,7 +530,7 @@ await Promise.all([
       document.querySelector("codebude-ide").replaceWith(ide);
       ide.open({ files: { "Stage/code.scratch": "", "Beep/code.scratch": sprite }, assets: { "Beep/beep.wav": Uint8Array.from(bytes) } });
     }, [JSON.stringify(sprite), [...wav]]);
-    await p.waitForFunction(() => document.querySelector("codebude-ide").state.ready && document.querySelector("codebude-ide").shadowRoot.querySelector(".sprite-bar")?.childElementCount);
+    await p.waitForFunction(() => document.querySelector("codebude-ide").state.ready && document.querySelector("codebude-ide").shadowRoot.querySelector(".sprite-panel")?.childElementCount);
     const lasted = await p.evaluate(async () => {
       const ide = document.querySelector("codebude-ide"), wait = () => new Promise(r => setTimeout(r, 10));
       ide.run();

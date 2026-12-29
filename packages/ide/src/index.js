@@ -532,6 +532,8 @@ export class CodebudeIde extends HTMLElement {
         const tool = await this.#tool(path);
         if (mine !== this.#previewing) return;
         if (tool.element.parentNode !== box) box.replaceChildren(tool.element);
+        // on a phone the blocks may be out of sight; the sprites below the stage are not
+        if (this.#type.hasSprites && this.#type.isSource(path)) tool.refresh();
         box.classList.add("editing");
         box.ariaLabel = path;
         box.tabIndex = -1;
@@ -714,7 +716,8 @@ export class CodebudeIde extends HTMLElement {
     old?.tool.destroy();
     const entry = { content, isGerman, readOnly };
     entry.tool = new SpriteEditor(content, {
-      host: this, path, isGerman, readOnly, runner: () => this.#jaja?.engine ? this.#jaja : null, newFile: at => this.#newFile(at, "", false), upload: folder => this.#upload(folder), open: at => this.showFile(at), menu: (x, y, entries) => openMenu(this.#root, x, y, entries),
+      host: this, path, isGerman, readOnly, runner: () => this.#jaja?.engine ? this.#jaja : null, newFile: at => this.#newFile(at, "", false), upload: folder => this.#upload(folder), open: (at, stay) => this.showFile(at, undefined, undefined, stay),
+      newSprite: (x, y) => this.#newMenu(x, y), fileMenu: (at, x, y) => this.#treeMenu(at, x, y, true), menu: (x, y, entries) => openMenu(this.#root, x, y, entries),
       hasMedia: kind => this.#hasMedia(kind), takeMedia: (kind, folder) => this.#takeMedia(kind, folder),
       ask: question => askFields(entry.tool.element, question),
     });
@@ -1361,7 +1364,7 @@ export class CodebudeIde extends HTMLElement {
     const hint = document.createElement("p");
     hint.className = "empty";
     hint.textContent = this.#text.noStage;
-    const idle = this.#isPage && this.#jaja?.idle?.();
+    const idle = (this.#isPage || this.#type.hasSprites && this.getAttribute("layout") !== "player") && this.#jaja?.idle?.();
     this.#$("stage").replaceChildren(...idle ? [idle] : this.#isPage ? [hint] : []);
     this.#$("stage-full").hidden = true;
     this.#stageFull(false);
@@ -1743,10 +1746,10 @@ export class CodebudeIde extends HTMLElement {
     return found ? found.index + found[0].length : -1;
   }
   /** `path`: a file, a folder with "/" at the end, or "" below the files. */
-  #treeMenu(path, x, y) {
+  #treeMenu(path, x, y, isShort = false) {
     const isFolder = path.endsWith("/") || !path, folder = isFolder ? path : folderOf(path), inside = isFolder ? this.#visible().filter(p => p.startsWith(path)) : [path], at = this.#ownClass(path), isStage = this.#isStage(path);
     openMenu(this.#root, x, y, treeEntries({
-      T: this.#text, path, isStage, isSprite: this.#isSprite(this.#whole(path)), isFixed: inside.some(p => this.#locked.has(p)) || isStage, isWritten: inside.some(p => this.#data.has(p)), hasClass: at >= 0,
+      T: this.#text, path, isStage, isSprite: this.#isSprite(this.#whole(path)), isFixed: inside.some(p => this.#locked.has(p)) || isStage, isWritten: inside.some(p => this.#data.has(p)), hasClass: at >= 0, isShort,
       isLast: !isFolder && this.#type.isStart(path) && this.#visible().filter(p => this.#type.isStart(p)).length < 2, may: (...a) => this.#may(...a),
     }, {
       create: () => this.#newFile("", folder), upload: () => this.#upload(folder), open: () => this.showFile(path), renameClass: () => this.#renameSymbol(at, path), rename: () => this.#rename(path),
@@ -2370,9 +2373,8 @@ export class CodebudeIde extends HTMLElement {
       else await this.#add(dropped, this.#type.hasSprites && dropped.every(([name]) => isCollected(name)) ? "" : on !== undefined ? folderOf(on) : this.#type.hasSprites ? this.#chosenFolder() : "");
     }, true);
     click("new", () => {
-      if (!this.#type.hasSprites || !this.#hasMedia("sprites")) return this.#newFile();
-      const { left, bottom } = this.#$("new").getBoundingClientRect(), T = this.#text.media;
-      openMenu(this.#root, left, bottom + 4, [{ text: T.from, action: () => this.#takeMedia("sprites") }, { text: T.own, action: () => this.#newFile() }]);
+      const { left, bottom } = this.#$("new").getBoundingClientRect();
+      this.#newMenu(left, bottom + 4);
     });
     click("upload", () => this.#upload(null));
     click("rename", () => this.#rename(this.#tree.folder ?? this.#current));
@@ -2385,6 +2387,13 @@ export class CodebudeIde extends HTMLElement {
       else await this.#add(chosen, this.#uploadTo ?? this.#chosenFolder());
     };
     addEventListener("pagehide", () => { if (this.#saving) this.#save(); });
+  }
+
+  /** A new file; where there are sprites, one of the collection or an empty one. */
+  #newMenu(x, y) {
+    if (!this.#type.hasSprites || !this.#hasMedia("sprites")) return this.#newFile();
+    const T = this.#text.media;
+    openMenu(this.#root, x, y, [{ text: T.from, action: () => this.#takeMedia("sprites") }, { text: T.own, action: () => this.#newFile("", "") }]);
   }
 
   /** Asks for a name, or only for a yes. Resolves to null if cancelled. `check` returns what is wrong with a name. */
@@ -2614,13 +2623,13 @@ export class CodebudeIde extends HTMLElement {
   }
 
   /** The borders that can be moved: beside the editor, and above the panel at the bottom. */
-  /** For menus: "new", "new-picture", "new-drawing", "new-sound", "new-map", "new-tutorial" (tutorial.md, shown step by step), "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "export-pdf" (Typst), "export-sb3" (projects with sprites), "export-database" (SQL), "reset", "full", "undo", "redo", "find", "comment", "quick-open", "goto-line", "search-files"; and the ids of `actions`. */
+  /** For menus: "new", "new-picture", "new-drawing", "new-sound", "new-map", "new-tutorial" (tutorial.md, shown step by step), "insert-picture", "insert-sound", "rename-symbol", "upload", "rename", "remove", "open", "export", "export-html", "export-web", "export-pdf" (Typst), "export-sb3" (projects with sprites), "export-database" (SQL), "reset", "files" (hides or shows them), "full", "undo", "redo", "find", "comment", "quick-open", "goto-line", "search-files"; and the ids of `actions`. */
   async command(name) {
     const own = this.#type.actions?.find(a => a.id === name);
     if (own) return void await (own.save ? this.#export(own) : this.#inEditor(own.inEditor));
     const run = {
       new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-drawing": () => this.#newFile("drawing.svg"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "new-tutorial": () => this.#newTutorial(), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#upload(null), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
-      "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
+      files: () => this.#layout.toggleFiles(), "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
       undo: () => (this.tool ?? { undo: () => this.#editor.command("undo") }).undo(), redo: () => (this.tool ?? { redo: () => this.#editor.command("redo") }).redo(), find: () => this.#editor.command("find"), comment: () => this.#editor.comment(),
       "quick-open": () => this.#showQuickOpen(), "goto-line": () => this.#showGotoLine(), "search-files": () => this.#showSearchFiles(),
     }[name];

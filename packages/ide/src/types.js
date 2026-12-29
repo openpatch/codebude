@@ -41,7 +41,7 @@ export const loadBlockflow = () => load("blockflow", () => extras.blockflow ? ex
  * `namesFiles`: sources name other files, which are completed. `hasTables`: the diagram shows the tables of a database.
  * `ui`: what a full page has around the editor. `panels`: the panels below, in this order: "problems", "console", "classes", "objects", or { id, create(runner) }, one of its own: an element, with a name in text.js (`panels`)
  * and a symbol in icons.js. Mistakes are written to the console where there are no "problems"; a console that is not named is there when it has text. `opens`: the panel that is open at first.
- * `files`: "several": the file tree is there from the second file on. A page can leave out panels and the tree with the attributes `panels` and `file-tree`.
+ * `files`: "several": the file tree is there from the second file on; "closed": it is closed at the beginning, because the files are at hand elsewhere. A page can leave out panels and the tree with the attributes `panels` and `file-tree`.
  * `actions`: what only this type can do, with texts in text.js (`actions`: button, explanation, entry of a menu) and a symbol in icons.js. `id`: also its name for `command`; `isPossible()`: whether this browser can do it.
  * It is done by `inEditor`: the method of `editor` that does it and says how it went, or by `save(runner, { contents, sources, current, name })`: the bytes of a file, null if there is nothing to save, or { problem }, a name in text.js
  * (`exportProblems`). The file is called like the project, or `name`, with `ending`. `isWithOutput`: its button is above the output instead of beside Run. `isExport`: an entry for the menu with the files; without `isWithOutput` it has no button.
@@ -104,7 +104,7 @@ export const types = {
     runner: async options => new (await load("calliope", () => import("@code-bude/calliope")))({ ...options, page: new WebRunner(options) }),
   },
   blockflow: {
-    ending: "/code.scratch", hasSprites: true, isSource: isSprite, isStart: isSprite, isMain: (files, path) => isSprite(path) && !/(^|\/)Stage\/code\.scratch$/i.test(path), starter: { "Stage/code.scratch": "", "Sprite/code.scratch": "" }, isShown: true, isQuiet: true, archive: "blocks", ui: { panels: [] },
+    ending: "/code.scratch", hasSprites: true, isSource: isSprite, isStart: isSprite, isMain: (files, path) => isSprite(path) && !/(^|\/)Stage\/code\.scratch$/i.test(path), starter: { "Stage/code.scratch": "", "Sprite/code.scratch": "" }, isShown: true, isQuiet: true, archive: "blocks", ui: { panels: [], files: "closed" },
     actions: [{ id: "export-sb3", isExport: true, name: "project", ending: ".sb3", save: async (runner, { contents }) => { const entries = runner.entries(await contents()); return entries ? zip(entries) : undefined; } }],
     runner: async options => new (await loadBlockflow())(options),
   },
