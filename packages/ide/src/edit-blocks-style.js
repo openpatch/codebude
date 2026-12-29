@@ -23,6 +23,14 @@ codebude-ide > .codebude-blocks { position: absolute; inset: 0; isolation: isola
 .codebude-blocks .wrong > .blocklyPath { stroke: #d02020; stroke-width: 3px; stroke-dasharray: 7 4; }
 .codebude-blocks .blocklyBubble .blocklyDraggable { fill: #f2cf45; stroke: #d9b52e; }
 .codebude-blocks .blocklyBubbleTail { display: none; }
+/* the button that keeps the blocks beside the program, see fold-blocks.js */
+.codebude-blocks:has(> .fold-blocks):not(.narrow) .blocklyToolbox { height: calc(100% - 36px) !important; }
+.codebude-blocks > .fold-blocks { position: absolute; left: 0; bottom: 0; z-index: 71; width: var(--kinds, 72px); height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-top: 1px solid var(--line, #ddd); border-right: 1px solid var(--line, #ddd); background: var(--panel, #f5f5f5); color: var(--accent, #007864); cursor: pointer; }
+.codebude-blocks > .fold-blocks:hover { background: var(--hover, #eee); }
+.codebude-blocks > .fold-blocks svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.codebude-blocks > .fold-blocks[aria-expanded=false] svg { transform: rotate(180deg); }
+.codebude-blocks > .fold-blocks:focus-visible { outline: 2px solid var(--accent, #007864); outline-offset: -2px; }
+.codebude-blocks.narrow > .fold-blocks { display: none; }
 .codebude-blocks .blocklyTextarea, .codebude-blocks .blocklyCommentTextarea { background: #fff7cf !important; color: #333 !important; font: 14px/1.35 system-ui, sans-serif; }
 `;
 export const blocksStyle = `

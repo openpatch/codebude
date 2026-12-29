@@ -5,6 +5,7 @@ import { EMPTY, listOf, readBlocks } from "@code-bude/calliope/project";
 import { headStyle } from "./edit-blocks-style.js";
 import { askFields, button, make } from "./edit-parts.js";
 import { saveAs } from "./files.js";
+import { foldable } from "./fold-blocks.js";
 
 const en = {
   sending: n => `The program is being sent: ${n} %. Leave the cable plugged in.`, sent: "The program is on the Calliope and runs.",
@@ -88,7 +89,10 @@ export class BlocksEditor {
       ...blocks.options, media: "data:,/", readOnly: !!o.readOnly, toolbox: o.readOnly ? undefined : blocks.toolbox(), sounds: false, trashcan: false, comments: true, disable: false, collapse: false, maxTrashcanContents: 0,
       grid: { spacing: 28, length: 2, colour: "#ccc", snap: false }, zoom: { controls: false, wheel: true, pinch: true, startScale: 0.75, maxScale: 2, minScale: 0.3, scaleSpeed: 1.15 }, move: { scrollbars: true, drag: true, wheel: true },
     });
-    if (!o.readOnly) blocks.register(ws);
+    if (!o.readOnly) {
+      blocks.register(ws);
+      foldable(Blockly, ws, this.#box, o.isGerman);
+    }
     // questions of Blockly are asked by the editor in which they come up
     blocks.dialogs({ ask: async (message, value) => await asking?.ask(message, value) ?? null, edit: async f => await asking?.edit(f) ?? null });
     asking = { ask: (m, v) => this.#ask(m, v), edit: f => this.#edit(f) };

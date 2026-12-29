@@ -231,6 +231,56 @@ await all([
     await p.waitForFunction(() => !/device_print_message/.test(document.querySelector("codebude-ide").files["main.calliope"]));
     assert.notEqual(before, "");
   }],
+  ["the blocks to choose from can stay beside the program", async desktop => {
+    // the choice is kept in the browser, and the other parts run at the same time
+    const p = await desktop.context().browser().newPage({ viewport: { width: 1400, height: 860 }, locale: "en-US" });
+    try {
+      await show(p, "calliope-face");
+      await blocks(p);
+      const flyout = p.locator(".blocklyToolboxFlyout, .blocklyFlyout").first(), fold = p.locator(".fold-blocks"), first = p.locator(".blocklySvg .blocklyBlockCanvas > .blocklyDraggable").first(), kind = n => p.locator(".blocklyToolbox [role=treeitem]").nth(n).click();
+      await p.waitForTimeout(500);
+      const before = await first.boundingBox(), text = await file(p);
+      assert.ok(!await flyout.isVisible());
+      await fold.click();
+      await flyout.waitFor();
+      await p.waitForTimeout(300);
+      const isBeside = async () => { const f = await flyout.boundingBox(), b = await first.boundingBox(); return b.x >= f.x + Math.min(f.width, 200) - 1; };
+      assert.ok(await isBeside(), "the program is beside the blocks");
+      await shot(p, "calliope-stay");
+      // another kind, the same kind again, and a click on the program: something stays open
+      for (const n of [1, 1, 2]) {
+        await kind(n);
+        await p.waitForTimeout(250);
+        assert.ok(await flyout.isVisible() && await flyout.locator(".blocklyDraggable").count() > 0, "kind " + n);
+      }
+      const area = await p.locator(".blocks-place").boundingBox();
+      await p.mouse.click(area.x + area.width - 40, area.y + area.height - 90);
+      await p.waitForTimeout(250);
+      assert.ok(await flyout.isVisible());
+      assert.deepEqual(await file(p), text, "looking does not change the program");
+      // a block is taken, and the others stay
+      const from = await flyout.locator(".blocklyDraggable").first().boundingBox();
+      await p.mouse.move(from.x + 14, from.y + 10);
+      await p.mouse.down();
+      await p.mouse.move(area.x + area.width - 220, area.y + area.height - 160, { steps: 10 });
+      await p.mouse.up();
+      await p.waitForTimeout(400);
+      assert.ok(await flyout.isVisible());
+      assert.notDeepEqual(await file(p), text, "the block is in the program");
+      await p.keyboard.press("Control+z");
+      await p.waitForTimeout(300);
+      // it is remembered
+      await show(p, "calliope-face");
+      await blocks(p);
+      await flyout.waitFor();
+      await fold.click();
+      await p.waitForTimeout(300);
+      assert.ok(!await flyout.isVisible());
+      assert.ok(Math.abs((await first.boundingBox()).x - before.x) < 3, "the program is where it was");
+      await p.setViewportSize({ width: 390, height: 780 });
+      await fold.waitFor({ state: "hidden" });
+    } finally { await p.close(); }
+  }],
   ["variables and functions are made with our own dialogs", async p => {
     p.setDefaultTimeout(8000);
     await show(p, "calliope-empty");

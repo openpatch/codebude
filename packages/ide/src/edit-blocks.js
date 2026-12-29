@@ -8,6 +8,7 @@ import { compile, everyBlock } from "@code-bude/ev3/compiler";
 import { DEVICES, MOTORS, SENSORS, readProject, writeProject } from "@code-bude/ev3/project";
 import { WORLDS } from "@code-bude/ev3/worlds";
 import { askFields, button, gap, make, menuButton } from "./edit-parts.js";
+import { foldable } from "./fold-blocks.js";
 import { headStyle } from "./edit-blocks-style.js";
 import { openMenu } from "./menu.js";
 
@@ -126,6 +127,7 @@ export class BlocksEditor {
         ...ws.getVariableMap().getAllVariables().flatMap((v, i) => [...i ? [] : ["ev3_set", "ev3_change"].map(t => forToolbox(t, this.#p, { VAR: { id: v.getId() } })), forToolbox("ev3_get", this.#p, { VAR: { id: v.getId() } })]),
       ]);
       ws.registerToolboxCategoryCallback("ev3_own", () => [{ kind: "button", text: T.newBlock, callbackkey: "ev3_new_block" }, ...this.#own().map(NAME => forToolbox("ev3_call", this.#p, { NAME }))]);
+      foldable(Blockly, ws, this.#box, o.isGerman);
     }
     this.#box.addEventListener("pointerdown", () => { asking = (message, value) => this.#ask(message, value); }, true);
     this.#fill();
