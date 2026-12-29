@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/blockflow",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Scratch projects for the IDE of Codebude: the blocks, the engine and the stage of Scratch, without its editor and without its servers",
   "license": "AGPL-3.0-only",
   "homepage": "https://openpatch.github.io/codebude/",

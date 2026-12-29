@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Codebude on the command line: writes the list of files that an asset library on a website needs",
   "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",
