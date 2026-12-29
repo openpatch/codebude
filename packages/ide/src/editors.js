@@ -18,6 +18,8 @@ export async function drawMap(path, text, files, names = null) {
 /** What a new file holds. */
 export { askFields } from "./edit-parts.js";
 export { chooseAsset, fileOf, loadCode, loadAsset, loadFile, nameIn, librariesIn, readLibraries } from "./asset-library.js";
+export { browseAssets, realName } from "./asset-browser.js";
+import { browserStyle } from "./asset-browser.js";
 import { libraryStyle } from "./asset-library.js";
 export const emptyFile = (kind, path = "", isBackdrop = false) => /\.svg$/i.test(path) ? isBackdrop ? newDrawing(480, 360) : newDrawing() : kind === "map" ? newMap() : kind === "palette" ? newPalette() : kind === "shader" ? newShader() : kind === "image" ? newPicture() : writeWav(silence());
 
@@ -106,7 +108,7 @@ const de = {
   object: "Objekt", type: "Typ", properties: "Eigenschaften", addProperty: "Eigenschaft hinzufügen", removeObject: "Objekt löschen",
 };
 
-export const editorStyle = `${libraryStyle}
+export const editorStyle = `${libraryStyle}${browserStyle}
 #preview.editing { padding: 0; overflow: hidden; display: flex; }
 #preview .tool { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; font-size: 13px; }
 .tool-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); background: var(--panel); }

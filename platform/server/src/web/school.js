@@ -711,10 +711,10 @@ export class School {
         const to = join(kindOf(item.path), ...v.topic.split("/").map(safe), safe(v.name)) + (isSprite ? "/" : ending);
         return to !== item.path ? this.#call("POST", `${at}/change`, { move: [{ from: item.path, to }] }) : false;
       }),
-      move: items => both(async () => {
-        const topics = new Set(items.map(i => i.topic)), v = await this.#ask({ title: (isFree ? T.moveFiles : T.moveAssets).replace(" …", ""), text: isFree ? T.moveFilesText(items.length) : T.moveAssetsText(items.length), fields: [{ id: "topic", label: isFree ? T.assetFolder : T.assetTopic, value: topics.size === 1 ? [...topics][0] : "", maxLength: 80 }], ok: T.save });
+      move: (items, from) => both(async () => {
+        const topics = isFree ? new Set([from]) : new Set(items.map(i => i.topic)), v = await this.#ask({ title: (isFree ? T.moveFiles : T.moveAssets).replace(" …", ""), text: isFree ? T.moveFilesText(items.length) : T.moveAssetsText(items.length), fields: [{ id: "topic", label: isFree ? T.assetFolder : T.assetTopic, value: topics.size === 1 ? [...topics][0] : "", maxLength: 80 }], ok: T.save });
         if (!v) return false;
-        const topic = v.topic.split("/").map(safe), move = items.map(({ path: from, name }) => ({ from, to: join(kindOf(from), ...topic, name) + (from.endsWith("/") ? "/" : "") })).filter(m => m.from !== m.to);
+        const topic = v.topic.split("/").map(safe), move = items.map(({ path: from, name, below = "" }) => ({ from, to: join(kindOf(from), ...topic, below, name) + (from.endsWith("/") ? "/" : "") })).filter(m => m.from !== m.to);
         if (move.length) await this.#call("POST", `${at}/change`, { move });
       }),
       drop: items => both(async () => {

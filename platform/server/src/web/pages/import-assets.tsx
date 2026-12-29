@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { schoolWords } from "../school-words.js";
-import { MOST_FILES, aroundOf, kindsFor, nameFor, placesOf, planImport } from "../lib/collections.js";
+import { MOST_FILES, aroundOf, join, kindsFor, nameFor, placesOf, planImport } from "../lib/collections.js";
 
 type Words = typeof schoolWords.en;
 export type Chosen = { path: string; file: File };
@@ -13,9 +13,9 @@ export type Send = (places: Place[], isReplacing: boolean, progress: (sent: numb
 
 export const sizeOf = (bytes: number) => bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} kB` : `${(bytes / 1e6).toFixed(1)} MB`;
 
-/** Many files at once: what they are is suggested, and can be changed before anything is sent. `existing`: what is in the collection; without it, new collections are made. `known`: the names of those there are, and what they are for. `type`: what this one is for. */
-export function Importer({ T, chosen, choose, open, send, existing, type, known = new Map() }: {
-  T: Words; chosen: Chosen[]; choose: (files: Chosen[] | null) => void; open: (files: Chosen[]) => Promise<Opened>; send: Send; existing?: string[]; type?: string; known?: Map<string, string>;
+/** Many files at once: what they are is suggested, and can be changed before anything is sent. `existing`: what is in the collection; without it, new collections are made. `known`: the names of those there are, and what they are for. `type`: what this one is for. `into`: the folder that is open. */
+export function Importer({ T, chosen, choose, open, send, existing, type, into = "", known = new Map() }: {
+  T: Words; chosen: Chosen[]; choose: (files: Chosen[] | null) => void; open: (files: Chosen[]) => Promise<Opened>; send: Send; existing?: string[]; type?: string; into?: string; known?: Map<string, string>;
 }) {
   const isNew = !existing, files = useRef<HTMLInputElement>(null), folder = useRef<HTMLInputElement>(null);
   const [opened, setOpened] = useState<Opened>({ sources: [], broken: [] }), [isOpening, setOpening] = useState(false), [changes, setChanges] = useState<Record<string, Partial<Row>>>({});
@@ -32,7 +32,7 @@ export function Importer({ T, chosen, choose, open, send, existing, type, known 
   const title = name ?? nameFor(aroundOf(opened.sources)), given = type ?? known.get(title.trim()) ?? (wanted || null);
   const plan = useMemo(() => planImport(opened.sources, { isSplit: isNew && isSplit, isInside: !isNew, typeOf: (n: string) => n ? known.get(n) : given }), [opened, isNew, isSplit, given, known]) as unknown as { rows: Row[]; skipped: { path: string; why: "large" | "unfit" }[]; folders: string[] };
   const canSplit = isNew && plan.folders.length > 1, rows = plan.rows.map(r => ({ ...r, ...changes[r.key] }));
-  const isMany = canSplit && isSplit, places = (placesOf(rows.filter(r => !r.isOff)) as Place[]).map(p => ({ ...p, collection: isNew ? isMany && p.collection || title.trim() : "" }));
+  const isMany = canSplit && isSplit, places = (placesOf(rows.filter(r => !r.isOff)) as Place[]).map(p => ({ ...p, path: join(into, p.path), collection: isNew ? isMany && p.collection || title.trim() : "" }));
   const there = new Set(existing), doubles = places.filter(p => there.has(p.path)).length, collections = [...new Set(places.map(p => p.collection))], isKnown = isNew && collections.some(c => known.has(c)), restType = rows.find(r => !r.collection)?.type;
   const count = isReplacing || !doubles ? places.length : places.length - doubles, needsName = isNew && collections.includes(""), isFull = !isNew && there.size + places.length - doubles > MOST_FILES || isNew && collections.some(c => places.filter(p => p.collection === c).length > MOST_FILES);
   const edit = (key: string, change: Partial<Row>) => setChanges(old => ({ ...old, [key]: { ...old[key], ...change } })), isBusy = sent !== null;
@@ -43,11 +43,12 @@ export function Importer({ T, chosen, choose, open, send, existing, type, known 
   const skipped = [...plan.skipped.map(s => `${s.path}: ${T.whySkipped[s.why]}`), ...opened.broken.map(p => `${p}: ${T.whySkipped.broken}`)];
   return <section className="importer" aria-label={T.importTitle}>
     <div className="drop-zone" data-is-small={!!rows.length || undefined}>
-      {!rows.length && <><b>{isOpening ? T.opening : T.dropHere}</b><p>{T.importText}</p></>}
+      {!rows.length && <><b>{isOpening ? T.opening : T.dropHere}</b><p>{T.importText}</p>{into && <p><b>{T.intoFolder(into.replaceAll("/", " / "))}</b></p>}</>}
       <div className="actions">
         <button type="button" disabled={isBusy} className={rows.length ? "" : "main"} onClick={() => files.current?.click()}>{T.chooseFiles}</button>
         <button type="button" disabled={isBusy} onClick={() => folder.current?.click()}>{T.chooseFolder}</button>
         {!rows.length && <button type="button" onClick={() => choose(null)}>{T.cancel}</button>}
+        {!!rows.length && into && <span className="soft">{T.intoFolder(into.replaceAll("/", " / "))}</span>}
         {!!rows.length && isOpening && <span className="soft">{T.opening}</span>}
       </div>
       <input ref={files} type="file" hidden multiple aria-label={T.chooseFiles} onChange={e => add(e.target)} />

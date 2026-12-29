@@ -105,6 +105,9 @@ const isBlocks = path => kindOf(path) === "sprite" || !!typeWithEditor(path);
 /** Files with a preview and a text to edit. */
 const hasBoth = path => ["markdown", "map", "palette", "shader"].includes(kindOf(path));
 
+/** A name from a library as the name of a file. */
+const cleanName = name => name.normalize("NFC").replace(/[\u0000-\u001f\\/:*?"<>|#%]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 80) || "_";
+
 export class CodebudeIde extends HTMLElement {
   static observedAttributes = ["readonly", "lang", "libraries", "name", "file-actions", "vim", "asset-library"];
   /** On a website whose Content-Security-Policy forbids scripts in a page: the address of a file with `webFrame.document`, which must be sent with a policy of its own. Web projects are shown in it. */
@@ -2482,52 +2485,65 @@ export class CodebudeIde extends HTMLElement {
     await this.#findAssets();
     const T = this.#text.assetLibrary, kinds = this.#type.ui.assets.filter(k => this.#hasAssets(k));
     if (!kinds.length) return void await this.#ask({ question: this.#libraryFound ? T.empty : T.failed, ok: "OK", only: true });
-    const taken = await this.#takeAsset(kinds, this.#chosenFolder());
-    if (!taken) return;
-    // a script or a style does nothing until the page names it
-    const lines = !this.#type.isWeb || !this.#type.hasBrowser ? [] : (taken.paths ?? [taken.path]).flatMap(p => /\.css$/i.test(p) ? [`<link rel="stylesheet" href="${p}">`] : /\.m?js$/i.test(p) ? [`<script src="${p}"></script>`] : []);
-    const text = taken.paths ? T.takenFolder(taken.path, taken.paths.length) : T.taken(taken.path);
-    // a folder with many of them is a library, and says itself how it is used
-    this.#status(lines.length && lines.length <= 3 ? `${text}. ${T.include(lines.join(" "))}` : text);
-  }
-  /** Asks for something from the library and puts it into `folder`; a sprite gets a folder of its own. Resolves to { path, centre }, for a whole folder to { path, paths }, or null. */
-  async #takeAsset(kinds, folder = "") {
-    const { chooseAsset, editorStyle, fileOf, loadCode, loadAsset, loadFile, nameIn } = await loadTools(), T = this.#text, lang = T.isGerman ? "de" : "en", L = T.assetLibrary;
+    const { browseAssets, editorStyle } = await loadTools(), folder = this.#chosenFolder();
     this.#addStyle("editor-style", editorStyle);
-    const chosen = await chooseAsset(this.#root, { title: this.#type.hasSprites ? L[kinds[0]] : L.title, kinds: kinds.map(kind => ({ kind, ...this.#assetsOf(kind) })), isBrowser: !this.#type.hasSprites, lang, T: L });
-    if (!chosen) return null;
-    const { kind, item } = chosen;
-    const cleanName = name => name.normalize("NFC").replace(/[\u0000-\u001f\\/:*?"<>|#%]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 80) || "_", clean = entry => cleanName(nameIn(entry.name, lang)), keep = (path, bytes) => {
+    this.#libraryAt = await browseAssets(this.#root, { title: T.title, kinds: kinds.map(kind => ({ kind, items: this.#assetsOf(kind).items })), start: this.#libraryAt, lang: this.#text.isGerman ? "de" : "en", T, take: async chosen => {
+      const { path, paths = null } = await this.#copyAsset(chosen, folder), text = paths ? T.takenFolder(path, paths.length) : T.taken(path);
+      this.#status(text);
+      return { text, lines: this.#linesFor(paths ?? [path], !!paths) };
+    } });
+  }
+  #libraryAt = [];
+  /** What a website needs to show or run files. In a folder only scripts and styles; one with many of them is a library, and says itself how it is used. */
+  #linesFor(paths, isFolder) {
+    if (!this.#type.isWeb || !this.#type.hasBrowser) return [];
+    const safe = text => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;"), lines = paths.flatMap(p => /\.css$/i.test(p) ? [`<link rel="stylesheet" href="${safe(p)}">`] : /\.m?js$/i.test(p) ? [`<script src="${safe(p)}"></script>`]
+      : isFolder ? [] : /\.(svg|png|jpe?g|gif|bmp)$/i.test(p) ? [`<img src="${safe(p)}" alt="">`] : /\.(wav|mp3)$/i.test(p) ? [`<audio src="${safe(p)}" controls></audio>`] : []);
+    return lines.length > 3 ? [] : lines;
+  }
+  /** Copies what somebody has chosen into `folder` of the project. Resolves to { path }, for a whole folder to { path, paths }. */
+  async #copyAsset(chosen, folder) {
+    const { loadAsset, loadFile, nameIn, realName } = await loadTools(), lang = this.#text.isGerman ? "de" : "en", keep = (path, bytes) => {
       if (isText(path)) this.#editor.add(path, new TextDecoder().decode(bytes));
       else this.#assets[path] = bytes;
     };
+    if (!chosen.folder) {
+      const isInline = /^data:/i.test(chosen.item.url), name = cleanName(nameIn(chosen.item.name, lang));
+      // without an ending, only its own name says what it is
+      const { bytes, ending } = isInline || !/(^|\/)[^./]+$/.test(realName(chosen.item, lang)) ? await loadAsset(chosen.item) : { bytes: await loadFile(chosen.item), ending: "" };
+      const path = this.#freeName(folder + (!ending || name.toLowerCase().endsWith(`.${ending}`) ? name : `${name}.${ending}`));
+      keep(path, bytes);
+      this.#changed();
+      return { path };
+    }
+    // all of them, or none; a few at a time. They keep their names, because they may name each other
+    const loaded = [], waiting = [...chosen.files];
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      for (let next; (next = waiting.shift());) {
+        const { item, below } = next, { bytes, ending } = /^data:/i.test(item.url) ? await loadAsset(item) : { bytes: await loadFile(item) };
+        loaded.push([[...below, realName(item, lang, ending)].map(cleanName).join("/"), bytes]);
+      }
+    }));
+    const name = cleanName(chosen.folder), paths = [];
+    let to = `${folder}${name}/`;
+    for (let i = 2; this.#visible().some(p => p.toLowerCase().startsWith(to.toLowerCase())); i++) to = `${folder}${name} ${i}/`;
+    for (const [inside, bytes] of loaded.sort(([a], [b]) => a < b ? -1 : 1)) {
+      const path = this.#freeName(to + inside);
+      keep(path, bytes);
+      paths.push(path);
+    }
+    this.#changed();
+    return { path: to, paths };
+  }
+  /** For projects with sprites: asks for something of this kind and puts it into `folder`; a sprite gets a folder of its own. Resolves to { path, centre }, or null. */
+  async #takeAsset([kind], folder = "") {
+    const { chooseAsset, editorStyle, fileOf, loadCode, loadAsset, nameIn } = await loadTools(), T = this.#text, lang = T.isGerman ? "de" : "en", L = T.assetLibrary;
+    this.#addStyle("editor-style", editorStyle);
+    const chosen = await chooseAsset(this.#root, { title: L[kind], kind, ...this.#assetsOf(kind), lang, T: L });
+    if (!chosen) return null;
+    const { item } = chosen, clean = entry => cleanName(nameIn(entry.name, lang));
     try {
-      if (chosen.folder) {
-        // all of them, or none; a few at a time. They keep their names, because they may name each other
-        const loaded = [], waiting = [...chosen.files];
-        await Promise.all(Array.from({ length: 6 }, async () => {
-          for (let next; (next = waiting.shift());) {
-            const { item, below } = next, isInline = /^data:/i.test(item.url), { bytes, ending } = isInline ? await loadAsset(item) : { bytes: await loadFile(item) };
-            loaded.push([[...below, isInline ? `${nameIn(item.name, lang).replace(new RegExp(`\\.${ending}$`, "i"), "")}.${ending}` : fileOf(item)].map(cleanName).join("/"), bytes]);
-          }
-        }));
-        const name = cleanName(chosen.folder), paths = [];
-        let to = `${folder}${name}/`;
-        for (let i = 2; this.#visible().some(p => p.toLowerCase().startsWith(to.toLowerCase())); i++) to = `${folder}${name} ${i}/`;
-        for (const [inside, bytes] of loaded.sort(([a], [b]) => a < b ? -1 : 1)) {
-          const path = this.#freeName(to + inside);
-          keep(path, bytes);
-          paths.push(path);
-        }
-        this.#changed();
-        return { path: to, paths };
-      }
-      if (kind !== "sprites") {
-        const { bytes, ending } = await loadAsset(item), name = clean(item), path = this.#freeName(folder + (name.toLowerCase().endsWith(`.${ending}`) ? name : `${name}.${ending}`));
-        keep(path, bytes);
-        this.#changed();
-        return { path, centre: item.centre };
-      }
+      if (kind !== "sprites") return { ...await this.#copyAsset(chosen, folder), centre: item.centre };
       const all = await Promise.all([...item.costumes, ...item.sounds].map(async entry => ({ entry, ...await loadAsset(entry) }))), name = clean(item), costumes = [], code = item.code ? await loadCode(item.code) : null;
       let to = `${name}/`;
       for (let i = 2; this.#visible().some(p => p.toLowerCase().startsWith(to.toLowerCase())); i++) to = `${name} ${i}/`;

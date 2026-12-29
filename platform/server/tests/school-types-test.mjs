@@ -168,7 +168,10 @@ await check("a collection: made on its page, offered by a task, and only what is
   await into([{ name: "Star.svg", mimeType: "image/svg+xml", buffer: star }]);
   await row("Star.svg").locator("label:has-text('Folder') input").fill("Sky");
   await importer.locator(".import-end button.main").click();
+  const enter = name => teacher.locator(".asset-tiles .folder", { hasText: name }).locator(".view").click(), up = () => teacher.locator(".asset-path button").first().click();
+  await enter("Sky");
   await teacher.locator(".asset-tiles li", { hasText: "Star.svg" }).waitFor();
+  await up();
   // a whole folder: what fits goes where it belongs, and it can be seen before
   const from = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-assets-"));
   for (const [f, bytes] of Object.entries({ "Pack/Tiere/Hund.svg": star, "Pack/weather.csv": "a,b", "Pack/ping.wav": "RIFF", "Pack/sprites/lost.svg": star, "Pack/.DS_Store": "x" })) {
@@ -181,7 +184,19 @@ await check("a collection: made on its page, offered by a task, and only what is
   await teacher.waitForFunction(() => [...document.querySelectorAll(".samples img")].some(i => i.naturalWidth));
   await picture(teacher, "assets-import");
   await importer.locator("button", { hasText: "Add 4 files" }).click();
+  await enter("Pack");
   await teacher.locator(".asset-tiles li", { hasText: "weather.csv" }).waitFor();
+  assert.deepEqual((await teacher.locator(".asset-tiles b").allInnerTexts()), ["sprites", "Tiere", "ping.wav", "weather.csv"]);
+  await picture(teacher, "assets-folder");
+  // large, and the next one
+  await teacher.locator(".asset-tiles li", { hasText: "ping.wav" }).locator(".view").click();
+  await teacher.locator(".viewer audio[controls]").waitFor();
+  await teacher.locator(".viewer button[aria-label=Next]").press("ArrowRight");
+  await teacher.locator(".viewer b", { hasText: "weather.csv" }).waitFor();
+  await teacher.keyboard.press("Escape");
+  await teacher.locator(".viewer").waitFor({ state: "detached" });
+  await up();
+  await enter("Sky");
   fs.rmSync(from, { recursive: true });
   assert.deepEqual((await ok(teacher, "GET", "collections/" + collection)).files.map(f => f.path), ["Pack/Tiere/Hund.svg", "Pack/ping.wav", "Pack/sprites/lost.svg", "Pack/weather.csv", "Sky/Star.svg"].sort(new Intl.Collator("en", { numeric: true }).compare));
   await teacher.locator(".asset-tiles li", { hasText: "Star.svg" }).getByRole("button", { name: /Change/ }).click();
@@ -189,9 +204,16 @@ await check("a collection: made on its page, offered by a task, and only what is
   await dialog.locator(".choices #ok").click();
   await teacher.locator(".asset-tiles li", { hasText: "Sun.svg" }).waitFor();
   // the same file again: it stays unless it shall be replaced
+  await teacher.locator(".asset-tiles li", { hasText: "Sun.svg" }).locator(".view").click();
+  await teacher.waitForFunction(() => document.querySelector(".viewer img")?.naturalWidth === 40);
+  await teacher.locator(".viewer small", { hasText: "40 × 40" }).waitFor();
+  await picture(teacher, "assets-viewer");
+  await teacher.locator(".viewer button", { hasText: "Close" }).click();
+  await up();
+  await enter("Pack");
+  // new files go into the folder that is open
   await teacher.locator("main button.main").click();
   await into([{ name: "weather.csv", mimeType: "text/csv", buffer: Buffer.from("new") }]);
-  await row("weather.csv").locator("label:has-text('Folder') input").fill("Pack");
   await importer.locator("label", { hasText: "Replace 1 file" }).waitFor();
   assert.ok(await importer.locator(".import-end button.main").isDisabled());
   await importer.locator("label", { hasText: "Replace 1 file" }).locator("input").check();
@@ -199,18 +221,37 @@ await check("a collection: made on its page, offered by a task, and only what is
   await importer.waitFor({ state: "detached" });
   assert.equal(await teacher.evaluate(async c => (await fetch(`/api/assets/${c}/Pack%2Fweather.csv`)).text(), collection), "new");
   // several at once: another topic, and gone
+  await up();
+  await teacher.locator("input[type=search]").fill(".svg");
   for (const n of ["Sun.svg", "Hund.svg"]) await teacher.locator(".asset-tiles li", { hasText: n }).locator("input").check();
   assert.ok(await teacher.locator(".picked-bar").evaluate(e => { const { top, bottom } = e.getBoundingClientRect(); return top > 0 && bottom <= innerHeight; }), "what can be done with them is in sight");
   await picture(teacher, "assets-picked");
   await teacher.locator(".picked-bar button", { hasText: "Put into a folder" }).click();
   await dialog.locator(".fields input").fill("Space");
   await dialog.locator(".choices #ok").click();
-  await teacher.locator("h3", { hasText: "Space" }).waitFor();
+  await teacher.locator(".asset-tiles small", { hasText: "Space" }).first().waitFor();
+  await teacher.locator("input[type=search]").fill("");
+  // a folder gets another name, with everything in it
+  await teacher.locator(".asset-tiles .folder", { hasText: "Pack" }).getByRole("button", { name: /Change/ }).click();
+  await dialog.locator(".fields input").first().fill("Things");
+  await dialog.locator(".choices #ok").click();
+  await teacher.locator(".asset-tiles .folder", { hasText: "Things" }).waitFor();
+  // a folder into another one stays a folder
+  await teacher.locator(".asset-tiles .folder", { hasText: "Space" }).locator("input").check();
+  await teacher.locator(".picked-bar button", { hasText: "Put into a folder" }).click();
+  await dialog.locator(".fields input").fill("Things");
+  await dialog.locator(".choices #ok").click();
+  await enter("Things");
+  await enter("Space");
+  await up();
+  assert.deepEqual((await ok(teacher, "GET", "collections/" + collection)).files.map(f => f.path).filter(f => f.includes("Space")), ["Things/Space/Hund.svg", "Things/Space/Sun.svg"]);
+  await enter("Things");
   assert.equal(await teacher.locator(".picked-bar").count(), 0);
   await teacher.locator(".asset-tiles li", { hasText: "ping.wav" }).locator("input").check();
   await teacher.locator(".picked-bar button", { hasText: "Remove" }).click();
   await dialog.locator(".choices #ok").click();
   await teacher.locator(".asset-tiles li", { hasText: "ping.wav" }).waitFor({ state: "detached" });
+  await up();
   await teacher.locator("input[type=search]").fill("hund");
   assert.deepEqual(await teacher.locator(".asset-tiles b").allInnerTexts(), ["Hund.svg"]);
   await teacher.locator("input[type=search]").fill("");

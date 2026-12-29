@@ -37,10 +37,12 @@ process.on("exit", () => fs.rmSync(site, { recursive: true, force: true }));
 
 const dialog = p => p.locator("codebude-ide dialog.asset-library"), seen = async p => {
   await dialog(p).locator(".asset-item").first().waitFor();
-  return dialog(p).locator(".asset-item").evaluateAll(all => all.map(e => e.title || e.querySelector(".take").title));
+  return dialog(p).locator(".asset-item").evaluateAll(all => all.map(e => e.title));
 }, enter = (p, ...folders) => folders.reduce((before, f) => before.then(() => dialog(p).locator(`.folder[title="${f}"]`).click()), Promise.resolve()), take = async (p, name) => {
   await dialog(p).locator(".asset-item", { hasText: name }).locator("visible=true").first().click().catch(() => { throw new Error(name); });
   await dialog(p).locator(".add").click();
+  await dialog(p).locator(".done p", { hasText: "is in your project now" }).waitFor();
+  await dialog(p).locator(".close").click();
 }, crumbs = p => dialog(p).locator(".asset-path button").allTextContents(), names = p => p.evaluate(() => { const ide = document.querySelector("codebude-ide"); return [...Object.keys(ide.files), ...Object.keys(ide.assets)].sort(); });
 async function make(p, attributes, files, library = null) {
   await p.goto(base);
@@ -89,25 +91,43 @@ await all([
     await enter(p, "Obst");
     await take(p, "Apfel");
     await p.waitForFunction(() => document.querySelector("codebude-ide").assets["Roter Apfel.svg"]);
-    // a second one gets another name
+    // it opens where it was; a second one gets another name
     await p.click("#library-open");
-    await enter(p, "Obst");
+    assert.deepEqual(await crumbs(p), ["All", "Obst"]);
     await take(p, "Apfel");
     await p.waitForFunction(() => Object.keys(document.querySelector("codebude-ide").assets).filter(f => f.includes("Apfel")).length === 2);
   }],
   ["a website: pictures of all kinds, and what a script or a style needs", async p => {
     await make(p, { libraries: "web", "asset-library": `${away}one/`, layout: "page" }, { "index.html": "<p>a</p>", "b.html": "" });
-    const get = async name => {
-      await p.click("#library-open");
-      await seen(p);
-      await take(p, name);
-      await dialog(p).waitFor({ state: "detached" });
-      await p.waitForFunction(n => { const ide = document.querySelector("codebude-ide"); return Object.keys({ ...ide.files, ...ide.assets }).some(f => f.startsWith(n)); }, name);
-      return p.evaluate(() => document.querySelector("codebude-ide").state.status);
+    // several, one after the other, and what the page needs for each
+    await p.click("#library-open");
+    await seen(p);
+    const done = dialog(p).locator(".done"), get = async name => {
+      await dialog(p).locator(`button[title="${name}"]`).click();
+      await dialog(p).locator(".add").click();
+      await done.locator("code").waitFor();
+      return done.locator("code").innerText();
     };
-    assert.doesNotMatch(await get("Strand"), /Put this/);
-    assert.match(await get("theme.css"), /<link rel="stylesheet" href="theme\.css">/);
-    assert.match(await get("hello.js"), /<script src="hello\.js"><\/script>/);
+    assert.equal(await get("Strand"), '<img src="Strand.svg" alt="">');
+    assert.equal(await get("theme.css"), '<link rel="stylesheet" href="theme.css">');
+    // the beginning of a text can be read
+    assert.match(await dialog(p).locator(".asset-preview pre").innerText(), /rgb\(1, 2, 3\)/);
+    await shot(p, "library-added");
+    assert.equal(await get("hello.js"), '<script src="hello.js"></script>');
+    assert.equal(await dialog(p).locator(".taken").count(), 3);
+    // with the keys: a folder, back, and Enter twice takes something
+    await dialog(p).locator('button[title="Obst"]').press("Enter");
+    assert.deepEqual(await seen(p), ["Roter Apfel"]);
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("Enter");
+    await p.waitForFunction(() => document.querySelector("codebude-ide").assets["Roter Apfel.svg"]);
+    await p.keyboard.press("Backspace");
+    assert.equal(await dialog(p).locator(":focus").getAttribute("title"), "Obst");
+    await p.keyboard.press("ArrowRight");
+    assert.equal(await dialog(p).locator(":focus").getAttribute("title"), "Wetter");
+    await dialog(p).locator("input[type=search]").fill("apfel");
+    assert.equal(await dialog(p).locator(".where:visible").innerText(), "Obst");
+    await dialog(p).locator(".close").click();
     assert.match(await p.evaluate(() => document.querySelector("codebude-ide").files["theme.css"]), /rgb/);
   }],
   ["a preview: nothing is taken before somebody says so", async p => {
@@ -121,7 +141,7 @@ await all([
     assert.ok((await aside.locator("img").boundingBox()).width > 200);
     await shot(p, "library-preview-picture");
     // the player has the sound that can be heard, and only one plays
-    await dialog(p).locator(".take", { hasText: "Ping" }).click();
+    await item("Ping").click();
     assert.equal(await aside.locator("img").count(), 0);
     await aside.locator("audio[controls]").evaluate(a => new Promise((done, failed) => {
       if (a.readyState) return done();
@@ -138,7 +158,7 @@ await all([
   ["a whole folder: with all names, or not at all", async p => {
     const library = `${away}free/`;
     await make(p, { libraries: "web", "asset-library": library, layout: "page" }, { "index.html": "<p>a</p>", "b.html": "" });
-    const before = await names(p), whole = dialog(p).locator(".whole"), status = () => p.evaluate(() => document.querySelector("codebude-ide").state.status), open = async () => {
+    const before = await names(p), whole = dialog(p).locator(".whole"), done = dialog(p).locator(".done"), open = async () => {
       await p.click("#library-open");
       await seen(p);
     };
@@ -151,20 +171,23 @@ await all([
     const files = to => ["LICENSE", "img/a b.svg", "menu.css", "menu.js"].map(f => `${to}/${f}`);
     await p.waitForFunction(() => document.querySelector("codebude-ide").files["menu/menu.js"] === "1");
     assert.deepEqual((await names(p)).filter(f => !before.includes(f)), files("menu"));
-    assert.match(await status(), /menu\/ with 4 files[^]*href="menu\/menu\.css"[^]*src="menu\/menu\.js"/);
+    await done.locator("code").waitFor();
+    assert.match(await done.innerText(), /menu\/ with 4 files[^]*href="menu\/menu\.css"[^]*src="menu\/menu\.js"/);
+    await shot(p, "library-whole-done");
+    await dialog(p).locator(".close").click();
     // again: beside the first one
     await p.evaluate(() => document.querySelector("codebude-ide").showFile("index.html"));
     await open();
-    await enter(p, "menu");
+    assert.deepEqual(await crumbs(p), ["All", "menu"]); // where it was before
     await whole.click();
     await p.waitForFunction(() => Object.keys(document.querySelector("codebude-ide").files).some(f => f.endsWith("menu 2/menu.js")));
+    await dialog(p).locator(".close").click();
     // one file is missing: then nothing comes
     const now = await names(p);
-    await p.route("**/free/menu/img/**", r => r.abort());
     await open();
-    await enter(p, "menu");
+    await p.route("**/free/menu/img/**", r => r.abort());
     await whole.click();
-    await p.locator("codebude-ide dialog:modal", { hasText: "could not be loaded" }).waitFor();
+    await done.locator(".failed").waitFor();
     assert.deepEqual(await names(p), now);
   }],
   ["Java: the same pictures", async p => {
@@ -208,6 +231,8 @@ await all([
     await shot(p, "library-app");
     await dialog(p).locator(".asset-item").click();
     await dialog(p).locator(".add").click();
+    await dialog(p).locator(".done p").first().waitFor();
+    await dialog(p).locator(".close").click();
     await p.waitForFunction(n => Object.keys(document.querySelector("codebude-ide").assets).length + Object.keys(document.querySelector("codebude-ide").files).length === n + 1, before.length);
     assert.ok((await names(p)).includes("cat 1.svg"));
   }],
