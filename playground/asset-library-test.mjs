@@ -10,7 +10,13 @@ import { open } from "./ide-parts.mjs";
 const { all, base, example, run, printed, shot } = await open("python");
 // a website of somebody else, with a folder that the tool has listed
 const site = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-library-")), tool = "packages/ide/dist/standalone/asset-library.mjs", svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="#c33"/></svg>';
-for (const [f, text] of Object.entries({ "one/costumes/Obst/Roter Apfel.svg": svg, "one/files/Städte.csv": "name,people\nKöln,1087353\n", "one/files/Wetter/data.bin": "\u0001\u0002", "one/pictures/Haus.svg": svg, "one/files/theme.css": "body { color: rgb(1, 2, 3); }", "one/files/hello.js": "document.title = 1;", "one/backdrops/Strand.svg": svg, "one/sprites/Hund/hund.svg": svg, "one/notes.txt": "no", "two/costumes/Birne.svg": svg, "two/sounds/Ping.wav": "RIFF", "free/Icons/Home.svg": svg, "free/menu/menu.js": "1", "free/collection.json": "{}", "empty/.hidden": "" })) {
+const wav = Buffer.alloc(44 + 16000);
+wav.write("RIFF", 0);
+wav.writeUInt32LE(36 + 16000, 4);
+wav.write("WAVEfmt ", 8);
+for (const [at, size, n] of [[16, 4, 16], [20, 2, 1], [22, 2, 1], [24, 4, 8000], [28, 4, 16000], [32, 2, 2], [34, 2, 16], [40, 4, 16000]]) wav.writeUIntLE(n, at, size);
+wav.write("data", 36);
+for (const [f, text] of Object.entries({ "one/costumes/Obst/Roter Apfel.svg": svg, "one/files/Städte.csv": "name,people\nKöln,1087353\n", "one/files/Wetter/data.bin": "\u0001\u0002", "one/pictures/Haus.svg": svg, "one/files/theme.css": "body { color: rgb(1, 2, 3); }", "one/files/hello.js": "document.title = 1;", "one/backdrops/Strand.svg": svg, "one/sprites/Hund/hund.svg": svg, "one/notes.txt": "no", "two/costumes/Birne.svg": svg, "two/sounds/Ping.wav": wav, "free/Icons/Home.svg": svg, "free/menu/menu.js": "1", "free/collection.json": "{}", "empty/.hidden": "" })) {
   fs.mkdirSync(path.dirname(path.join(site, f)), { recursive: true });
   fs.writeFileSync(path.join(site, f), text);
 }
@@ -32,7 +38,10 @@ process.on("exit", () => fs.rmSync(site, { recursive: true, force: true }));
 const dialog = p => p.locator("codebude-ide dialog.asset-library"), seen = async p => {
   await dialog(p).locator(".asset-item").first().waitFor();
   return dialog(p).locator(".asset-item").evaluateAll(all => all.map(e => e.title || e.querySelector(".take").title));
-}, enter = (p, ...folders) => folders.reduce((before, f) => before.then(() => dialog(p).locator(`.folder[title="${f}"]`).click()), Promise.resolve()), crumbs = p => dialog(p).locator(".asset-path button").allTextContents(), names = p => p.evaluate(() => { const ide = document.querySelector("codebude-ide"); return [...Object.keys(ide.files), ...Object.keys(ide.assets)].sort(); });
+}, enter = (p, ...folders) => folders.reduce((before, f) => before.then(() => dialog(p).locator(`.folder[title="${f}"]`).click()), Promise.resolve()), take = async (p, name) => {
+  await dialog(p).locator(".asset-item", { hasText: name }).locator("visible=true").first().click().catch(() => { throw new Error(name); });
+  await dialog(p).locator(".add").click();
+}, crumbs = p => dialog(p).locator(".asset-path button").allTextContents(), names = p => p.evaluate(() => { const ide = document.querySelector("codebude-ide"); return [...Object.keys(ide.files), ...Object.keys(ide.assets)].sort(); });
 async function make(p, attributes, files, library = null) {
   await p.goto(base);
   await p.waitForSelector("html[data-ready]");
@@ -69,7 +78,7 @@ await all([
     await dialog(p).locator("input[type=search]").fill("apfel");
     assert.deepEqual(await seen(p), ["Roter Apfel"]);
     await dialog(p).locator("input[type=search]").fill("");
-    await dialog(p).locator(".asset-item", { hasText: "Städte" }).click();
+    await take(p, "Städte");
     await p.waitForFunction(() => document.querySelector("codebude-ide").files["Städte.csv"]?.includes("Köln"));
     // nothing else of the library is in the project, and what was taken is a change of its own
     assert.deepEqual(await names(p), ["Städte.csv", "main.py"]);
@@ -78,34 +87,59 @@ await all([
     await printed(p, "Köln,1087353");
     await p.click("#library-open");
     await enter(p, "Obst");
-    await dialog(p).locator(".asset-item", { hasText: "Apfel" }).click();
+    await take(p, "Apfel");
     await p.waitForFunction(() => document.querySelector("codebude-ide").assets["Roter Apfel.svg"]);
     // a second one gets another name
     await p.click("#library-open");
     await enter(p, "Obst");
-    await dialog(p).locator(".asset-item", { hasText: "Apfel" }).click();
+    await take(p, "Apfel");
     await p.waitForFunction(() => Object.keys(document.querySelector("codebude-ide").assets).filter(f => f.includes("Apfel")).length === 2);
   }],
   ["a website: pictures of all kinds, and what a script or a style needs", async p => {
     await make(p, { libraries: "web", "asset-library": `${away}one/`, layout: "page" }, { "index.html": "<p>a</p>", "b.html": "" });
-    const take = async name => {
+    const get = async name => {
       await p.click("#library-open");
       await seen(p);
-      await dialog(p).locator(".asset-item", { hasText: name }).click();
+      await take(p, name);
       await dialog(p).waitFor({ state: "detached" });
       await p.waitForFunction(n => { const ide = document.querySelector("codebude-ide"); return Object.keys({ ...ide.files, ...ide.assets }).some(f => f.startsWith(n)); }, name);
       return p.evaluate(() => document.querySelector("codebude-ide").state.status);
     };
-    assert.doesNotMatch(await take("Strand"), /Put this/);
-    assert.match(await take("theme.css"), /<link rel="stylesheet" href="theme\.css">/);
-    assert.match(await take("hello.js"), /<script src="hello\.js"><\/script>/);
+    assert.doesNotMatch(await get("Strand"), /Put this/);
+    assert.match(await get("theme.css"), /<link rel="stylesheet" href="theme\.css">/);
+    assert.match(await get("hello.js"), /<script src="hello\.js"><\/script>/);
     assert.match(await p.evaluate(() => document.querySelector("codebude-ide").files["theme.css"]), /rgb/);
+  }],
+  ["a preview: nothing is taken before somebody says so", async p => {
+    await make(p, { libraries: "web", "asset-library": `${away}one/ ${away}two/`, layout: "page" }, { "index.html": "<p>a</p>", "b.html": "" });
+    const before = await names(p), aside = dialog(p).locator(".asset-preview"), item = name => dialog(p).locator(`button[title="${name}"]`);
+    await p.click("#library-open");
+    await seen(p);
+    assert.equal(await aside.isVisible(), false);
+    await item("Haus").click();
+    await aside.locator("small", { hasText: "40 × 40" }).waitFor();
+    assert.ok((await aside.locator("img").boundingBox()).width > 200);
+    await shot(p, "library-preview-picture");
+    // the player has the sound that can be heard, and only one plays
+    await dialog(p).locator(".take", { hasText: "Ping" }).click();
+    assert.equal(await aside.locator("img").count(), 0);
+    await aside.locator("audio[controls]").evaluate(a => new Promise((done, failed) => {
+      if (a.readyState) return done();
+      a.onloadedmetadata = done;
+      setTimeout(() => failed(new Error("no sound")), 5000);
+    }));
+    assert.ok(await aside.locator("audio").evaluate(a => a.play().then(() => !a.paused)));
+    await shot(p, "library-preview-sound");
+    await item("Obst").click();
+    assert.equal(await aside.isVisible(), false);
+    await p.keyboard.press("Escape");
+    assert.deepEqual(await names(p), before);
   }],
   ["Java: the same pictures", async p => {
     await make(p, { libraries: "", "asset-library": `${away}one/`, layout: "page" }, { "Main.java": "class Main {}", "B.java": "class B {}" });
     await p.click("#library-open");
     assert.ok((await seen(p)).includes("Haus"));
-    await dialog(p).locator(".asset-item", { hasText: "Haus" }).click();
+    await take(p, "Haus");
     await p.waitForFunction(() => document.querySelector("codebude-ide").assets["Haus.svg"]);
   }],
   ["one folder is missing, or all are", async p => {
@@ -141,6 +175,7 @@ await all([
     await dialog(p).locator("input[type=search]").fill("cat 1");
     await shot(p, "library-app");
     await dialog(p).locator(".asset-item").click();
+    await dialog(p).locator(".add").click();
     await p.waitForFunction(n => Object.keys(document.querySelector("codebude-ide").assets).length + Object.keys(document.querySelector("codebude-ide").files).length === n + 1, before.length);
     assert.ok((await names(p)).includes("cat 1.svg"));
   }],
@@ -152,6 +187,8 @@ await all([
     await seen(p);
     const { x, width } = await dialog(p).boundingBox();
     assert.ok(x >= 0 && x + width <= 390);
+    await dialog(p).locator('button[title="Haus"]').click();
+    assert.ok(await dialog(p).locator(".add").evaluate(b => { const { bottom } = b.getBoundingClientRect(); return bottom <= b.closest("dialog").getBoundingClientRect().bottom; }), "the button is in sight");
     await shot(p, "library-phone");
   }],
 ]);

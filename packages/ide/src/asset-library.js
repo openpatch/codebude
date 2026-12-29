@@ -103,7 +103,7 @@ export async function loadCode({ url }) {
 }
 
 /**
- * Shows the library. `kinds`: [{ kind, items, tags }]. With `isBrowser`, all of them in their folders, like files on a computer; otherwise it is one kind, with a button for each category.
+ * Shows the library. `kinds`: [{ kind, items, tags }]. With `isBrowser`, all of them in their folders, like files on a computer, and a file is shown large before it is taken; otherwise it is one kind, with a button for each category.
  * Resolves to { kind, item }, or null.
  */
 export function chooseAsset(parent, { title, kinds, isBrowser = false, lang, T }) {
@@ -115,10 +115,10 @@ export function chooseAsset(parent, { title, kinds, isBrowser = false, lang, T }
   };
   const search = make("input", { type: "search", placeholder: T.search, ariaLabel: T.search, autocomplete: "off" }), list = make("div", { className: isBrowser ? "asset-items browser" : "asset-items" }), none = make("p", { className: "none", role: "status" }, T.nothing);
   const tile = (kind, item) => {
-    const name = nameIn(item.name, lang), choose = () => {
+    const name = nameIn(item.name, lang), take = () => {
       chosen = { kind, item };
       dialog.close();
-    };
+    }, choose = e => isBrowser ? look(kind, item, name, take, e.currentTarget) : take();
     if (kind === "files") return make("button", { type: "button", className: "asset-item file", title: name, onclick: choose }, make("i", { ariaHidden: "true" }, /\.(\w{1,5})$/.exec(name)?.[1] ?? "…"), make("span", {}, name));
     if (kind !== "sounds") return make("button", { type: "button", className: "asset-item", title: name, onclick: choose }, make("img", { src: (item.costumes?.[0] ?? item).url, alt: "", loading: "lazy", draggable: false }), make("span", {}, name));
     const play = make("button", { type: "button", className: "play", title: T.listen(name), ariaLabel: T.listen(name), onclick: () => {
@@ -132,12 +132,39 @@ export function chooseAsset(parent, { title, kinds, isBrowser = false, lang, T }
     } });
     return make("div", { className: "asset-item sound" }, play, make("button", { type: "button", className: "take", title: name, onclick: choose }, name));
   };
+  const preview = make("aside", { className: "asset-preview", hidden: true, ariaLabel: T.preview }), leave = () => {
+    quiet();
+    preview.hidden = true;
+    preview.replaceChildren();
+    list.querySelector(".chosen")?.classList.remove("chosen");
+  };
+  /** The picture large, or the sound with a player. */
+  const look = (kind, item, name, take, from) => {
+    leave();
+    from.closest(".asset-item").classList.add("chosen");
+    const about = make("small"), add = make("button", { type: "button", className: "add", onclick: take }, T.take);
+    let shown;
+    if (kind === "pictures") {
+      shown = make("img", { alt: name, onload: () => { if (shown.naturalWidth) about.textContent = `${shown.naturalWidth} × ${shown.naturalHeight}`; }, onerror: () => { about.textContent = T.failed; } });
+      shown.src = item.url;
+    } else if (kind === "sounds") {
+      shown = make("audio", { controls: true, preload: "metadata", ariaLabel: name, onerror: () => { about.textContent = T.failed; }, onplay: () => {
+        if (player !== shown) quiet();
+        player = shown;
+      } });
+      shown.src = item.url;
+    } else shown = make("i", { ariaHidden: "true" }, /\.(\w{1,5})$/.exec(name)?.[1] ?? "…");
+    preview.append(make("div", { className: `shown ${kind}` }, shown), make("b", {}, name), about, add);
+    preview.hidden = false;
+    from.scrollIntoView({ block: "nearest" });
+    add.focus({ preventScroll: true });
+  };
   const all = kinds.flatMap(({ kind, items }) => items.map(item => ({ item, name: nameIn(item.name, lang), folder: item.folder.map(n => nameIn(n, lang)), node: tile(kind, item) })));
   if (isBrowser) all.sort((a, b) => byName(a.name, b.name));
   const nav = make("div", { className: isBrowser ? "asset-path" : "asset-tags", role: "group", ariaLabel: isBrowser ? T.folder : "" });
   const below = at => all.filter(t => at.every((name, i) => t.folder[i] === name)), foldersIn = at => [...new Set(below(at).filter(t => t.folder.length > at.length).map(t => t.folder[at.length]))].sort(byName);
   const enter = to => {
-    quiet();
+    leave();
     path = to;
     search.value = "";
     list.scrollTop = 0;
@@ -173,10 +200,14 @@ export function chooseAsset(parent, { title, kinds, isBrowser = false, lang, T }
       return b;
     }));
   }
-  const dialog = make("dialog", { className: "asset-library" }, make("div", { className: "asset-head" }, make("b", {}, title), search, make("button", { type: "button", className: "close", title: T.close, ariaLabel: T.close, onclick: () => dialog.close() }, "×")), nav, list, none);
+  const dialog = make("dialog", { className: "asset-library" }, make("div", { className: "asset-head" }, make("b", {}, title), search, make("button", { type: "button", className: "close", title: T.close, ariaLabel: T.close, onclick: () => dialog.close() }, "×")), nav, make("div", { className: "asset-body" }, make("div", { className: "asset-list" }, list, none), preview));
+  dialog.classList.toggle("wide", isBrowser);
   dialog.addEventListener("keydown", e => e.stopPropagation());
   dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
-  search.oninput = show;
+  search.oninput = () => {
+    leave();
+    show();
+  };
   show();
   parent.append(dialog);
   return new Promise(resolve => {
@@ -192,6 +223,14 @@ export function chooseAsset(parent, { title, kinds, isBrowser = false, lang, T }
 export const libraryStyle = `
 dialog.asset-library { width: min(760px, 94vw); height: min(560px, 86vh); padding: 0; overflow: hidden; }
 dialog.asset-library[open] { display: flex; flex-direction: column; }
+dialog.asset-library.wide { width: min(960px, 94vw); height: min(620px, 88vh); }
+.asset-body { flex: 1; min-height: 0; display: flex; } .asset-list { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.asset-preview { flex: none; box-sizing: border-box; width: 300px; display: flex; flex-direction: column; gap: 8px; padding: 14px; overflow: auto; border-inline-start: 1px solid var(--line); } .asset-preview[hidden] { display: none; }
+.asset-preview .shown { position: relative; flex: 0 1 260px; min-height: 90px; display: grid; place-items: center; } .asset-preview .shown.sounds { flex-basis: 90px; } .asset-preview .shown.files { flex-basis: 130px; } .asset-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(#fff 0 25%, #e4e4e4 0 50%) 0 0 / 20px 20px; } .asset-preview audio { width: 100%; }
+.asset-preview i { display: grid; place-items: center; width: 90px; height: 116px; border: 2px solid var(--line); border-radius: 8px 24px 8px 8px; font: 600 18px var(--mono, monospace); text-transform: uppercase; color: var(--soft); }
+.asset-preview b { overflow-wrap: anywhere; } .asset-preview small { color: var(--soft); } .asset-preview small:empty { display: none; } .asset-preview .add { flex: none; width: 100%; height: 44px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.asset-item.chosen, button.asset-item.chosen { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+@media (max-width: 640px) { .asset-body { flex-direction: column; } .asset-preview { width: 100%; max-height: 55%; border-inline-start: 0; border-top: 1px solid var(--line); } .asset-preview .shown.pictures { flex-basis: 170px; } }
 .asset-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); } .asset-head b { font-size: 16px; white-space: nowrap; }
 .asset-head input { flex: 1; min-width: 0; width: auto; margin: 0; } .asset-head .close { flex: none; width: 36px; height: 36px; padding: 0; font-size: 20px; }
 .asset-path { flex: none; display: flex; flex-wrap: wrap; align-items: center; padding: 6px 8px 0; } .asset-path button { width: auto; height: 40px; padding: 0 8px; border: 0; background: none; color: var(--accent); } .asset-path button + button::before { content: "›"; margin-inline-end: 12px; color: var(--soft); } .asset-path [aria-current] { color: inherit; font-weight: 600; }
