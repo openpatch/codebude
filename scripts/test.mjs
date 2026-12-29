@@ -12,6 +12,8 @@ const BY_HAND = ["gameboy", "npm"];
 /** These take longest, so they begin. */
 const FIRST = ["school", "live", "python", "school-types", "types", "unit-test", "edit", "projects"];
 const LONGEST = 6 * 60000;
+/** Suites that do one thing at a time: what they are started with. */
+const ONE_BY_ONE = { compare: ["scratch", "python", "p5", "web", "openscad", "pythonscad"].map(type => ["-", "", type]) };
 
 const suites = ["platform/server/tests", "playground"].flatMap(folder => fs.readdirSync(path.join(root, folder)).filter(f => f.endsWith("-test.mjs")).map(f => ({ name: f.slice(0, -"-test.mjs".length), file: `${folder}/${f}` })));
 const wanted = process.argv.slice(2), unknown = wanted.filter(w => !suites.some(s => s.name === w));
@@ -19,12 +21,13 @@ if (unknown.length) {
   console.error(`There is no suite ${unknown.join(", ")}. There are: ${suites.map(s => s.name).sort().join(", ")}`);
   process.exit(2);
 }
+const parts = suite => ONE_BY_ONE[suite.name]?.map(args => ({ ...suite, args, label: `${suite.name} ${args.at(-1)}` })) ?? [{ ...suite, args: [], label: suite.name }];
 const place = ({ name }) => FIRST.includes(name) ? FIRST.indexOf(name) : FIRST.length;
-const queue = suites.filter(s => wanted.length ? wanted.includes(s.name) : !BY_HAND.includes(s.name)).sort((a, b) => place(a) - place(b));
+const queue = suites.filter(s => wanted.length ? wanted.includes(s.name) : !BY_HAND.includes(s.name)).sort((a, b) => place(a) - place(b)).flatMap(parts);
 const jobs = Math.max(1, Number(process.env.JOBS) || Math.min(3, Math.floor(os.availableParallelism() / 2)));
 
-const run = ({ file }) => new Promise(done => {
-  const child = spawn(process.execPath, [file], { cwd: root, stdio: ["ignore", "pipe", "pipe"], timeout: LONGEST }), out = [];
+const run = ({ file, args }) => new Promise(done => {
+  const child = spawn(process.execPath, [file, ...args], { cwd: root, stdio: ["ignore", "pipe", "pipe"], timeout: LONGEST }), out = [];
   child.stdout.on("data", d => out.push(d));
   child.stderr.on("data", d => out.push(d));
   child.on("error", e => out.push(Buffer.from(String(e))));
@@ -35,9 +38,9 @@ const failed = [], begun = Date.now(), seconds = since => ((Date.now() - since) 
 await Promise.all(Array.from({ length: jobs }, async () => {
   for (let suite; (suite = queue.shift());) {
     const since = Date.now(), { isFine, how, text } = await run(suite);
-    console.log(`${isFine ? "ok     " : "FAILED "} ${suite.name} (${seconds(since)} s${isFine ? "" : `, ${how}`})`);
+    console.log(`${isFine ? "ok     " : "FAILED "} ${suite.label} (${seconds(since)} s${isFine ? "" : `, ${how}`})`);
     if (isFine) continue;
-    failed.push(suite.name);
+    failed.push(suite.label);
     console.log(text.trimEnd().replace(/^/gm, "    "));
   }
 }));
