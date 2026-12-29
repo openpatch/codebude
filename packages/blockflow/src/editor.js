@@ -445,6 +445,8 @@ export class SpriteEditor {
   #panel(engine) {
     if (!panels.has(engine)) {
       panels.set(engine, new SpritePanel(engine));
+      // whoever only uses a program has nothing to change
+      if (this.options.host.getAttribute("layout") === "player") panels.get(engine).element.remove();
       this.#listen(engine);
     }
     return panels.get(engine);

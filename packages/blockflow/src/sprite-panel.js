@@ -17,7 +17,7 @@ const style = `
 .sprite-panel .row { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 2px; margin: -2px; scrollbar-width: thin; }
 .sprite-panel .tile { position: relative; flex: none; }
 .sprite-panel .pick { display: grid; justify-items: center; align-content: center; gap: 2px; width: 68px; height: 62px; padding: 3px; border-width: 2px; }
-.sprite-panel .pick img { width: 54px; height: 34px; object-fit: contain; pointer-events: none; } .sprite-panel .pick span { max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 14px; }
+.sprite-panel .pick img { width: 54px; height: 34px; object-fit: contain; pointer-events: none; } .sprite-panel .pick .bare { width: 54px; height: 34px; } .sprite-panel .pick span { max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 14px; }
 .sprite-panel .pick[aria-pressed=true] { border-color: var(--accent, #007864); }
 .sprite-panel .sprite .pick[aria-pressed=true] { background: color-mix(in srgb, var(--accent, #007864) 14%, var(--background, #fff)); }
 .sprite-panel :is(.sprite, .costume):has(> .dots) .pick { width: 88px; padding-inline-end: 24px; }
@@ -138,7 +138,7 @@ export class SpritePanel {
 
   /** A sprite, costume or sound. `menuOf`: what its menu is for, or null. */
   #tile({ kind, key, file, menuOf, name, picture, sign, isChosen, isEdited = false, title, readOnly, onclick }) {
-    const pick = make("button", { type: "button", className: `pick ${kind}`, title, ariaLabel: title, onclick, disabled: readOnly && kind !== "sprite" }, sign ? icon(sign) : make("img", { src: picture, alt: "", draggable: false }), make("span", {}, name));
+    const pick = make("button", { type: "button", className: `pick ${kind}`, title, ariaLabel: title, onclick, disabled: readOnly && kind !== "sprite" }, sign ? icon(sign) : picture ? make("img", { src: picture, alt: "", draggable: false }) : make("i", { className: "bare" }), make("span", {}, name));
     if (kind !== "sound") pick.ariaPressed = String(isChosen);
     pick.dataset.key = key;
     const tile = make("div", { className: `tile ${kind}` }, pick);

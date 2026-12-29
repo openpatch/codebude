@@ -46,10 +46,18 @@ const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--ena
 let failed = 0;
 
 /** One part of the test with a page of its own; they run at the same time. */
+const waiting = [];
+let free = 4;
 async function part(name, address, job) {
   if (only && only !== name) return;
+  // each has a stage to draw, so not all of them at once
+  if (free) free--;
+  else await new Promise(done => waiting.push(done));
+  try { await inPage(name, address, job); } finally { waiting.length ? waiting.shift()() : free++; }
+}
+async function inPage(name, address, job) {
   const context = await browser.newContext({ locale: "de-DE", viewport: { width: 1400, height: 850 }, acceptDownloads: true }), p = await context.newPage(), problems = [], outside = [];
-  p.setDefaultTimeout(12000);
+  p.setDefaultTimeout(process.env.CI ? 40000 : 12000);
   p.on("pageerror", e => problems.push(e.stack ?? e.message));
   p.on("console", m => m.type() === "error" && problems.push(m.text()));
   p.on("request", r => { if (/^http/.test(r.url()) && !r.url().startsWith(base)) outside.push(r.url()); });
@@ -63,7 +71,7 @@ async function part(name, address, job) {
       await p.waitForTimeout(500);
     },
     until: async (what, check) => {
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < (process.env.CI ? 200 : 60); i++) {
         if (await check().catch(() => false)) return;
         await p.waitForTimeout(100);
       }
@@ -580,6 +588,31 @@ await Promise.all([
     await p.evaluate(() => void document.querySelector("codebude-ide").run());
     await p.locator("codebude-ide #console", { hasText: "translate" }).waitFor(); // only now is there something to say
     assert.equal((await blocksOf(ide, "Kiste/code.scratch"))[0].opcode, "translate_getTranslate");
+  }),
+  part("player", "app/#example=blockflow-fish", async ({ p }) => {
+    // a page without the app
+    await p.setContent("<main></main>");
+    await p.evaluate(async code => {
+      await import("/app/standalone/codebude-ide.js");
+      const ide = document.createElement("codebude-ide");
+      ide.setAttribute("libraries", "blockflow");
+      ide.setAttribute("layout", "player");
+      ide.open({ files: { "Stage/code.scratch": "", "Cat/code.scratch": code } });
+      document.body.replaceChildren(ide);
+    }, writeSprite({ blocks: {} }));
+    await p.waitForFunction(() => document.querySelector("codebude-ide").state.ready);
+    await p.evaluate(() => void document.querySelector("codebude-ide").run());
+    await p.locator(".blockflow-view .screen canvas").first().waitFor();
+    await p.waitForTimeout(1500);
+    assert.equal(await p.locator(".sprite-panel").count(), 0, "only the stage is there");
+    await p.evaluate(() => {
+      const ide = document.querySelector("codebude-ide"), next = ide.cloneNode();
+      next.removeAttribute("layout");
+      next.open({ files: ide.files });
+      ide.replaceWith(next);
+    });
+    await p.locator(".sprite-panel .tile.sprite").first().waitFor();
+    assert.equal(await p.locator(".sprite-panel .pick img").count(), 0, "no broken picture for a sprite without a costume");
   }),
 ]);
 await browser.close();
