@@ -181,7 +181,7 @@ await check("costumes and sprites to choose from in a task: only what is taken i
   await ready(student);
   assert.ok(!(await student.locator("#side").innerText()).includes("asset-library"));
   await student.locator('codebude-ide .sprite-panel [data-key="add-sprite"]').click();
-  await student.locator("[role=menuitem]", { hasText: "From the collection" }).click();
+  await student.locator("[role=menuitem]", { hasText: "From the asset library" }).click();
   assert.deepEqual(await student.locator("dialog.asset-library .asset-item").allInnerTexts(), ["Fish"]);
   await student.locator("dialog.asset-library .asset-item").click();
   await student.waitForFunction(() => document.querySelector("codebude-ide").files["Fish 2/code.scratch"]?.includes("blocks"));

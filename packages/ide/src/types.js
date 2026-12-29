@@ -42,51 +42,52 @@ export const loadBlockflow = () => load("blockflow", () => extras.blockflow ? ex
  * `ui`: what a full page has around the editor. `panels`: the panels below, in this order: "problems", "console", "classes", "objects", or { id, create(runner) }, one of its own: an element, with a name in text.js (`panels`)
  * and a symbol in icons.js. Mistakes are written to the console where there are no "problems"; a console that is not named is there when it has text. `opens`: the panel that is open at first.
  * `files`: "several": the file tree is there from the second file on; "closed": it is closed at the beginning, because the files are at hand elsewhere. A page can leave out panels and the tree with the attributes `panels` and `file-tree`.
+ * `assets`: what is offered of the asset library, in this order; without it there is no button. Projects with sprites have it below the stage.
  * `actions`: what only this type can do, with texts in text.js (`actions`: button, explanation, entry of a menu) and a symbol in icons.js. `id`: also its name for `command`; `isPossible()`: whether this browser can do it.
  * It is done by `inEditor`: the method of `editor` that does it and says how it went, or by `save(runner, { contents, sources, current, name })`: the bytes of a file, null if there is nothing to save, or { problem }, a name in text.js
  * (`exportProblems`). The file is called like the project, or `name`, with `ending`. `isWithOutput`: its button is above the output instead of beside Run. `isExport`: an entry for the menu with the files; without `isWithOutput` it has no button.
  * `capture(files, options)` of a runner: { canvas, width, height }, a picture of what these files show, for comparing with a template.
  */
-const TEXT = ["problems", "console"], CLASSES = [...TEXT, "classes", "objects"];
+const ALL = ["costumes", "backdrops", "sounds", "files"], TEXT = ["problems", "console"], CLASSES = [...TEXT, "classes", "objects"];
 const stl = { id: "export-stl", isExport: true, name: "model", ending: ".stl", mime: "model/stl", save: async (runner, { contents }) => await runner.export(await contents()) };
 
 export const types = {
   java: {
     ending: ".java", isSource: isJava, isStart: isJava, isMain: (files, path) => findMains({ [path]: files[path] }).length > 0, findTests,
-    starter: { "Main.java": "public class Main {\n  public static void main(String[] args) {\n    \n  }\n}\n" }, draws: files => Object.values(files).some(text => /\b(?:org\.openpatch\.scratch|zeichnen|turtle|farbmanagment)\b/.test(text)), names: true, hasPause: true, archive: "java", ui: { panels: CLASSES },
+    starter: { "Main.java": "public class Main {\n  public static void main(String[] args) {\n    \n  }\n}\n" }, draws: files => Object.values(files).some(text => /\b(?:org\.openpatch\.scratch|zeichnen|turtle|farbmanagment)\b/.test(text)), names: true, hasPause: true, archive: "java", ui: { panels: CLASSES, assets: ALL },
     isName: text => /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(text) && !JAVA_NAMES.has(text), isFileName: path => /^[\p{L}_][\p{L}\p{N}_]*\.java$/u.test(shortName(path)),
   },
   web: {
     ending: ".html", isSource: isWebSource, isStart: isPage, isMain: (files, path) => path === "index.html",
     starter: { "index.html": "<!doctype html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <title></title>\n</head>\n<body>\n  \n</body>\n</html>\n" },
-    isShown: true, isLive: true, asks: "js", isLight: true, isWeb: true, hasBrowser: true, namesFiles: true, archive: "website", ui: { panels: TEXT }, runner: async options => new WebRunner(options),
+    isShown: true, isLive: true, asks: "js", isLight: true, isWeb: true, hasBrowser: true, namesFiles: true, archive: "website", ui: { panels: TEXT, assets: ALL }, runner: async options => new WebRunner(options),
   },
   p5: {
     ending: ".js", isSource: isWebSource, isStart: isSketch, isMain: (files, path) => path === "sketch.js", starter: { "sketch.js": "function setup() {\n  createCanvas(400, 400);\n}\n\nfunction draw() {\n  background(220);\n}\n" },
-    isShown: true, isLive: true, asks: "js", isWeb: true, namesFiles: true, archive: "sketch", ui: { panels: TEXT },
+    isShown: true, isLive: true, asks: "js", isWeb: true, namesFiles: true, archive: "sketch", ui: { panels: TEXT, assets: ALL },
     runner: async options => new SketchRunner(options, await (await load("p5", () => import("@code-bude/p5")))()),
   },
   python: {
-    ending: ".py", isSource: isPython, isStart: isPython, isMain: (files, path) => path === "main.py", starter: { "main.py": "\n" }, findTests: findPythonTests, draws: drawsInPython, names: true, hasPause: "Suspending" in WebAssembly, archive: "python", ui: { panels: CLASSES },
+    ending: ".py", isSource: isPython, isStart: isPython, isMain: (files, path) => path === "main.py", starter: { "main.py": "\n" }, findTests: findPythonTests, draws: drawsInPython, names: true, hasPause: "Suspending" in WebAssembly, archive: "python", ui: { panels: CLASSES, assets: ALL },
     isName: text => /^[\p{L}_][\p{L}\p{N}_]*$/u.test(text) && !/^(False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)$/.test(text),
     runner: async options => new (await load("python", () => import("@code-bude/python")))({ ...options, findTests: findPythonTests }),
   },
   sql: {
-    ending: ".sql", isSource: isSql, isStart: isSql, isMain: (files, path) => !/(^|\/)setup\.sql$/i.test(path), starter: { "main.sql": "\n" }, isShown: true, asks: "sql", hasTables: true, archive: "sql", ui: { panels: [...TEXT, "classes"] },
+    ending: ".sql", isSource: isSql, isStart: isSql, isMain: (files, path) => !/(^|\/)setup\.sql$/i.test(path), starter: { "main.sql": "\n" }, isShown: true, asks: "sql", hasTables: true, archive: "sql", ui: { panels: [...TEXT, "classes"], assets: ["files"] },
     actions: [{ id: "export-database", isExport: true, name: "database", ending: ".sqlite", save: runner => runner.save() }],
     runner: async options => new (await load("sql", () => import("@code-bude/sql")))(options),
   },
   typst: {
-    ending: ".typ", isSource: isTypst, isStart: isTypst, isMain: (files, path) => path === "main.typ", starter: { "main.typ": "\n" }, isShown: true, isLive: true, namesFiles: true, archive: "typst", ui: { panels: TEXT },
+    ending: ".typ", isSource: isTypst, isStart: isTypst, isMain: (files, path) => path === "main.typ", starter: { "main.typ": "\n" }, isShown: true, isLive: true, namesFiles: true, archive: "typst", ui: { panels: TEXT, assets: ["costumes", "backdrops", "files"] },
     actions: [{ id: "export-pdf", isWithOutput: true, isExport: true, name: "document", ending: ".pdf", mime: "application/pdf", save: async (runner, { contents }) => await runner.pdf(await contents()) }],
     runner: async options => new (await load("typst", () => import("@code-bude/typst")))(options),
   },
   openscad: {
-    ending: ".scad", isSource: isModel, isStart: isModel, isMain: (files, path) => path === "main.scad", starter: { "main.scad": "\n" }, isShown: true, isLive: true, isSolid: true, namesFiles: true, archive: "model", ui: { panels: TEXT }, actions: [stl],
+    ending: ".scad", isSource: isModel, isStart: isModel, isMain: (files, path) => path === "main.scad", starter: { "main.scad": "\n" }, isShown: true, isLive: true, isSolid: true, namesFiles: true, archive: "model", ui: { panels: TEXT, assets: ["files"] }, actions: [stl],
     runner: async options => new (await load("openscad", () => import("@code-bude/openscad")))(options),
   },
   pythonscad: {
-    ending: ".py", isSource: isPython, isStart: isPython, isMain: (files, path) => path === "main.py", starter: { "main.py": "from pythonscad import *\n\n" }, isShown: true, isLive: true, isSolid: true, archive: "model", ui: { panels: TEXT }, actions: [stl],
+    ending: ".py", isSource: isPython, isStart: isPython, isMain: (files, path) => path === "main.py", starter: { "main.py": "from pythonscad import *\n\n" }, isShown: true, isLive: true, isSolid: true, archive: "model", ui: { panels: TEXT, assets: ["files"] }, actions: [stl],
     runner: async options => new (await load("pythonscad", async () => ({ default: (await import("@code-bude/openscad")).PythonScad })))(options),
   },
   ev3: {

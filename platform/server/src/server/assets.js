@@ -5,12 +5,13 @@
 //   sounds/Voices/Bark.mp3
 //   sprites/Animals/Dog/dog-1.svg     each folder with files is a sprite: its pictures and sounds,
 //   sprites/Animals/Dog/code.scratch  and its blocks, if it has some
+//   files/Weather/2025.csv             everything else
 //
 // Or library.json, in the format of Blockflow, which then says everything. The same rules hold for the folder asset-library/ of a project: packages/ide/src/asset-library.js.
 import fs from "node:fs";
 import path from "node:path";
 
-const KINDS = { costumes: /^(costumes|kostüme|kostueme)$/i, backdrops: /^(backdrops|bühnenbilder|buehnenbilder)$/i, sounds: /^(sounds|klänge|klaenge)$/i, sprites: /^(sprites|figuren)$/i };
+const KINDS = { costumes: /^(costumes|kostüme|kostueme)$/i, backdrops: /^(backdrops|bühnenbilder|buehnenbilder)$/i, sounds: /^(sounds|klänge|klaenge)$/i, sprites: /^(sprites|figuren)$/i, files: /^(files|dateien)$/i };
 const PICTURE = /\.(svg|png|jpe?g|gif|bmp)$/i, SOUND = /\.(wav|mp3)$/i, CODE = /(^|\/)code\.scratch$/i;
 export const TYPES = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp", wav: "audio/wav", mp3: "audio/mpeg", json: "application/json; charset=utf-8", scratch: "application/json; charset=utf-8" };
 const compare = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).compare;
@@ -27,8 +28,9 @@ export function listAssets(folder) {
   };
   for (const f of all) {
     const parts = f.split("/"), kind = Object.keys(KINDS).find(k => KINDS[k].test(parts[0].normalize("NFC"))), between = parts.slice(1, -1).map(p => p.normalize("NFC"));
-    if (!kind || parts.length < 2 || !(kind === "sounds" ? SOUND : kind === "sprites" ? /./ : PICTURE).test(f)) continue;
-    if (kind !== "sprites") tagged(kind, item(f), between.join(" / "));
+    if (!kind || parts.length < 2 || !(kind === "sounds" ? SOUND : ["sprites", "files"].includes(kind) ? /./ : PICTURE).test(f)) continue;
+    if (kind === "files") tagged(kind, { ...item(f), name: parts.at(-1).normalize("NFC") }, between.join(" / "));
+    else if (kind !== "sprites") tagged(kind, item(f), between.join(" / "));
     else if (between.length && (PICTURE.test(f) || SOUND.test(f) || CODE.test(f))) {
       const key = between.join("/");
       if (!sprites.has(key)) sprites.set(key, { name: between.at(-1), costumes: [], sounds: [] });
@@ -58,7 +60,7 @@ export function withMore(own, more) {
 
 /** Answers for the files of the folder: name → { bytes, type }, or null. `more`: what the app's own library.json says, or null. It is read anew each time, so that what is added is there at once. */
 export function assetFile(folder, name, more = null) {
-  const type = TYPES[path.extname(name).slice(1).toLowerCase()], file = path.resolve(folder, name);
+  const type = TYPES[path.extname(name).slice(1).toLowerCase()] ?? (KINDS.files.test(name.split("/")[0].normalize("NFC")) ? "application/octet-stream" : undefined), file = path.resolve(folder, name);
   if (!type || !file.startsWith(path.resolve(folder) + path.sep) || name.split(/[\\/]/).some(p => p.startsWith("."))) return null;
   try {
     // a link must not lead out of the folder

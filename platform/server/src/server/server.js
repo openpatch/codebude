@@ -49,7 +49,7 @@ async function readBody(request) {
   throw new Refused(400, "invalid");
 }
 
-/** `isBehindProxy`: a web server in front does HTTPS and says who asks; `assets`: the folder with the collection of costumes and sounds, if there is one; `isAssetsOnly`: without the small collection of the app. */
+/** `isBehindProxy`: a web server in front does HTTPS and says who asks; `assets`: the folder with the asset library, if there is one; it is for everybody, also for IDEs on other websites; `isAssetsOnly`: without the small collection of the app. */
 export function createServer({ data, app, assets = null, isAssetsOnly = false, isBehindProxy = false, setupCode = null, log = console }) {
   const files = readApp(app), api = createApi(data, { setupCode, appFile: address => {
     try { return files.get("/" + decodeURIComponent(address))?.bytes; } catch { }
@@ -118,7 +118,7 @@ export function createServer({ data, app, assets = null, isAssetsOnly = false, i
       file = !found ? isAssetsOnly ? null : file : { ...found, tag: `"${createHash("sha256").update(found.bytes).digest("base64url").slice(0, 22)}"`, isFromLibrary: true };
     }
     if (!file) return response.writeHead(404, { ...COMMON, "content-type": TYPES.txt }).end("not found");
-    const isFrame = file === files.get("/web-frame.html"), headers = { ...COMMON, ...isFrame ? { "content-security-policy": FRAME_POLICY } : file.isFromLibrary ? { "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'" } : {}, "content-type": file.type, "cache-control": isFrame ? "max-age=604800" : "no-cache", etag: file.tag, vary: "accept-encoding" };
+    const isFrame = file === files.get("/web-frame.html"), headers = { ...COMMON, ...isFrame ? { "content-security-policy": FRAME_POLICY } : file.isFromLibrary ? { "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'", "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" } : {}, "content-type": file.type, "cache-control": isFrame ? "max-age=604800" : "no-cache", etag: file.tag, vary: "accept-encoding" };
     if (request.headers["if-none-match"]?.includes(file.tag)) return response.writeHead(304, headers).end();
     const canPack = file.canPack && /\bgzip\b/.test(request.headers["accept-encoding"] ?? ""), bytes = canPack ? file.packed ??= gzipSync(file.bytes) : file.bytes;
     response.writeHead(200, { ...headers, "content-length": bytes.length, ...canPack ? { "content-encoding": "gzip" } : {} });

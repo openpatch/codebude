@@ -18,14 +18,14 @@ export const paths = {
 
 /** In this order everywhere. `has`: menu entries, or groups of them, that not every type has. */
 export const TYPES = {
-  java: { has: ["newPicture", "newSound", "newMap", "newTest", "insertPicture", "insertSound", "renameSymbol", "gameHtml", "gameZip", "libraries", "test", "pause", "debugMode"] },
-  python: { has: ["newPicture", "newSound", "newTest", "renameSymbol", "test", ..."Suspending" in WebAssembly ? ["pause"] : []] },
-  web: { has: ["newPicture", "newDrawing", "newSound"] },
-  p5: { has: ["newPicture", "newDrawing", "newSound"] },
-  sql: { has: [] },
-  typst: { has: ["newPicture", "newDrawing"] },
-  openscad: { has: [] },
-  pythonscad: { has: [] },
+  java: { has: ["assetLibrary", "newPicture", "newSound", "newMap", "newTest", "insertPicture", "insertSound", "renameSymbol", "gameHtml", "gameZip", "libraries", "test", "pause", "debugMode"] },
+  python: { has: ["assetLibrary", "newPicture", "newSound", "newTest", "renameSymbol", "test", ..."Suspending" in WebAssembly ? ["pause"] : []] },
+  web: { has: ["assetLibrary", "newPicture", "newDrawing", "newSound"] },
+  p5: { has: ["assetLibrary", "newPicture", "newDrawing", "newSound"] },
+  sql: { has: ["assetLibrary"] },
+  typst: { has: ["assetLibrary", "newPicture", "newDrawing"] },
+  openscad: { has: ["assetLibrary"] },
+  pythonscad: { has: ["assetLibrary"] },
   ev3: { has: [] },
   calliope: { has: [] },
   blockflow: { has: ["newPicture", "newDrawing", "newSound"] },

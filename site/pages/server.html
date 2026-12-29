@@ -86,8 +86,8 @@ Catch all the **bees**.</code></pre>
 <p>Classes, tasks and everything handed in have addresses of their own. Copy the one of a task to send students straight to it; they log in first if they have to.</p>
 <p>The table of the class shows it all. Open a cell, and the tests run again in your browser; this result counts, not the one from the student's computer. Press <b>+</b> beside a line to comment on it: the comment stands in the code, below its line, and the student sees it at the same place, also when lines have come in before it. A press on the mark beside the line folds it, and with <b>Done</b> the student takes it out of the code. When the work is handed in again, you see your earlier comments and which of them are done. If a student has handed in more than once, the cell opens the newest, and the earlier ones are listed beside it. Your decision has three answers, and you can change it at any time: with <b>Not decided yet</b>, only you see your feedback; with <b>Give back to work on</b> or <b>Done</b>, the student sees it, too.</p>
 
-<h2 id="collection">Costumes and sounds to choose from</h2>
-<p>In projects with blocks, students can take costumes, backdrops, sounds and whole sprites from a collection. You decide what is in it: make a folder <code>assets</code> in the folder with the data of the server (or say where it is with <code>--assets</code>) and put files into it. They are there at once, without a restart.</p>
+<h2 id="collection">The asset library</h2>
+<p>Students can copy pictures, backdrops, sounds and other files from an asset library into their projects, and in projects with blocks whole sprites, too. You decide what is in it: make a folder <code>assets</code> in the folder with the data of the server (or say where it is with <code>--assets</code>) and put files into it. They are there at once, without a restart.</p>
 <pre><code>assets/
   costumes/Animals/Dog.svg      the folder in between is a category
   backdrops/Beach.png
@@ -95,8 +95,9 @@ Catch all the **bees**.</code></pre>
   sprites/Animals/Dog/dog-1.svg     each folder with files is a sprite:
   sprites/Animals/Dog/dog-2.svg     its costumes and its sounds
   sprites/Animals/Dog/bark.wav
-  sprites/Animals/Dog/code.scratch  and its blocks, if it has some</code></pre>
-<p>The names of the files are the names that students see. The German names <code>Kostüme</code>, <code>Bühnenbilder</code>, <code>Klänge</code> and <code>Figuren</code> work too. Everybody who can open the server can load these files, and they are not in the backups. They come before the small collection of Codebude; with <code>--assets-only</code> there are only yours.</p>
+  sprites/Animals/Dog/code.scratch  and its blocks, if it has some
+  files/Weather/2025.csv        everything else, such as tables</code></pre>
+<p>The names of the files are the names that students see. The German names <code>Kostüme</code>, <code>Bühnenbilder</code>, <code>Klänge</code>, <code>Figuren</code> and <code>Dateien</code> work too. Everybody who can open the server can load these files, and they are not in the backups. They come before the small collection of Codebude; with <code>--assets-only</code> there are only yours.</p>
 <p>Students cannot change the collection. What they choose is copied into their project, and nothing else. A sprite can bring its blocks along: copy its folder out of a project, with <code>code.scratch</code>. Variables and messages for all sprites are then added to the student's stage.</p>
 <p>If there is a file <code>library.json</code> in the folder, it says everything instead, in the <a href="embed.html#collection">format for websites</a>.</p>
 <h2 id="gallery">The gallery</h2>

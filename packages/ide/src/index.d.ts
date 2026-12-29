@@ -93,8 +93,8 @@ export interface Project {
 export class CodebudeIde extends HTMLElement {
   /** Opens a project, with the changes that were kept. */
   open(project: Project): void;
-  /** The costumes, backdrops, sounds and sprites to choose from in projects with sprites and blocks: the address of a JSON file, or its content. Also the attribute `asset-library`. If the project has files in asset-library/costumes/, asset-library/backdrops/, asset-library/sounds/ or asset-library/sprites/, these are the collection instead. */
-  assetLibrary: string | AssetLibrary | null;
+  /** The asset library: what readers can copy into their project. The address of a JSON file or of a folder (with "/" at the end) with a library.json, its content, or a list of these. Also the attribute `asset-library`, with spaces between addresses. A project with sprites that has files in asset-library/ offers these instead. */
+  assetLibrary: string | AssetLibrary | (string | AssetLibrary)[] | null;
   /** Where changes are kept; with `storage-key`, this browser's localStorage. Set it before the element is on the page. */
   storage: Storage | null;
   /** What is different from the opened project, or null. */
@@ -175,12 +175,14 @@ export class CodebudeIde extends HTMLElement {
 export type LibraryName = string | { en?: string; de?: string };
 export interface LibraryFile { name: LibraryName; url: string; centerX?: number; centerY?: number; tags?: string[] }
 export interface LibraryList<T> { enabled?: boolean; tags?: { key: string; label: LibraryName }[]; library: T[] }
-/** The collection to choose from. Addresses are relative to the JSON file, or to the page. */
+/** `costumes` are the pictures; `sprites` are only for projects with sprites. Addresses are relative to the JSON file, or to the page. */
 export interface AssetLibrary {
   costumes?: LibraryFile[] | LibraryList<LibraryFile>;
   backdrops?: LibraryFile[] | LibraryList<LibraryFile>;
   sounds?: LibraryFile[] | LibraryList<LibraryFile>;
   sprites?: LibrarySprite[] | LibraryList<LibrarySprite>;
+  /** Other files, such as tables. */
+  files?: LibraryFile[] | LibraryList<LibraryFile>;
 }
 export interface LibrarySprite {
   name: LibraryName; costumes: LibraryFile[]; sounds?: LibraryFile[]; tags?: string[];

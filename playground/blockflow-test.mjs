@@ -425,7 +425,7 @@ await Promise.all([
     const { p } = ide, dialog = p.locator("codebude-ide dialog.asset-library"), assets = () => p.evaluate(() => Object.keys(document.querySelector("codebude-ide").assets));
     const choose = async (key, name) => {
       await p.locator(`.sprite-panel [data-key="${key}"]`).click();
-      await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
+      await p.locator("[role=menuitem]", { hasText: "Aus der Asset-Bibliothek" }).click();
       await dialog.waitFor();
       if (pictures) {
         await p.waitForTimeout(400);
@@ -439,7 +439,7 @@ await Promise.all([
     assert.deepEqual((await ide.sprite("Fish/code.scratch")).costumes.map(c => c.file), ["fish-1.svg", "fish-2.svg", "Rakete.svg"]);
     // a search without accents, a category, and a sound to listen to
     await p.locator('.sprite-panel [data-key="add-sound"]').click();
-    await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
+    await p.locator("[role=menuitem]", { hasText: "Aus der Asset-Bibliothek" }).click();
     await dialog.locator("input").fill("munz");
     assert.equal(await dialog.locator(".asset-item").count(), 1);
     await dialog.locator(".play").click();
@@ -453,7 +453,7 @@ await Promise.all([
     // a whole sprite, twice
     for (const folder of ["Katze", "Katze 2"]) {
       await p.locator('.sprite-panel [data-key="add-sprite"]').click();
-      await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
+      await p.locator("[role=menuitem]", { hasText: "Aus der Asset-Bibliothek" }).click();
       await dialog.getByText("Katze", { exact: true }).click();
       await ide.until(folder, async () => (await assets()).filter(f => f.startsWith(folder + "/")).sort().join() === ["Katze 1.svg", "Katze 2.svg", "Plopp.wav"].map(f => `${folder}/${f}`).join());
     }
@@ -466,7 +466,7 @@ await Promise.all([
     await p.evaluate(() => { document.querySelector("codebude-ide").assetLibrary = { costumes: [{ name: "Mein Bild", url: "/app/asset-library/costumes/ball.svg", centerX: 5, centerY: 6 }] }; });
     await p.waitForTimeout(200);
     await p.locator('.sprite-panel [data-key="add-sound"]').click();
-    assert.equal(await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).count(), 0);
+    assert.equal(await p.locator("[role=menuitem]", { hasText: "Aus der Asset-Bibliothek" }).count(), 0);
     await p.keyboard.press("Escape");
     await choose("add-costume", "Mein Bild");
     await ide.until("its centre", async () => (await ide.sprite("Katze 2/code.scratch")).costumes.some(c => c.file === "Mein Bild.svg" && c.rotationCenterX === 5 && c.rotationCenterY === 6));
@@ -489,16 +489,16 @@ await Promise.all([
     await ide.show("Fisch/code.scratch");
     assert.ok(!(await p.locator("codebude-ide #tree").innerText()).includes("asset-library"));
     await p.locator('.sprite-panel [data-key="add-costume"]').click();
-    await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
+    await p.locator("[role=menuitem]", { hasText: "Aus der Asset-Bibliothek" }).click();
     assert.deepEqual(await dialog.locator(".asset-item").allInnerTexts(), ["Seestern"]);
     await dialog.getByText("Seestern", { exact: true }).click();
     await ide.until("the costume", async () => (await ide.sprite("Fisch/code.scratch")).costume === "Seestern.svg");
     // no sounds in it: then there are none to choose, not those of the page
     await p.locator('.sprite-panel [data-key="add-sound"]').click();
-    assert.equal(await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).count(), 0);
+    assert.equal(await p.locator("[role=menuitem]", { hasText: "Aus der Asset-Bibliothek" }).count(), 0);
     await p.keyboard.press("Escape");
     await p.locator('.sprite-panel [data-key="add-sprite"]').click();
-    await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
+    await p.locator("[role=menuitem]", { hasText: "Aus der Asset-Bibliothek" }).click();
     if (pictures) await p.screenshot({ path: path.join(pictures, "library-sprites.png") });
     await dialog.getByText("Krabbe", { exact: true }).click();
     await ide.until("the sprite", async () => !!(await ide.files())["Krabbe/code.scratch"]);

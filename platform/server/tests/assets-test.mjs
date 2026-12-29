@@ -31,6 +31,14 @@ try {
   const picture = await get("costumes/Tiere/Hund%202.svg");
   assert.equal(picture.status, 200);
   assert.equal(picture.headers.get("content-type"), "image/svg+xml");
+  // an IDE on another website may read it
+  assert.equal(picture.headers.get("access-control-allow-origin"), "*");
+  // other files: with their ending, and only from this folder
+  write("assets/files/Wetter/2025.csv", "a,b");
+  write("assets/files/data.odd", "x");
+  const { files } = await (await get("library.json")).json(), table = await get("files/data.odd");
+  assert.deepEqual(files.library.map(i => [i.name, i.url, i.tags]), [["data.odd", "files/data.odd", null], ["2025.csv", "files/Wetter/2025.csv", ["Wetter"]]].map(([a, b, c]) => [a, b, c ?? undefined]));
+  assert.deepEqual([table.status, table.headers.get("content-type")], [200, "application/octet-stream"]);
   assert.match(picture.headers.get("content-security-policy"), /^sandbox/);
   assert.equal((await get("Kl%C3%A4nge/Wuff.mp3")).status, 200);
   for (const f of ["costumes/link.svg", "..%2fsecret.svg", "costumes%2f..%2f..%2fsecret.svg", "costumes/notes.txt", "costumes/.hidden.svg", "costumes", "%00.svg", "%"]) assert.equal((await get(f)).status, 404, f);
@@ -38,7 +46,7 @@ try {
   write("assets/sprites/Tiere/Hund/code.scratch", "{}");
   assert.equal((await get("sprites/Tiere/Hund/code.scratch")).status, 200);
   const names2 = value => JSON.parse(JSON.stringify(value, (k, v) => k === "file" || k === "url" ? undefined : k === "code" ? true : v)), all = fs.readdirSync(assets, { recursive: true }).filter(f => fs.lstatSync(path.join(assets, f)).isFile() && !/(^|\/)\./.test(f));
-  assert.deepEqual(names2(arrangeAssets(all.map(f => "asset-library/" + f), f => ({ url: f }))), names2(listAssets(assets)));
+  assert.deepEqual(names2(arrangeAssets(all, f => ({ url: f }))), names2(listAssets(assets)));
   assert.equal(listAssets(assets).sprites.library.find(s => s.name === "Hund").code, "sprites/Tiere/Hund/code.scratch");
   // before the small collection of the app, or without it
   write("app2/index.html", "<html><head></head></html>");

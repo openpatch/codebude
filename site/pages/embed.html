@@ -186,8 +186,20 @@ ide.storage = {
 ide.open({ files });
 document.body.append(ide);</code></pre>
 
-<h2 id="collection">Costumes and sounds to choose from</h2>
-<p>For projects with sprites and blocks, the attribute <code>asset-library</code> is the address of a JSON file with costumes, backdrops, sounds and sprites to choose from; the property <code>assetLibrary</code> also takes the object itself. It is the format of Blockflow: <code>tags</code> are the categories, addresses are relative to the file, and <code>centerX</code> and <code>centerY</code> say where a costume turns. A name can also be <code>{ "en": "Dog", "de": "Hund" }</code>.</p>
+<h2 id="collection">The asset library</h2>
+<p>Give your readers pictures, sounds and other files to choose from. They are not part of the project: a button above the files opens the library, and only what somebody chooses is copied into their project. Put the files into a folder of your website:</p>
+<pre><code>my-assets/
+  costumes/Animals/Dog.svg      pictures; the folder in between is a category, and can be left out
+  backdrops/Beach.png
+  sounds/Bark.mp3
+  files/Weather/2025.csv        everything else, such as tables
+  sprites/Dog/dog.svg           whole sprites, only for projects with sprites and blocks</code></pre>
+<p>A website cannot say what is in a folder, so a small tool writes the list <code>library.json</code> into it. It is in the folder of the IDE, and needs <a href="https://nodejs.org">Node.js</a>. Start it again when you have changed something:</p>
+<pre><code>node ide/asset-library.mjs my-assets</code></pre>
+<p>Then name the folder, with a slash at the end. Several have spaces between them:</p>
+<pre><code>&lt;codebude-ide libraries="python" asset-library="my-assets/ https://school.example/asset-library/"&gt;</code></pre>
+<p>The second one is the library of a <a href="server.html#collection">server of Codebude</a>, which makes the list itself. Other websites have to allow that their files are read from yours (CORS).</p>
+<p>The property <code>assetLibrary</code> takes an address, what is in such a file, or a list of these. It is the format of Blockflow: <code>tags</code> are the categories, addresses are relative to the file, and <code>centerX</code> and <code>centerY</code> say where a costume turns. A name can also be <code>{ "en": "Dog", "de": "Hund" }</code>.</p>
 <pre><code>{
   "costumes": {
     "tags": [{ "key": "animal", "label": "Animals" }],
@@ -195,11 +207,10 @@ document.body.append(ide);</code></pre>
   },
   "backdrops": [{ "name": "Beach", "url": "beach.png" }],
   "sounds": [{ "name": "Bark", "url": "bark.mp3" }],
-  "sprites": [{ "name": "Dog", "costumes": [{ "name": "dog 1", "url": "dog.svg" }], "sounds": [] }]
+  "files": [{ "name": "weather.csv", "url": "weather.csv" }],
+  "sprites": [{ "name": "Dog", "costumes": [{ "name": "dog 1", "url": "dog.svg" }], "sounds": [], "code": "dog/code.scratch" }]
 }</code></pre>
-<p>A sprite can have <code>"code": "dog/code.scratch"</code>, the address of its blocks. They name costumes and sounds as their files are called.</p>
-<p>Without JSON: files of the project in <code>asset-library/costumes/</code>, <code>asset-library/backdrops/</code>, <code>asset-library/sounds/</code> and <code>asset-library/sprites/Dog/</code> are the collection, and then the attribute does not count. A folder in between is a category. With <code>data-hidden</code>, readers see them only when they choose:</p>
-<pre><code>&lt;link data-file="asset-library/costumes/Animals/Dog.svg" href="dog.svg" data-hidden&gt;</code></pre>
+<p><code>code</code> is the address of a sprite's blocks, and can be left out. They name costumes and sounds as their files are called.</p>
 <h2 id="look">Changing the look</h2>
 <p>Set CSS variables on the element or anywhere above it. The IDE follows at once.</p>
 <codebude-ide id="styled" lang="en" libraries="" style="height: 330px">

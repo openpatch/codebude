@@ -2,7 +2,7 @@
 // "page" is for an app that fills the window: files, blocks, editor, stage and reference, and a panel below.
 import { hasIcon, icon } from "./icons.js";
 
-const tool = id => `<button id="${id}" class="tool" part="tool ${id}">${icon(id === "show-tree" ? "tree" : id)}</button>`;
+const tool = id => `<button id="${id}" class="tool" part="tool ${id}">${icon({ "show-tree": "tree", "library-open": "library" }[id] ?? id)}</button>`;
 export const action = id => `<button id="${id}" part="button ${id}" disabled>${hasIcon(id) ? icon(id) : ""}<span></span></button>`;
 
 const actions = `<div id="actions" class="bar" part="bar actions">${action("run")}${action("test")}${action("pause")}${action("stop")}</div>`;
@@ -36,7 +36,7 @@ export const compact = `
       ${actions}
       <div id="tabs" class="bar" part="bar tabs">${tool("show-tree")}<span id="open-files" role="tablist"></span><button id="toggle" part="tab" hidden></button><button id="tutorial-again" part="tab" hidden>${icon("tutorial")}<span></span></button></div>
       <div id="project">
-        <div id="side" part="files" hidden><div class="bar">${tool("new")}${tool("upload")}${tool("rename")}${tool("remove")}</div><div id="tree" role="tree" part="tree"></div></div>
+        <div id="side" part="files" hidden><div class="bar">${tool("new")}${tool("library-open")}${tool("upload")}${tool("rename")}${tool("remove")}</div><div id="tree" role="tree" part="tree"></div></div>
         ${content}
       </div>
       <div id="toolbar" class="bar" part="bar toolbar">${tool("reset")}${tool("open")}${tool("download")}<span class="space"></span><slot name="after"></slot>${tool("full")}</div>
@@ -60,7 +60,7 @@ export const page = `
   <header id="header" part="header"><div class="end"><slot name="before"></slot></div><b id="title" part="title"></b><div class="end">${actions}<slot name="after"></slot></div></header>
   <section id="tutorial" class="card" part="tutorial" role="region" hidden></section>
   <div id="columns">
-    <section id="side" class="card" part="card files"><div class="bar"><b id="files-title"></b>${tool("new")}${tool("upload")}${tool("rename")}${tool("remove")}</div><div id="tree" role="tree" part="tree"></div></section>
+    <section id="side" class="card" part="card files"><div class="bar"><b id="files-title"></b>${tool("new")}${tool("library-open")}${tool("upload")}${tool("rename")}${tool("remove")}</div><div id="tree" role="tree" part="tree"></div></section>
     <div id="main">
       <section id="work" class="card" part="card work">
         <div id="tabs" class="bar" part="bar tabs">

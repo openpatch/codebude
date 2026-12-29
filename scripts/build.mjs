@@ -233,6 +233,8 @@ await buildCalliope(start("calliope"));
       b.onLoad({ filter: /./, namespace: "optional" }, () => ({ contents: 'throw new Error("Projects with sprites need the package @code-bude/blockflow: install it, and set CodebudeIde.blockflow = () => import(\\"@code-bude/blockflow\\")");' }));
     } }] });
   fs.writeFileSync(path.join(forNpm, "licenses.txt"), licenses(npm.inputs));
+  // a tool for folders on other websites
+  for (const to of [forNpm, page]) await build({ entryPoints: [at("packages/ide/src/asset-library-tool.js")], outfile: path.join(to, "asset-library.mjs"), bundle: true, format: "esm", platform: "node", target: "es2023", legalComments: "none" });
   for (const f of ["index.d.ts", "LICENSE", "THIRD-PARTY.md", "openjdk.license.md", "player.js"]) fs.copyFileSync(path.join(dist, f), path.join(forNpm, f));
   fs.cpSync(media, path.join(forNpm, "blockly"), { recursive: true });
 }
