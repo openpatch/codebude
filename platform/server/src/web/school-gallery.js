@@ -81,9 +81,27 @@ export class SchoolGallery {
       make("div", { className: "stage-place" }, player),
       make("p", { className: "words", textContent: e.text }),
       make("p", { className: "soft" }, `${e.author ? `${T.by(this.#desk.nameOf(e.user, e.author))} · ` : ""}${new Intl.DateTimeFormat(this.#desk.app.language, { dateStyle: "medium" }).format(e.time)}`, ...e.studios.flatMap(s => [" · ", make("a", { href: addressOf("studios", s.id), textContent: s.name })])),
-      make("p", { className: "actions" }, this.#desk.button(T.seeCode, () => this.#desk.app.openProject({ id: "", name: e.name, ...decodeProject(e.content), changes: null, isLoose: true })), ...e.isMine && !e.mayDecide ? [this.#desk.button(T.takeOut, () => this.#takeOut(e))] : []),
+      make("p", { className: "actions" }, this.#desk.button(T.seeCode, () => this.#desk.app.openProject({ id: "", name: e.name, ...decodeProject(e.content), changes: null, isLoose: true })), ...e.mayDecide ? [this.#pictureButton(e, player)] : [], ...e.isMine && !e.mayDecide ? [this.#desk.button(T.takeOut, () => this.#takeOut(e))] : []),
       e.mayDecide && await this.#decision(e),
     ];
+  }
+  /** Takes what the project shows at this moment as its picture. */
+  #pictureButton(e, player) {
+    const { make } = this.#desk.app, T = this.#desk.T, button = this.#desk.button(T.takeShot, async () => {
+      button.disabled = true;
+      button.textContent = T.takingShot;
+      const shot = await this.#desk.ready(player).then(() => this.#pictureOf(player, new AbortController().signal)).catch(() => null);
+      button.disabled = false;
+      button.textContent = T.takeShot;
+      // somebody has gone to another page meanwhile
+      if (!button.isConnected) return;
+      if (!shot) return this.#desk.app.toast(T.noShot);
+      if (await this.#desk.app.dialog({ title: T.takeShot.replace(" …", ""), text: T.takeShotText, ok: T.save, content: make("img", { className: "shot", src: shot, alt: T.pictureOf }) })) await this.#desk.attempt(async () => {
+        await this.#desk.call("POST", `gallery/${e.id}/picture`, { picture: shot });
+        this.#desk.app.toast(T.changesSaved);
+      });
+    });
+    return button;
   }
   async #takeOut(e) {
     const T = this.#desk.T;

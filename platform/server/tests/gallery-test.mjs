@@ -174,6 +174,32 @@ await check("everybody who sees a project can look at its code, and changes noth
   assert.deepEqual(await other.evaluate(() => document.querySelector("codebude-ide").files), { "Quiz.java": QUIZ });
   assert.deepEqual(await ok(other, "GET", "projects"), []);
 });
+await check("a project that is there already gets a picture, and nothing else changes", async () => {
+  const kept = () => data.get("SELECT name, text, content, time, state FROM exhibits WHERE id = ?", quiz), before = kept(), shot = () => data.get("SELECT picture FROM exhibits WHERE id = ?", quiz).picture;
+  data.run("UPDATE exhibits SET picture = NULL WHERE id = ?", quiz);
+  await teacher.goto(base + "gallery/" + quiz);
+  await button(teacher, "Take a picture");
+  await teacher.waitForSelector("dialog[open] .shot");
+  await picture(teacher, "gallery-take");
+  await teacher.click("dialog #cancel");
+  assert.equal(shot(), null);
+  await button(teacher, "Take a picture");
+  await teacher.click("dialog[open] #ok");
+  await teacher.waitForFunction(() => document.getElementById("toast").classList.contains("shown"));
+  assert.match(shot(), /^data:image\/jpeg/);
+  assert.deepEqual(kept(), before);
+  // only teachers do that, not even the author
+  const one = { picture: shot() };
+  await no(other, "POST", `gallery/${quiz}/picture`, one);
+  await no(student, "POST", `gallery/${game}/picture`, one);
+  await student.goto(base + "gallery/" + game);
+  await student.waitForSelector(".page .actions button");
+  assert.equal(await student.locator("button:has-text('Take a picture')").count(), 0);
+  await ok(teacher, "PATCH", `gallery/${game}`, { state: "new" });
+  await no(student, "POST", `gallery/${game}/picture`, one);
+  await ok(teacher, "PATCH", `gallery/${game}`, { state: "accepted" });
+  for (const picture of [null, "data:image/svg+xml;base64,AAAA"]) assert.equal((await ask(teacher, "POST", `gallery/${quiz}/picture`, { picture })).status, 400);
+});
 await check("a program in Python has a picture without having run", async () => {
   await ok(teacher, "PUT", "projects/py-1", { name: "Py", time: Date.now(), changes: null, rev: 0, base: { files: { "main.py": 'for i in range(20):\n    print("line", i, "of a program in Python that prints rather long lines")\n' }, assets: {}, libraries: ["python"] } });
   await teacher.goto(base + "projects/py-1");

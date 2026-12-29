@@ -140,6 +140,13 @@ export function createGallery({ db, attempts, checkSpace, projectOf }) {
     },
   };
   const teachers = {
+    /** Another picture, and nothing else. */
+    "POST gallery/:id/picture": ({ user, id, body }) => {
+      const e = exhibitFor(user, id);
+      if (!decides(user, e)) no(404, "missing");
+      db.run("UPDATE exhibits SET picture = ? WHERE id = ?", picture(body.picture) ?? no(400, "invalid"), e.id);
+      return {};
+    },
     /** `state`: "accepted" (for everybody), "new" (only for the class) or "returned" with a `note`; `studios`: all it is in from now on. */
     "PATCH gallery/:id": ({ user, id: wanted, body }) => {
       const e = exhibitFor(user, wanted);
