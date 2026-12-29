@@ -1,9 +1,10 @@
 // What people may ask the server for. A request that is not for them gets the same answer as one for something that does not exist.
 import fs from "node:fs";
 import path from "node:path";
-import { arrange, isAssetPath, typeOfAsset, withMore } from "./assets.js";
+import { arrange, isAssetPath, typeOfAsset, withMore, LARGEST_ASSET, MOST_COLLECTIONS, MOST_FILES, hasClash, isCollectionName } from "./assets.js";
 import { newPseudonym } from "./pseudonyms.js";
-import { Changed, isFolder, slug, typeOf } from "./library.js";
+import { isFolder, slug, typeOf } from "./library.js";
+import { Changed } from "./repository.js";
 import { hashCode, hashOf, hashPassword, isPassword, newCode, newId, newSalt } from "./data.js";
 import { STARTS } from "../shared/project-types.js";
 
@@ -16,7 +17,7 @@ export class Refused extends Error {
 }
 const no = (status, code) => { throw new Refused(status, code); };
 
-const HOUR = 36e5, AUTOMATIC = 30, SPACE = 300 * 2 ** 20, LARGEST_ASSET = 20 * 2 ** 20;
+const HOUR = 36e5, AUTOMATIC = 30, SPACE = 300 * 2 ** 20;
 /** The name of a version that another device had written. The app has words for it. */
 const OTHER = "@other";
 
@@ -136,7 +137,7 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
   /** Names go into task.md, with commas between them. */
   const collectionName = (user, value, but = "") => {
     const n = name(value);
-    if (n.includes(",") || /^(server|none)$/i.test(n)) no(400, "name");
+    if (!isCollectionName(n)) no(400, "collectionName");
     return db.get("SELECT 1 FROM collections WHERE name = ? AND id <> ? AND (teacher = ? OR everybody = 1)", n, but, user.id) ? no(409, "collectionTaken") : n;
   };
   const forEverybody = () => db.all("SELECT * FROM collections WHERE everybody = 1 ORDER BY name");
@@ -708,7 +709,7 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
       };
     }),
     "POST collections": ({ user, body }) => {
-      if (db.get("SELECT count(*) AS n FROM collections WHERE teacher = ?", user.id).n >= 200) no(400, "invalid");
+      if (db.get("SELECT count(*) AS n FROM collections WHERE teacher = ?", user.id).n >= MOST_COLLECTIONS) no(400, "invalid");
       const made = newId();
       db.run("INSERT INTO collections (id, name, teacher, created) VALUES (?, ?, ?, ?)", made, collectionName(user, body.name), user.id, Date.now());
       return { id: made };
@@ -745,26 +746,37 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
       db.all_or_nothing(() => {
         ownCollection(user, c.id);
         checkSpace(user, { size: packed.reduce((n, [, x]) => n + (x.data?.length ?? 0), 0) });
-        for (const [p, x] of packed) db.run("INSERT INTO assets VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET hash = excluded.hash, size = excluded.size", c.id, p, db.keepFile(x), x.size);
-        if (db.get("SELECT count(*) AS n FROM assets WHERE collection = ?", c.id).n > 2000) no(413, "space");
+        for (const [p, x] of packed) db.run("INSERT INTO assets (collection, path, hash, size) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET hash = excluded.hash, size = excluded.size, blob = NULL", c.id, p, db.keepFile(x), x.size);
+        const paths = db.all("SELECT path FROM assets WHERE collection = ?", c.id).map(a => a.path);
+        if (paths.length > MOST_FILES) no(413, "space");
+        if (hasClash(paths)) no(409, "assetTaken");
       });
       return {};
     },
-    /** `path`: a file, or a sprite with "/" at the end. */
-    "DELETE collections/:id/files": ({ user, id, query }) => {
-      const c = ownCollection(user, id), p = String(query.get("path") ?? "");
-      db.run("DELETE FROM assets WHERE collection = ?1 AND (path = ?2 OR substr(?2, -1) = '/' AND substr(path, 1, length(?2)) = ?2)", c.id, p);
-      return {};
-    },
-    "POST collections/:id/move": ({ user, id, body }) => {
-      const c = ownCollection(user, id), from = String(body.from ?? ""), to = String(body.to ?? "").normalize("NFC"), all = db.all("SELECT * FROM assets WHERE collection = ?", c.id), isMoved = p => p === from || from.endsWith("/") && p.startsWith(from);
-      const moved = all.filter(a => isMoved(a.path)).map(a => ({ ...a, to: to + a.path.slice(from.length) })), others = new Set(all.filter(a => !isMoved(a.path)).map(a => a.path));
-      if (!moved.length) no(404, "missing");
-      if (from.endsWith("/") !== to.endsWith("/") || !moved.every(a => isPath(a.to) && isAssetPath(a.to))) no(400, "assetPath");
-      if (moved.some(a => others.has(a.to)) || to.endsWith("/") && [...others].some(p => p.startsWith(to))) no(409, "assetTaken");
+    /** { remove: [path], move: [{ from, to }] }: all of it, or nothing. A path is a file, or a sprite with "/" at the end. */
+    "POST collections/:id/change": ({ user, id, body }) => {
+      const c = ownCollection(user, id), { remove = [], move = [] } = body, isList = (list, fits) => Array.isArray(list) && list.length <= 2000 && list.every(fits), isText = v => typeof v === "string" && v !== "";
+      if (!isList(remove, isText) || !isList(move, m => isText(m?.from) && isText(m.to))) no(400, "invalid");
+      const all = new Map(db.all("SELECT * FROM assets WHERE collection = ?", c.id).map(a => [a.path, a])), gone = [];
+      const take = p => {
+        const found = [...all.values()].filter(a => p.endsWith("/") ? a.path.startsWith(p) : a.path === p);
+        if (!found.length) no(404, "missing");
+        for (const a of found) all.delete(a.path);
+        gone.push(...found);
+        return found;
+      };
+      remove.forEach(take);
+      const moved = move.map(({ from, to }) => ({ from, to: to.normalize("NFC"), files: take(from) }));
+      for (const { from, to, files } of moved) {
+        const places = files.map(a => to + a.path.slice(from.length));
+        if (from.endsWith("/") !== to.endsWith("/") || !places.every(p => isPath(p) && isAssetPath(p))) no(400, "assetPath");
+        if (places.some(p => all.has(p)) || to.endsWith("/") && [...all.keys()].some(p => p.startsWith(to))) no(409, "assetTaken");
+        files.forEach((a, n) => all.set(places[n], { ...a, path: places[n], isNew: true }));
+      }
+      if (hasClash(all.keys())) no(409, "assetTaken");
       db.all_or_nothing(() => {
-        for (const a of moved) db.run("DELETE FROM assets WHERE collection = ? AND path = ?", c.id, a.path);
-        for (const a of moved) db.run("INSERT INTO assets VALUES (?, ?, ?, ?)", c.id, a.to, a.hash, a.size);
+        for (const a of gone) db.run("DELETE FROM assets WHERE collection = ? AND path = ?", c.id, a.path);
+        for (const a of all.values()) if (a.isNew) db.run("INSERT INTO assets VALUES (?, ?, ?, ?, ?)", c.id, a.path, a.hash, a.size, a.blob);
       });
       return {};
     },
@@ -778,6 +790,8 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
         keys: db.all("SELECT id, name, created, used FROM keys WHERE user = ? ORDER BY created DESC", user.id),
       };
     },
+    /** What git logs in with, for the library and the collections. */
+    "GET keys": ({ user }) => libraries.isAvailable ? db.all("SELECT id, name, created, used FROM keys WHERE user = ? ORDER BY created DESC", user.id) : no(503, "git"),
     "GET library/task": async ({ user, query }) => {
       await itemOf(user, query.get("path"));
       const task = await libraries.task(user.id, query.get("path")), { offer: given, missing } = withIds(user, task.offer);
@@ -945,6 +959,7 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
       db.run("DELETE FROM collections WHERE teacher = ? AND everybody = 0", person.id);
       db.run("DELETE FROM users WHERE id = ?", person.id);
       libraries.forget(person.id);
+      db.assets.forget(person.id);
       return {};
     },
     "GET admin/backup": async () => {
@@ -978,6 +993,8 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
     return no(404, "missing");
   }, {
     /** Whose key for git this is. */
+    /** Bytes that somebody can still add. */
+    spaceLeft: user => SPACE - db.spaceOf(user.id),
     userOfKey(key) {
       const row = /^cb-[\w-]{32}$/.test(key) && db.get("SELECT keys.id AS key, keys.used, users.* FROM keys JOIN users ON users.id = keys.user WHERE keys.hash = ? AND users.role <> 'student' AND users.fresh = 0", hashOf(key));
       if (!row) return null;

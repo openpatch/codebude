@@ -163,19 +163,25 @@ await check("a collection: made on its page, offered by a task, and only what is
   await dialog.locator(".choices #ok").click();
   await teacher.waitForURL(/collections\/[\w-]+$/);
   const collection = teacher.url().split("/").at(-1);
+  const importer = teacher.locator(".importer"), into = files => importer.locator("input[type=file]").first().setInputFiles(files), row = text => importer.locator(".import-rows li", { hasText: text });
   await teacher.locator("main button.main").click();
-  await dialog.locator("input[type=file]").setInputFiles([{ name: "Star.svg", mimeType: "image/svg+xml", buffer: star }]);
-  await dialog.locator("label:has-text('Topic') input").fill("Sky");
-  await picture(teacher, "assets-dialog");
-  await dialog.locator(".choices #ok").click();
+  await into([{ name: "Star.svg", mimeType: "image/svg+xml", buffer: star }]);
+  await row("Star.svg").locator("label:has-text('Topic') input").fill("Sky");
+  await importer.locator(".import-end button.main").click();
   await teacher.locator(".asset-tiles li", { hasText: "Star.svg" }).waitFor();
-  // a whole folder: what fits goes where it belongs
+  // a whole folder: what fits goes where it belongs, and it can be seen before
   const from = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-assets-"));
-  for (const [f, bytes] of Object.entries({ "Pack/Tiere/Hund.svg": star, "Pack/weather.csv": "a,b", "Pack/ping.wav": "RIFF", "Pack/.DS_Store": "x" })) {
+  for (const [f, bytes] of Object.entries({ "Pack/Tiere/Hund.svg": star, "Pack/weather.csv": "a,b", "Pack/ping.wav": "RIFF", "Pack/sprites/lost.svg": star, "Pack/.DS_Store": "x" })) {
     fs.mkdirSync(path.dirname(path.join(from, f)), { recursive: true });
     fs.writeFileSync(path.join(from, f), bytes);
   }
-  await teacher.locator("main input[webkitdirectory]").setInputFiles(path.join(from, "Pack"));
+  await teacher.locator("main button.main").click();
+  await importer.locator("input[webkitdirectory]").setInputFiles(path.join(from, "Pack"));
+  await row("Hund.svg").waitFor();
+  await importer.locator("summary", { hasText: "1 file is left out" }).waitFor();
+  await teacher.waitForFunction(() => [...document.querySelectorAll(".samples img")].some(i => i.naturalWidth));
+  await picture(teacher, "assets-import");
+  await importer.locator("button", { hasText: "Add 3 files" }).click();
   await teacher.locator(".asset-tiles li", { hasText: "weather.csv" }).waitFor();
   fs.rmSync(from, { recursive: true });
   assert.deepEqual((await ok(teacher, "GET", "collections/" + collection)).files.map(f => f.path), ["costumes/Sky/Star.svg", "costumes/Tiere/Hund.svg", "files/weather.csv", "sounds/ping.wav"]);
@@ -183,6 +189,31 @@ await check("a collection: made on its page, offered by a task, and only what is
   await dialog.locator(".fields input").first().fill("Sun");
   await dialog.locator(".choices #ok").click();
   await teacher.locator(".asset-tiles li", { hasText: "Sun.svg" }).waitFor();
+  // the same file again: it stays unless it shall be replaced
+  await teacher.locator("main button.main").click();
+  await into([{ name: "weather.csv", mimeType: "text/csv", buffer: Buffer.from("new") }]);
+  await importer.locator("label", { hasText: "Replace 1 file" }).waitFor();
+  assert.ok(await importer.locator(".import-end button.main").isDisabled());
+  await importer.locator("label", { hasText: "Replace 1 file" }).locator("input").check();
+  await importer.locator(".import-end button.main").click();
+  await importer.waitFor({ state: "detached" });
+  assert.equal(await teacher.evaluate(async c => (await fetch(`/api/assets/${c}/files%2Fweather.csv`)).text(), collection), "new");
+  // several at once: another topic, and gone
+  for (const n of ["Sun.svg", "Hund.svg"]) await teacher.locator(".asset-tiles li", { hasText: n }).locator("input").check();
+  assert.ok(await teacher.locator(".picked-bar").evaluate(e => { const { top, bottom } = e.getBoundingClientRect(); return top > 0 && bottom <= innerHeight; }), "what can be done with them is in sight");
+  await picture(teacher, "assets-picked");
+  await teacher.locator(".picked-bar button", { hasText: "Change topic" }).click();
+  await dialog.locator(".fields input").fill("Space");
+  await dialog.locator(".choices #ok").click();
+  await teacher.locator("h3", { hasText: "Space" }).waitFor();
+  assert.equal(await teacher.locator(".picked-bar").count(), 0);
+  await teacher.locator(".asset-tiles li", { hasText: "ping.wav" }).locator("input").check();
+  await teacher.locator(".picked-bar button", { hasText: "Remove" }).click();
+  await dialog.locator(".choices #ok").click();
+  await teacher.locator(".asset-tiles li", { hasText: "ping.wav" }).waitFor({ state: "detached" });
+  await teacher.locator("input[type=search]").fill("hund");
+  assert.deepEqual(await teacher.locator(".asset-tiles b").allInnerTexts(), ["Hund.svg"]);
+  await teacher.locator("input[type=search]").fill("");
   await teacher.waitForFunction(() => [...document.querySelectorAll(".asset-tiles img")].every(i => i.complete && i.naturalWidth));
   await picture(teacher, "assets-page");
   const size = teacher.viewportSize();
@@ -191,13 +222,38 @@ await check("a collection: made on its page, offered by a task, and only what is
   await picture(teacher, "assets-phone");
   await teacher.setViewportSize(size);
   await teacher.goto(base + "collections");
-  await teacher.locator(".library li", { hasText: "Sea" }).waitFor();
+  await teacher.locator(".asset-cards a", { hasText: "Sea" }).waitFor();
+  // many collections at once, from an archive and a Scratch project
+  const zipped = await teacher.evaluate(async star => {
+    const { zip } = await import("/standalone/codebude-files.js"), text = t => new TextEncoder().encode(t);
+    const pack = async all => [...new Uint8Array(await zip(all).arrayBuffer())], hash = "0123456789abcdef0123456789abcdef";
+    const target = (name, more) => ({ name, isStage: false, variables: {}, lists: {}, broadcasts: {}, blocks: {}, comments: {}, currentCostume: 0, costumes: [{ name: name + "-1", assetId: hash, md5ext: hash + ".svg", dataFormat: "svg", rotationCenterX: 0, rotationCenterY: 0 }], sounds: [], ...more });
+    return { packs: await pack([["Woods/Trees/oak.svg", text(star)], ["Woods/Trees/elm.svg", text(star)], ["Town/sounds/bell.wav", text("RIFF")], ["Town/house.svg", text(star)]]), game: await pack([["project.json", text(JSON.stringify({ targets: [target("Stage", { isStage: true }), target("Cat")], monitors: [], extensions: [], meta: { semver: "3.0.0" } }))], [hash + ".svg", text(star)]]) };
+  }, star.toString());
+  await teacher.locator("main button", { hasText: "Import" }).click();
+  await into([{ name: "Packs.zip", mimeType: "application/zip", buffer: Buffer.from(zipped.packs) }, { name: "Game.sb3", mimeType: "", buffer: Buffer.from(zipped.game) }]);
+  await row("Cat").waitFor();
+  await picture(teacher, "assets-import-many");
+  const wide = teacher.viewportSize();
+  await teacher.setViewportSize({ width: 390, height: 800 });
+  assert.ok(await teacher.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the import fits on a phone");
+  await picture(teacher, "assets-import-phone");
+  await teacher.setViewportSize(wide);
+  await importer.locator("button", { hasText: "Add 7 files to 3 collections" }).click();
+  await teacher.locator(".asset-cards a", { hasText: "Woods" }).waitFor();
+  const made = Object.fromEntries(await Promise.all((await ok(teacher, "GET", "collections")).map(async c => [c.name, (await ok(teacher, "GET", "collections/" + c.id)).files.map(f => f.path)])));
+  assert.deepEqual([made.Woods, made.Town, made.Game], [["costumes/Trees/elm.svg", "costumes/Trees/oak.svg"], ["costumes/house.svg", "sounds/bell.wav"], ["backdrops/Stage-1.svg", "sprites/Cat/Cat-1.svg", "sprites/Cat/code.scratch"]]);
   await picture(teacher, "assets-list");
+  await teacher.locator("main button", { hasText: "git" }).click();
+  await dialog.locator("code", { hasText: "git/assets.git codebude-assets" }).waitFor();
+  await picture(teacher, "assets-git");
+  await dialog.locator(".choices #ok").click();
   // in a task: also a sprite of the project, with its blocks
   await teacher.goto(`${base}classes/${room.id}/tasks/new?from=example%20blockflow-fish&title=Sea`);
   await ready(teacher);
   await teacher.locator("#panel .offers button").click();
   await dialog.locator("select").first().selectOption("Fish");
+  await dialog.locator("select").nth(1).selectOption({ label: "Sea" });
   await dialog.locator(".choices #ok").click();
   await toast(teacher, "are in the collection");
   await teacher.locator("#panel .offers label", { hasText: "of the server" }).locator("input").uncheck();

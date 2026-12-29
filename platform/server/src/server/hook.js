@@ -1,6 +1,7 @@
 // Runs after a push (see library.js) and says in the terminal what is in the library now.
 import { STARTS } from "../shared/project-types.js";
-import { newest, readTasks } from "./library.js";
+import { readTasks } from "./library.js";
+import { newest } from "./repository.js";
 
 const words = {
   en: {

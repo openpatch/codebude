@@ -70,11 +70,12 @@ export function createServer({ data, app, assets = null, isAssetsOnly = false, i
   async function answerGit(request, response, url) {
     const headers = { "x-content-type-options": "nosniff", "cache-control": "no-store" }, refuse = (status, text, more = {}) => response.writeHead(status, { ...headers, ...more, "content-type": TYPES.txt }).end(text + "\n");
     try {
-      const rest = /^\/git\/library(?:\.git)?\/(info\/refs|git-[a-z-]+)$/.exec(url.pathname)?.[1];
+      const [, which, rest] = /^\/git\/(library|assets)(?:\.git)?\/(info\/refs|git-[a-z-]+)$/.exec(url.pathname) ?? [];
       if (!rest || !data.libraries.isAvailable) return refuse(404, "not found");
       const given = Buffer.from(/^Basic (.+)$/i.exec(request.headers.authorization ?? "")?.[1] ?? "", "base64").toString(), user = api.userOfKey(given.slice(given.indexOf(":") + 1));
       if (!user) return refuse(401, "The password for git is a key from your library in Codebude", { "www-authenticate": 'Basic realm="Codebude", charset="UTF-8"' });
-      await data.libraries.serve(request, response, user.id, rest, url.searchParams, headers);
+      if (which === "library") await data.libraries.serve(request, response, user.id, rest, url.searchParams, headers);
+      else await data.assets.serve(request, response, user.id, rest, url.searchParams, headers, { space: api.spaceLeft(user), language: /^de\b/i.test(request.headers["accept-language"] ?? "") ? "de" : "en" });
     } catch (e) {
       log.error(e);
       if (response.headersSent) response.destroy();

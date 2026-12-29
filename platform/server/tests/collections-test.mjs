@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { Data } from "../src/server/data.js";
 import { createServer } from "../src/server/server.js";
-import { contentsOf, portions, sortFolder } from "../src/web/lib/collections.js";
+import { contentsOf, openSources, placesOf, planImport, portions } from "../src/web/lib/collections.js";
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-collections-")), app = path.join(folder, "app"), errors = [];
 fs.mkdirSync(path.join(app, "asset-library"), { recursive: true });
@@ -63,11 +63,11 @@ try {
     assert.equal(await status(anna, "POST", `collections/${sea}/files`, { files: { "files/big.bin": Buffer.alloc(20 * 2 ** 20 + 1).toString("base64") } }), 413);
     const [c] = await anna.ok("GET", "collections");
     assert.deepEqual([c.name, c.counts, c.everybody, c.canFill, c.tasks], ["Sea", { costumes: 2, backdrops: 0, sounds: 1, sprites: 1, files: 1 }, false, true, 0]);
-    for (const name of ["", "a, b", "Server", "none"]) assert.equal(await status(anna, "POST", "collections", { name }), 400, name);
+    for (const name of ["", "a, b", "Server", "none", "a/b", ".x", "x.", "con", "a?"]) assert.equal(await status(anna, "POST", "collections", { name }), 400, name);
     assert.equal(await status(anna, "POST", "collections", { name: "Sea" }), 409);
   });
   await check("other names and topics", async () => {
-    const move = (from, to) => status(anna, "POST", `collections/${sea}/move`, { from, to }), paths = async () => (await anna.ok("GET", "collections/" + sea)).files.map(f => f.path);
+    const move = (from, to) => status(anna, "POST", `collections/${sea}/change`, { move: [{ from, to }] }), paths = async () => (await anna.ok("GET", "collections/" + sea)).files.map(f => f.path);
     assert.equal(await move("sprites/Crab/", "sprites/Beach/Crab/"), 200);
     assert.equal(await move("costumes/Kelp.png", "costumes/Plants/Kelp.png"), 200);
     assert.deepEqual(await paths(), ["costumes/Fish/Cod.svg", "costumes/Plants/Kelp.png", "files/Tides/2025.csv", "sounds/Splash.wav", "sprites/Beach/Crab/code.scratch", "sprites/Beach/Crab/crab.svg"]);
@@ -76,6 +76,17 @@ try {
     assert.equal(await move("costumes/Fish/Cod.svg", "costumes/Fish/"), 400);
     assert.equal(await move("sprites/Beach/Crab/", "costumes/Crab/"), 400); // blocks are no picture
     assert.equal(await move("nothing", "costumes/a.svg"), 404);
+    // many at once: all of it or nothing, also when two change places
+    const change = body => status(anna, "POST", `collections/${sea}/change`, body), before = await paths();
+    assert.equal(await change({ remove: ["sounds/Splash.wav"], move: [{ from: "costumes/Fish/Cod.svg", to: "costumes/x.txt" }] }), 400);
+    assert.equal(await change({ move: [{ from: "costumes/Fish/Cod.svg", to: "costumes/a.svg" }, { from: "costumes/Plants/Kelp.png", to: "costumes/a.svg" }] }), 409);
+    assert.equal(await change({ remove: "sounds/Splash.wav" }), 400);
+    assert.deepEqual(await paths(), before);
+    assert.equal(await change({ move: [{ from: "costumes/Fish/Cod.svg", to: "costumes/Fish/Kelp.svg" }, { from: "costumes/Plants/Kelp.png", to: "costumes/Fish/Cod.png" }] }), 200);
+    assert.equal(await change({ move: [{ from: "costumes/Fish/Kelp.svg", to: "costumes/Fish/Cod.svg" }, { from: "costumes/Fish/Cod.png", to: "costumes/Plants/Kelp.png" }] }), 200);
+    assert.deepEqual(await paths(), before);
+    // git and disks cannot have a file and a folder with the same name
+    assert.equal(await status(anna, "POST", `collections/${sea}/files`, { files: { "files/Tides/2025.csv/a.csv": b64("a") } }), 409);
   });
   await check("a collection is only for its teacher, until a task offers it", async () => {
     for (const who of [ben, admin]) {
@@ -154,7 +165,7 @@ try {
     again.close();
     // a sprite goes as a whole, and nothing else that begins like it
     await anna.ok("POST", `collections/${sea}/files`, { files: { "sprites/Beach/Crabs/a.svg": b64("<svg/>") } });
-    await anna.ok("DELETE", `collections/${sea}/files?path=${encodeURIComponent("sprites/Beach/Crab/")}`);
+    await anna.ok("POST", `collections/${sea}/change`, { remove: ["sprites/Beach/Crab/"] });
     assert.deepEqual((await anna.ok("GET", "collections/" + sea)).files.map(f => f.path).filter(p => p.startsWith("sprites")), ["sprites/Beach/Crabs/a.svg"]);
     const count = () => data.get("SELECT count(*) AS n FROM blobs").n, full = count();
     await anna.ok("DELETE", "collections/" + sea);
@@ -173,11 +184,36 @@ try {
     await admin.ok("PATCH", "collections/" + shared, { everybody: false }); // and has somebody again
     assert.equal((await admin.ok("GET", "collections/" + shared)).canFill, true);
   });
-  await check("a folder is sorted in the browser", () => {
-    assert.deepEqual(Object.fromEntries(sortFolder(["Pack/Kostüme/Tiere/Hund.svg", "Pack/sprites/Ball/ball.png", "Pack/sprites/lost.png", "Pack/costumes/readme.txt", "Pack/.git/x"])), { "Pack/Kostüme/Tiere/Hund.svg": "costumes/Tiere/Hund.svg", "Pack/sprites/Ball/ball.png": "sprites/Ball/ball.png" });
-    assert.deepEqual(Object.fromEntries(sortFolder(["a.svg", "Pack/Sea/b.png", "Pack/c.csv", "Pack/Sea/d.mp3"])), { "a.svg": "costumes/a.svg", "Pack/Sea/b.png": "costumes/Sea/b.png", "Pack/c.csv": "files/c.csv", "Pack/Sea/d.mp3": "sounds/Sea/d.mp3" });
+  await check("an import: what goes where", async () => {
+    const plan = (paths, isSplit) => planImport(paths.map(p => ({ path: p, size: p.startsWith("Pack/huge") ? 3e7 : 5 })), isSplit), places = (...a) => Object.fromEntries(placesOf(plan(...a).rows).map(p => [p.source.path, (p.collection && p.collection + ": ") + p.path]));
+    // folders named like the kinds say it; what is in front of them is a topic
+    assert.deepEqual(places(["Pack/Kostüme/Tiere/Hund.svg", "Pack/sprites/Ball/ball.png", "Pack/sprites/lost.png", "Pack/costumes/readme.txt", "Pack/.git/x", "Pack/A/sounds/x.wav"]), { "Pack/Kostüme/Tiere/Hund.svg": "costumes/Tiere/Hund.svg", "Pack/sprites/Ball/ball.png": "sprites/Ball/ball.png", "Pack/A/sounds/x.wav": "sounds/A/x.wav" });
+    assert.deepEqual(plan(["Pack/sprites/lost.png", "Pack/huge.png", "Pack/a.png", "Pack/Thumbs.db"]).skipped, [{ path: "Pack/sprites/lost.png", why: "unfit" }, { path: "Pack/huge.png", why: "large" }]);
+    // others are topics, and a folder with blocks is a sprite
+    assert.deepEqual(places(["a.svg", "Sea/b.png", "Sea/d.mp3", "Sea/c.csv", "Crab/code.scratch", "Crab/crab.svg"]), { "a.svg": "costumes/a.svg", "Sea/b.png": "costumes/Sea/b.png", "Sea/d.mp3": "sounds/Sea/d.mp3", "Sea/c.csv": "files/Sea/c.csv", "Crab/code.scratch": "sprites/Crab/code.scratch", "Crab/crab.svg": "sprites/Crab/crab.svg" });
+    // a collection for each folder
+    const split = ["All/Sea, deep/Fish/cod.svg", "All/Sky/costumes/Birds/owl.svg", "All/lost.svg"];
+    assert.deepEqual(places(split, true), { "All/Sea, deep/Fish/cod.svg": "Sea deep: costumes/Fish/cod.svg", "All/Sky/costumes/Birds/owl.svg": "Sky: costumes/Birds/owl.svg", "All/lost.svg": "costumes/lost.svg" });
+    assert.deepEqual([plan(split, true).folders, plan(split, true).around], [["Sea, deep", "Sky"], "All"]);
+    // what has been changed in the rows
+    const [row] = plan(["Dog/dog-1.png", "Dog/dog-2.png", "x.svg"]).rows.filter(r => r.topic === "Dog"), as = change => placesOf([{ ...row, ...change }]).map(p => p.path);
+    assert.deepEqual(as({ kind: "sprites", topic: "Animals" }), ["sprites/Animals/dog-1/dog-1.png", "sprites/Animals/dog-2/dog-2.png"]);
+    assert.deepEqual(as({ kind: "sprite", topic: "", sprite: "Dog" }), ["sprites/Dog/dog-1.png", "sprites/Dog/dog-2.png"]);
+    assert.deepEqual(as({ kind: "backdrops", topic: " a / /b? " }), ["backdrops/a/b-/dog-1.png", "backdrops/a/b-/dog-2.png"]);
+    // two files for one place
+    const rows = plan(["A/x.png", "B/x.png"]).rows.map(r => ({ ...r, topic: "" }));
+    assert.deepEqual(placesOf(rows).map(p => p.path), ["costumes/x.png", "costumes/x 2.png"]);
     assert.deepEqual(portions([["a", { length: 5 }], ["b", { length: 5 }], ["c", { length: 9 }]], 10).map(p => p.map(([n]) => n)), [["a", "b"], ["c"]]);
     assert.deepEqual(contentsOf([{ path: "sprites/Beach/Crab/a.svg", size: 1 }, { path: "sprites/Beach/Crab/code.scratch", size: 2 }]).sprites, [{ path: "sprites/Beach/Crab/", name: "Crab", topic: "Beach", picture: "sprites/Beach/Crab/a.svg", size: 3 }]);
+  });
+  await check("an import: archives and Scratch projects are opened", async () => {
+    const file = text => new File([text], "x"), entries = { zip: [["Sea/cod.svg", "1"], ["Sea/__MACOSX/x", "2"]], flat: [["costumes/a.svg", "1"], ["b.png", "2"]] };
+    const tools = { unzip: async bytes => entries[new TextDecoder().decode(bytes)]?.map(([p, t]) => [p, new TextEncoder().encode(t)]) ?? assert.fail("broken"), readScratch: async () => ({ files: { "Stage/code.scratch": "{}", "Cat/code.scratch": "{}" }, assets: { "Stage/beach.png": new Uint8Array(3), "Stage/pop.wav": new Uint8Array(2), "Cat/cat.svg": new Uint8Array(4) } }) };
+    const real = console.error;
+    console.error = () => { };
+    const { sources, broken } = await openSources([{ path: "a.zip", file: file("zip") }, { path: "in/Pack.zip", file: file("flat") }, { path: "Game.sb3", file: file("x") }, { path: "bad.zip", file: file("?") }, { path: "c.txt", file: file("c") }], tools).finally(() => { console.error = real; });
+    assert.deepEqual(sources.map(s => [s.path, s.size]), [["Sea/cod.svg", 1], ["in/Pack/costumes/a.svg", 1], ["in/Pack/b.png", 1], ["Game/backdrops/beach.png", 3], ["Game/sounds/pop.wav", 2], ["Game/sprites/Cat/cat.svg", 4], ["Game/sprites/Cat/code.scratch", 2], ["c.txt", 1]].toSorted((a, b) => sources.findIndex(s => s.path === a[0]) - sources.findIndex(s => s.path === b[0])));
+    assert.deepEqual(broken, ["bad.zip"]);
   });
   assert.deepEqual(errors, []);
 } finally {

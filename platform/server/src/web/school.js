@@ -16,7 +16,7 @@ import { Admin } from "./pages/admin";
 import { Classroom } from "./pages/classroom";
 import { Library } from "./pages/library";
 import { Collection, Collections } from "./pages/collections";
-import { join, portions, safe, sortFolder } from "./lib/collections.js";
+import { join, openSources, portions, safe } from "./lib/collections.js";
 import { Live } from "./pages/live";
 import { progressOf, stateOf } from "./lib/progress.js";
 import { Featured, Gallery } from "./pages/gallery";
@@ -650,7 +650,26 @@ export class School {
   /** Where the IDE finds what there is to choose from in a project; null for the small library of the app. */
   assetsFor(project) { return !this.hasAccount ? null : `api/assets${project.task && this.isStudent ? `?task=${encodeURIComponent(project.task)}` : ""}`; }
   async #drawCollections() {
-    return [createElement(Collections, { T: this.#T, collections: await this.#call("GET", "collections"), create: () => this.#newCollection() })];
+    return [createElement(Collections, { T: this.#T, collections: await this.#call("GET", "collections"), create: () => this.#newCollection(), git: () => this.#try(async () => {
+      await this.#showGit(await this.#call("GET", "keys"), { repository: "assets", words: this.#T.gitAssets });
+      this.draw(true);
+    }), open: files => this.#openSources(files), send: async (places, isReplacing, progress) => {
+      const into = [...Map.groupBy(places, p => p.collection)];
+      let sent = 0, last;
+      const isDone = await this.#try(async () => {
+        const known = new Map((await this.#call("GET", "collections")).filter(c => c.canFill).map(c => [c.name, c.id]));
+        for (const [name, some] of into) {
+          last = known.get(name) ?? (await this.#call("POST", "collections", { name })).id;
+          known.set(name, last);
+          await this.#import(last, some, isReplacing, n => progress(sent + n));
+          sent += some.length;
+        }
+        return true;
+      });
+      if (isDone && into.length === 1) this.#app.go(addressOf("collections", last));
+      else this.draw(true); // some collections can be there even if not everything went well
+      return !!isDone;
+    } })];
   }
   async #newCollection() {
     const T = this.#T, v = await this.#ask({ title: T.newCollection.replace(" …", ""), text: T.newCollectionText, fields: [{ id: "name", label: T.name, maxLength: 60 }], ok: T.create });
@@ -660,6 +679,8 @@ export class School {
     const T = this.#T, c = await this.#call("GET", `collections/${id}`), at = `collections/${id}`, update = job => this.#try(async () => {
       if (await job() !== false) this.draw(true);
     });
+    /** Says whether it has been done. */
+    const both = async job => await this.#try(async () => await job() !== false && (await this.draw(true), true)) ?? false;
     this.#shownName = c.name;
     return [createElement(Collection, {
       T, collection: c, isAdmin: this.#user.role === "admin",
@@ -673,48 +694,45 @@ export class School {
         await this.#call("DELETE", at);
         await this.#app.go(addressOf("collections"));
       }),
-      add: () => update(async () => {
-        const files = await this.#askAssets(c);
-        return files.length ? this.#sendAssets(id, files) : false;
-      }),
-      addFolder: chosen => update(async () => {
-        const places = sortFolder(chosen.map(f => f.path));
-        if (!places.size) return this.#app.toast(T.nothingFits), false;
-        await this.#sendAssets(id, await Promise.all(chosen.filter(f => places.has(f.path)).map(async f => [places.get(f.path), new Uint8Array(await f.file.arrayBuffer())])));
-      }),
+      open: files => this.#openSources(files),
+      send: async (places, isReplacing, progress) => {
+        const isDone = await this.#try(async () => (await this.#import(id, places, isReplacing, progress), true));
+        await this.draw(true);
+        return !!isDone;
+      },
       change: (item, kind) => update(async () => {
         const isSprite = kind === "sprites", dot = isSprite ? -1 : item.name.lastIndexOf("."), ending = dot > 0 ? item.name.slice(dot) : "";
         const v = await this.#ask({ title: T.changeAsset, fields: [{ id: "name", label: T.name, value: dot > 0 ? item.name.slice(0, dot) : item.name, maxLength: 80 }, { id: "topic", label: T.assetTopic, value: item.topic, maxLength: 80 }], ok: T.save });
         if (!v || !safe(v.name)) return false;
         const to = join(kind, ...v.topic.split("/").map(safe), safe(v.name)) + (isSprite ? "/" : ending);
-        return to !== item.path ? this.#call("POST", `${at}/move`, { from: item.path, to }) : false;
+        return to !== item.path ? this.#call("POST", `${at}/change`, { move: [{ from: item.path, to }] }) : false;
       }),
-      drop: item => update(() => this.#call("DELETE", `${at}/files?path=${encodeURIComponent(item.path)}`)),
+      move: items => both(async () => {
+        const topics = new Set(items.map(i => i.topic)), v = await this.#ask({ title: T.moveAssets.replace(" …", ""), text: T.moveAssetsText(items.length), fields: [{ id: "topic", label: T.assetTopic, value: topics.size === 1 ? [...topics][0] : "", maxLength: 80 }], ok: T.save });
+        if (!v) return false;
+        const topic = v.topic.split("/").map(safe), move = items.map(({ path: from, name }) => ({ from, to: join(from.split("/")[0], ...topic, name) + (from.endsWith("/") ? "/" : "") })).filter(m => m.from !== m.to);
+        if (move.length) await this.#call("POST", `${at}/change`, { move });
+      }),
+      drop: items => both(async () => {
+        if (!await this.#ask({ title: T.removeAssets.replace(" …", ""), text: T.removeAssetsText(items.length, items[0].name), ok: T.remove })) return false;
+        await this.#call("POST", `${at}/change`, { remove: items.map(i => i.path) });
+      }),
     })];
   }
-  /** Asks for files, what they are, and their topic. → [[path, bytes]] */
-  async #askAssets(c) {
-    const T = this.#T, { make } = this.#app, topics = [...new Set(c.files.map(f => f.path.split("/").slice(1, f.path.startsWith("sprites/") ? -2 : -1).join("/")).filter(Boolean))].sort();
-    const kind = this.#input({ value: "costumes", options: Object.entries(T.assetKinds).map(([value, text]) => ({ value, text })) }), list = make("datalist", { id: "topics" }, ...topics.map(value => make("option", { value })));
-    const topic = this.#input({ maxLength: 80 }), nameInput = this.#input({ maxLength: 60 }), chosen = make("input", { type: "file", multiple: true, required: true }), nameBox = this.#labelled({ label: T.assetName }, nameInput), fit = () => {
-      nameBox.hidden = kind.value !== "sprites";
-      chosen.accept = { sounds: ".wav,.mp3", sprites: ".svg,.png,.jpg,.jpeg,.gif,.bmp,.wav,.mp3,.scratch", files: "" }[kind.value] ?? ".svg,.png,.jpg,.jpeg,.gif,.bmp";
-    };
-    topic.setAttribute("list", "topics");
-    kind.addEventListener("change", fit);
-    fit();
-    if (!await this.#app.dialog({ title: T.addToCollection.replace(" …", ""), content: make("div", { className: "fields" }, this.#labelled({ label: T.assetKind }, kind), this.#labelled({ label: T.files }, chosen), nameBox, this.#labelled({ label: T.assetTopic }, topic), list), ok: T.add })) return [];
-    const files = await Promise.all([...chosen.files].map(async f => [safe(f.name), new Uint8Array(await f.arrayBuffer())])), first = files.find(([p]) => !/\.(wav|mp3|scratch)$/i.test(p))?.[0] ?? files[0]?.[0] ?? "";
-    const sprite = kind.value !== "sprites" ? "" : safe(nameInput.value) || first.replace(/\.\w+$/, "").replace(/[\s_-]*\d+$/, "") || "_";
-    return files.map(([p, bytes]) => [join(kind.value, ...topic.value.split("/").map(safe), sprite, p), bytes]);
+  #openSources(files) { return openSources(files, { unzip: this.#app.unzip, readScratch: this.#app.readScratch }); }
+  /** `places`: [{ path, source }] of an import. Without `isReplacing`, what is there stays. */
+  async #import(id, places, isReplacing, progress) {
+    const there = new Set(isReplacing ? [] : (await this.#call("GET", `collections/${id}`)).files.map(f => f.path)), files = places.filter(p => !there.has(p.path));
+    await this.#sendAssets(id, files.map(({ path, source }) => [path, { length: source.size, read: source.read }]), n => progress(places.length - files.length + n));
   }
-  async #sendAssets(id, files) {
-    const all = portions(files);
+  /** `files`: [[path, bytes or { length, read() }]]; they are only read when it is their turn. */
+  async #sendAssets(id, files, progress = () => { }) {
     let sent = 0;
-    for (const some of all) {
-      if (all.length > 1) this.#app.toast(this.#T.sending(sent, files.length));
-      await this.#call("POST", `collections/${id}/files`, { files: Object.fromEntries(Object.entries(encodeProject({ files: {}, assets: Object.fromEntries(some) }).assets).map(([p, a]) => [p, a.data])) });
+    for (const some of portions(files)) {
+      const assets = Object.fromEntries(await Promise.all(some.map(async ([p, x]) => [p, x.read ? await x.read() : x])));
+      await this.#call("POST", `collections/${id}/files`, { files: Object.fromEntries(Object.entries(encodeProject({ files: {}, assets }).assets).map(([p, a]) => [p, a.data])) });
       sent += some.length;
+      progress(sent);
     }
     this.#app.toast(this.#T.added(files.length));
   }
@@ -936,12 +954,15 @@ export class School {
     return [createElement(Library, {
       T, tasks: found.tasks ?? [], isAvailable: found.isAvailable, typeName: this.#app.typeName,
       create: () => this.#newTask(), assign: async item => { if (await this.#assign(item)) this.draw(true); },
-      git: () => gitDialog({
-        make: this.#app.make, T, button: (...b) => this.#button(...b), addressOf,
-        time: t => this.#time(t), toast: text => this.#app.toast(text), dialog: this.#app.dialog,
-        call: (...c) => this.#call(...c), attempt: job => this.#try(job),
-      }, found.keys),
+      git: () => this.#showGit(found.keys),
     })];
+  }
+  #showGit(keys, more = {}) {
+    return gitDialog({
+      make: this.#app.make, T: this.#T, button: (...b) => this.#button(...b), addressOf,
+      time: t => this.#time(t), toast: text => this.#app.toast(text), dialog: this.#app.dialog,
+      call: (...c) => this.#call(...c), attempt: job => this.#try(job), ...more,
+    }, keys);
   }
   /** Gives a task of the library to classes. */
   async #assign({ path, title }) {

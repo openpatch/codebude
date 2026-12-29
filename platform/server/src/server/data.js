@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import { Worker } from "node:worker_threads";
 import { gunzip, gzip, gzipSync } from "node:zlib";
+import { AssetRepositories } from "./asset-repository.js";
 import { Libraries } from "./library.js";
 
 const pack = promisify(gzip), unpack = promisify(gunzip), derive = promisify(scrypt);
@@ -126,6 +127,9 @@ const SCHEMA = [`
   ALTER TABLE tasks ADD COLUMN offer INTEGER;
   CREATE TABLE offered (task TEXT NOT NULL REFERENCES tasks ON DELETE CASCADE, collection TEXT NOT NULL REFERENCES collections ON DELETE CASCADE, PRIMARY KEY (task, collection)) WITHOUT ROWID;
   CREATE INDEX offered_collection ON offered (collection);
+`, `
+  -- the name that git has for the content of an asset; null as long as nobody has asked
+  ALTER TABLE assets ADD COLUMN blob TEXT;
 `];
 /** The copy from before an update of the tables: scripts/deploy-server.sh puts it back if the new version does not start. */
 const BEFORE_UPDATE = "before-update.sqlite";
@@ -137,6 +141,9 @@ export function lastTime(hour, now = Date.now()) {
   if (at > now) at.setDate(at.getDate() - 1);
   return at.getTime();
 }
+
+/** Before the name of somebody in the table bundles: the repository with their collections of assets. */
+const ASSETS = "assets/";
 
 export class Data {
   #statements = new Map();
@@ -152,9 +159,11 @@ export class Data {
     if (version && version < SCHEMA.length) this.#copyBeforeUpdate();
     if (version < SCHEMA.length) this.all_or_nothing(() => { for (let i = version; i < SCHEMA.length; i++) this.database.exec(`${SCHEMA[i]}; PRAGMA user_version = ${i + 1};`); });
     this.libraries = new Libraries(path.join(folder, "libraries"));
+    this.assets = new AssetRepositories(path.join(folder, "asset-repositories"), this);
     // the file is a backup that has been put in place
     if (this.libraries.isAvailable) for (const { user, data } of this.all("SELECT * FROM bundles")) {
-      this.libraries.restore(user, data);
+      if (user.startsWith(ASSETS)) this.assets.restore(user.slice(ASSETS.length), data);
+      else this.libraries.restore(user, data);
       this.run("DELETE FROM bundles WHERE user = ?", user);
     }
   }
@@ -244,7 +253,7 @@ export class Data {
 
   /** One consistent file with everything, also while others write. It has its name only when it is complete. */
   async backup(file) {
-    const bundles = await this.libraries.bundles(), unfinished = file + ".new";
+    const bundles = [...await this.libraries.bundles(), ...(await this.assets.bundles()).map(([user, bundle]) => [ASSETS + user, bundle])], unfinished = file + ".new";
     fs.rmSync(unfinished, { force: true });
     try {
       await new Promise((done, failed) => {
@@ -272,7 +281,7 @@ export class Data {
         UNION SELECT base FROM tasks UNION SELECT base FROM submissions UNION SELECT changes FROM submissions WHERE changes NOT NULL UNION SELECT content FROM exhibits)
         DELETE FROM blobs WHERE hash NOT IN (SELECT hash FROM used UNION SELECT part FROM parts WHERE content IN (SELECT hash FROM used) UNION SELECT hash FROM assets)`);
     });
-    await this.libraries.tidy(user => !!this.get("SELECT 1 FROM users WHERE id = ?", user));
+    for (const all of [this.libraries, this.assets]) await all.tidy(user => !!this.get("SELECT 1 FROM users WHERE id = ?", user));
     const folder = path.join(this.folder, "backups");
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
     // what a server that was stopped in the middle has left

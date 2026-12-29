@@ -87,7 +87,7 @@ let lost = "";
 const DOCS = document.querySelector('meta[name="codebude-server"]') ? "https://openpatch.github.io/codebude/" : new URL("../", root).href;
 /** On a server (platform/server), projects belong to accounts; school.js does what that brings with it. Without an account they stay in this browser, as without a server. */
 const server = document.querySelector('meta[name="codebude-server"]')?.content, school = server ? new (await import("./school.js")).School(server, {
-  make, dialog, toast, settings, templates, look, go, openProject, showStart, showLost, projectParts, adoptProject, typeOf, typeName: type => T.types[type][0], lookEntries, showShell, libraryChoice, newTest,
+  make, dialog, toast, settings, templates, look, go, openProject, showStart, showLost, projectParts, adoptProject, typeOf, typeName: type => T.types[type][0], lookEntries, showShell, libraryChoice, newTest, unzip, readScratch,
   get language() { return language; }, get ide() { return ide; }, get current() { return current; }, get projects() { return projects; }, get theme() { return theme; }, get lost() { return lost; },
 }) : null;
 const store = await school?.enter() ?? await browserStore(() => toast(T.blocked));
@@ -268,9 +268,14 @@ async function openHex(file) {
     toast(T.noHex);
   }
 }
+/** A project of Scratch as files. */
+async function readScratch(bytes) {
+  const { fromEntries } = await import(/* @vite-ignore */ new URL("./standalone/blockflow/project.js", root).href);
+  return fromEntries(await unzip(bytes));
+}
 async function openBlocks(file) {
   try {
-    const [{ fromEntries }, bytes] = await Promise.all([import(/* @vite-ignore */ new URL("./standalone/blockflow/project.js", root).href), file.arrayBuffer()]), { files, assets, missing } = fromEntries(await unzip(new Uint8Array(bytes)));
+    const { files, assets, missing } = await readScratch(new Uint8Array(await file.arrayBuffer()));
     await addProject(file.name.replace(/\.sb3$/i, "").slice(0, 60) || T.untitled, { files, assets, libraries: ["blockflow"] });
     if (missing.length) toast(T.scratchMissing(missing.length));
   } catch (e) {

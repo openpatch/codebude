@@ -1,6 +1,6 @@
-/** The address for git, and the keys it logs in with. */
+/** The address for git, and the keys it logs in with. `p.words`: what is different for another repository than the library; `p.repository`: its name. */
 export function gitDialog(p, keys) {
-  const { make, T, button } = p, address = new URL("git/library.git", p.addressOf("home")), list = make("ul", { className: "keys" }), fresh = make("div", { role: "status" });
+  const { make, button, repository = "library" } = p, T = { ...p.T, ...p.words }, address = new URL(`git/${repository}.git`, p.addressOf("home")), list = make("ul", { className: "keys" }), fresh = make("div", { role: "status" });
   address.username = "git";
   const copied = text => make("div", { className: "copied" }, make("code", { textContent: text }), button(T.copy, async () => {
     await navigator.clipboard.writeText(text);
@@ -28,6 +28,6 @@ export function gitDialog(p, keys) {
   draw();
   const step = (title, ...parts) => [make("h3", { textContent: title }), ...parts];
   return p.dialog({ title: T.withGit.replace(" …", ""), text: T.gitText, only: true, ok: T.close, content: make("div", { className: "git" },
-    ...step(T.gitKey, form, fresh, list), ...step(T.gitClone, copied(`git clone ${address.href} codebude`), make("p", { className: "soft", textContent: T.gitPassword })),
+    ...step(T.gitKey, form, fresh, list), ...step(T.gitClone, copied(`git clone ${address.href} ${repository === "library" ? "codebude" : `codebude-${repository}`}`), make("p", { className: "soft", textContent: T.gitPassword })),
     ...step(T.gitFolders, make("pre", { textContent: T.gitTree }), make("p", { className: "soft", textContent: T.gitPush }))) });
 }

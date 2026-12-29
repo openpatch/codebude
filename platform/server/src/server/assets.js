@@ -19,9 +19,18 @@ const compare = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).
 /** Whether this can be in a collection of a teacher: the folders have their English names there. */
 export const isAssetPath = p => {
   const [kind, ...parts] = p.split("/"), file = parts.at(-1);
-  if (!Object.hasOwn(KINDS, kind) || !file || parts.some(x => x.startsWith("."))) return false;
+  if (p.length > 300 || !Object.hasOwn(KINDS, kind) || !file || parts.some(x => !x || x.startsWith("."))) return false;
   return kind === "files" || kind === "sounds" && SOUND.test(file) || ["costumes", "backdrops"].includes(kind) && PICTURE.test(file) || kind === "sprites" && parts.length > 1 && (PICTURE.test(file) || SOUND.test(file) || file === "code.scratch");
 };
+/** A collection is a folder for git, and its name is in lists with commas in task.md. */
+export const isCollectionName = n => n.length > 0 && n.length <= 60 && n === n.trim() && !/[\u0000-\u001f\\/:*?"<>|,]|^\.|\.$/.test(n) && !/^(server|none|(con|prn|aux|nul|com\d|lpt\d)(\..*)?)$/i.test(n);
+/** Whether a file has the name of a folder: git and disks cannot have both. */
+export const hasClash = paths => {
+  const all = new Set(paths);
+  return [...all].some(p => p.split("/").some((_, i, parts) => i > 0 && all.has(parts.slice(0, i).join("/"))));
+};
+/** How many files a collection has at most, how many collections a teacher has, and how large a file is. */
+export const MOST_FILES = 2000, MOST_COLLECTIONS = 200, LARGEST_ASSET = 20 * 2 ** 20;
 export const typeOfAsset = p => TYPES[path.posix.extname(p).slice(1).toLowerCase()] ?? "application/octet-stream";
 
 /** What library.json says for the files in a folder. */

@@ -81,6 +81,7 @@ jobs:
           node platform/server/tests/school-api-test.mjs
           node platform/server/tests/assets-test.mjs
           node platform/server/tests/collections-test.mjs
+          node platform/server/tests/assets-git-test.mjs
           node playground/asset-library-test.mjs -
           node platform/server/tests/storage-test.mjs
           node platform/server/tests/school-test.mjs
