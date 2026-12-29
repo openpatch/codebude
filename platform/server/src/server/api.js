@@ -37,7 +37,7 @@ export function createApi(db, { setupCode = null, appFile = () => null, serverAs
     return { method, pattern: new RegExp(`^${address.replace(/:\w+/g, "([^/]+)")}$`), names, job, allowed: ALLOWED[who] };
   })));
 
-  /** Answers `{ answer, cookie }`, `{ file, name }` or `{ bytes, type, tag }`. */
+  /** Answers `{ answer, cookie }`, `{ file, name }` or `{ bytes, type, tag, isForever }`; what is at an address forever is not asked for again. */
   return Object.assign(async function api({ method, address, query, body, token, from }) {
     const user = token ? db.get("SELECT users.* FROM sessions JOIN users ON users.id = sessions.user WHERE sessions.hash = ? AND sessions.ends > ?", hashOf(token), Date.now()) ?? null : null;
     for (const { method: m, pattern, names, job, allowed } of routes) {

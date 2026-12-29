@@ -85,7 +85,15 @@ await check("a student asks with the picture of the running game", async () => {
   const { waiting, items } = await ok(teacher, "GET", "gallery");
   assert.deepEqual([waiting.map(w => w.name), items], [["Bee hunt"], []]);
   game = waiting[0].id;
-  assert.match(waiting[0].picture, /^data:image\/jpeg/);
+  assert.match(waiting[0].picture, /^\/api\/gallery\/[\w-]+\/picture\?v=[\w-]{16}$/);
+  // it is only for whoever sees the project, and is kept as long as it is the same
+  const load = (p, address) => p.evaluate(async address => {
+    const a = await fetch(address);
+    return [a.status, a.headers.get("content-type"), a.headers.get("cache-control"), (await a.arrayBuffer()).byteLength > 500];
+  }, address);
+  assert.deepEqual(await load(teacher, waiting[0].picture), [200, "image/jpeg", "private, max-age=31536000, immutable", true]);
+  assert.deepEqual(await load(teacher, waiting[0].picture.replace(/v=.*/, "v=old")), [200, "image/jpeg", "private, no-cache", true]);
+  assert.equal((await fetch(new URL(waiting[0].picture, base))).status, 404);
 });
 await check("the class sees it at once in its studio, nobody else does, and students decide nothing", async () => {
   await other.goto(base + "gallery");

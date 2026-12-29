@@ -1,5 +1,5 @@
 // The gallery. What students show is first seen by their class, in its studio; a teacher decides whether everybody sees it, also without an account
-import { hashPassword, isPassword, newId } from "../data.js";
+import { hashOf, hashPassword, isPassword, newId } from "../data.js";
 import { STARTS } from "../../shared/project-types.js";
 import { base, folded, forStudent, id, name, no, parse } from "./checks.js";
 
@@ -30,8 +30,10 @@ export function createGallery({ db, attempts, checkSpace, projectOf }) {
   };
   /** What nobody has decided about yet. */
   const waitingFor = user => !user || user.role === "student" ? [] : db.all(`${authorOf} WHERE e.state = 'new' AND e.teacher IS NULL AND (?1 = 'admin' OR e.user = ?2 OR e.user IN (SELECT members.user FROM members JOIN classes ON classes.id = members.class WHERE classes.teacher = ?2)) ORDER BY e.time LIMIT 200`, user.role, user.id);
+  /** Pictures are not in the lists: they have an address of their own, which changes with the picture, so that browsers can keep it. */
+  const versionOf = picture => hashOf(picture).slice(0, 16);
   /** Teachers have real names, which are only for those with an account. */
-  const cardOf = (user, e) => ({ id: e.id, name: e.name, picture: e.picture, time: e.time, author: user || e.role === "student" ? e.author : "", ...user ? { user: e.user } : {} });
+  const cardOf = (user, e) => ({ id: e.id, name: e.name, picture: e.picture && `/api/gallery/${e.id}/picture?v=${versionOf(e.picture)}`, time: e.time, author: user || e.role === "student" ? e.author : "", ...user ? { user: e.user } : {} });
   const picture = value => value === null || value === undefined ? null : typeof value === "string" && value.length <= 150000 && /^data:image\/(jpeg|png|webp);base64,[\w+/]+=*$/.test(value) ? value : no(400, "invalid");
   const about = value => String(value ?? "").trim().slice(0, 2000);
   /** An accepted version takes the place of the one that was shown before, so that its address and studios stay. */
@@ -87,6 +89,11 @@ export function createGallery({ db, attempts, checkSpace, projectOf }) {
           .filter(s => user || !s.isPrivate).map(s => ({ id: s.id, name: s.name, isPrivate: !!s.isPrivate, ...mayEnter.has(s.id) ? { n: s.n } : { isClosed: true } })),
         waiting: from ? [] : waitingFor(user).map(e => cardOf(user, e)),
       };
+    },
+    /** For whoever may see the project. */
+    "GET gallery/:id/picture": ({ user, id: wanted, query }) => {
+      const [, type, code] = /^data:([\w/]+);base64,(.+)$/.exec(exhibitFor(known(user), wanted).picture ?? "") ?? no(404, "missing"), tag = versionOf(`data:${type};base64,${code}`);
+      return { bytes: Buffer.from(code, "base64"), type, tag, isForever: query.get("v") === tag };
     },
     "GET gallery/:id": async ({ user: who, id: wanted }) => {
       const user = known(who), e = exhibitFor(user, wanted), mayDecide = decides(user, e), isMine = e.user === user?.id, group = user && e.class && db.get("SELECT id, name FROM classes WHERE id = ?", e.class);

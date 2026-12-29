@@ -10,6 +10,8 @@ import { createServer } from "../src/server/server.js";
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-school-")), app = path.join(folder, "app");
 fs.mkdirSync(app);
 fs.writeFileSync(path.join(app, "index.html"), "<html><head></head></html>");
+for (const f of ["app.js", "school-aB3_-x9Z.js", "some-language.js"]) fs.writeFileSync(path.join(app, f), "");
+fs.writeFileSync(path.join(app, "chunks.json"), JSON.stringify({ hashed: ["school-aB3_-x9Z.js"], preload: ["school-aB3_-x9Z.js", "gone.js"] }));
 const data = new Data(path.join(folder, "data")), errors = [], server = createServer({ data, app, setupCode: "letmein", log: { error: e => errors.push(e) } });
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const base = `http://127.0.0.1:${server.address().port}/`;
@@ -229,6 +231,13 @@ await check("other websites and strange content are refused", async () => {
   const page = await fetch(base);
   assert.match(await page.text(), /<meta name="codebude-server" content="\/api\/">/);
   assert.match(page.headers.get("content-security-policy"), /default-src 'none'/);
+  // what the build says never changes is kept, other names that only look like it are not
+  const cached = async f => (await fetch(new URL(f, base))).headers.get("cache-control");
+  assert.equal(await cached("school-aB3_-x9Z.js"), "public, max-age=31536000, immutable");
+  for (const f of ["", "app.js", "some-language.js"]) assert.equal(await cached(f), "no-cache", f);
+  const start = await (await fetch(base)).text();
+  for (const link of ['rel="preload" as="fetch" crossorigin href="/api/me"', 'rel="modulepreload" crossorigin href="/school-aB3_-x9Z.js"']) assert.ok(start.includes(link), link);
+  assert.ok(!start.includes("gone.js"));
   assert.equal((await fetch(base, { headers: { "if-none-match": page.headers.get("etag") } })).status, 304);
 });
 await check("cookies, logging out, a new code ends all sessions", async () => {

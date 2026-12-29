@@ -10,7 +10,7 @@ export function writeWorker(app) {
   let size = 0;
   for (const f of fs.readdirSync(app, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => path.relative(app, path.join(f.parentPath, f.name)).replaceAll("\\", "/")).sort()) {
     // the collection is the one of the server, if it has one
-    if (f === "sw.js" || f.startsWith("asset-library/") || /(^|\/)(LICENSE|THIRD-PARTY\.md)$|\.(d\.ts|licenses\.txt|license\.md)$/.test(f)) continue;
+    if (f === "sw.js" || f === "chunks.json" || f.startsWith("asset-library/") || /(^|\/)(LICENSE|THIRD-PARTY\.md)$|\.(d\.ts|licenses\.txt|license\.md)$/.test(f)) continue;
     // large, and not for everybody: kept when it is used for the first time
     const isRare = /^standalone\/(python|typst|openscad|p5|blockflow)\//.test(f);
     const bytes = fs.readFileSync(path.join(app, f));

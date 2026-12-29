@@ -21,13 +21,17 @@ const FRAME_POLICY = "sandbox allow-scripts allow-forms allow-modals allow-popup
 
 /** All files of the app, read once; index.html tells it that there is a server, and finds its files from every address. */
 function readApp(folder) {
-  const files = new Map();
+  const files = new Map(), list = path.join(folder, "chunks.json");
+  // written by scripts/web.mjs: the files with a hash in their names, and what every page loads after app.js
+  const { hashed = [], preload = [] } = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, "utf8")) : {}, forever = new Set(hashed);
+  // all at once, instead of each when the one before it has been read; and who is logged in, which school.js asks first
+  const links = ['<link rel="preload" as="fetch" crossorigin href="/api/me">', ...preload.filter(f => fs.existsSync(path.join(folder, f))).map(f => f.endsWith(".css") ? `<link rel="preload" as="style" crossorigin href="/${f}">` : `<link rel="modulepreload" crossorigin href="/${f}">`)];
   for (const f of fs.readdirSync(folder, { recursive: true, withFileTypes: true })) {
     if (!f.isFile()) continue;
     const full = path.join(f.parentPath, f.name), name = path.relative(folder, full).replaceAll("\\", "/"), type = TYPES[path.extname(name).slice(1)] ?? "application/octet-stream";
     let bytes = fs.readFileSync(full);
-    if (name === "index.html" || name === "projects/index.html") bytes = Buffer.from(bytes.toString().replace(/(href|src)="(?:\.\.?\/)?(?=\w)/g, '$1="/').replace("<head>", '<head>\n  <meta name="codebude-server" content="/api/">'));
-    files.set("/" + name, { bytes, type, tag: `"${createHash("sha256").update(bytes).digest("base64url").slice(0, 22)}"`, packed: null, canPack: /text|json|wasm|svg/.test(type) });
+    if (name === "index.html" || name === "projects/index.html") bytes = Buffer.from(bytes.toString().replace(/(href|src)="(?:\.\.?\/)?(?=\w)/g, '$1="/').replace("<head>", '<head>\n  <meta name="codebude-server" content="/api/">').replace("</head>", `${links.map(l => `  ${l}\n`).join("")}</head>`));
+    files.set("/" + name, { bytes, type, tag: `"${createHash("sha256").update(bytes).digest("base64url").slice(0, 22)}"`, packed: null, canPack: /text|json|wasm|svg/.test(type), isForever: forever.has(name) });
   }
   if (!files.has("/index.html")) throw new Error(`There is no app in ${folder}`);
   files.set("/", files.get("/index.html"));
@@ -106,7 +110,7 @@ export function createServer({ data, app, assets = null, isAssetsOnly = false, i
         return;
       }
       if (found.bytes) {
-        const headers = { ...COMMON, "content-security-policy": ASSET_POLICY, "content-type": found.type, "cache-control": "private, no-cache", etag: `"${found.tag}"` };
+        const headers = { ...COMMON, "content-security-policy": ASSET_POLICY, "content-type": found.type, "cache-control": found.isForever ? "private, max-age=31536000, immutable" : "private, no-cache", etag: `"${found.tag}"` };
         return void (request.headers["if-none-match"]?.includes(found.tag) ? response.writeHead(304, headers).end() : response.writeHead(200, { ...headers, "content-length": found.bytes.length }).end(found.bytes));
       }
       const { cookie } = found;
@@ -133,7 +137,7 @@ export function createServer({ data, app, assets = null, isAssetsOnly = false, i
       file = !found ? isAssetsOnly ? null : file : { ...found, tag: `"${createHash("sha256").update(found.bytes).digest("base64url").slice(0, 22)}"`, isFromLibrary: true };
     }
     if (!file) return response.writeHead(404, { ...COMMON, "content-type": TYPES.txt }).end("not found");
-    const isFrame = file === files.get("/web-frame.html"), headers = { ...COMMON, ...isFrame ? { "content-security-policy": FRAME_POLICY } : file.isFromLibrary ? { "content-security-policy": ASSET_POLICY, "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" } : {}, "content-type": file.type, "cache-control": isFrame ? "max-age=604800" : "no-cache", etag: file.tag, vary: "accept-encoding" };
+    const isFrame = file === files.get("/web-frame.html"), headers = { ...COMMON, ...isFrame ? { "content-security-policy": FRAME_POLICY } : file.isFromLibrary ? { "content-security-policy": ASSET_POLICY, "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" } : {}, "content-type": file.type, "cache-control": isFrame ? "max-age=604800" : file.isForever ? "public, max-age=31536000, immutable" : "no-cache", etag: file.tag, vary: "accept-encoding" };
     if (request.headers["if-none-match"]?.includes(file.tag)) return response.writeHead(304, headers).end();
     const canPack = file.canPack && /\bgzip\b/.test(request.headers["accept-encoding"] ?? ""), bytes = canPack ? file.packed ??= gzipSync(file.bytes) : file.bytes;
     response.writeHead(200, { ...headers, "content-length": bytes.length, ...canPack ? { "content-encoding": "gzip" } : {} });
