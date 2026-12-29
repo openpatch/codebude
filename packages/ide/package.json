@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/ide",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "An IDE as one HTML element: Java, Python, websites, SQL, p5.js, Typst, OpenSCAD and robots, all in the browser",
   "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",
