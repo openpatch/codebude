@@ -26,6 +26,8 @@ importers:
         specifier: 1.62.1
         version: 1.62.1
 
+  packages/assembler: {}
+
   packages/blockflow:
     devDependencies:
       '@scratch/scratch-render':
@@ -72,6 +74,9 @@ importers:
 
   packages/ide:
     dependencies:
+      '@code-bude/assembler':
+        specifier: workspace:*
+        version: link:../assembler
       '@code-bude/calliope':
         specifier: workspace:*
         version: link:../calliope

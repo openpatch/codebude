@@ -56,6 +56,7 @@ type("sql", { files: { "main.sql": "SELECT 41 + 1 AS n;" } }, `${shows("td")}?.t
 type("typst", { files: { "main.typ": "= Hello" } }, `${shows("img")}?.naturalWidth > 100`);
 type("openscad", { files: { "main.scad": "include <BOSL2/std.scad>\ncuboid(10); echo(\"built\");" } }, says("built"));
 type("pythonscad", { files: { "main.py": "from pythonscad import *\ncube(3).show()\nprint('built')" } }, says("built"));
+type("assembler", { files: { "main.asm": "LOAD n\nADD n\nSTORE PRINT\nHALT\nn: 21\n" } }, says("42"));
 type("ev3", { files: { "main.blocks": fs.readFileSync(new URL("../platform/server/src/web/examples/ev3-line/main.blocks", import.meta.url), "utf8") } }, shows("canvas"));
 type("calliope", { files: { "main.calliope": "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"pxt-on-start\" id=\"a\" x=\"0\" y=\"0\"><statement name=\"HANDLER\"><block type=\"serial_writeline\" id=\"b\"><value name=\"text\"><shadow type=\"text\"><field name=\"TEXT\">from the board</field></shadow></value></block></statement></block></xml>" } }, says("from the board"));
 type("blockflow", fish, `${E}.state.running && ${shows(".blockflow-view .monitor")} && ${E}.shadowRoot.querySelector(".sprite-bar .costumes").textContent.includes("fish-2")`);

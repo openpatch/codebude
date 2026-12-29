@@ -30,7 +30,7 @@ const isMap = (o, fits) => o !== null && typeof o === "object" && !Array.isArray
 /** A picture of the examples is an address next to the app, everything else is in the project. */
 const isAsset = a => typeof a === "string" ? !/^([a-z][\w+.-]*:|\/|\\)/i.test(a) : typeof a?.data === "string";
 /** What a project of each type needs to run. */
-const STARTS = { java: /\.java$/, web: /\.html?$/i, python: /\.py$/i, sql: /\.sql$/i, typst: /\.typ$/i, p5: /\.js$/i, openscad: /\.scad$/i, pythonscad: /\.py$/i, ev3: /\.blocks$/i, calliope: /\.calliope$/i, blockflow: /[^/]\/code\.scratch$/i };
+const STARTS = { java: /\.java$/, web: /\.html?$/i, python: /\.py$/i, sql: /\.sql$/i, typst: /\.typ$/i, p5: /\.js$/i, openscad: /\.scad$/i, pythonscad: /\.py$/i, ev3: /\.blocks$/i, calliope: /\.calliope$/i, blockflow: /[^/]\/code\.scratch$/i, assembler: /\.asm$/i };
 /** Without `libraries`, a project may use all there are. */
 const isLibraries = l => l === undefined || l === null || Array.isArray(l) && l.length <= 20 && l.every(n => typeof n === "string" && /^[a-z][\w-]{0,30}$/.test(n));
 const base = value => isMap(value?.files, v => typeof v === "string") && isMap(value.assets ?? {}, isAsset) && isLibraries(value.libraries) ? { files: value.files, assets: value.assets ?? {}, ...value.libraries ? { libraries: value.libraries } : {} } : no(400, "invalid");

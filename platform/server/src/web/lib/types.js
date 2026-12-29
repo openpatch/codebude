@@ -12,6 +12,7 @@ export const paths = {
   pythonscad: '<path d="m9 2.500 6.500 3.700v7.600L9 17.500l-6.500-3.700V6.200zM9 10v7.500M9 10l6.500-3.800M9 10 2.500 6.200"/><path d="m18 14 3.500 3.500L18 21"/>',
   ev3: '<path d="M9 2h6v3H9zM6 5h12v11H6zM9 8.500h.01M15 8.500h.01M9.500 12h5"/><circle cx="7" cy="19.500" r="2.500"/><circle cx="17" cy="19.500" r="2.500"/>',
   calliope: '<path d="M12 2l3 4h5v5l2 1-2 1v5h-5l-3 4-3-4H4v-5l-2-1 2-1V6h5z"/><path d="M9 10h.01M12 10h.01M15 10h.01M9 13h.01M12 14h.01M15 13h.01"/>',
+  assembler: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 2.500V6M15 2.500V6M9 18v3.500M15 18v3.500M2.500 9H6M2.500 15H6M18 9h3.500M18 15h3.500"/>',
   blockflow: '<path d="M4 5h4l1.500 1.500h2L13 5h7v6h-7l-1.500 1.500h-2L8 11H4zM4 11v8h4l1.500 1.500h2L13 19h4v-8"/>',
 };
 
@@ -28,6 +29,7 @@ export const TYPES = {
   ev3: { has: [] },
   calliope: { has: [] },
   blockflow: { has: ["newPicture", "newDrawing", "newSound", "scratchFile"] },
+  assembler: { has: ["renameSymbol", "pause", "gameBoy"] },
 };
 const SOME = new Set(Object.values(TYPES).flatMap(t => t.has));
 /** Whether projects of this type have a menu entry. */

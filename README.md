@@ -48,7 +48,7 @@ Load a pinned version from the OpenPatch CDN. To self-host, unpack `dist-embedde
 </codebude-ide>
 ```
 
-`libraries="python"`, `"web"`, `"sql"`, `"typst"`, `"p5"`, `"openscad"`, `"pythonscad"`, `"ev3"`, `"calliope"` or `"blockflow"` makes it another type of project. A language is loaded only when a page uses it.
+`libraries="python"`, `"web"`, `"sql"`, `"typst"`, `"p5"`, `"openscad"`, `"pythonscad"`, `"ev3"`, `"calliope"`, `"blockflow"` or `"assembler"` makes it another type of project. A language is loaded only when a page uses it.
 [All attributes, methods and events, with live examples](https://openpatch.github.io/codebude/embed.html).
 
 ### 3. For a school
@@ -75,6 +75,7 @@ so errors are Java's own messages; a generator of our own writes the JavaScript.
 |---|---|
 | [`@code-bude/ide`](packages/ide) | the embeddable `<codebude-ide>` element |
 | [`@code-bude/python`](packages/python), [`sql`](packages/sql), [`typst`](packages/typst), [`p5`](packages/p5), [`openscad`](packages/openscad) | the languages of the IDE, with [Pyodide](https://pyodide.org), [sql.js](https://sql.js.org), [typst.ts](https://github.com/Myriad-Dreamin/typst.ts), [p5.js](https://p5js.org), [OpenSCAD](https://openscad.org) and [PythonSCAD](https://pythonscad.org) |
+| [`@code-bude/assembler`](packages/assembler) | a mini PC: an assembler, and a simulated computer with registers, memory and a screen |
 | [`@code-bude/ev3`](packages/ev3) | robots: blocks to programs for the original firmware of LEGO MINDSTORMS EV3, a simulated robot, the connection to a real one |
 | [`@code-bude/calliope`](packages/calliope) | the Calliope mini: blocks, compiler and simulator of [Microsoft MakeCode](https://github.com/microsoft/pxt-calliope) |
 | [`@code-bude/blockflow`](packages/blockflow) | sprites and blocks with Scratch's engine, `.sb3` files; **AGPL**, therefore not installed with the IDE |

@@ -39,6 +39,9 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `playground/foreign-test.mjs [folder]` | the element on a page of another server: all types, what readers may do with files, packages, starting by itself |
 | `playground/memory-test.mjs` | a program started again and again: the page lets go of the earlier ones |
 | `playground/ev3-test.mjs [folder or -] [part]` | robots: the compiler against what LEGO's own interpreter did (`ev3/lego.json`), the simulation, a pretended EV3 at USB and Bluetooth, the blocks |
+| `playground/assembler-machine-test.mjs` | the assembler and the mini PC without a browser: every command, mistakes, the examples |
+| `playground/assembler-test.mjs [folder or -] [part]` | the mini PC in the IDE: screen, registers, memory, debugger, input, keys, comparing |
+| `playground/gameboy-test.mjs [programs] [seed]` | the player for the Game Boy in the emulator PyBoy: random programs do the same there as on the mini PC, and Snake can be played. Needs `uv`; run it after `scripts/gameboy.mjs` |
 | `playground/calliope-test.mjs [folder or -] [part]` | the Calliope mini: every block of MakeCode drawn and compiled, `.hex` files and back, the simulator, a pretended Calliope at USB (DAPLink and J-Link), the editor |
 | `playground/blockflow-test.mjs [folder or -] [part]` | sprites and blocks: playing, editing blocks, costumes, renaming, `.sb3` files |
 | `platform/server/tests/media-test.mjs` | the folder with costumes and sounds that a server offers |

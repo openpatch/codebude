@@ -1385,7 +1385,7 @@ export class CodebudeIde extends HTMLElement {
 
   /** The stage alone fills the screen, or the window where the browser does not allow more (iPhone, frames). */
   async #stageFull(on = !this.#isStageFull()) {
-    const stage = this.#$("stage"), canvas = stage.querySelector("canvas, .web, .sql, .typst, .ev3-view, .openscad, .blockflow-view");
+    const stage = this.#$("stage"), canvas = stage.querySelector(".asm-view, canvas, .web, .sql, .typst, .ev3-view, .openscad, .blockflow-view");
     if (on === this.#isStageFull() || on && (!canvas || !this.#session || this.#session.paused)) return;
     if (!on) {
       delete this.dataset.fullStage;
@@ -2737,7 +2737,7 @@ export class CodebudeIde extends HTMLElement {
     if (own) return void await this.#inEditor(own.inEditor);
     const run = {
       new: () => this.#newFile(), "new-picture": () => this.#newFile("picture.png"), "new-drawing": () => this.#newFile("drawing.svg"), "new-sound": () => this.#newFile("sound.wav"), "new-map": () => this.#newFile("map.tmx"), "new-tutorial": () => this.#newTutorial(), "insert-picture": () => this.#insertAsset("picture"), "insert-sound": () => this.#insertAsset("sound"), "rename-symbol": () => this.#renameSymbol(), upload: () => this.#upload(null), rename: () => this.#rename(this.#tree.folder ?? this.#current), remove: () => this.#$("remove").disabled ? null : this.#remove(this.#tree.folder ?? this.#current),
-      "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), "export-stl": () => this.#exportModel(), "export-sb3": () => this.#exportScratch(), "export-pdf": () => this.#exportPdf(), "export-database": () => this.#exportDatabase(), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
+      "debug-mode": () => this.#toggleDebug(), open: () => this.#$("archive").click(), export: () => this.#download(), "export-html": () => this.exportGame("html"), "export-web": () => this.exportGame("zip"), "export-stl": () => this.#exportModel(), "export-sb3": () => this.#exportScratch(), "export-gb": () => this.#exportGameBoy(), "export-pdf": () => this.#exportPdf(), "export-database": () => this.#exportDatabase(), reset: () => this.#reset(), full: () => this.#fullScreen(), "stage-full": () => this.#stageFull(),
       undo: () => (this.tool ?? { undo: () => this.#editor.command("undo") }).undo(), redo: () => (this.tool ?? { redo: () => this.#editor.command("redo") }).redo(), find: () => this.#editor.command("find"), comment: () => this.#editor.comment(),
       "quick-open": () => this.#showQuickOpen(), "goto-line": () => this.#showGotoLine(), "search-files": () => this.#showSearchFiles(),
     }[name];
@@ -2829,6 +2829,16 @@ export class CodebudeIde extends HTMLElement {
     const entries = this.#jaja?.entries?.(await this.#contents());
     if (entries) saveAs(zip(entries), (this.getAttribute("name") || "project") + ".sb3");
     this.#status(entries ? this.#text.exported : this.#text.exportFailed);
+  }
+  /** The assembler program that "Run" would start, for a Game Boy or an emulator of it. */
+  async #exportGameBoy() {
+    const T = this.#text;
+    await this.#flush();
+    const sources = Object.fromEntries(Object.entries(this.files).filter(([path]) => this.#type.isSource(path))), name = this.getAttribute("name") || "mini-pc";
+    const { bytes, problem } = this.#jaja?.gameBoy?.(sources, this.#current, name) ?? {};
+    if (bytes) saveAs(new Blob([bytes]), name + ".gb");
+    else if (problem) this.#ask({ question: T.gameBoy[problem], ok: T.close, only: true });
+    this.#status(bytes ? T.exported : T.exportFailed);
   }
   async #exportModel() {
     const T = this.#text;

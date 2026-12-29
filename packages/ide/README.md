@@ -16,7 +16,7 @@ It is tested with Vite. During development, Vite must leave these packages as th
 ```js
 // vite.config.js
 export default {
-  optimizeDeps: { exclude: ["@code-bude/ide", "@code-bude/jaja", "@code-bude/jaja-scratch", "@code-bude/jaja-nrw", "@code-bude/jaja-junit", "@code-bude/jaja-zeichnen", "@code-bude/python", "@code-bude/sql", "@code-bude/typst", "@code-bude/p5", "@code-bude/openscad", "@code-bude/ev3", "@code-bude/calliope", "@code-bude/blockflow"] },
+  optimizeDeps: { exclude: ["@code-bude/ide", "@code-bude/assembler", "@code-bude/jaja", "@code-bude/jaja-scratch", "@code-bude/jaja-nrw", "@code-bude/jaja-junit", "@code-bude/jaja-zeichnen", "@code-bude/python", "@code-bude/sql", "@code-bude/typst", "@code-bude/p5", "@code-bude/openscad", "@code-bude/ev3", "@code-bude/calliope", "@code-bude/blockflow"] },
 };
 ```
 
@@ -45,8 +45,8 @@ It must come from a web server, not from `file:`.
 
 With a bundler, leave out the first line.
 
-`libraries` says what a project uses. For Java: `scratch`, `nrw`, `junit`, and the opt-in `zeichnen` library, or the original three without the attribute. `python`, `web`, `sql`, `typst`, `p5`, `openscad`, `pythonscad`, `ev3` and `calliope`
-are the other types of projects; their runners (`packages/python`, `sql`, `typst`, `p5`, `openscad`, `ev3`, `calliope`) are loaded when a project needs them.
+`libraries` says what a project uses. For Java: `scratch`, `nrw`, `junit`, and the opt-in `zeichnen` library, or the original three without the attribute. `python`, `web`, `sql`, `typst`, `p5`, `openscad`, `pythonscad`, `ev3`, `calliope` and `assembler`
+are the other types of projects; their runners (`packages/python`, `sql`, `typst`, `p5`, `openscad`, `ev3`, `calliope`, `assembler`) are loaded when a project needs them.
 
 `blockflow`, sprites with the blocks of Scratch, needs the package [`@code-bude/blockflow`](../blockflow), which is under the AGPL and therefore not installed with this one. Its README says how to add it.
 
@@ -70,7 +70,7 @@ On devices with a touch screen, keys that a game asks for with `KeyCode` appear 
 |---|---|
 | `index.js` | the element; `markup.js` and `style.js` are its layouts, `text.js` German and English |
 | `types.js` | what differs between the types of projects: files, start, tests, runner, an editor and buttons of its own |
-| `web.js`, `web-boot.js`, `p5.js`, `python.js`, `typst-language.js`, `openscad-language.js` | websites and their frame, sketches; reading Python; colours for Typst and OpenSCAD |
+| `web.js`, `web-boot.js`, `p5.js`, `python.js`, `typst-language.js`, `openscad-language.js`, `assembler-language.js` | websites and their frame, sketches; reading Python; colours for Typst, OpenSCAD and assembler |
 | `comparison.js`, `compare.js` | a drawing beside its template; how close two pictures are |
 | `editor.js`, `paths.js`, `comments.js` | CodeMirror, completion of file paths, comments on lines |
 | `diagram.js` | class and object diagram |

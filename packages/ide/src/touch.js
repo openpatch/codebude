@@ -2,10 +2,14 @@
 const LABELS = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Space: "␣", Enter: "⏎", Escape: "Esc" };
 const ORDER = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 
-/** The key codes that programs name: `KeyCode.LEFT`, `pygame.K_LEFT` and `onkey(f, "Left")` are "ArrowLeft". */
+/** The key codes that programs name: `KeyCode.LEFT`, `pygame.K_LEFT` and `onkey(f, "Left")` are "ArrowLeft", in assembler `LEFT`. */
 export function keysOf(files) {
   const found = new Set();
-  for (const text of Object.values(files)) {
+  for (const [path, text] of Object.entries(files)) {
+    if (/\.asm$/i.test(path)) {
+      if (/\bKEY\b/.test(text)) for (const [, name, letter] of text.replace(/;.*/g, "").matchAll(/\b(LEFT|RIGHT|UP|DOWN|SPACE|ENTER)\b|'([A-Z])'/g)) found.add(letter ? "Key" + letter : (/^(SPACE|ENTER)$/.test(name) ? "" : "Arrow") + name[0] + name.slice(1).toLowerCase());
+      continue;
+    }
     for (const [, found1, found2, found3] of text.matchAll(/\bKeyCode\.([A-Z][A-Z_0-9]*)\b|\bK_(\w+)|\bon(?:key|keypress|keyrelease)\s*\([^,\n]+,\s*(?:key\s*=\s*)?["']([\w ]+)["']/g)) {
       const name = (found1 ?? found2 ?? found3).toUpperCase().replace("RETURN", "ENTER");
       if (/^(LEFT|RIGHT|UP|DOWN)$/.test(name)) found.add("Arrow" + name[0] + name.slice(1).toLowerCase());

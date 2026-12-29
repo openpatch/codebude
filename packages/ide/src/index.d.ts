@@ -47,7 +47,7 @@ export interface TestResult {
 
 /** `now`: where it is in the code as it is now. */
 export interface Comment { id?: string; file: string; line: number; code?: string; text: string; isDone?: boolean; now?: { file: string; line: number; code: string } }
-export type Command = "debug-mode" | "new" | "new-picture" | "new-drawing" | "new-sound" | "new-map" | "new-tutorial" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "export-pdf" | "export-stl" | "export-database" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find" | "comment" | "quick-open" | "goto-line" | "search-files" | "to-board" | "to-file";
+export type Command = "debug-mode" | "new" | "new-picture" | "new-drawing" | "new-sound" | "new-map" | "new-tutorial" | "insert-picture" | "insert-sound" | "rename-symbol" | "upload" | "rename" | "remove" | "open" | "export" | "export-html" | "export-web" | "export-pdf" | "export-stl" | "export-gb" | "export-database" | "reset" | "full" | "stage-full" | "undo" | "redo" | "find" | "comment" | "quick-open" | "goto-line" | "search-files" | "to-board" | "to-file";
 
 /** What a user has changed in a project: plain data that can be stored as JSON. */
 export interface Changes {
@@ -86,7 +86,7 @@ export interface Project {
 }
 
 /**
- * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit", plus opt-in "zeichnen"; or the type of a project that is not Java: "python", "web", "sql", "typst", "p5", "openscad", "pythonscad", "ev3", "calliope", "blockflow"), `pass` (percent, for a template in the page), `packages` (Python: names on pypi.org), `file-actions` (which of "create upload rename delete" readers may do; without it all, "none": none), `autorun` (starts by itself), `storage-key`, `lang` ("de", "en"),
+ * `<codebude-ide>`. Attributes: `libraries` ("scratch nrw junit", plus opt-in "zeichnen"; or the type of a project that is not Java: "python", "web", "sql", "typst", "p5", "openscad", "pythonscad", "ev3", "calliope", "blockflow", "assembler"), `pass` (percent, for a template in the page), `packages` (Python: names on pypi.org), `file-actions` (which of "create upload rename delete" readers may do; without it all, "none": none), `autorun` (starts by itself), `storage-key`, `lang` ("de", "en"),
  * `theme` ("light", "dark", "auto"), `readonly`, `vim` (Vim key bindings in the editor), `layout` ("page": for an app that fills the window; "player": only Run and what the program shows, with something for `slot="poster"` before the first start), `name` (of an exported project, and the title of the full page).
  * Events: `codebude-ready`, `codebude-change`, `codebude-run`, `codebude-tests` ({ passed, failed, tests: TestResult[] }), `codebude-end` ({ state }), `codebude-compare` (CompareResult), `codebude-comments` ({ comments: Comment[] }: one was written, changed, deleted or done), `codebude-step` ({ step, steps, title }: the reader went to another step of the tutorial, or has hidden it: step 0), `codebude-files` ({ shown }: the user hid or showed the files).
  */
@@ -183,7 +183,7 @@ export interface MediaSprite {
   /** The address of its code.scratch, with blocks. It names the costumes and sounds as their files are called. */
   code?: string;
 }
-export type ProjectType = "java" | "python" | "web" | "sql" | "typst" | "p5" | "openscad" | "pythonscad" | "ev3" | "calliope" | "blockflow";
+export type ProjectType = "java" | "python" | "web" | "sql" | "typst" | "p5" | "openscad" | "pythonscad" | "ev3" | "calliope" | "blockflow" | "assembler";
 export function typeOfProject(libraries?: string[] | null): ProjectType;
 /** Whether there are unit tests: JUnit, or Python's `test_….py`. */
 export function hasTests(files: Files, libraries?: string[] | null): boolean;

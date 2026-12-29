@@ -83,6 +83,13 @@ const en = {
       loading: "Loading the blocks …", compiling: "One moment …", arrangements: { code: "Blocks", both: "Both", visual: "Stage" }, problemAt: file => `${file}:`, onlyPreview: "This file cannot be shown as blocks.", stage: "Stage", noMain: "There is no sprite: a project needs a file like Cat.sprite.", noStage: "Press \"Run\" to see your sprites here.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Z undo · Delete removes a block", code: "Blocks",
       fileName: "Name of the sprite, like Cat", noArchive: "There is no sprite (code.scratch) in this ZIP archive.",
     },
+    assembler: {
+      loading: "Loading the mini PC …", compiling: "One moment …", stage: "Mini PC", noMain: "There is no program: a project needs a file main.asm.", noStage: "Run the program: the mini PC shows its screen, registers and memory here.", stageHint: "Click the screen to use the keyboard in the program.", exception: "", code: "Assembler", callStack: "Subprograms", variables: "Registers and cells", library: "",
+      fileName: "Name of the file, like snake.asm. Folders end with /", noArchive: "There is no assembler program in this ZIP archive.",
+      gameBoy: { errors: "The program has mistakes, so it cannot be exported yet.", input: "The program uses INPUT. Nobody can type numbers on a Game Boy, so it cannot be exported. Use KEY instead." },
+      renameLibrary: "This name always means the same, so it cannot be changed.", noJavaName: "This name is not possible, or already has a meaning.", renameNothing: "Put the cursor on a name of your program.", menu: { noUsages: "Put the cursor on a name of your own program." },
+      renameWhere: { variable: (n, c) => `The name ${n}: ${c} places` },
+    },
   },
   compare: {
     target: "Template", yours: "Yours", both: "Compare", drawing: "Drawing the template …", failed: "The template cannot be drawn", goal: n => `Goal: ${n} %`, percent: n => `${n} %`, of: pass => ` of ${pass} %`, solved: "Done: ", like: (n, pass) => `${n} % like the template, goal: ${pass} %`,
@@ -206,6 +213,13 @@ const de = {
     blockflow: {
       loading: "Die Blöcke werden geladen …", compiling: "Einen Moment …", arrangements: { code: "Blöcke", both: "Beides", visual: "Bühne" }, problemAt: file => `${file}:`, onlyPreview: "Diese Datei lässt sich nicht als Blöcke zeigen.", stage: "Bühne", noMain: "Es gibt keine Figur: Ein Projekt braucht eine Datei wie Katze.sprite.", noStage: "Drücke auf „Starten“, um deine Figuren hier zu sehen.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Z rückgängig · Entf löscht einen Block", code: "Blöcke",
       fileName: "Name der Figur, zum Beispiel Katze", noArchive: "In diesem ZIP-Archiv ist keine Figur (code.scratch).",
+    },
+    assembler: {
+      loading: "Der Mini-PC wird geladen …", compiling: "Einen Moment …", stage: "Mini-PC", noMain: "Es gibt kein Programm: Ein Projekt braucht eine Datei main.asm.", noStage: "Starte das Programm: Der Mini-PC zeigt hier Bildschirm, Register und Speicher.", stageHint: "Klicke auf den Bildschirm, um im Programm die Tastatur zu benutzen.", exception: "", code: "Assembler", callStack: "Unterprogramme", variables: "Register und Zellen", library: "",
+      fileName: "Name der Datei, zum Beispiel schlange.asm. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist kein Assembler-Programm.",
+      gameBoy: { errors: "Das Programm hat noch Fehler und lässt sich deshalb nicht exportieren.", input: "Das Programm benutzt INPUT. Auf einem Game Boy kann man keine Zahlen eintippen, deshalb lässt es sich nicht exportieren. Nimm stattdessen KEY." },
+      renameLibrary: "Dieser Name bedeutet immer dasselbe und lässt sich nicht ändern.", noJavaName: "Dieser Name ist nicht möglich oder hat schon eine Bedeutung.", renameNothing: "Setze den Cursor auf einen Namen deines Programms.", menu: { noUsages: "Setze den Cursor auf einen Namen deines eigenen Programms." },
+      renameWhere: { variable: (n, c) => `Der Name ${n}: ${c} Stellen` },
     },
   },
   compare: {

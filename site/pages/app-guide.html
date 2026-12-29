@@ -17,6 +17,7 @@
   <tr><td><b>EV3 robot</b></td><td>blocks for LEGO MINDSTORMS EV3, with a simulated robot. See <a href="#ev3">Robots</a>.</td></tr>
   <tr><td><b>Calliope mini</b></td><td>blocks for the Calliope mini, with a simulator. See <a href="#calliope">Calliope mini</a>.</td></tr>
   <tr><td><b>Blocks</b></td><td>games and stories with sprites and the blocks of Scratch. See <a href="#blocks">Sprites and blocks</a>.</td></tr>
+  <tr><td><b>Assembler</b></td><td>programs for a mini PC with registers, memory and a screen. See <a href="#assembler">Assembler</a>.</td></tr>
 </table>
 <h2 id="ev3">Robots</h2>
 <p>Above the blocks are the eight connections of the EV3 with what they measure at this moment. Click on one to say what is connected there. <b>Run</b> lets the simulated robot drive. You can drag it and the box, turn it at the small circle, and choose another place, for example a line or a maze, at <b>Simulation</b>. <b>Robot …</b> in the same menu asks for the wheels, so that centimetres and degrees fit your robot. The blocks that run have a yellow border; a right click on a block adds a note.</p>
@@ -27,6 +28,43 @@
   <li><b>Save for the EV3's drive</b>, in every browser: with firmware 1.10E or newer the EV3 appears as a USB drive. Copy the file there.</li>
 </ul>
 <p>This part is new: the programs were compared with LEGO's own interpreter, but the connection has not been tried with a real EV3 yet. Please <a href="https://github.com/openpatch/codebude/issues">tell us</a> how it goes. LEGO, MINDSTORMS and EV3 are trademarks of the LEGO Group, which does not sponsor or endorse Codebude.</p>
+<h2 id="assembler">Assembler</h2>
+<p>The mini PC has one accumulator and 4096 cells of 16 bits. Program and data are in the same cells. <b>Run</b> shows its screen, its registers and its memory. With the slider <b>Speed</b> you can watch one command per second. While the program is paused, <b>Step into</b> does one command, and <b>One phase</b> only fetches, decodes or executes it. F9 sets a breakpoint. If there are several files, each is a program of its own, and the open one runs.</p>
+<pre>        LOAD #SCREEN        ; the address of the first pixel
+        STORE pointer
+loop:   LOAD #RED
+        STORE [pointer]     ; into the cell whose address is in pointer
+        LOAD pointer
+        ADD one
+        STORE pointer
+        SUB end
+        JNEG loop           ; until the row is full
+        HALT
+pointer: 0
+one:     1
+end:     SCREEN+32</pre>
+<table>
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td><code>LOAD n</code>, <code>STORE n</code></td><td>copies cell n into the accumulator, or the accumulator into cell n</td></tr>
+  <tr><td><code>LOAD #5</code></td><td>the number 5 itself</td></tr>
+  <tr><td><code>LOAD [n]</code>, <code>STORE [n]</code></td><td>uses the cell whose address is in cell n</td></tr>
+  <tr><td><code>ADD n</code>, <code>SUB n</code>, <code>AND n</code></td><td>calculates with the accumulator and cell n</td></tr>
+  <tr><td><code>SHL 1</code>, <code>SHR 1</code></td><td>shifts the bits of the accumulator to the left or to the right</td></tr>
+  <tr><td><code>JUMP n</code>, <code>JZERO n</code>, <code>JNEG n</code></td><td>goes on at cell n: always, if the accumulator is 0, or if it is negative</td></tr>
+  <tr><td><code>CALL n</code>, <code>RET</code></td><td>a subprogram, and the way back</td></tr>
+  <tr><td><code>HALT</code></td><td>the end</td></tr>
+</table>
+<p>A name with a colon stands for the cell that follows. The screen has 32 × 32 pixels in 16 colours, from <code>BLACK</code> (0) to <code>NAVY</code> (15): the pixel in column x and row y is the cell <code>SCREEN + 32 · y + x</code>. Other cells are devices: <code>KEY</code>, <code>RANDOM</code>, <code>TIME</code> and <code>INPUT</code> are read, <code>PRINT</code> and <code>CHAR</code> are written.</p>
+<h3 id="game-boy">On a Game Boy</h3>
+<p><b>File → Export for the Game Boy (.gb)</b> saves the program for an emulator of the Game Boy, such as <a href="https://sameboy.github.io">SameBoy</a> or <a href="https://mgba.io">mGBA</a>. The file holds your program and a player that does its commands. Try it with the example Snake.</p>
+<ul>
+  <li>The arrow keys are those of the Game Boy. A is <code>SPACE</code> and START is <code>ENTER</code>; B and SELECT are the letters B and S.</li>
+  <li>The 16 colours become four shades. Only <code>BLACK</code> is black; the snake is white, the apple light and the wall dark.</li>
+  <li><code>PRINT</code> and <code>CHAR</code> write into two lines below the picture. A program that uses <code>INPUT</code> cannot be exported.</li>
+  <li>It does about 19,000 commands a second, much fewer than here. Use <code>TIME</code> to wait, so that a game is equally fast in both.</li>
+  <li>After the end, START begins again.</li>
+</ul>
+<p>The export was tried with two emulators, but not with a real Game Boy yet. Game Boy is a trademark of Nintendo, which does not sponsor or endorse Codebude.</p>
 <h2 id="calliope">Calliope mini</h2>
 <p>The blocks, the simulator and the compiler are those of <a href="https://github.com/microsoft/pxt-calliope">Microsoft MakeCode</a>, and they work without its servers. <b>Run</b> shows the Calliope: press its buttons, shake it, or set what its sensors measure. What the program writes to the serial port is in the console.</p>
 <p>Connect a real Calliope with a USB cable. There are two ways for a program to get there, beside <b>Run</b>:</p>

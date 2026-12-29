@@ -1,0 +1,23 @@
+{
+  "name": "@code-bude/assembler",
+  "version": "0.2.1",
+  "description": "A mini PC for the IDE of Codebude: an assembler, and a simulated computer with one accumulator, 4096 cells and a screen",
+  "license": "MIT",
+  "homepage": "https://openpatch.github.io/codebude/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openpatch/codebude.git",
+    "directory": "packages/assembler"
+  },
+  "bugs": "https://github.com/openpatch/codebude/issues",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

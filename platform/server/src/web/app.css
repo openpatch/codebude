@@ -116,6 +116,7 @@ button:disabled { opacity: .5; cursor: default; }
 .type-icon[data-type="ev3"] { --tint: #b8860b; }
 .type-icon[data-type="calliope"] { --tint: #16806a; }
 .type-icon[data-type="blockflow"] { --tint: #3f6fd1; }
+.type-icon[data-type="assembler"] { --tint: #5b6470; }
 :root[data-theme="dark"] .type-icon[data-type="java"] { --tint: #ffa26b; }
 :root[data-theme="dark"] .type-icon[data-type="python"] { --tint: #82bdf5; }
 :root[data-theme="dark"] .type-icon[data-type="web"] { --tint: #f29ade; }
@@ -127,6 +128,7 @@ button:disabled { opacity: .5; cursor: default; }
 :root[data-theme="dark"] .type-icon[data-type="ev3"] { --tint: #f2cf45; }
 :root[data-theme="dark"] .type-icon[data-type="calliope"] { --tint: #6fdcc0; }
 :root[data-theme="dark"] .type-icon[data-type="blockflow"] { --tint: #9dbcff; }
+:root[data-theme="dark"] .type-icon[data-type="assembler"] { --tint: #c3ccd6; }
 .making h1 { margin-bottom: 4px; }
 .making > p { margin: 0; font-size: 16px; }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-block: 20px 36px; }

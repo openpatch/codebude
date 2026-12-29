@@ -41,5 +41,11 @@
   {"id": "calliope-radio", "libraries": ["calliope"], "name": {"en": "Counting by radio", "de": "Zählen über Funk"}, "about": {"en": "Send numbers from one Calliope to the others", "de": "Zahlen von einem Calliope an die anderen senden"}},
   {"id": "blockflow-empty", "isEmpty": true, "libraries": ["blockflow"], "name": {"en": "One sprite", "de": "Eine Figur"}, "about": {"en": "A fish without blocks", "de": "Ein Fisch ohne Blöcke"}},
   {"id": "blockflow-steps", "libraries": ["blockflow"], "name": {"en": "First steps", "de": "Erste Schritte"}, "about": {"en": "A tutorial: a fish learns to swim, step by step", "de": "Eine Anleitung: ein Fisch lernt schwimmen, Schritt für Schritt"}},
-  {"id": "blockflow-fish", "libraries": ["blockflow"], "name": {"en": "Hungry fish", "de": "Hungriger Fisch"}, "about": {"en": "A game: steer with the arrow keys, eat, count points", "de": "Ein Spiel: mit den Pfeiltasten steuern, fressen, Punkte zählen"}}
+  {"id": "blockflow-fish", "libraries": ["blockflow"], "name": {"en": "Hungry fish", "de": "Hungriger Fisch"}, "about": {"en": "A game: steer with the arrow keys, eat, count points", "de": "Ein Spiel: mit den Pfeiltasten steuern, fressen, Punkte zählen"}},
+  {"id": "assembler-empty", "isEmpty": true, "libraries": ["assembler"], "name": {"en": "One pixel", "de": "Ein Pixel"}, "about": {"en": "Three commands that light up a pixel", "de": "Drei Befehle, die ein Pixel leuchten lassen"}},
+  {"id": "assembler-cinema", "libraries": ["assembler"], "name": {"en": "Cinema tickets", "de": "Kinokasse"}, "about": {"en": "A loop that multiplies, with input and output", "de": "Eine Schleife, die multipliziert, mit Eingabe und Ausgabe"}},
+  {"id": "assembler-line", "libraries": ["assembler"], "name": {"en": "A line", "de": "Eine Linie"}, "about": {"en": "A loop and a cell that holds an address", "de": "Eine Schleife und eine Zelle, in der eine Adresse steht"}},
+  {"id": "assembler-pattern", "libraries": ["assembler"], "name": {"en": "Coloured stripes", "de": "Bunte Streifen"}, "about": {"en": "Two loops, one in the other", "de": "Zwei Schleifen ineinander"}},
+  {"id": "assembler-dot", "libraries": ["assembler"], "name": {"en": "Move a dot", "de": "Einen Punkt bewegen"}, "about": {"en": "Arrow keys, time and a subprogram", "de": "Pfeiltasten, Zeit und ein Unterprogramm"}},
+  {"id": "assembler-snake", "libraries": ["assembler"], "name": {"en": "Snake", "de": "Snake"}, "about": {"en": "A whole game for the mini PC", "de": "Ein ganzes Spiel für den Mini-PC"}}
 ]

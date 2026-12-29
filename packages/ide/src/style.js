@@ -323,7 +323,7 @@ td input { width: 100%; background: var(--background); border: 1px solid var(--l
 #stage canvas:focus { outline: 2px solid var(--accent); }
 #stage .soft { text-align: center; }
 /* a web project: the page fills its place */
-#stage:has(.web, .sql, .typst, .ev3-view, .openscad, .blockflow-view) { padding: 0; }
+#stage:has(.web, .sql, .typst, .ev3-view, .openscad, .blockflow-view, .asm-view) { padding: 0; }
 .openscad { height: 460px; }
 #stage#stage .openscad canvas { grid-area: auto; width: 100% !important; margin: 0; outline: 0; }
 #stage#stage:fullscreen .openscad, :host([data-full-stage]) #stage#stage .openscad { grid-area: 1 / 1; width: 100cqw; height: 100cqh; }
@@ -649,7 +649,7 @@ dialog.search-panel .match mark { border-radius: 2px; background: color-mix(in s
 @container views (max-width: 640px) { #views:has([data-compare]:not([hidden])) button:nth-child(n) { padding-inline: 8px; font-size: 13px; } #visual #score .more { display: none; } }
 @container views (max-width: 440px) { #views button { padding-inline: 8px; font-size: 13px; } #score .more { display: none; } }
 #visual #stage { flex: 1; min-height: 0; overflow: auto; border: 0; padding: 12px; background: var(--canvas); display: flex; flex-direction: column; }
-#visual #stage:has(.web, .sql, .typst, .ev3-view, .openscad, .blockflow-view) { padding: 0; }
+#visual #stage:has(.web, .sql, .typst, .ev3-view, .openscad, .blockflow-view, .asm-view) { padding: 0; }
 #visual #stage canvas { margin: auto auto 0; }
 #visual #stage .soft { margin-bottom: auto; }
 #stage .empty { margin: auto; max-width: 26em; text-align: center; color: var(--soft); }

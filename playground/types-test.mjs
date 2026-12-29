@@ -20,7 +20,7 @@ const fine = async (p, id) => {
   return s;
 };
 const run = p => p.evaluate(() => void document.querySelector("codebude-ide").run());
-const TYPES = [["java", "Main.java"], ["python", "main.py"], ["web", "index.html"], ["sql", "setup.sql"], ["typst", "main.typ"], ["p5", "sketch.js"], ["openscad", "main.scad"], ["pythonscad", "main.py"], ["ev3", "main.blocks"], ["calliope", "main.calliope"]];
+const TYPES = [["java", "Main.java"], ["python", "main.py"], ["web", "index.html"], ["sql", "setup.sql"], ["typst", "main.typ"], ["p5", "sketch.js"], ["openscad", "main.scad"], ["pythonscad", "main.py"], ["ev3", "main.blocks"], ["calliope", "main.calliope"], ["assembler", "main.asm"]];
 
 const parts = [
   ["the files can be hidden, and stay hidden", async p => {
@@ -153,7 +153,7 @@ const parts = [
   ["start page: tiles, chips, one column when narrow", async p => {
     await home(p);
     assert.equal(await p.title(), "Codebude");
-    assert.deepEqual(await p.locator(".tiles b").allTextContents(), ["Java", "Python", "Website", "p5.js", "SQL", "Typst", "OpenSCAD", "PythonSCAD", "EV3 robot", "Calliope mini", "Blocks"]);
+    assert.deepEqual(await p.locator(".tiles b").allTextContents(), ["Java", "Python", "Website", "p5.js", "SQL", "Typst", "OpenSCAD", "PythonSCAD", "EV3 robot", "Calliope mini", "Blocks", "Assembler"]);
     await shot(p, "app-start");
     const before = await p.locator(".examples > *").count();
     await p.click(".chips button:has-text('SQL')");
@@ -178,6 +178,7 @@ const parts = [
     const has = (menu, text) => menus[menu].some(e => e.includes(text)), only = (menu, text, ...types) => assert.equal(has(menu, text), types.includes(type), `${type}: ${text} in ${menus[menu]}`);
     only("file", "PDF", "typst");
     only("file", "database", "sql");
+    only("file", "Game Boy", "assembler");
     only("file", "3D printer", "openscad", "pythonscad");
     only("file", "Libraries", "java");
     only("file", "HTML file", "java");
@@ -185,7 +186,9 @@ const parts = [
     only("edit", "unit test", "java", "python");
     only("edit", "Rename class", "java", "python");
     only("run", "Run tests", "java", "python");
-    only("run", "Step over", "java", "python");
+    only("edit", "Rename a name", "assembler");
+    only("run", "Step over", "java", "python", "assembler");
+    if (type === "assembler") assert.ok(!has("run", "Debug mode"), "nothing to see there");
     only("view", "Page", "web");
     only("view", "Result", "sql");
     only("view", "Document", "typst");

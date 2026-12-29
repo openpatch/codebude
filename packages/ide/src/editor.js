@@ -17,6 +17,7 @@ import { tags } from "@lezer/highlight";
 import { comments, followComments, placeComments, writeComment } from "./comments.js";
 import { plainCompletion } from "./complete.js";
 import { webPathCompletion } from "./paths.js";
+import { assemblerLanguage } from "./assembler-language.js";
 import { openscadLanguage } from "./openscad-language.js";
 import { typstLanguage } from "./typst-language.js";
 
@@ -45,6 +46,7 @@ const browserNames = javascriptLanguage.data.of({ autocomplete: scopeCompletionS
 const webLanguage = path => /\.html?$/i.test(path) ? [html(), browserNames, webColours] : /\.css$/i.test(path) ? [css(), webColours] : /\.m?js$/i.test(path) ? [javascript(), browserNames] : null;
 
 const openscadColours = syntaxHighlighting(HighlightStyle.define([{ tag: [tags.function(tags.variableName), tags.propertyName], color: "var(--type)" }], { scope: openscadLanguage }));
+const assemblerColours = syntaxHighlighting(HighlightStyle.define([{ tag: tags.labelName, color: "var(--type)", fontWeight: "bold" }], { scope: assemblerLanguage }));
 const typstColours = syntaxHighlighting(HighlightStyle.define([
   { tag: tags.heading, color: "var(--keyword)", fontWeight: "bold" }, { tag: tags.strong, fontWeight: "bold" }, { tag: tags.emphasis, fontStyle: "italic" }, { tag: [tags.function(tags.variableName), tags.labelName], color: "var(--type)" }, { tag: tags.propertyName, color: "var(--number)" },
 ], { scope: typstLanguage }));
@@ -109,12 +111,12 @@ export class Editor {
   }
 
   #create(text, path) {
-    const isJava = /\.java$/i.test(path), isPython = /\.py$/i.test(path), step = isPython ? "    " : "  ", help = () => this.#help();
+    const isJava = /\.java$/i.test(path), isPython = /\.py$/i.test(path), isAssembler = /\.asm$/i.test(path), step = isAssembler ? "        " : isPython ? "    " : "  ", help = () => this.#help();
     return EditorState.create({
       doc: text,
       extensions: [
         breakpoints, here, this.#strip.of(this.#commenting()), this.#vim.of(this.#vimOn ? this.#vimExtension : []),
-        isJava || isPython && this.#options.canPause?.() ? gutter({
+        isJava || (isPython || isAssembler) && this.#options.canPause?.() ? gutter({
           class: "cm-breakpoints",
           markers: view => view.state.field(breakpoints),
           renderEmptyElements: true,
@@ -129,7 +131,7 @@ export class Editor {
         Prec.highest(keymap.of([
           { key: "Mod-Enter", run: () => { this.#options.onRun(); return true; } },
           { key: "F2", run: view => { this.#options.onRename?.(view.state.selection.main.head); return true; } },
-          { key: "F9", run: view => { if ((isJava || isPython) && this.#options.canPause?.()) this.toggleBreakpoint(view.state.doc.lineAt(view.state.selection.main.head).number); return true; } },
+          { key: "F9", run: view => { if ((isJava || isPython || isAssembler) && this.#options.canPause?.()) this.toggleBreakpoint(view.state.doc.lineAt(view.state.selection.main.head).number); return true; } },
           { key: "Mod-p", run: () => { this.#options.onQuickOpen?.(); return true; } },
           { key: "Mod-g", run: () => { this.#options.onGotoLine?.(); return true; } },
           { key: "Mod-Shift-f", run: () => { this.#options.onSearchFiles?.(); return true; } },
@@ -150,6 +152,8 @@ export class Editor {
           webLanguage(path), completeInEmptyStrings, source(webPathCompletion(() => this.#options.webPaths?.())), source(plainCompletion({ ask: this.#options.ask })), /\.html?$/i.test(path) ? EditorView.lineWrapping : [],
         ] : isPython ? [
           python(), pythonColours, completeInEmptyStrings, source(this.#options.complete[0]), source(plainCompletion(this.#options)), help(),
+        ] : isAssembler ? [
+          assemblerLanguage, assemblerColours, source(plainCompletion({ ask: this.#options.ask })), help(),
         ] : /\.sql$/i.test(path) ? [
           sqlLanguage(() => this.#options.schema()),
         ] : /\.typ$/i.test(path) ? [

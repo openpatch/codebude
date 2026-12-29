@@ -59,7 +59,7 @@ const menu = async (p, item) => {
 const teacher = await enter("teacher", "setup", { code: "letmein", school: "Lake School", name: "Ms Lake", password: "password-t" });
 const room = await ok(teacher, "POST", "classes", { name: "10a" }), [first] = await ok(teacher, "GET", "classes");
 const student = await enter("student", "join", { code: first.code }), other = await enter("other", "join", { code: first.code });
-const EXAMPLES = [["python-turtle", "python", s => s.status === "Finished"], ["python-data", "python", s => s.console.includes("Warmest")], ["web-pages", "web", s => s.running], ["p5-landscape", "p5", s => s.running], ["blockflow-fish", "blockflow", s => s.running], ["openscad-nameplate", "openscad", s => s.running], ["pythonscad-vase", "pythonscad", s => s.running], ["sql-library", "sql", s => s.status === "Ready for more"], ["typst-report", "typst", s => s.running], ["ev3-line", "ev3", s => s.running], ["calliope-face", "calliope", s => s.running]];
+const EXAMPLES = [["python-turtle", "python", s => s.status === "Finished"], ["python-data", "python", s => s.console.includes("Warmest")], ["web-pages", "web", s => s.running], ["p5-landscape", "p5", s => s.running], ["blockflow-fish", "blockflow", s => s.running], ["assembler-line", "assembler", s => s.status === "Finished"], ["openscad-nameplate", "openscad", s => s.running], ["pythonscad-vase", "pythonscad", s => s.running], ["sql-library", "sql", s => s.status === "Ready for more"], ["typst-report", "typst", s => s.running], ["ev3-line", "ev3", s => s.running], ["calliope-face", "calliope", s => s.running]];
 const until = async (p, job) => {
   for (let i = 0; i < 300; i++) {
     if (job(await state(p))) return;
