@@ -7,12 +7,14 @@ import { Importer, sizeOf, type Chosen, type Send } from "./import-assets";
 type Words = typeof schoolWords.en;
 type Kind = keyof Words["assetKinds"];
 type CollectionType = keyof Words["collectionTypes"];
-type Summary = { id: string; name: string; type: CollectionType; everybody: boolean; canFill: boolean; size: number; tasks: number; counts: Record<Kind, number>; pictures: string[] };
+type Summary = { id: string; source: string | null; name: string; type: CollectionType; everybody: boolean; canFill: boolean; size: number; tasks: number; counts: Record<Kind, number>; pictures: string[] };
 export type Item = { path: string; name: string; topic: string; picture: string | null; size: number };
-type Content = { id: string; name: string; type: CollectionType; everybody: boolean; canFill: boolean; tasks: number; files: { path: string; size: number }[] };
+type Content = { id: string; source: string | null; name: string; type: CollectionType; everybody: boolean; canFill: boolean; tasks: number; files: { path: string; size: number }[] };
 type Open = Parameters<typeof Importer>[0]["open"];
 
 const fileOf = (id: string, path: string) => addressOf("home") + `api/assets/${id}/${encodeURIComponent(path)}`;
+
+const hostOf = (address: string) => URL.parse(address)?.host ?? address;
 
 /** Files can be dropped anywhere on the page. */
 function DropArea({ onFiles, text, children }: { onFiles?: (files: Chosen[]) => void; text: string; children: ReactNode }) {
@@ -30,12 +32,12 @@ function DropArea({ onFiles, text, children }: { onFiles?: (files: Chosen[]) => 
     }}>{children}{isOver && <div className="drop-here" aria-hidden="true">{text}</div>}</div>;
 }
 
-export function Collections({ T, collections, create, git, open, send }: { T: Words; collections: Summary[]; create: () => void; git: () => void; open: Open; send: Send }) {
+export function Collections({ T, collections, create, git, remote, open, send }: { T: Words; collections: Summary[]; create: () => void; remote: () => void; git: () => void; open: Open; send: Send }) {
   const [chosen, setChosen] = useState<Chosen[] | null>(null);
   const known = useMemo(() => new Map<string, string>(collections.filter(c => c.canFill).map(c => [c.name, c.type])), [collections]);
   const groups: [string, Summary[]][] = [[T.ownCollections, collections.filter(c => !c.everybody)], [T.forEverybodyTitle, collections.filter(c => c.everybody)]];
   return <DropArea text={T.dropHere} onFiles={files => setChosen([...chosen ?? [], ...files])}>
-    <div className="title"><h1>{T.assets}</h1>{!chosen && <div className="actions"><button onClick={git}>{T.withGit}</button><button onClick={() => setChosen([])}>{T.importAssets}</button><button className="main" onClick={create}>{T.newCollection}</button></div>}</div>
+    <div className="title"><h1>{T.assets}</h1>{!chosen && <div className="actions"><button onClick={git}>{T.withGit}</button><button onClick={remote}>{T.fromAddress}</button><button onClick={() => setChosen([])}>{T.importAssets}</button><button className="main" onClick={create}>{T.newCollection}</button></div>}</div>
     {chosen ? <Importer T={T} chosen={chosen} choose={setChosen} open={open} send={send} known={known} /> : <>
       <p className="soft">{T.assetsText}</p>
       {!collections.length && <div className="empty"><b>{T.assetsEmpty}</b><p>{T.assetsEmptyText}</p></div>}
@@ -51,8 +53,8 @@ export function Collections({ T, collections, create, git, open, send }: { T: Wo
 }
 
 /** What is in the collection. A general one has folders to go through, one for blocks a part for each kind. */
-export function Collection({ T, collection: c, isAdmin, rename, share, remove, open, send, change, move, drop }: {
-  T: Words; collection: Content; isAdmin: boolean; rename: () => void; share: (everybody: boolean) => void; remove: () => void; open: Open; send: Send;
+export function Collection({ T, collection: c, isAdmin, rename, share, remove, refresh, open, send, change, move, drop }: {
+  T: Words; collection: Content; isAdmin: boolean; rename: () => void; share: (everybody: boolean) => void; remove: () => void; refresh: () => void; open: Open; send: Send;
   change: (item: Item) => void; move: (items: (Item & { below?: string })[], at: string) => Promise<boolean>; drop: (items: Item[]) => Promise<boolean>;
 }) {
   const [chosen, setChosen] = useState<Chosen[] | null>(null), [kind, setKind] = useState<Kind | "">(""), [search, setSearch] = useState(""), [picked, setPicked] = useState<ReadonlySet<string>>(new Set()), [wantedPath, setPath] = useState<string[]>([]), [seen, setSeen] = useState<string | null>(null);
@@ -98,6 +100,7 @@ export function Collection({ T, collection: c, isAdmin, rename, share, remove, o
       <button className="main" onClick={() => setChosen([])}>{T.addToCollection}</button>
     </div>}</div>
     <p className="soft facts">{[T.collectionTypes[c.type], items.length ? T.assetCount(items.length) : T.collectionEmpty, items.length && sizeOf(c.files.reduce((n, f) => n + f.size, 0)), c.tasks && T.inTasks(c.tasks), c.everybody && T.forEverybodyTitle].filter(Boolean).join(" · ")}</p>
+    {c.source && <p className="soft facts">{T.copiedFrom} <a href={c.source} target="_blank" rel="noreferrer">{hostOf(c.source)}</a>{c.canFill && !chosen && <> · <button className="link" title={T.refreshText} onClick={refresh}>{T.refreshCollection}</button></>}</p>}
     {!c.canFill && <p className="soft">{T.onlyAdmins}</p>}
     {chosen ? <Importer T={T} chosen={chosen} choose={setChosen} open={open} send={send} existing={c.files.map(f => f.path)} type={c.type} into={at} /> : <>
       {isAdmin && c.canFill && <p><label className="tick"><input type="checkbox" checked={c.everybody} onChange={e => share(e.target.checked)} />{T.shareCollection}</label></p>}

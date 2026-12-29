@@ -133,6 +133,9 @@ const SCHEMA = [`
   DROP TABLE assets;
   -- only in backups: these files
   CREATE TABLE asset_files (path TEXT PRIMARY KEY, data BLOB NOT NULL);
+`, `
+  -- what has been copied from another server into a collection, as it was then: so an update knows what somebody has changed here
+  CREATE TABLE fetched (collection TEXT NOT NULL REFERENCES collections ON DELETE CASCADE, path TEXT NOT NULL, hash TEXT NOT NULL, tag TEXT, PRIMARY KEY (collection, path)) WITHOUT ROWID;
 `];
 /** The copy from before an update of the tables: scripts/deploy-server.sh puts it back if the new version does not start. */
 const BEFORE_UPDATE = "before-update.sqlite";

@@ -7,7 +7,7 @@ const TEXT = /\.(txt|md|csv|tsv|json|xml|html?|css|m?js|py|java|sql|typ|bib|scad
 
 /**
  * `kinds`: [{ kind, items }] · `start`: the folder to begin with, if it is still there
- * `take(what)`: copies { kind, item }, or { folder: its name, files: [{ item, below: names of the folders in it }] }, → { text: what has happened, lines: what somebody can write now }
+ * `take(what)`: copies { kind, item, prefix: what comes before its name }, or { folder: its name, files: [{ item, below: names of the folders in it }] }, → { text: what has happened, lines: what somebody can write now }
  * Resolves to the folder that was open at the end.
  */
 export function browseAssets(parent, { title, kinds, start = [], lang, T, take }) {
@@ -20,6 +20,11 @@ export function browseAssets(parent, { title, kinds, start = [], lang, T, take }
   const all = kinds.flatMap(({ kind, items }) => items.map(item => ({ kind, item, name: nameIn(item.name, lang), folder: item.folder.map(n => nameIn(n, lang)), isTaken: false }))).sort((a, b) => byName(a.name, b.name));
   const below = at => all.filter(t => at.every((name, i) => t.folder[i] === name)), foldersIn = at => [...new Set(below(at).filter(t => t.folder.length > at.length).map(t => t.folder[at.length]))].sort(byName);
 
+  /** Many files are called alike, such as Knight/walk.png and Boy/walk.png: then the nearest folder that tells them apart is in the name. */
+  const alike = Map.groupBy(all, t => `${t.kind}/${t.name}`.toLowerCase()), prefixOf = t => {
+    const same = alike.get(`${t.kind}/${t.name}`.toLowerCase()), among = name => same.filter(o => o.folder.includes(name)).length;
+    return same.length < 2 || !t.folder.length ? "" : [...t.folder].reverse().reduce((best, name) => among(name) < among(best) ? name : best);
+  };
   const search = make("input", { type: "search", autocomplete: "off" }), list = make("div", { className: "asset-items browser" }), none = make("p", { className: "none", role: "status" }, T.nothing);
   const nav = make("nav", { className: "asset-path", ariaLabel: T.folder }), whole = make("button", { type: "button", className: "whole", onclick: () => addFolder() }), side = make("aside", { className: "asset-preview", hidden: true, ariaLabel: T.preview });
 
@@ -93,7 +98,7 @@ export function browseAssets(parent, { title, kinds, start = [], lang, T, take }
   };
   const add = async t => {
     const button = side.querySelector(".add");
-    if (button.disabled || !await copy(button, { kind: t.kind, item: t.item })) return;
+    if (button.disabled || !await copy(button, { kind: t.kind, item: t.item, prefix: prefixOf(t) })) return;
     t.isTaken = true;
     t.look.classList.add("taken");
     button.textContent = T.takeAgain;
@@ -113,10 +118,11 @@ export function browseAssets(parent, { title, kinds, start = [], lang, T, take }
   };
 
   // ---- the folders
-  const folder = name => {
-    const inside = below([...path, name]), pictures = inside.filter(t => t.kind === "pictures").slice(0, 4);
-    return make("button", { type: "button", className: "asset-item folder", title: name, onclick: () => enter([...path, name]) },
-      make("i", { ariaHidden: "true" }, ...pictures.map(t => make("img", { src: t.item.url, alt: "", loading: "lazy", draggable: false }))), make("span", {}, name), make("small", {}, T.files(inside.length)));
+  /** `at`: where it is, seen from here. */
+  const folder = at => {
+    const name = at.at(-1), inside = below([...path, ...at]), pictures = inside.filter(t => t.kind === "pictures").slice(0, 4);
+    return make("button", { type: "button", className: "asset-item folder", title: name, onclick: () => enter([...path, ...at]) },
+      make("i", { ariaHidden: "true" }, ...pictures.map(t => make("img", { src: t.item.url, alt: "", loading: "lazy", draggable: false }))), make("span", {}, name), make("small", {}, at.length > 1 ? at.slice(0, -1).join(" / ") : T.files(inside.length)));
   };
   const enter = (to, from = null) => {
     leave();
@@ -132,7 +138,9 @@ export function browseAssets(parent, { title, kinds, start = [], lang, T, take }
       t.where.textContent = wanted ? t.folder.slice(path.length).join(" / ") : "";
       t.where.hidden = !t.where.textContent;
     }
-    list.replaceChildren(...foldersIn(path).filter(name => plain(name).includes(wanted)).map(folder), ...files.map(t => t.node));
+    // who searches finds folders that are further down, too
+    const deeper = new Map(!wanted ? [] : below(path).flatMap(t => t.folder.slice(path.length).map((name, n, rest) => [rest.slice(0, n + 1).join("/"), rest.slice(0, n + 1)])).filter(([, at]) => plain(at.at(-1)).includes(wanted)));
+    list.replaceChildren(...(wanted ? [...deeper.values()].sort((a, b) => byName(a.at(-1), b.at(-1))) : foldersIn(path).map(name => [name])).map(folder), ...files.map(t => t.node));
     nav.replaceChildren(...[T.all, ...path].map((name, n) => make("button", { type: "button", ariaCurrent: n === path.length ? "true" : null, onclick: () => enter(path.slice(0, n), path[n]) }, name)));
     bar.hidden = !path.length;
     whole.hidden = !!wanted;

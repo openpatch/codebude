@@ -1,17 +1,20 @@
 // node platform/server/tests/collections-test.mjs: collections of assets: who may see, fill and offer them, what a project can choose from, space, tidying and backups. Needs no browser.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { Data } from "../src/server/data.js";
 import { createServer } from "../src/server/server.js";
+import { addressOfList, collectionsIn, isLocal, load } from "../src/server/remote.js";
+import { assets as listAssets } from "../../../packages/cli/src/assets.js";
 import { contentsOf, openSources, placesOf, aroundOf, planImport, portions } from "../src/web/lib/collections.js";
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-collections-")), app = path.join(folder, "app"), errors = [];
 fs.mkdirSync(path.join(app, "asset-library"), { recursive: true });
 fs.writeFileSync(path.join(app, "index.html"), "<html><head></head></html>");
 fs.writeFileSync(path.join(app, "asset-library/library.json"), JSON.stringify({ costumes: { tags: [{ key: "animals", label: { en: "Animals", de: "Tiere" } }], library: [{ name: "cat", url: "costumes/cat.svg", tags: ["animals"] }] } }));
-const data = new Data(path.join(folder, "data")), server = createServer({ data, app, setupCode: "letmein", log: { error: e => errors.push(e) } });
+const data = new Data(path.join(folder, "data")), server = createServer({ data, app, setupCode: "letmein", isLocalFine: true, log: { error: e => errors.push(e) } });
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const base = `http://127.0.0.1:${server.address().port}/`;
 let failed = 0;
@@ -56,6 +59,31 @@ for (const [who, pupil, name] of [[anna, student, "9a"], [ben, stranger, "9b"]])
 const project = { files: { "main.py": "print(1)\n" }, assets: {}, libraries: ["python"], text: "", published: true }, give = (who, room, more) => who.ok("POST", `classes/${room}/tasks`, { ...project, title: "T", ...more });
 const { id: sea } = await anna.ok("POST", "collections", { name: "Sea", type: "blocks" });
 
+/** Another server, with an asset library in a folder. */
+const far = path.join(folder, "far"), farHits = [], farServer = http.createServer((request, response) => {
+  farHits.push(request);
+  const name = decodeURIComponent(request.url.slice(1)), file = path.join(far, name);
+  if (name === "moved.json") return response.writeHead(302, { location: "/library.json" }).end();
+  if (name === "round") return response.writeHead(302, { location: "/round" }).end();
+  if (!fs.existsSync(file)) return response.writeHead(404).end();
+  const bytes = fs.readFileSync(file), tag = `"${bytes.length}-${fs.statSync(file).mtimeMs}"`;
+  if (request.headers["if-none-match"] === tag) return response.writeHead(304).end();
+  response.writeHead(200, { etag: tag }).end(bytes);
+});
+await new Promise(done => farServer.listen(0, "127.0.0.1", done));
+const farAt = `http://127.0.0.1:${farServer.address().port}/`, farFile = (name, text) => {
+  fs.mkdirSync(path.dirname(path.join(far, name)), { recursive: true });
+  fs.writeFileSync(path.join(far, name), text);
+}, listFar = () => {
+  const { log } = console;
+  console.log = () => { };
+  try { assert.equal(listAssets([far], "assets"), 0); } finally { console.log = log; }
+}, refresh = async (who, id) => {
+  let r = await who.ok("POST", `collections/${id}/update`, { isStart: true });
+  while (!r.isDone) r = await who.ok("POST", `collections/${id}/update`, {});
+  return [r.added, r.changed, r.removed, r.failed];
+};
+
 try {
   await check("what goes in, and where", async () => {
     await anna.ok("POST", `collections/${sea}/files`, { files: { "costumes/Fish/Cod.svg": b64("<svg/>"), "costumes/Kelp.png": b64("kelp"), "sounds/Splash.wav": b64("RIFF"), "files/Tides/2025.csv": b64("a,b"), "sprites/Crab/crab.svg": b64("<svg/>"), "sprites/Crab/code.scratch": b64("{}") } });
@@ -66,6 +94,70 @@ try {
     assert.deepEqual([c.name, c.counts, c.everybody, c.canFill, c.tasks], ["Sea", { pictures: 0, costumes: 2, backdrops: 0, sounds: 1, sprites: 1, files: 1 }, false, true, 0]);
     for (const name of ["", "a, b", "Server", "none", "a/b", ".x", "x.", "con", "a?"]) assert.equal(await status(anna, "POST", "collections", { name }), 400, name);
     assert.equal(await status(anna, "POST", "collections", { name: "Sea" }), 409);
+  });
+  await check("addresses that are not in the internet", async () => {
+    for (const a of ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "::", "fe80::1", "fd00::1", "::ffff:127.0.0.1", "::ffff:8.8.8.8", "64:ff9b::7f00:1", "2002:7f00:1::", "2001:0:1::"]) assert.equal(isLocal(a), true, a);
+    for (const a of ["8.8.8.8", "140.82.121.4", "172.32.0.1", "2606:50c0:8000::153", "2a01:4f8::1"]) assert.equal(isLocal(a), false, a);
+    const code = async (address, more) => load(address, more).then(() => "ok", e => e.code);
+    for (const a of [farAt, farAt.replace("127.0.0.1", "localhost"), farAt.replace("127.0.0.1", "2130706433"), farAt.replace("127.0.0.1", "0x7f.1"), "http://[::1]/", "http://[::ffff:127.0.0.1]/"]) assert.equal(await code(a), "remoteLocal", a);
+    assert.equal(farHits.length, 0);
+    for (const a of ["file:///etc/passwd", "ftp://example.org/x", "http://me:secret@example.org/", "nothing"]) assert.equal(await code(a), "remote", a);
+    assert.equal(await code(farAt + "round", { isLocalFine: true }), "remote");
+  });
+  await check("what somebody types as an address", async () => {
+    for (const [typed, address] of [["example.org/assets", "https://example.org/assets/library.json"], [" http://example.org/a/list.json#x ", "http://example.org/a/list.json"], ["https://example.org", "https://example.org/library.json"],
+      ["https://github.com/some/assets", "https://raw.githubusercontent.com/some/assets/HEAD/library.json"], ["https://github.com/some/assets.git", "https://raw.githubusercontent.com/some/assets/HEAD/library.json"], ["https://github.com/some/assets/tree/main/de", "https://raw.githubusercontent.com/some/assets/main/de/library.json"], ["https://github.com/some/assets/blob/main/de/library.json", "https://raw.githubusercontent.com/some/assets/main/de/library.json"]]) assert.equal(addressOfList(typed), address);
+    assert.throws(() => addressOfList("javascript://x"));
+    assert.throws(() => addressOfList(""));
+  });
+  await check("a library that was not made by us", async () => {
+    const [c] = collectionsIn({ costumes: [{ name: { en: "Cat", de: "Katze" }, url: "https://other.example/x/1.svg", tags: ["a"] }, { name: "Cat", url: "https://other.example/x/2.svg", tags: ["a"] }, { name: "up", url: "../../up.svg" }], sprites: { library: [{ name: "../Dog", costumes: [{ name: "a", url: "https://other.example/d/a.svg" }], sounds: [], code: "https://other.example/d/code" }] }, files: [{ name: "x", url: "javascript:alert(1)" }] }, "https://example.org/lib/library.json", "de");
+    assert.equal(c.type, "blocks");
+    assert.deepEqual(c.files.map(f => f.path), ["costumes/Katze.svg", "costumes/Cat.svg", "costumes/up.svg", "sprites/-Dog/a.svg", "sprites/-Dog/code.scratch"]);
+    assert.equal(c.left, 1);
+    assert.throws(() => collectionsIn({ hello: 1 }, "https://example.org/library.json"), { code: "remoteList" });
+  });
+  await check("a copy from an address, and what is new there later", async () => {
+    farFile("Heroes/collection.json", '{ "type": "general" }');
+    for (const who of ["Knight", "Boy"]) for (const what of ["walk", "idle"]) farFile(`Heroes/${who}/${what}.png`, `${who} ${what}`);
+    farFile("Heroes/100% #1?.txt", "odd name");
+    farFile("Pets/collection.json", '{ "type": "blocks" }');
+    farFile("Pets/sprites/Cats/Tom/tom.svg", "<svg/>");
+    farFile("Pets/sprites/Cats/Tom/code.scratch", "{}");
+    listFar();
+    assert.equal((await anna("POST", "remote", { address: farAt + "nothing" })).value.error, "remote");
+    assert.equal((await anna("POST", "remote", { address: farAt + "Heroes/collection.json" })).value.error, "remoteList");
+    assert.notEqual(await status(student, "POST", "remote", { address: farAt }), 200);
+    assert.deepEqual((await anna.ok("POST", "remote", { address: farAt + "moved.json" })).collections.length, 2);
+    const { address, collections } = await anna.ok("POST", "remote", { address: farAt });
+    assert.deepEqual(collections, [{ part: "Heroes", name: "Heroes", type: "general", left: 0, count: 5 }, { part: "Pets", name: "Pets", type: "blocks", left: 0, count: 2 }]);
+    const made = async c => (await anna.ok("POST", "collections", { name: c.name, type: c.type, source: address, part: c.part })).id, heroes = await made(collections[0]), pets = await made(collections[1]);
+    const paths = async id => (await anna.ok("GET", "collections/" + id)).files.map(f => f.path), text = async p => (await anna.raw("GET", at(heroes, p))).text();
+    assert.deepEqual(await refresh(anna, heroes), [5, 0, 0, []]);
+    assert.deepEqual(await refresh(anna, pets), [2, 0, 0, []]);
+    assert.deepEqual(await paths(heroes), ["100% #1?.txt", "Boy/idle.png", "Boy/walk.png", "Knight/idle.png", "Knight/walk.png"]);
+    assert.deepEqual(await paths(pets), ["sprites/Cats/Tom/code.scratch", "sprites/Cats/Tom/tom.svg"]);
+    assert.equal(await text("Knight/walk.png"), "Knight walk");
+    assert.deepEqual(await refresh(anna, heroes), [0, 0, 0, []]);
+    // here: one changed, one removed, one moved, an own one; there: all changed, one gone, new ones
+    await anna.ok("POST", `collections/${heroes}/files`, { files: { "Boy/idle.png": b64("mine"), "Girl/idle.png": b64("mine too") } });
+    await anna.ok("POST", `collections/${heroes}/change`, { remove: ["Boy/walk.png"], move: [{ from: "100% #1?.txt", to: "Odd.txt" }] });
+    for (const p of ["Boy/idle.png", "Boy/walk.png", "Knight/idle.png"]) farFile("Heroes/" + p, "new " + p);
+    fs.rmSync(path.join(far, "Heroes/Knight/walk.png"));
+    farFile("Heroes/Girl/idle.png", "theirs");
+    farFile("Heroes/Girl/walk.png", "Girl walk");
+    listFar();
+    fs.rmSync(path.join(far, "Pets/sprites/Cats/Tom/tom.svg"));
+    assert.deepEqual(await refresh(anna, heroes), [1, 1, 1, []]);
+    assert.deepEqual(await paths(heroes), ["Boy/idle.png", "Girl/idle.png", "Girl/walk.png", "Knight/idle.png", "Odd.txt"]);
+    assert.deepEqual([await text("Boy/idle.png"), await text("Girl/idle.png"), await text("Knight/idle.png")], ["mine", "mine too", "new Knight/idle.png"]);
+    assert.deepEqual(await refresh(anna, pets), [0, 0, 0, ["sprites/Cats/Tom/tom.svg"]], "listed, but not there: the copy stays");
+    assert.equal((await paths(pets)).length, 2);
+    assert.equal(await status(ben, "POST", `collections/${heroes}/update`, { isStart: true }), 404);
+    assert.equal(await status(anna, "POST", `collections/${sea}/update`, { isStart: true }), 404, "it comes from nowhere");
+    assert.ok(farHits.every(r => !r.headers.cookie && !r.headers.referer));
+    for (const c of [heroes, pets]) await anna.ok("DELETE", "collections/" + c);
+    assert.equal(data.get("SELECT count(*) AS n FROM fetched").n, 0);
   });
   await check("other names and topics", async () => {
     const move = (from, to) => status(anna, "POST", `collections/${sea}/change`, { move: [{ from, to }] }), paths = async () => (await anna.ok("GET", "collections/" + sea)).files.map(f => f.path);

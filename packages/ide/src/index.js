@@ -2508,7 +2508,7 @@ export class CodebudeIde extends HTMLElement {
       else this.#assets[path] = bytes;
     };
     if (!chosen.folder) {
-      const isInline = /^data:/i.test(chosen.item.url), name = cleanName(nameIn(chosen.item.name, lang));
+      const isInline = /^data:/i.test(chosen.item.url), name = cleanName((chosen.prefix ? chosen.prefix + "-" : "") + nameIn(chosen.item.name, lang));
       // without an ending, only its own name says what it is
       const { bytes, ending } = isInline || !/(^|\/)[^./]+$/.test(realName(chosen.item, lang)) ? await loadAsset(chosen.item) : { bytes: await loadFile(chosen.item), ending: "" };
       const path = this.#freeName(folder + (!ending || name.toLowerCase().endsWith(`.${ending}`) ? name : `${name}.${ending}`));

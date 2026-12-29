@@ -1,6 +1,7 @@
 // node platform/server/tests/school-types-test.mjs [folder for pictures]: all types of projects on a server for schools: they run under its strict rules, in the gallery and as a task.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +10,7 @@ import { Data } from "../src/server/data.js";
 import { createServer } from "../src/server/server.js";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url)), shots = process.argv[2], folder = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-school-types-"));
-const data = new Data(folder), problems = [], server = createServer({ data, app: path.join(root, "packages/ide/dist/app"), setupCode: "letmein", log: { error: e => problems.push(e) } });
+const data = new Data(folder), problems = [], server = createServer({ data, app: path.join(root, "packages/ide/dist/app"), setupCode: "letmein", isLocalFine: true, log: { error: e => problems.push(e) } });
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const base = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch(), pages = {};
 let failed = 0;
@@ -356,6 +357,43 @@ await check("where to go: a list for several classes, at the bottom when narrow"
   await picture(teacher, "nav-narrow-classes");
   await teacher.click(".places .list a:has-text('10a')");
   await teacher.waitForSelector("h1:has-text('10a')");
+});
+await check("collections from an address, and what is new there", async () => {
+  const files = { "library.json": JSON.stringify({ collections: [{ name: "Heroes", type: "general" }, { name: "Pets", type: "blocks" }], pictures: { library: ["Knight", "Boy"].map(n => ({ name: "walk", url: `Heroes/${n}/walk.svg`, folder: `Heroes/${n}` })) }, sprites: { library: [{ name: "Tom", costumes: [{ name: "tom", url: "Pets/sprites/Tom/tom.svg" }], sounds: [] }] } }) };
+  for (const n of ["Heroes/Knight/walk", "Heroes/Boy/walk", "Pets/sprites/Tom/tom"]) files[n + ".svg"] = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect width="9" height="9" fill="#c33"/></svg>';
+  const far = http.createServer((q, a) => a.writeHead(files[decodeURIComponent(q.url.slice(1))] ? 200 : 404).end(files[decodeURIComponent(q.url.slice(1))]));
+  await new Promise(done => far.listen(0, "127.0.0.1", done));
+  await teacher.setViewportSize({ width: 1300, height: 900 });
+  await teacher.goto(base + "collections");
+  const from = async address => {
+    await button(teacher, "From an address", "main");
+    await teacher.locator("dialog[open] .fields input").fill(address);
+    await picture(teacher, "address");
+    await teacher.locator("dialog[open] button", { hasText: "Next" }).click();
+  }, there = `http://127.0.0.1:${far.address().port}`;
+  await from(there + "/nothing");
+  await toast(teacher, "Nothing comes from this address");
+  await from(there);
+  await teacher.locator("dialog[open] label", { hasText: "Heroes (2 files)" }).waitFor();
+  await picture(teacher, "address-choose");
+  await teacher.locator("dialog[open] label", { hasText: "Pets" }).locator("input").uncheck();
+  await teacher.locator("dialog[open] button", { hasText: "Copy" }).click();
+  await teacher.waitForURL(/collections\/[\w-]+$/);
+  await toast(teacher, "2 new");
+  await teacher.locator(".asset-tiles .folder", { hasText: "Knight" }).waitFor();
+  files["Heroes/Boy/walk.svg"] = files["Heroes/Boy/walk.svg"].replace("#c33", "#3c3");
+  await teacher.locator("main button", { hasText: "Update" }).click();
+  await toast(teacher, "1 changed");
+  await picture(teacher, "address-collection");
+  await teacher.locator("main button", { hasText: "Update" }).click();
+  await toast(teacher, "Everything is up to date");
+  // what is here already is not chosen again
+  await teacher.goto(base + "collections");
+  await from(there);
+  assert.equal(await teacher.locator("dialog[open] label", { hasText: "Heroes" }).locator("input").isChecked(), false);
+  assert.match(await teacher.locator("dialog[open] label", { hasText: "Heroes" }).innerText(), /already here/);
+  await teacher.locator("dialog[open] button", { hasText: "Cancel" }).click();
+  far.close();
 });
 await check("no errors in the pages and the server", async () => assert.deepEqual(problems, []));
 await browser.close();

@@ -4,6 +4,7 @@ import path from "node:path";
 import { COLLECTION_TYPES, arrange, isAssetPath, typeOfAsset, withMore, LARGEST_ASSET, MOST_COLLECTIONS, MOST_FILES, hasClash, isCollectionName } from "./assets.js";
 import { newPseudonym } from "./pseudonyms.js";
 import { isFolder, slug, typeOf } from "./library.js";
+import { Unreachable, addressOfList, load, readRemote } from "./remote.js";
 import { Changed } from "./repository.js";
 import { hashCode, hashOf, hashPassword, isPassword, newCode, newId, newSalt } from "./data.js";
 import { STARTS } from "../shared/project-types.js";
@@ -89,7 +90,7 @@ class Attempts {
   }
 }
 
-export function createApi(data, { setupCode = null, appFile = () => null, serverAssets = () => null } = {}) {
+export function createApi(data, { setupCode = null, appFile = () => null, serverAssets = () => null, isLocalFine = false } = {}) {
   const attempts = new Attempts(), db = data, { libraries } = data;
   const userOf = row => ({ id: row.id, name: row.name, role: row.role, fresh: !!row.fresh && row.role !== "student" });
   const info = () => ({ name: db.setting("name", "") });
@@ -148,6 +149,13 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
     if (!isCollectionName(n)) no(400, "collectionName");
     return db.get("SELECT 1 FROM collections WHERE name = ? AND id <> ? AND (teacher = ? OR everybody = 1)", n, but, user.id) ? no(409, "collectionTaken") : n;
   };
+  /** Some pictures of a collection, if possible from different folders: the pictures of one sprite look alike. */
+  const glimpse = files => {
+    const all = files.map(f => f.path).filter(p => /\.(svg|png|jpe?g|gif|bmp)$/i.test(p)), folders = new Set(), first = all.filter(p => !folders.has(path.posix.dirname(p)) && folders.add(path.posix.dirname(p)));
+    return [...new Set([...first, ...all])].slice(0, 5);
+  };
+  /** Collections that are being copied from another server right now. */
+  const rounds = new Map(), roundOf = ({ files, done, added, changed, removed, failed }) => ({ done, total: files.length, isDone: files.length > 0 && done >= files.length, added, changed, removed, failed: failed.slice(0, 20) });
   const forEverybody = () => db.all("SELECT * FROM collections WHERE everybody = 1 ORDER BY name");
   const usable = user => db.all("SELECT * FROM collections WHERE teacher = ? OR everybody = 1 ORDER BY everybody, name", user.id);
   /** What a task offers: null, or { server, collections: ids }. What is not there (any more) is left out. */
@@ -712,25 +720,31 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
     "GET collections": async ({ user }) => {
       await db.collections.write(user.id, () => db.collections.scan(user.id));
       return usable(user).map(c => {
-        const { type, files } = db.collections.content(c), found = arrange(files.map(f => f.path), undefined, type);
+        const { type, files, source, part } = db.collections.content(c), found = arrange(files.map(f => f.path), undefined, type);
         return {
-          id: c.id, name: c.name, type, everybody: !!c.everybody, canFill: canFill(user, c), size: files.reduce((n, f) => n + f.size, 0), counts: Object.fromEntries(Object.entries(found).map(([kind, { library }]) => [kind, library.length])),
-          pictures: files.filter(f => /\.(svg|png|jpe?g|gif|bmp)$/i.test(f.path)).slice(0, 5).map(f => f.path), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n,
+          id: c.id, name: c.name, type, source, part, everybody: !!c.everybody, canFill: canFill(user, c), size: files.reduce((n, f) => n + f.size, 0), counts: Object.fromEntries(Object.entries(found).map(([kind, { library }]) => [kind, library.length])),
+          pictures: glimpse(files), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n,
         };
       });
+    },
+    /** What there is at an address: { address, collections: [{ part, name, type, count, left }] } */
+    "POST remote": async ({ body }) => {
+      const address = addressOfList(body.address);
+      return { address, collections: (await readRemote(address, { language: body.language, isLocalFine })).map(({ files, ...c }) => ({ ...c, count: files.length })) };
     },
     "POST collections": ({ user, body }) => db.collections.write(user.id, () => {
       if (db.get("SELECT count(*) AS n FROM collections WHERE teacher = ?", user.id).n >= MOST_COLLECTIONS) no(400, "invalid");
       const made = newId(), type = body.type === undefined ? null : COLLECTION_TYPES.includes(body.type) ? body.type : no(400, "invalid");
-      return db.collections.create({ id: made, name: collectionName(user, body.name), teacher: user.id, type }) ? { id: made } : no(409, "collectionTaken");
+      const from = body.source === undefined ? {} : { source: addressOfList(body.source), part: typeof body.part === "string" && body.part.length <= 200 ? body.part : no(400, "invalid") };
+      return db.collections.create({ id: made, name: collectionName(user, body.name), teacher: user.id, type, ...from }) ? { id: made } : no(409, "collectionTaken");
     }),
     "GET collections/:id": async ({ user, id }) => {
       const c = await changing(user, id, found => {
         db.collections.scan(found.teacher);
         return collectionOf(user, id);
       }, collectionOf);
-      const { type, files } = db.collections.content(c);
-      return { id: c.id, name: c.name, type, everybody: !!c.everybody, canFill: canFill(user, c), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n, files };
+      const { type, files, source } = db.collections.content(c);
+      return { id: c.id, name: c.name, type, source, everybody: !!c.everybody, canFill: canFill(user, c), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n, files };
     },
     "PATCH collections/:id": ({ user, id, body }) => changing(user, id, async c => {
       if (body.everybody !== undefined && user.role !== "admin") no(404, "missing");
@@ -752,6 +766,86 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
       db.collections.remove(c);
       return {};
     }),
+    /**
+     * Copies what is new at the address that the collection comes from. The first request has { isStart: true }, and the others go on until it `isDone`: { done, total, isDone, added, changed, removed, failed: paths }.
+     * What somebody has changed, moved or removed here stays like this.
+     */
+    "POST collections/:id/update": async ({ user, id, body }) => {
+      const now = Date.now();
+      for (const [k, r] of rounds) if (now - r.time > 6e5) rounds.delete(k);
+      const c = ownCollection(user, id), { source, part } = db.collections.content(c);
+      if (!source) no(404, "missing");
+      if (body.isStart) {
+        if (rounds.size >= 50) no(429, "busy");
+        const found = (await readRemote(source, { language: body.language, isLocalFine })).find(x => x.part === part) ?? no(404, "remoteList");
+        if (found.files.length > MOST_FILES) no(413, "space");
+        const r = { user: user.id, time: now, files: found.files, done: 0, added: 0, changed: 0, removed: 0, failed: [], isBusy: false };
+        rounds.set(c.id, r);
+        return roundOf(r);
+      }
+      const r = rounds.get(c.id);
+      if (!r || r.user !== user.id || r.isBusy) no(409, "changed");
+      r.isBusy = true;
+      try {
+        const known = new Map(db.all("SELECT path, hash, tag FROM fetched WHERE collection = ?", c.id).map(f => [f.path, f])), here = p => {
+          const file = db.collections.read(c, p);
+          return file && hashOf(file.bytes);
+        }, isMine = p => (known.get(p)?.hash ?? null) !== here(p), got = [], failed = [], until = now + 6000;
+        let next = r.done, size = 0;
+        await Promise.all(Array.from({ length: 8 }, async () => {
+          while (next < r.files.length && Date.now() < until && size < 24 * 2 ** 20) {
+            const f = r.files[next++], old = known.get(f.path);
+            if (old && isMine(f.path)) continue;
+            try {
+              const answer = await load(f.url, { tag: old?.tag, isLocalFine });
+              if (!answer) continue;
+              size += answer.bytes.length;
+              got.push({ path: f.path, bytes: answer.bytes, tag: answer.tag, hash: hashOf(answer.bytes) });
+            } catch (e) {
+              if (!(e instanceof Unreachable)) throw e;
+              failed.push(f.path);
+            }
+          }
+        }));
+        // one file can be missing; if nothing comes, the other server is gone
+        if (failed.length && failed.length === next - r.done && !r.done) no(400, "remote");
+        const isLast = next >= r.files.length;
+        await changing(user, id, c => {
+          const { type, files } = db.collections.content(c), sizes = new Map(files.map(f => [f.path, f.size])), add = [], keep = [], remove = [], forget = [];
+          for (const g of got) {
+            const old = known.get(g.path), mine = here(g.path);
+            // somebody has done something with it in the meantime, or has an own file there
+            if (!isAssetPath(g.path, type) || mine !== g.hash && mine !== (old?.hash ?? null)) continue;
+            if (mine !== g.hash) {
+              add.push([g.path, g.bytes]);
+              r[old ? "changed" : "added"]++;
+            }
+            keep.push(g);
+          }
+          if (isLast) {
+            const listed = new Set(r.files.map(f => f.path));
+            for (const p of known.keys()) if (!listed.has(p)) {
+              if (!isMine(p)) remove.push(p);
+              forget.push(p);
+            }
+          }
+          const gone = new Set(remove), paths = new Set([...sizes.keys()].filter(p => !gone.has(p)).concat(add.map(([p]) => p)));
+          checkSpace(user, { size: add.reduce((n, [p, bytes]) => n + bytes.length - (sizes.get(p) ?? 0), 0) });
+          if (paths.size > MOST_FILES) no(413, "space");
+          if (hasClash(paths)) no(409, "assetTaken");
+          if (add.length || remove.length) db.collections.change(c, { add, remove });
+          r.removed += remove.length;
+          db.all_or_nothing(() => {
+            for (const g of keep) db.run("INSERT INTO fetched (collection, path, hash, tag) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET hash = excluded.hash, tag = excluded.tag", c.id, g.path, g.hash, g.tag);
+            for (const p of forget) db.run("DELETE FROM fetched WHERE collection = ? AND path = ?", c.id, p);
+          });
+        });
+        Object.assign(r, { done: next, time: Date.now() });
+        r.failed.push(...failed);
+        if (isLast) rounds.delete(c.id);
+        return roundOf(r);
+      } finally { r.isBusy = false; }
+    },
     /** { files: { path: base64 } }; what has the same path is replaced. */
     "POST collections/:id/files": ({ user, id, body }) => {
       const add = Object.entries(isMap(body.files, v => typeof v === "string") ? body.files : no(400, "invalid")).map(([p, data]) => [p.normalize("NFC"), Buffer.from(data, "base64")]);
@@ -997,7 +1091,7 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
         if (user.fresh && user.role !== "student" && address !== "password") no(403, "fresh");
         if (Date.now() - user.seen > HOUR) db.run("UPDATE users SET seen = ? WHERE id = ?", Date.now(), user.id);
       }
-      const answer = await job({ user, token, query, body: body ?? {}, address: from, ...Object.fromEntries(names.map((n, i) => [n, found[i + 1]])) });
+      const answer = await Promise.resolve().then(() => job({ user, token, query, body: body ?? {}, address: from, ...Object.fromEntries(names.map((n, i) => [n, found[i + 1]])) })).catch(e => { throw e instanceof Unreachable ? new Refused(400, e.code) : e; });
       return answer?.cookie || answer?.file || answer?.bytes ? answer : { answer };
     }
     return no(404, "missing");

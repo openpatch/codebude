@@ -15,6 +15,7 @@ node src/main.js --data ./data reset "Name"   # a new first password, if an admi
 | `--data` | `CODEBUDE_DATA` | the folder for everything that is kept: `codebude.sqlite`, `libraries/` and `backups/` |
 | `--assets` | `CODEBUDE_ASSETS` | the folder with the costumes, backdrops, sounds and sprites that students choose from in projects with blocks. Without it: `assets/` in the folder of `--data`. They come before the small collection of the app |
 | `--assets-only` | `CODEBUDE_ASSETS_ONLY` | without the small collection of the app |
+| `--local-addresses` | `CODEBUDE_LOCAL_ADDRESSES` | teachers may also copy asset libraries from addresses in the network of the server. Without it: only from the internet |
 | `--app` | `CODEBUDE_APP` | the folder with the app, if it is not beside `src/` |
 | `--hour` | `CODEBUDE_HOUR` | 3: when the daily tidying and backup begin, by the server's clock. A server that was off then does it when it starts |
 | `--copies` | `CODEBUDE_COPIES` | a second folder for the daily backups, such as another disk or a network drive that is mounted. It has to exist |
@@ -27,6 +28,7 @@ Use HTTPS in production. Docker Compose includes Caddy. For a shared PM2 host wi
 | `src/server/main.js` | starts it, daily tidying and backup |
 | `src/server/server.js` | HTTP: the app's files, cookies, protection against other websites |
 | `src/server/api.js` | who may do what; checks everything that comes in |
+| `src/server/remote.js` | loads asset libraries from other servers, and only from the internet |
 | `src/server/assets.js` | the collection of costumes and sounds: a folder becomes a list |
 | `src/server/pseudonyms.js` | names for students: the server never gets the real ones, see `#names` in `school.js` |
 | `src/server/library.js`, `src/server/hook.js` | the task library: one git repository for each teacher, read and written for the browser, and served to `git` at `/git/library.git` |

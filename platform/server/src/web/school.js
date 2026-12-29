@@ -16,7 +16,7 @@ import { Admin } from "./pages/admin";
 import { Classroom } from "./pages/classroom";
 import { Library } from "./pages/library";
 import { Collection, Collections } from "./pages/collections";
-import { join, openSources, portions, safe } from "./lib/collections.js";
+import { join, nameFor, openSources, portions, safe } from "./lib/collections.js";
 import { Live } from "./pages/live";
 import { progressOf, stateOf } from "./lib/progress.js";
 import { Featured, Gallery } from "./pages/gallery";
@@ -650,7 +650,7 @@ export class School {
   /** Where the IDE finds what there is to choose from in a project; null for the small library of the app. */
   assetsFor(project) { return !this.hasAccount ? null : `api/assets${project.task && this.isStudent ? `?task=${encodeURIComponent(project.task)}` : ""}`; }
   async #drawCollections() {
-    return [createElement(Collections, { T: this.#T, collections: await this.#call("GET", "collections"), create: () => this.#newCollection(), git: () => this.#try(async () => {
+    return [createElement(Collections, { T: this.#T, collections: await this.#call("GET", "collections"), create: () => this.#newCollection(), remote: () => this.#newFromAddress(), git: () => this.#try(async () => {
       await this.#showGit(await this.#call("GET", "keys"), { repository: "assets", words: this.#T.gitAssets });
       this.draw(true);
     }), open: files => this.#openSources(files), send: async (places, isReplacing, progress) => {
@@ -673,6 +673,47 @@ export class School {
     } })];
   }
   #typeField(value) { return { id: "type", label: this.#T.collectionType, value, options: Object.entries(this.#T.collectionTypes).map(([value, text]) => ({ value, text })) }; }
+  /** Copies what is new from the address that a collection comes from; `name` is said while it lasts. Resolves to what has been done. */
+  async #refresh(id, name) {
+    const at = `collections/${id}/update`, T = this.#T;
+    let r = await this.#call("POST", at, { isStart: true, language: this.#app.language });
+    while (!r.isDone) {
+      this.#app.toast(T.copying(name, r.done, r.total));
+      r = await this.#call("POST", at, {});
+    }
+    return r;
+  }
+  /** Collections from another server. */
+  async #newFromAddress() {
+    const T = this.#T, title = T.fromAddress.replace(" …", ""), v = await this.#ask({ title, text: T.fromAddressText, fields: [{ id: "address", label: T.address, type: "url", placeholder: "https://…/library.json", maxLength: 1000 }], ok: T.goOn });
+    if (!v?.address.trim()) return;
+    await this.#try(async () => {
+      this.#app.toast(T.opening);
+      const { address, collections } = await this.#call("POST", "remote", { address: v.address, language: this.#app.language }), mine = await this.#call("GET", "collections"), taken = new Set(mine.map(c => c.name.toLowerCase()));
+      const isThere = c => mine.find(m => m.canFill && m.source === address && m.part === c.part), nameOf = c => {
+        const name = nameFor(c.name) || T.assets;
+        for (let n = 1; ; n++) if (!taken.has((n > 1 ? `${name.slice(0, 56)} ${n}` : name).toLowerCase())) return n > 1 ? `${name.slice(0, 56)} ${n}` : name;
+      };
+      const [only] = collections, isOne = collections.length === 1, said = await this.#ask({ title, text: T.foundThere(collections.length), ok: T.copyAssets, fields: isOne && !isThere(only) ? [{ id: "name", label: T.name, value: nameOf(only), maxLength: 60 }]
+        : collections.map((c, n) => ({ id: String(n), label: `${c.name} (${T.fileCount(c.count)}${isThere(c) ? ", " + T.isThereAlready : ""})`, type: "checkbox", value: !isThere(c) })) });
+      if (!said) return;
+      const chosen = collections.filter((_, n) => isOne && "name" in said || said[n]), sum = { added: 0, changed: 0, removed: 0, failed: [] };
+      let last;
+      try {
+        for (const c of chosen) {
+          const name = said.name ?? nameOf(c);
+          last = isThere(c)?.id ?? (await this.#call("POST", "collections", { name, type: c.type, source: address, part: c.part })).id;
+          taken.add(name.toLowerCase());
+          const r = await this.#refresh(last, c.name);
+          for (const k of ["added", "changed", "removed", "failed"]) sum[k] = sum[k] instanceof Array ? [...sum[k], ...r[k]] : sum[k] + r[k];
+        }
+        if (chosen.length) this.#app.toast(T.refreshed(sum));
+      } finally {
+        if (chosen.length === 1 && last) await this.#app.go(addressOf("collections", last));
+        else await this.draw(true);
+      }
+    });
+  }
   async #newCollection() {
     const T = this.#T, v = await this.#ask({ title: T.newCollection.replace(" …", ""), text: T.newCollectionText, fields: [{ id: "name", label: T.name, maxLength: 60 }, this.#typeField("general")], ok: T.create });
     if (v) await this.#try(async () => this.#app.go(addressOf("collections", (await this.#call("POST", "collections", v)).id)));
@@ -691,6 +732,10 @@ export class School {
       rename: () => update(async () => {
         const v = await this.#ask({ title: T.renameCollection.replace(" …", ""), fields: [{ id: "name", label: T.name, value: c.name, maxLength: 60 }, this.#typeField(c.type)], ok: T.save });
         return v ? this.#call("PATCH", at, v) : false;
+      }),
+      refresh: () => update(async () => {
+        const r = await this.#refresh(id, c.name);
+        this.#app.toast(T.refreshed(r));
       }),
       share: everybody => update(() => this.#call("PATCH", at, { everybody })),
       remove: () => this.#try(async () => {

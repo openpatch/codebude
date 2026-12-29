@@ -1,6 +1,7 @@
 // The collections of assets of the teachers: folders on the disk. Everything works without git; with it, the folder of a teacher is what a repository has, see asset-repository.js.
 //
 //   <teacher>/Sea animals/collection.json        { "id": …, "type": "general" or "blocks" }: tasks refer to the id, so that the folder can get another name
+//                                               "source": the address of the library.json that it has been copied from, "part": the folder in it
 //   <teacher>/Sea animals/Fish/cod.svg           the files, see assets.js
 //   everybody/…                                  collections for everybody whose teacher is gone
 //
@@ -46,10 +47,10 @@ export class Collections {
 
   /** The assets in a collection: [{ path, size }] */
   files(c) { return this.content(c).files; }
-  /** The same with what it is for: { type, files } */
+  /** The same with what it is for, and where it comes from: { type, files, source, part } */
   content(c) {
-    const all = walk(this.#at(c)), type = typeOfCollection(this.#manifest(this.#at(c))?.type, all.map(f => f.path));
-    return { type, files: all.filter(f => isAssetPath(f.path, type)).sort((a, b) => order(a.path, b.path)) };
+    const about = this.#manifest(this.#at(c)), all = walk(this.#at(c)), type = typeOfCollection(about?.type, all.map(f => f.path));
+    return { type, source: typeof about?.source === "string" ? about.source : null, part: typeof about?.part === "string" ? about.part : "", files: all.filter(f => isAssetPath(f.path, type)).sort((a, b) => order(a.path, b.path)) };
   }
   /** { bytes, tag }, or null. */
   read(c, p) {
@@ -67,11 +68,11 @@ export class Collections {
 
   // ---- what is on the disk and what the table knows. All of this only within `write`.
   #manifest(folder) { try { return JSON.parse(fs.readFileSync(path.join(folder, MANIFEST), "utf8")) ?? {}; } catch { return null; } }
-  #keepManifest(folder, id, type = null) {
+  #keepManifest(folder, id, type = null, more = null) {
     const old = this.#manifest(folder);
-    if (old?.id === id && (!type || old.type === type)) return;
+    if (old?.id === id && (!type || old.type === type) && !more) return;
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(path.join(folder, MANIFEST), JSON.stringify({ ...old, id, ...type && { type } }, null, 2) + "\n");
+    fs.writeFileSync(path.join(folder, MANIFEST), JSON.stringify({ ...old, id, ...type && { type }, ...more }, null, 2) + "\n");
   }
   /** After somebody else has changed the folder: git, or whoever runs the server. */
   scan(teacher) {
@@ -115,9 +116,9 @@ export class Collections {
   }
 
   /** False if there is something with this name on the disk. */
-  create({ id, name, teacher, type }) {
+  create({ id, name, teacher, type, source = null, part = "" }) {
     if (fs.existsSync(this.#at({ name, teacher }))) return false;
-    this.#keepManifest(this.#at({ name, teacher }), id, type);
+    this.#keepManifest(this.#at({ name, teacher }), id, type, source && { source, ...part && { part } });
     this.#data.run("INSERT INTO collections (id, name, teacher, created) VALUES (?, ?, ?, ?)", id, name, teacher, Date.now());
     return true;
   }

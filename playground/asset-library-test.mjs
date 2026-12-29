@@ -24,6 +24,11 @@ const list = folder => execFileSync("node", [tool, path.join(site, folder)], { e
 assert.match(list("one"), /1 pictures, 1 costumes, 1 backdrops, 1 sprites, 4 files/);
 assert.match(list("one"), /1 pictures, 1 costumes, 1 backdrops, 1 sprites, 4 files/); // its own library.json is not in it
 list("two");
+for (const f of ["Knight/extra/walk", "Boy/extra/walk", "ball", "../top"]) {
+  fs.mkdirSync(path.dirname(path.join(site, "alike/Heroes", f)), { recursive: true });
+  fs.writeFileSync(path.join(site, "alike/Heroes", f + ".svg"), svg);
+}
+list("alike");
 assert.match(list("free"), /: 2 pictures, 3 files\n/); // any folders
 assert.throws(() => list("empty"), /there is nothing in it/);
 assert.throws(() => list("missing"));
@@ -129,6 +134,33 @@ await all([
     assert.equal(await dialog(p).locator(".where:visible").innerText(), "Obst");
     await dialog(p).locator(".close").click();
     assert.match(await p.evaluate(() => document.querySelector("codebude-ide").files["theme.css"]), /rgb/);
+  }],
+  ["many files with the same name: the folder is in the name", async p => {
+    await make(p, { libraries: "python", "asset-library": `${away}alike/` }, PYTHON);
+    await p.click("#show-tree");
+    await p.click("#library-open");
+    // a search finds folders further down, too
+    await seen(p);
+    await dialog(p).locator("input[type=search]").fill("knight");
+    assert.deepEqual(await seen(p), ["Knight"]);
+    assert.equal(await dialog(p).locator(".folder small").innerText(), "Heroes");
+    await shot(p, "library-alike");
+    await dialog(p).locator(".folder").click();
+    await enter(p, "extra");
+    const add = async () => {
+      await dialog(p).locator(".add").click();
+      await dialog(p).locator(".done p", { hasText: "is in your project now" }).waitFor();
+    };
+    await dialog(p).locator("button[title=walk]").click();
+    await add();
+    await dialog(p).locator(".asset-path button", { hasText: "Heroes" }).click();
+    await enter(p, "Boy", "extra");
+    await dialog(p).locator("button[title=walk]").click();
+    await add();
+    await dialog(p).locator(".asset-path button", { hasText: "Heroes" }).click();
+    await dialog(p).locator("button[title=ball]").click();
+    await add();
+    assert.deepEqual((await names(p)).filter(n => n.endsWith(".svg")), ["ball.svg", "Boy-walk.svg", "Knight-walk.svg"].sort());
   }],
   ["a preview: nothing is taken before somebody says so", async p => {
     await make(p, { libraries: "web", "asset-library": `${away}one/ ${away}two/`, layout: "page" }, { "index.html": "<p>a</p>", "b.html": "" });

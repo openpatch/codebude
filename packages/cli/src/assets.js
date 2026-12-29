@@ -43,6 +43,10 @@ function arrange(folder, files) {
     }
     return [kind, { tags: [...tags.values()], library }];
   }));
+  // whoever copies the library to another place wants to know what its folders are for
+  const type = typeIn(folder);
+  if (type) all.type = type;
+  if (collections.length) all.collections = collections.map(c => ({ name: c.normalize("NFC"), type: typeIn(path.join(folder, c)) ?? (all.sprites.library.some(e => e.tags?.includes(c)) ? "blocks" : "general") }));
   return JSON.parse(JSON.stringify(all, (key, value) => key === "file" ? undefined : value));
 }
 
@@ -55,7 +59,7 @@ export function update(old, fresh, files) {
   };
   // somebody may have put a file into another kind
   const known = new Set(ASSET_KINDS.filter(k => k !== "sprites").flatMap(k => listed(old?.[k]).library.map(e => plain(e?.url ?? ""))));
-  const list = { ...old };
+  const { type: _type, collections: _collections, ...others } = old ?? {}, list = { ...others, ...fresh.type && { type: fresh.type }, ...fresh.collections && { collections: fresh.collections } };
   for (const kind of ASSET_KINDS) {
     const mine = listed(old?.[kind]), theirs = fresh[kind];
     let library;

@@ -68,6 +68,7 @@ put({ "all/README.md": "x", "all/Web/collection.json": { id: "a", type: "general
 ok("all");
 assert.deepEqual(read("all").pictures.library.map(e => [e.url, e.folder]), [["Web/costumes/x.svg", "Web/costumes"]]);
 assert.deepEqual(read("all").costumes.library, [{ name: "cod", url: "Sea/costumes/Fish/cod.svg", tags: ["Sea", "Fish"], folder: "Sea/Fish" }]);
+assert.deepEqual(read("all").collections, [{ name: "Sea", type: "blocks" }, { name: "Web", type: "general" }]);
 // what cannot be: nothing is written over
 put({ "bad/library.json": "{ no", "bad/a.svg": "x" });
 fails(/this is no JSON/, "bad");
