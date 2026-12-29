@@ -141,13 +141,15 @@ export const isTyping = e => /^(input|select|textarea)$/.test(e.composedPath()[0
  * `down`, `move`, `up` get a point of the content and the event, `hover` a point or null, `cancel` takes back what `down` began.
  */
 export class View {
-  #options; #width = 1; #height = 1; #zoom = 1; #x = 0; #y = 0; #isFitted = true; #frame = 0; #fingers = new Map(); #pinch = null; #mode = null; #space = false; #watch;
+  #options; #width = 1; #height = 1; #zoom = 1; #x = 0; #y = 0; #isFitted = true; #frame = 0; #fingers = new Map(); #pinch = null; #mode = null; #space = false; #watch; #isLate = false;
 
   constructor(options) {
     this.#options = options;
     const canvas = this.canvas = make("canvas", { className: "surface", tabIndex: 0, ariaLabel: options.label });
     this.#watch = new ResizeObserver(() => {
-      if (this.#isFitted) this.fit();
+      // not under a finger: what it drags would jump
+      if (this.#fingers.size) this.#isLate = true;
+      else if (this.#isFitted) this.fit();
       this.redraw();
     });
     this.#watch.observe(canvas);
@@ -197,6 +199,9 @@ export class View {
       if (!this.#fingers.delete(e.pointerId)) return;
       if (this.#mode === "tool") isDone ? options.up?.(point(e), e) : options.cancel?.();
       if (this.#mode !== "pinch" || !this.#fingers.size) this.#mode = null;
+      if (this.#fingers.size || !this.#isLate) return;
+      this.#isLate = false;
+      if (this.#isFitted) this.fit();
     };
     canvas.onpointerup = end(true);
     canvas.onpointercancel = end(false);

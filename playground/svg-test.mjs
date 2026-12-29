@@ -45,7 +45,13 @@ async function part(name, svg, job) {
       }),
       at: (x, y) => p.evaluate(([x, y]) => document.querySelector("codebude-ide").tool.view.toWindow(x, y), [x, y]),
       tool: id => p.locator(`.svg-editor [data-tool="${id}"]`).click(), button: label => p.locator(`.svg-editor button[title^="${label}"]`).click(),
-      click: async (x, y, options) => p.mouse.click(...await t.at(x, y), options), twice: async (x, y) => p.mouse.dblclick(...await t.at(x, y)),
+      // a selection can change the height of the foot, and with it the place of the drawing
+      settled: () => p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))))),
+      click: async (x, y, options) => {
+        await p.mouse.click(...await t.at(x, y), options);
+        await t.settled();
+      },
+      twice: async (x, y) => p.mouse.dblclick(...await t.at(x, y)),
       drag: async (from, to, key = null) => {
         await p.mouse.move(...await t.at(...from));
         await p.mouse.down();
@@ -53,6 +59,7 @@ async function part(name, svg, job) {
         for (const k of [0.3, 0.7, 1]) await p.mouse.move(...await t.at(from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k));
         await p.mouse.up();
         if (key) await p.keyboard.up(key);
+        await t.settled();
       },
       look: file => folder && p.screenshot({ path: path.join(folder, file + ".png") }),
     };
@@ -107,6 +114,18 @@ await Promise.all([
   // inside of a group that is mirrored, as many programs write it
   part("change", file('<g transform="translate(200 0) scale(-1 1)" stroke="#000"><rect id="a" x="20" y="20" width="40" height="40" fill="#f00"/><circle id="b" cx="120" cy="40" r="20" fill="#00f"/></g>'), async t => {
     const get = async id => (await t.shapes()).find(s => s.id === id);
+    // pressed and dragged at once, by a slow hand: the drawing stays where it is, although the foot gets lower
+    const [x, y] = await t.at(160, 40), zoom = await t.p.evaluate(() => document.querySelector("codebude-ide").tool.view.zoom);
+    await t.p.mouse.move(x, y);
+    await t.p.mouse.down();
+    await t.p.waitForTimeout(200);
+    await t.p.mouse.move(x, y + 5 * zoom);
+    await t.p.mouse.move(x, y + 10 * zoom);
+    await t.p.mouse.up();
+    near((await get("a")).y, 30, 0.5);
+    await t.p.keyboard.press("Control+z");
+    await t.p.keyboard.press("Escape");
+    await t.settled();
     await t.click(160, 40);
     await t.drag([160, 40], [150, 50]);
     let a = await get("a");
