@@ -51,11 +51,11 @@ const en = {
       renameWhere: { class: (n, c) => `The class ${n}: ${c} places`, method: (n, c) => `The function ${n}: ${c} places`, field: (n, c) => `The attribute ${n}: ${c} places`, variable: (n, c) => `The variable ${n}: ${c} places` },
     },
     sql: {
-      loading: "Loading the database …", compiling: "Working …", running: "Ready for more", stage: "Result", viewClasses: "Tables", noClasses: "There are no tables yet. Create some in the file setup.sql, or upload a CSV file.", noMain: "There is no SQL file to run.", noStage: "Press \"Run\": the results of your statements appear here.", noProblems: "No problems. Press \"Run\" to see the results.",
+      actions: { "export-database": ["Export the database"] }, loading: "Loading the database …", compiling: "Working …", running: "Ready for more", stage: "Result", viewClasses: "Tables", noClasses: "There are no tables yet. Create some in the file setup.sql, or upload a CSV file.", noMain: "There is no SQL file to run.", noStage: "Press \"Run\": the results of your statements appear here.", noProblems: "No problems. Press \"Run\" to see the results.",
       asks: "SQL, then Enter", clear: "Clear the console", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "SQL", fileName: "Name of the file, like queries.sql or people.csv. Folders end with /", noArchive: "There is no SQL file in this ZIP archive.", diagramHint: "Drag a box, or the empty space to move everything. Double-click a table to see where it is created. Ctrl + mouse wheel zooms.",
     },
     typst: {
-      actions: { "export-pdf": ["PDF"] }, loading: "Loading Typst …", compiling: "Typesetting …", running: "Follows what you type", stage: "Document", noMain: "There is no document: a project needs a file main.typ.", noStage: "Press \"Run\" to see your document here. It then follows what you type.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "Typst",
+      actions: { "export-pdf": ["PDF", "", "Export as PDF"] }, loading: "Loading Typst …", compiling: "Typesetting …", running: "Follows what you type", stage: "Document", noMain: "There is no document: a project needs a file main.typ.", noStage: "Press \"Run\" to see your document here. It then follows what you type.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "Typst",
       fileName: "Name of the file, like chapter.typ or sources.bib. Folders end with /", noArchive: "There is no Typst file in this ZIP archive.", nothingToExport: "The document has errors, so there is no PDF yet.",
     },
     p5: {
@@ -63,11 +63,11 @@ const en = {
       fileName: "Name of the file, like ball.js. Folders end with /", noArchive: "There is no sketch in this ZIP archive.",
     },
     openscad: {
-      loading: "Loading OpenSCAD …", compiling: "Building the model …", running: "Follows what you type", stage: "Model", noMain: "There is no model: a project needs a file main.scad.", noStage: "Press \"Run\" to see your model here. It then follows what you type.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "OpenSCAD",
+      actions: { "export-stl": ["Export for the 3D printer (STL)"] }, loading: "Loading OpenSCAD …", compiling: "Building the model …", running: "Follows what you type", stage: "Model", noMain: "There is no model: a project needs a file main.scad.", noStage: "Press \"Run\" to see your model here. It then follows what you type.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "OpenSCAD",
       fileName: "Name of the file, like wheel.scad. Folders end with /", noArchive: "There is no OpenSCAD file in this ZIP archive.", nothingToExport: "There is no model yet that could be printed.",
     },
     pythonscad: {
-      loading: "Loading PythonSCAD …", compiling: "Building the model …", running: "Follows what you type", stage: "Model", noMain: "There is no model: a project needs a file main.py.", noStage: "Press \"Run\" to see your model here. It then follows what you type.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "PythonSCAD",
+      actions: { "export-stl": ["Export for the 3D printer (STL)"] }, loading: "Loading PythonSCAD …", compiling: "Building the model …", running: "Follows what you type", stage: "Model", noMain: "There is no model: a project needs a file main.py.", noStage: "Press \"Run\" to see your model here. It then follows what you type.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Space complete · Ctrl+F find", code: "PythonSCAD",
       fileName: "Name of the file, like wheel.py. Folders end with /", noArchive: "There is no PythonSCAD file in this ZIP archive.", nothingToExport: "There is no model yet that could be printed.",
     },
     ev3: {
@@ -80,13 +80,13 @@ const en = {
       fileName: "Name of the program, like step-counter. Folders end with /", noArchive: "There is no program for the Calliope in this ZIP archive.",
     },
     blockflow: {
-      loading: "Loading the blocks …", compiling: "One moment …", arrangements: { code: "Blocks", both: "Both", visual: "Stage" }, problemAt: file => `${file}:`, onlyPreview: "This file cannot be shown as blocks.", stage: "Stage", noMain: "There is no sprite: a project needs a file like Cat.sprite.", noStage: "Press \"Run\" to see your sprites here.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Z undo · Delete removes a block", code: "Blocks",
+      actions: { "export-sb3": ["Export for Scratch (.sb3)"] }, loading: "Loading the blocks …", compiling: "One moment …", arrangements: { code: "Blocks", both: "Both", visual: "Stage" }, problemAt: file => `${file}:`, onlyPreview: "This file cannot be shown as blocks.", stage: "Stage", noMain: "There is no sprite: a project needs a file like Cat.sprite.", noStage: "Press \"Run\" to see your sprites here.", noProblems: "No problems.", keys: "Ctrl+Enter run · Ctrl+Z undo · Delete removes a block", code: "Blocks",
       fileName: "Name of the sprite, like Cat", noArchive: "There is no sprite (code.scratch) in this ZIP archive.",
     },
     assembler: {
-      loading: "Loading the mini PC …", compiling: "One moment …", stage: "Mini PC", noMain: "There is no program: a project needs a file main.asm.", noStage: "Run the program: the mini PC shows its screen, registers and memory here.", stageHint: "Click the screen to use the keyboard in the program.", exception: "", code: "Assembler", callStack: "Subprograms", variables: "Registers and cells", library: "",
+      actions: { "export-gb": ["Export for the Game Boy (.gb)"] }, panels: { memory: "Memory" }, loading: "Loading the mini PC …", compiling: "One moment …", stage: "Mini PC", noMain: "There is no program: a project needs a file main.asm.", noStage: "Run the program: the mini PC shows its screen, registers and memory here.", stageHint: "Click the screen to use the keyboard in the program.", exception: "", code: "Assembler", callStack: "Subprograms", variables: "Registers and cells", library: "",
       fileName: "Name of the file, like snake.asm. Folders end with /", noArchive: "There is no assembler program in this ZIP archive.",
-      gameBoy: { errors: "The program has mistakes, so it cannot be exported yet.", input: "The program uses INPUT. Nobody can type numbers on a Game Boy, so it cannot be exported. Use KEY instead." },
+      exportProblems: { errors: "The program has mistakes, so it cannot be exported yet.", input: "The program uses INPUT. Nobody can type numbers on a Game Boy, so it cannot be exported. Use KEY instead." },
       renameLibrary: "This name always means the same, so it cannot be changed.", noJavaName: "This name is not possible, or already has a meaning.", renameNothing: "Put the cursor on a name of your program.", menu: { noUsages: "Put the cursor on a name of your own program." },
       renameWhere: { variable: (n, c) => `The name ${n}: ${c} places` },
     },
@@ -182,11 +182,11 @@ const de = {
       renameWhere: { class: (n, c) => `Die Klasse ${n}: ${c} Stellen`, method: (n, c) => `Die Funktion ${n}: ${c} Stellen`, field: (n, c) => `Das Attribut ${n}: ${c} Stellen`, variable: (n, c) => `Die Variable ${n}: ${c} Stellen` },
     },
     sql: {
-      loading: "Die Datenbank wird geladen …", compiling: "Einen Moment …", running: "Bereit für mehr", stage: "Ergebnis", viewClasses: "Tabellen", noClasses: "Es gibt noch keine Tabellen. Lege welche in der Datei setup.sql an oder lade eine CSV-Datei hoch.", noMain: "Es gibt keine SQL-Datei zum Starten.", noStage: "Drücke auf „Starten“: Hier erscheinen die Ergebnisse deiner Anweisungen.", noProblems: "Keine Probleme. „Starten“ zeigt die Ergebnisse.",
+      actions: { "export-database": ["Datenbank exportieren"] }, loading: "Die Datenbank wird geladen …", compiling: "Einen Moment …", running: "Bereit für mehr", stage: "Ergebnis", viewClasses: "Tabellen", noClasses: "Es gibt noch keine Tabellen. Lege welche in der Datei setup.sql an oder lade eine CSV-Datei hoch.", noMain: "Es gibt keine SQL-Datei zum Starten.", noStage: "Drücke auf „Starten“: Hier erscheinen die Ergebnisse deiner Anweisungen.", noProblems: "Keine Probleme. „Starten“ zeigt die Ergebnisse.",
       asks: "SQL, dann Enter", clear: "Konsole leeren", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "SQL", fileName: "Name der Datei, zum Beispiel abfragen.sql oder personen.csv. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist keine SQL-Datei.", diagramHint: "Ziehe einen Kasten, oder die leere Fläche, um alles zu verschieben. Ein Doppelklick auf eine Tabelle zeigt, wo sie angelegt wird. Strg + Mausrad ändert die Größe.",
     },
     typst: {
-      actions: { "export-pdf": ["PDF"] }, loading: "Typst wird geladen …", compiling: "Wird gesetzt …", running: "Folgt dem, was du schreibst", stage: "Dokument", noMain: "Es gibt kein Dokument: Ein Projekt braucht eine Datei main.typ.", noStage: "Drücke auf „Starten“, um dein Dokument hier zu sehen. Danach folgt es dem, was du schreibst.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "Typst",
+      actions: { "export-pdf": ["PDF", "", "Als PDF exportieren"] }, loading: "Typst wird geladen …", compiling: "Wird gesetzt …", running: "Folgt dem, was du schreibst", stage: "Dokument", noMain: "Es gibt kein Dokument: Ein Projekt braucht eine Datei main.typ.", noStage: "Drücke auf „Starten“, um dein Dokument hier zu sehen. Danach folgt es dem, was du schreibst.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "Typst",
       fileName: "Name der Datei, zum Beispiel kapitel.typ oder quellen.bib. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist keine Typst-Datei.", nothingToExport: "Das Dokument hat Fehler, deshalb gibt es noch kein PDF.",
     },
     p5: {
@@ -194,11 +194,11 @@ const de = {
       fileName: "Name der Datei, zum Beispiel ball.js. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist kein Sketch.",
     },
     openscad: {
-      loading: "OpenSCAD wird geladen …", compiling: "Das Modell wird gebaut …", running: "Folgt dem, was du schreibst", stage: "Modell", noMain: "Es gibt kein Modell: Ein Projekt braucht eine Datei main.scad.", noStage: "Drücke auf „Starten“, um dein Modell hier zu sehen. Danach folgt es dem, was du schreibst.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "OpenSCAD",
+      actions: { "export-stl": ["Für den 3D-Drucker exportieren (STL)"] }, loading: "OpenSCAD wird geladen …", compiling: "Das Modell wird gebaut …", running: "Folgt dem, was du schreibst", stage: "Modell", noMain: "Es gibt kein Modell: Ein Projekt braucht eine Datei main.scad.", noStage: "Drücke auf „Starten“, um dein Modell hier zu sehen. Danach folgt es dem, was du schreibst.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "OpenSCAD",
       fileName: "Name der Datei, zum Beispiel rad.scad. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist keine OpenSCAD-Datei.", nothingToExport: "Es gibt noch kein Modell, das sich drucken ließe.",
     },
     pythonscad: {
-      loading: "PythonSCAD wird geladen …", compiling: "Das Modell wird gebaut …", running: "Folgt dem, was du schreibst", stage: "Modell", noMain: "Es gibt kein Modell: Ein Projekt braucht eine Datei main.py.", noStage: "Drücke auf „Starten“, um dein Modell hier zu sehen. Danach folgt es dem, was du schreibst.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "PythonSCAD",
+      actions: { "export-stl": ["Für den 3D-Drucker exportieren (STL)"] }, loading: "PythonSCAD wird geladen …", compiling: "Das Modell wird gebaut …", running: "Folgt dem, was du schreibst", stage: "Modell", noMain: "Es gibt kein Modell: Ein Projekt braucht eine Datei main.py.", noStage: "Drücke auf „Starten“, um dein Modell hier zu sehen. Danach folgt es dem, was du schreibst.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Leertaste ergänzen · Strg+F suchen", code: "PythonSCAD",
       fileName: "Name der Datei, zum Beispiel rad.py. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist keine PythonSCAD-Datei.", nothingToExport: "Es gibt noch kein Modell, das sich drucken ließe.",
     },
     ev3: {
@@ -211,13 +211,13 @@ const de = {
       fileName: "Name des Programms, zum Beispiel schritte-zaehlen. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist kein Programm für den Calliope.",
     },
     blockflow: {
-      loading: "Die Blöcke werden geladen …", compiling: "Einen Moment …", arrangements: { code: "Blöcke", both: "Beides", visual: "Bühne" }, problemAt: file => `${file}:`, onlyPreview: "Diese Datei lässt sich nicht als Blöcke zeigen.", stage: "Bühne", noMain: "Es gibt keine Figur: Ein Projekt braucht eine Datei wie Katze.sprite.", noStage: "Drücke auf „Starten“, um deine Figuren hier zu sehen.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Z rückgängig · Entf löscht einen Block", code: "Blöcke",
+      actions: { "export-sb3": ["Für Scratch exportieren (.sb3)"] }, loading: "Die Blöcke werden geladen …", compiling: "Einen Moment …", arrangements: { code: "Blöcke", both: "Beides", visual: "Bühne" }, problemAt: file => `${file}:`, onlyPreview: "Diese Datei lässt sich nicht als Blöcke zeigen.", stage: "Bühne", noMain: "Es gibt keine Figur: Ein Projekt braucht eine Datei wie Katze.sprite.", noStage: "Drücke auf „Starten“, um deine Figuren hier zu sehen.", noProblems: "Keine Probleme.", keys: "Strg+Enter starten · Strg+Z rückgängig · Entf löscht einen Block", code: "Blöcke",
       fileName: "Name der Figur, zum Beispiel Katze", noArchive: "In diesem ZIP-Archiv ist keine Figur (code.scratch).",
     },
     assembler: {
-      loading: "Der Mini-PC wird geladen …", compiling: "Einen Moment …", stage: "Mini-PC", noMain: "Es gibt kein Programm: Ein Projekt braucht eine Datei main.asm.", noStage: "Starte das Programm: Der Mini-PC zeigt hier Bildschirm, Register und Speicher.", stageHint: "Klicke auf den Bildschirm, um im Programm die Tastatur zu benutzen.", exception: "", code: "Assembler", callStack: "Unterprogramme", variables: "Register und Zellen", library: "",
+      actions: { "export-gb": ["Für den Game Boy exportieren (.gb)"] }, panels: { memory: "Speicher" }, loading: "Der Mini-PC wird geladen …", compiling: "Einen Moment …", stage: "Mini-PC", noMain: "Es gibt kein Programm: Ein Projekt braucht eine Datei main.asm.", noStage: "Starte das Programm: Der Mini-PC zeigt hier Bildschirm, Register und Speicher.", stageHint: "Klicke auf den Bildschirm, um im Programm die Tastatur zu benutzen.", exception: "", code: "Assembler", callStack: "Unterprogramme", variables: "Register und Zellen", library: "",
       fileName: "Name der Datei, zum Beispiel schlange.asm. Ordner enden mit /", noArchive: "In diesem ZIP-Archiv ist kein Assembler-Programm.",
-      gameBoy: { errors: "Das Programm hat noch Fehler und lässt sich deshalb nicht exportieren.", input: "Das Programm benutzt INPUT. Auf einem Game Boy kann man keine Zahlen eintippen, deshalb lässt es sich nicht exportieren. Nimm stattdessen KEY." },
+      exportProblems: { errors: "Das Programm hat noch Fehler und lässt sich deshalb nicht exportieren.", input: "Das Programm benutzt INPUT. Auf einem Game Boy kann man keine Zahlen eintippen, deshalb lässt es sich nicht exportieren. Nimm stattdessen KEY." },
       renameLibrary: "Dieser Name bedeutet immer dasselbe und lässt sich nicht ändern.", noJavaName: "Dieser Name ist nicht möglich oder hat schon eine Bedeutung.", renameNothing: "Setze den Cursor auf einen Namen deines Programms.", menu: { noUsages: "Setze den Cursor auf einen Namen deines eigenen Programms." },
       renameWhere: { variable: (n, c) => `Der Name ${n}: ${c} Stellen` },
     },

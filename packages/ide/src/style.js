@@ -630,6 +630,12 @@ dialog.search-panel .match mark { border-radius: 2px; background: color-mix(in s
 #reference a { color: var(--accent); }
 #problems .none { padding: 14px; text-align: center; color: var(--soft); }
 #bottom #debugger { flex: 1; min-height: 0; overflow: auto; border: 0; }
+/* a panel of a type; while the program is paused, with the buttons for its steps */
+#own { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#own > * { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+@container codebude (min-width: 761px) { #bottom:not(.folded):has(#own:not([hidden])) { flex-basis: var(--lower, 42%); } }
+#bottom #debugger.steps-only { flex: none; padding-block: 4px; }
+#debugger.steps-only .tables { display: none; }
 #bottom .tables { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .switch { flex: none; display: flex; align-self: center; margin: 0 8px; padding: 2px; border-radius: 8px; background: var(--hover); }
 .switch button { padding: 2px 12px; border-radius: 6px; font-size: 14px; color: var(--soft); }

@@ -11,6 +11,8 @@ export function buildServer(app) {
   for (const dir of ["src/server", "src/shared"]) {
     fs.cpSync(path.join(server, dir), path.join(dist, dir), { recursive: true });
   }
+  // the release has no packages/
+  fs.copyFileSync(path.join(server, "../../packages/ide/src/type-files.js"), path.join(dist, "src/shared/project-types.js"));
   // React and the frontend toolchain are bundled or used only during the build.
   const { scripts, dependencies, devDependencies, ...manifest } = JSON.parse(fs.readFileSync(path.join(server, "package.json"), "utf8"));
   fs.writeFileSync(path.join(dist, "package.json"), JSON.stringify(manifest, null, 2) + "\n");

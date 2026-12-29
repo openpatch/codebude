@@ -73,6 +73,7 @@ jobs:
           node playground/site-test.mjs
           node playground/types-test.mjs
           node playground/phone-test.mjs
+          node playground/panels-test.mjs
           node playground/foreign-test.mjs
           node playground/stage-test.mjs
           node playground/zeichnen-test.mjs

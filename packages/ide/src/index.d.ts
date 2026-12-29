@@ -123,14 +123,16 @@ export class CodebudeIde extends HTMLElement {
   arrangement: "code" | "both" | "visual";
   /** Full page only: whether the files are shown beside the editor. */
   showFiles: boolean;
-  /** Full page only: the panel below: "problems", "console", "classes" (the class diagram), "objects" (the running program's objects), "debugger" (while paused), or null if it is folded. */
-  panel: "problems" | "console" | "classes" | "objects" | "debugger" | null;
+  /** Whether there is a file tree: not with `file-tree="none"`, and for robots and the Calliope only from the second file on. */
+  readonly canShowFiles: boolean;
+  /** Full page only: the panel below: "problems", "console", "classes" (the class diagram), "objects" (the running program's objects), "debugger" (while paused), "memory" (assembler), or null if it is folded. What the project does not have opens the console. */
+  panel: "problems" | "console" | "classes" | "objects" | "debugger" | "memory" | null;
   /** Full page only: what `panel` can be for the program as it is; the debugger comes and goes with pausing. */
   readonly panels: Exclude<CodebudeIde["panel"], "debugger" | null>[];
   /** Does what the button or menu entry of this name does; may ask the user. */
   command(name: Command): Promise<void>;
-  /** What only this type of project has, for example sending a program to a Calliope: for a menu. `isWithOutput`: its button is above the output, not beside Run. */
-  readonly actions: { id: Command; text: string; isWithOutput: boolean; isEnabled: boolean }[];
+  /** What only this type of project has, for example sending a program to a Calliope: for a menu. `isWithOutput`: its button is above the output, not beside Run. `isExport`: it saves a file; `menu`: what it is called in a menu. */
+  readonly actions: { id: Command; text: string; menu: string; isWithOutput: boolean; isExport: boolean; isEnabled: boolean }[];
   /** Saves the program as one HTML file that runs without Codebude's website, or as a ZIP with it. */
   exportGame(kind?: "html" | "zip"): Promise<{ ok: boolean; errors?: Message[] }>;
   /** Comments on lines, for example a teacher's: the line is marked and the text stands below it. `code` is the text of the line; it finds the line again when others came in before it. */
@@ -188,7 +190,7 @@ export function typeOfProject(libraries?: string[] | null): ProjectType;
 /** Whether there are unit tests: JUnit, or Python's `test_….py`. */
 export function hasTests(files: Files, libraries?: string[] | null): boolean;
 /** What the views and the diagram panels are called in a project with these libraries. */
-export function viewNames(language: string, libraries?: string[] | null): Record<"stage" | "classes" | "objects" | "reference", string>;
+export function viewNames(language: string, libraries?: string[] | null): Record<"stage" | "classes" | "objects" | "reference", string> & { memory?: string };
 
 /** `libraries` is only there if it is not Java. */
 export interface FoundProject { files: Files; assets: Record<string, Uint8Array>; libraries?: string[] }

@@ -22,14 +22,14 @@ export const TYPES = {
   python: { has: ["newPicture", "newSound", "newTest", "renameSymbol", "test", ..."Suspending" in WebAssembly ? ["pause"] : []] },
   web: { has: ["newPicture", "newDrawing", "newSound"] },
   p5: { has: ["newPicture", "newDrawing", "newSound"] },
-  sql: { has: ["database"] },
-  typst: { has: ["newPicture", "newDrawing", "pdf"] },
-  openscad: { has: ["model"] },
-  pythonscad: { has: ["model"] },
+  sql: { has: [] },
+  typst: { has: ["newPicture", "newDrawing"] },
+  openscad: { has: [] },
+  pythonscad: { has: [] },
   ev3: { has: [] },
   calliope: { has: [] },
-  blockflow: { has: ["newPicture", "newDrawing", "newSound", "scratchFile"] },
-  assembler: { has: ["renameSymbol", "pause", "gameBoy"] },
+  blockflow: { has: ["newPicture", "newDrawing", "newSound"] },
+  assembler: { has: ["renameSymbol", "pause"] },
 };
 const SOME = new Set(Object.values(TYPES).flatMap(t => t.has));
 /** Whether projects of this type have a menu entry. */

@@ -57,6 +57,7 @@ await all([
     await paused(p);
     assert.deepEqual(await variables(p), { Accumulator: "21", "Program counter": "5", n: "21" });
     await shot(p, "assembler-paused");
+    await p.click('[data-panel="debugger"]');
     await p.locator("#variables input").first().fill("50");
     await p.locator("#variables input").first().press("Enter");
     assert.equal(await register(p, 0), "50");
@@ -128,7 +129,7 @@ await all([
     // full screen shows only the screen
     await p.click("#stage-full");
     await p.waitForTimeout(400);
-    assert.ok(!await p.locator(".asm-view .memory").isVisible());
+    assert.equal(await p.locator("#stage .memory").count(), 0);
     const box = await p.locator("#stage canvas").boundingBox(), size = p.viewportSize();
     assert.ok(Math.abs(box.height - size.height) < 3 && Math.abs(box.x + box.width / 2 - size.width / 2) < 3, JSON.stringify(box));
   }],

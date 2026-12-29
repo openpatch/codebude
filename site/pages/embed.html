@@ -131,6 +131,8 @@ Create a `Stage`. ![](stage.png)
   <tr><td><code>lang</code></td><td><code>de</code> or <code>en</code>; otherwise the page's language. The compiler's messages are English.</td></tr>
   <tr><td><code>theme</code></td><td><code>light</code> (default), <code>dark</code>, or <code>auto</code> to follow the system.</td></tr>
   <tr><td><code>readonly</code></td><td>The program can be run, but not changed.</td></tr>
+  <tr><td><code>file-tree</code></td><td><code>none</code>: no file tree and no button for it. Set it before the element is on the page.</td></tr>
+  <tr><td><code>panels</code></td><td>Only with <code>layout="page"</code>: which panels there are below, of those that the type of the project has: <code>problems</code>, <code>console</code>, <code>classes</code>, <code>objects</code>, <code>memory</code> (assembler), or <code>none</code>. Without <code>problems</code>, mistakes are written to the console at the start; the console is there as soon as it has text. Set it before the element is on the page.</td></tr>
   <tr><td><code>file-actions</code></td><td>What readers may do with files: any of <code>create</code>, <code>upload</code>, <code>rename</code>, <code>delete</code>, or <code>none</code>. Without the attribute, everything. They can always change files that are not <code>data-readonly</code>.</td></tr>
   <tr><td><code>autorun</code></td><td>Starts by itself. With <code>layout="player"</code>, the page shows a document or a model without any buttons.</td></tr>
   <tr><td><code>packages</code></td><td>For Python: names of packages from <a href="https://pypi.org">pypi.org</a>. They are loaded from there before the program starts, so the visitor needs that connection.</td></tr>

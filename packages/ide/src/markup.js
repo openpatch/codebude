@@ -85,6 +85,7 @@ export const page = `
         <ul id="problems" part="problems"></ul>
         <div id="results" hidden>${text}</div>
         ${debug}
+        <div id="own" part="own" hidden></div>
         <div id="diagrams" part="diagrams" hidden>
           <div id="options">
             <label class="classes"><input type="checkbox" id="attributes" checked><span></span></label>

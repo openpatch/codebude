@@ -89,6 +89,7 @@ const style = `
   .asm-view .row { grid-template-columns: 1.2em 5ch minmax(4ch, 1fr) 7ch minmax(10ch, 1fr); padding: 0 6px; gap: 0 7px; }
   .asm-view .row .bits { display: none; }
 }
+:host([layout="page"]) .asm-view .memory { min-height: 0; border-top: 0; }
 :host(:not([layout="page"])) .asm-view .memory { height: 260px; flex: none; }
 :host([layout="player"]) .asm-view :is(.registers, .memory) { display: none; }
 :host([layout="player"]) .asm-view .top { padding: 0; justify-content: center; }
@@ -107,7 +108,7 @@ const PORT_NAMES = Object.fromEntries(Object.entries(PORTS).map(([name, address]
 
 export class View {
   element; speed = SPEEDS.at(-1); onPhase = null; onKey = null;
-  #screen = new Screen(); #isGerman; #language = null; #registers = {}; #phases = []; #phase; #output; #slider; #say; #cells; #rows = []; #head; #select; #labels = {}; #machine = null; #names = new Map(); #length = 0; #isPaused = false; #shown = -1; #drawing = 0;
+  #screen = new Screen(); #isGerman; #language = null; #registers = {}; #phases = []; #phase; #output; #slider; #say; #cells; #rows = []; #head; #select; #labels = {}; #machine = null; #names = new Map(); #length = 0; #isPaused = false; #shown = -1; #drawing = 0; #memory; #panel = null; #height = 0;
 
   constructor(isGerman) {
     this.#isGerman = isGerman;
@@ -133,14 +134,22 @@ export class View {
         make("dl", {}, ...["accumulator", "counter", "instruction"].map(register)),
         make("p", { className: "phases" }, ...this.#phases, this.#phase),
         make("label", { className: "speed" }, this.#labels.speed = make("span"), this.#slider, this.#output))),
-      make("div", { className: "memory" }, make("div", { className: "bar" }, this.#labels.memory = make("b"), this.#say, make("label", {}, this.#labels.jump = make("span"), this.#select)), this.#head, this.#cells));
+      this.#memory = make("div", { className: "memory" }, make("div", { className: "bar" }, this.#labels.memory = make("b"), this.#say, make("label", {}, this.#labels.jump = make("span"), this.#select)), this.#head, this.#cells));
     // the keys of a game go to the screen
     this.element.focus = options => this.#screen.canvas.focus({ preventScroll: true, ...options });
     for (const type of ["keydown", "keyup"]) this.element.addEventListener(type, e => { if (e.target === this.element || e.target === this.#screen.canvas) this.onKey?.(e); });
     this.#screen.canvas.addEventListener("blur", () => this.onKey?.(null));
     this.#screen.canvas.addEventListener("pointerdown", () => this.#screen.canvas.focus({ preventScroll: true }));
-    new ResizeObserver(() => this.#drawCells()).observe(this.#cells);
+    new ResizeObserver(() => {
+      // while it is hidden, it cannot scroll
+      if (!this.#height && this.#cells.clientHeight && this.#machine) this.#reveal(this.#here);
+      this.#height = this.#cells.clientHeight;
+      this.#drawCells();
+    }).observe(this.#cells);
   }
+
+  /** The memory in a place of its own, and no longer below the screen. */
+  memoryPanel() { return this.#panel ??= make("div", { className: "asm-view" }, make("style", { textContent: style }), this.#memory); }
 
   get #T() { return views[this.#isGerman() ? "de" : "en"]; }
   #tellSpeed() {

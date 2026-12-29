@@ -495,9 +495,11 @@ await Promise.all([
     // blocks that need the internet are named, and nothing is lost
     files.set("Kiste/code.scratch", writeSprite({ blocks: { t: top("translate_getTranslate", { inputs: { WORDS: [1, [10, "hi"]] } }) } }));
     await open("Fremd.sb3", await sb3(files));
-    await p.locator("codebude-ide #bottom").waitFor(); // only now is there something to say
     await p.locator(".sprite-editor .says", { hasText: "translate" }).waitFor();
     assert.ok((await ide.state()).errors > 0);
+    assert.ok(!await p.locator("codebude-ide #bottom").isVisible());
+    await p.evaluate(() => void document.querySelector("codebude-ide").run());
+    await p.locator("codebude-ide #console", { hasText: "translate" }).waitFor(); // only now is there something to say
     assert.equal((await blocksOf(ide, "Kiste/code.scratch"))[0].opcode, "translate_getTranslate");
   }),
 ]);
