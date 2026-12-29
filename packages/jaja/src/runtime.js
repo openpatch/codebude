@@ -467,6 +467,14 @@ $def(BigInt.prototype, { compareTo$Object(o) { return $sgn(BigInt(this), $nn(o))
 $def(java_lang_Character.prototype, { compareTo$Object(o) { return this.v - o.v; }, compareTo$Character(o) { return this.v - o.v; } });
 for (const [n, re] of [["isDigit", /^\p{Nd}$/u], ["isLetter", /^\p{L}$/u], ["isLetterOrDigit", /^[\p{L}\p{Nd}]$/u], ["isUpperCase", /^\p{Uppercase}$/u], ["isLowerCase", /^\p{Lowercase}$/u], ["isAlphabetic", /^\p{Alphabetic}$/u]]) for (const t of ["char", "int"]) java_lang_Character[n + "$" + t] = c => re.test(String.fromCodePoint(c));
 Object.assign(java_lang_Character, { getNumericValue$char: c => { const v = parseInt(String.fromCharCode(c), 36); return v === v ? v : -1; }, toString$char: c => String.fromCharCode(c), toLowerCase$char: c => { const u = String.fromCharCode(c).toLowerCase(); return u.length === 1 ? u.charCodeAt(0) : c; }, compare$char$char: (a, b) => a - b, hashCode$char: c => c, isSpaceChar$char: c => /[\p{Z}]/u.test(String.fromCharCode(c)), _MAX_VALUE: 65535, _MIN_VALUE: 0 });
+/** The value of a digit or a Latin letter, also a full-width one, in this base, or -1. The digits of each script follow each other from 0 to 9. */
+java_lang_Character.digit$int$int = (c, radix) => {
+  let v = -1;
+  if (java_lang_Character.isDigit$int(c)) { let zero = c; while (java_lang_Character.isDigit$int(zero - 1)) zero--; v = (c - zero) % 10; }
+  else for (const a of [65, 97, 0xFF21, 0xFF41]) if (c >= a && c < a + 26) v = c - a + 10;
+  return radix >= 2 && radix <= 36 && v < radix ? v : -1;
+};
+java_lang_Character.digit$char$int = java_lang_Character.digit$int$int;
 
 // ---- strings
 const $chars = s => Uint16Array.from({ length: s.length }, (_, i) => s.charCodeAt(i)), $ofChars = a => { let s = ""; for (const c of a) s += String.fromCharCode(c); return s; };

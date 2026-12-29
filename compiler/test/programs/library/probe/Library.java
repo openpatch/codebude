@@ -28,6 +28,10 @@ public class Library {
     try { EnumSet.copyOf(List.<Flag>of()); }
     catch (IllegalArgumentException expected) { System.out.println("empty"); }
 
+    for (char c : "09afAFzZg \u0665\uff11\uff21\uff5a\u00e4".toCharArray())
+      System.out.println(Character.digit(c, 16) + " " + Character.digit(c, 36) + " " + Character.digit((int) c, 8) + " " + Character.digit(c, 1) + " " + Character.digit(c, 37));
+    System.out.println(Character.digit(0x1D7D9, 10) + " " + Character.digit(0, 10));
+
     SecureRandom random = new SecureRandom();
     random.nextBytes(new byte[70000]);
     random.nextLong();
