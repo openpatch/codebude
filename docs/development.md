@@ -46,6 +46,7 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `playground/gameboy-test.mjs [programs] [seed]` | the player for the Game Boy in the emulator PyBoy: random programs do the same there as on the mini PC, and Snake can be played. Needs `uv`; run it after `scripts/gameboy.mjs` |
 | `playground/calliope-test.mjs [folder or -] [part]` | the Calliope mini: every block of MakeCode drawn and compiled, `.hex` files and back, the simulator, a pretended Calliope at USB (DAPLink and J-Link), the editor |
 | `playground/blockflow-test.mjs [folder or -] [part]` | sprites and blocks: playing, editing blocks, costumes, renaming, `.sb3` files |
+| `playground/cli-test.mjs` | the command line: `codebude assets`, with git and without |
 | `playground/asset-library-test.mjs` | the asset library in projects of all types, and the tool that lists a folder |
 | `platform/server/tests/collections-test.mjs` | collections of assets: rights, tasks, space, the import, folders changed on the disk, and backups |
 | `platform/server/tests/assets-git-test.mjs` | collections of assets with git: push, pull, what is refused |

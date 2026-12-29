@@ -233,8 +233,8 @@ await buildCalliope(start("calliope"));
       b.onLoad({ filter: /./, namespace: "optional" }, () => ({ contents: 'throw new Error("Projects with sprites need the package @code-bude/blockflow: install it, and set CodebudeIde.blockflow = () => import(\\"@code-bude/blockflow\\")");' }));
     } }] });
   fs.writeFileSync(path.join(forNpm, "licenses.txt"), licenses(npm.inputs));
-  // a tool for folders on other websites
-  for (const to of [forNpm, page]) await build({ entryPoints: [at("packages/ide/src/asset-library-tool.js")], outfile: path.join(to, "asset-library.mjs"), bundle: true, format: "esm", platform: "node", target: "es2023", legalComments: "none" });
+  // the tool for folders on other websites: on npm in a package of its own, and beside the IDE for those without npm
+  for (const [from, to] of [["index", path.join(start("cli"), "codebude.mjs")], ["assets-only", path.join(page, "asset-library.mjs")]]) await build({ entryPoints: [at(`packages/cli/src/${from}.js`)], outfile: to, bundle: true, format: "esm", platform: "node", target: "es2023", legalComments: "none" });
   for (const f of ["index.d.ts", "LICENSE", "THIRD-PARTY.md", "openjdk.license.md", "player.js"]) fs.copyFileSync(path.join(dist, f), path.join(forNpm, f));
   fs.cpSync(media, path.join(forNpm, "blockly"), { recursive: true });
 }
@@ -266,7 +266,7 @@ await buildCalliope(start("calliope"));
 
 buildServer(at("packages/ide/dist/app"));
 
-for (const name of ["jaja", "scratch", "nrw", "junit", "zeichnen", "python", "sql", "typst", "p5", "openscad", "ev3", "calliope", "blockflow", "assembler", "ide"]) {
+for (const name of ["jaja", "scratch", "nrw", "junit", "zeichnen", "python", "sql", "typst", "p5", "openscad", "ev3", "calliope", "blockflow", "assembler", "ide", "cli"]) {
   const dist = at("packages", name, "dist"), size = list(dist).reduce((sum, f) => sum + fs.statSync(path.join(dist, f)).size, 0);
   console.log(`packages/${name}/dist  ${(size / 1e6).toFixed(1)} MB`);
 }

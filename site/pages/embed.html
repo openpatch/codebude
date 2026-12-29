@@ -201,8 +201,34 @@ document.body.append(ide);</code></pre>
   sounds/Bark.mp3
   sprites/Dog/dog.svg           whole sprites
   files/Weather/2025.csv        everything else</code></pre>
-<p>A website cannot say what is in a folder, so a small tool writes the list <code>library.json</code> into it. It is in the folder of the IDE, and needs <a href="https://nodejs.org">Node.js</a>. Start it again when you have changed something:</p>
-<pre><code>node ide/asset-library.mjs my-assets</code></pre>
+<p>A website cannot say what is in a folder, so a small tool writes the list <code>library.json</code> into it. It needs <a href="https://nodejs.org">Node.js</a>:</p>
+<pre><code>npx @code-bude/cli assets my-assets</code></pre>
+<p>Start it again when you have changed something. New files are added to the list, and files that are gone are taken out. What you have changed in it by hand stays, such as names in several languages. If the folder has collections in it, as in a clone from a <a href="server.html#collection">server of Codebude</a>, they get one list together. Without npm, <code>node ide/asset-library.mjs my-assets</code> does the same.</p>
+<p>So that nobody forgets it, let git do it with each commit. Put this into <code>.git/hooks/pre-commit</code>, and make the file executable:</p>
+<pre><code>#!/bin/sh
+npx --yes @code-bude/cli assets --staged my-assets</code></pre>
+<p>Or make the list when the website is published, for example with GitHub Pages. Then it does not have to be in git, and it is right for everybody who changes the files. In the settings of the repository, choose GitHub Actions as the source of the pages, and put this into <code>.github/workflows/pages.yml</code>:</p>
+<pre><code>on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npx --yes @code-bude/cli assets my-assets
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+      - uses: actions/deploy-pages@v5</code></pre>
 <p>Then name the folder, with a slash at the end. Several have spaces between them:</p>
 <pre><code>&lt;codebude-ide libraries="python" asset-library="my-assets/ https://school.example/asset-library/"&gt;</code></pre>
 <p>The second one is the library of a <a href="server.html#collection">server of Codebude</a>, which makes the list itself. Other websites have to allow that their files are read from yours (CORS).</p>

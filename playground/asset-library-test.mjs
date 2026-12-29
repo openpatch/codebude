@@ -9,7 +9,7 @@ import { open } from "./ide-parts.mjs";
 
 const { all, base, example, run, printed, shot } = await open("python");
 // a website of somebody else, with a folder that the tool has listed
-const site = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-library-")), tool = "packages/ide/dist/package/asset-library.mjs", svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="#c33"/></svg>';
+const site = fs.mkdtempSync(path.join(os.tmpdir(), "codebude-library-")), tool = "packages/ide/dist/standalone/asset-library.mjs", svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="#c33"/></svg>';
 for (const [f, text] of Object.entries({ "one/costumes/Obst/Roter Apfel.svg": svg, "one/files/Städte.csv": "name,people\nKöln,1087353\n", "one/files/Wetter/data.bin": "\u0001\u0002", "one/pictures/Haus.svg": svg, "one/files/theme.css": "body { color: rgb(1, 2, 3); }", "one/files/hello.js": "document.title = 1;", "one/backdrops/Strand.svg": svg, "one/sprites/Hund/hund.svg": svg, "one/notes.txt": "no", "two/costumes/Birne.svg": svg, "two/sounds/Ping.wav": "RIFF", "free/Icons/Home.svg": svg, "free/menu/menu.js": "1", "free/collection.json": "{}", "empty/.hidden": "" })) {
   fs.mkdirSync(path.dirname(path.join(site, f)), { recursive: true });
   fs.writeFileSync(path.join(site, f), text);

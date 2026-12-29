@@ -79,6 +79,7 @@ so errors are Java's own messages; a generator of our own writes the JavaScript.
 | [`@code-bude/ev3`](packages/ev3) | robots: blocks to programs for the original firmware of LEGO MINDSTORMS EV3, a simulated robot, the connection to a real one |
 | [`@code-bude/calliope`](packages/calliope) | the Calliope mini: blocks, compiler and simulator of [Microsoft MakeCode](https://github.com/microsoft/pxt-calliope) |
 | [`@code-bude/blockflow`](packages/blockflow) | sprites and blocks with Scratch's engine, `.sb3` files; **AGPL**, therefore not installed with the IDE |
+| [`@code-bude/cli`](packages/cli) | the command line: keeps the list of an asset library on a website up to date |
 | [`@code-bude/server`](platform/server) | the [full-page app](platform/server/src/web) and the server for schools |
 | [`@code-bude/jaja`](packages/jaja) | the Java runtime |
 | [`@code-bude/jaja-scratch`](packages/scratch), [`jaja-nrw`](packages/nrw), [`jaja-junit`](packages/junit), [`jaja-zeichnen`](packages/zeichnen) | its libraries: Scratch for Java, the NRW classes, a subset of JUnit 5, and Zeichnen mit Java |
