@@ -151,7 +151,10 @@ await check("a plain Java program: the teacher shows it at once, and it asks for
   await teacher.goto(base + "projects/quiz-1");
   await ready(teacher);
   await menu(teacher, "Show in the gallery");
-  await teacher.waitForSelector("dialog:has-text('Without a picture')");
+  // it has not run yet: what it asks first is the picture
+  await teacher.waitForSelector("dialog .shot");
+  assert.equal((await state(teacher)).running, false);
+  await picture(teacher, "gallery-ask-console");
   await teacher.click("dialog #ok");
   await toast(teacher, "Everybody can see it now");
   await other.goto(base + "gallery");
@@ -163,6 +166,50 @@ await check("a plain Java program: the teacher shows it at once, and it asks for
   await other.waitForFunction(() => /Hello, Ada!/.test(document.querySelector("codebude-ide").state.console));
   await picture(other, "gallery-quiz");
   quiz = other.url().split("/").at(-1);
+});
+await check("everybody who sees a project can look at its code, and changes nothing by that", async () => {
+  await other.goto(base + "gallery/" + quiz);
+  await button(other, "See the code");
+  await ready(other);
+  assert.deepEqual(await other.evaluate(() => document.querySelector("codebude-ide").files), { "Quiz.java": QUIZ });
+  assert.deepEqual(await ok(other, "GET", "projects"), []);
+});
+await check("a program in Python has a picture without having run", async () => {
+  await ok(teacher, "PUT", "projects/py-1", { name: "Py", time: Date.now(), changes: null, rev: 0, base: { files: { "main.py": 'for i in range(20):\n    print("line", i, "of a program in Python that prints rather long lines")\n' }, assets: {}, libraries: ["python"] } });
+  await teacher.goto(base + "projects/py-1");
+  await ready(teacher);
+  await menu(teacher, "Show in the gallery");
+  await teacher.locator("dialog .shot").waitFor({ timeout: 20000 });
+  await picture(teacher, "gallery-ask-python");
+  await teacher.click("dialog #cancel");
+});
+await check("a program with mistakes has none", async () => {
+  await ok(teacher, "PUT", "projects/bad-1", { name: "Bad", time: Date.now(), changes: null, rev: 0, base: { files: { "Bad.java": "class Bad { void x( }" }, assets: {} } });
+  await teacher.goto(base + "projects/bad-1");
+  await ready(teacher);
+  await menu(teacher, "Show in the gallery");
+  await teacher.waitForSelector("dialog:has-text('Without a picture')");
+  await teacher.click("dialog #cancel");
+});
+await check("pictures that are on the server are not sent again, and problems are told in the dialog", async () => {
+  const bytes = size => Buffer.alloc(size, "0123456789").toString("base64"), [a, b] = [bytes(30000), bytes(40000)];
+  await ok(teacher, "PUT", "projects/kept-1", { name: "Kept", time: Date.now(), rev: 0, base: { files: { "Quiz.java": QUIZ }, assets: { "a.png": { data: a }, "old.png": { data: a } } }, changes: { version: 1, files: {}, assets: { "b.png": { data: b }, "c.png": { from: "a.png" } }, removed: ["old.png"], written: {}, places: [] } });
+  await teacher.goto(base + "projects/kept-1");
+  await ready(teacher);
+  await menu(teacher, "Show in the gallery");
+  await teacher.waitForSelector("dialog .shot");
+  await teacher.route("**/api/projects/kept-1/gallery", r => r.request().method() === "POST" ? r.fulfill({ status: 413, contentType: "application/json", body: '{"error":"space"}' }) : r.continue());
+  await teacher.click("dialog #ok");
+  await teacher.waitForFunction(() => document.querySelector("dialog[open] .problem")?.textContent);
+  await teacher.unroute("**/api/projects/kept-1/gallery");
+  const [request] = await Promise.all([teacher.waitForRequest(r => r.method() === "POST" && r.url().endsWith("kept-1/gallery")), teacher.click("dialog #ok")]);
+  assert.deepEqual(request.postDataJSON().content.assets, { "a.png": { kept: true }, "b.png": { kept: true }, "c.png": { kept: true } });
+  await toast(teacher, "Everybody can see it now");
+  const { id } = (await ok(teacher, "GET", "projects/kept-1/gallery"))[0];
+  assert.deepEqual((await ok(teacher, "GET", `gallery/${id}`)).content.assets, { "a.png": { data: a }, "b.png": { data: b }, "c.png": { data: a } });
+  const { rev } = await ok(teacher, "GET", "projects/kept-1"), send = (path, rev) => ask(teacher, "POST", "projects/kept-1/gallery", { name: "Kept", rev, content: { files: { "Quiz.java": QUIZ }, assets: { [path]: { kept: true } } } });
+  for (const [path, r] of [["a.png", rev - 1], ["a.png"], ["old.png", rev], ["Quiz.java", rev], ["missing.png", rev], ["__proto__x", rev]]) assert.deepEqual(await send(path, r), { status: 409, value: { error: "changed" } }, path);
+  await ok(teacher, "DELETE", `gallery/${id}`);
 });
 await check("searching", async () => {
   await other.goto(base + "gallery");

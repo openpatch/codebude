@@ -119,7 +119,8 @@ await check("without an account: the front page, a project from it, the whole ga
   await guest.click(".exhibit:has-text('Maze 3')");
   await guest.click(".poster:enabled");
   await guest.waitForFunction(() => document.querySelector("codebude-ide").state.console.includes("I am Maze 3"));
-  assert.equal(await guest.locator(".deciding, .page .actions button").count(), 0);
+  assert.equal(await guest.locator(".deciding").count(), 0);
+  assert.deepEqual(await guest.locator(".page .actions button").allTextContents(), ["See the code"]);
   await guest.click(".back");
   await guest.waitForSelector("input[type=search]");
   await guest.fill("input[type=search]", "clo");

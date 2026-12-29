@@ -1280,7 +1280,7 @@ export class CodebudeIde extends HTMLElement {
   /** What the stage shows, or what the program has printed, as the address of a small picture (data:); null if there is nothing. */
   async picture(width = 400) {
     if (this.#type.isShown) return await this.#session?.picture(width) ?? null;
-    const stage = this.#$("stage").querySelector("canvas"), lines = (this.#$("console").textContent ?? "").split("\n").slice(0, 11);
+    const stage = this.#$("stage").querySelector("canvas"), lines = (this.#$("console").textContent ?? "").trimEnd().split("\n").slice(0, 20);
     if (!stage?.width && !lines.some(l => l.trim())) return null;
     const c = document.createElement("canvas"), g = c.getContext("2d");
     c.width = width;
@@ -1290,8 +1290,10 @@ export class CodebudeIde extends HTMLElement {
       g.fillStyle = "#1e1e1e";
       g.fillRect(0, 0, c.width, c.height);
       g.fillStyle = "#f5f5f5";
-      g.font = `${width / 25}px ui-monospace, Consolas, monospace`;
-      lines.forEach((l, i) => g.fillText(l.slice(0, 60), width / 25, width / 25 * (2 + i * 1.5)));
+      // as large as the longest line allows; what is longer still goes on in the next one
+      const columns = Math.min(40, Math.max(20, ...lines.map(l => l.length))), size = width * 0.92 / columns / 0.61, rows = lines.flatMap(l => l.match(new RegExp(`.{1,${columns}}`, "gu")) ?? [""]);
+      g.font = `${size}px ui-monospace, Consolas, monospace`;
+      rows.slice(0, Math.floor((c.height - width * 0.04) / size / 1.5)).forEach((l, i) => g.fillText(l, width * 0.04, width * 0.04 + size * (1 + i * 1.5), width * 0.92));
     }
     return c.toDataURL("image/jpeg", 0.8);
   }

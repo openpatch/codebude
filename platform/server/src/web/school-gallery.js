@@ -6,6 +6,9 @@ import { decodeProject, encodeProject } from "./lib/server-store.js";
 import { Gallery } from "./pages/gallery";
 import { addressOf, root } from "./routes";
 
+/** Milliseconds that a program may take to show something for its picture. */
+const LONGEST_RUN = 15000;
+
 export class SchoolGallery {
   /** @type {import("./school-desk.js").Desk} */ #desk;
   /** `desk`: what school.js lends. */
@@ -78,7 +81,8 @@ export class SchoolGallery {
       make("div", { className: "stage-place" }, player),
       make("p", { className: "words", textContent: e.text }),
       make("p", { className: "soft" }, `${e.author ? `${T.by(this.#desk.nameOf(e.user, e.author))} · ` : ""}${new Intl.DateTimeFormat(this.#desk.app.language, { dateStyle: "medium" }).format(e.time)}`, ...e.studios.flatMap(s => [" · ", make("a", { href: addressOf("studios", s.id), textContent: s.name })])),
-      e.mayDecide ? await this.#decision(e) : e.isMine && make("p", { className: "actions" }, this.#desk.button(T.takeOut, () => this.#takeOut(e))),
+      make("p", { className: "actions" }, this.#desk.button(T.seeCode, () => this.#desk.app.openProject({ id: "", name: e.name, ...decodeProject(e.content), changes: null, isLoose: true })), ...e.isMine && !e.mayDecide ? [this.#desk.button(T.takeOut, () => this.#takeOut(e))] : []),
+      e.mayDecide && await this.#decision(e),
     ];
   }
   async #takeOut(e) {
@@ -114,30 +118,83 @@ export class SchoolGallery {
     return make("section", { className: "deciding" }, make("h2", { textContent: T.whoSeesIt }), e.task && make("p", { className: "notice", textContent: T.fromTask(e.task) }) || "",
       make("div", { className: "decision", role: "group", ariaLabel: T.whoSeesIt }, ...Object.keys(answers).map(state => make("button", { type: "button", className: state, ariaPressed: String(state === now), onclick: answers[state] }, make("b", { textContent: T.shownTo[state][0] }), make("small", { textContent: T.shownTo[state][1] })))),
       make("div", { className: "fields narrow" }, make("div", {}, make("span", { textContent: T.inStudios }), box, fresh, make("small", { className: "soft", textContent: T.whoSees }))),
-      make("p", { className: "actions" }, ...isShown ? [this.#desk.button(T.save, () => save(), "main")] : [], this.#desk.button(T.seeCode, () => this.#desk.app.openProject({ id: "", name: e.name, ...decodeProject(e.content), changes: null, isLoose: true })), this.#desk.button(T.takeOut, () => this.#takeOut(e))));
+      make("p", { className: "actions" }, ...isShown ? [this.#desk.button(T.save, () => save(), "main")] : [], this.#desk.button(T.takeOut, () => this.#takeOut(e))));
   }
 
+  /** What the stage or the console shows. If the program has not run yet, it runs for a moment; null if there is nothing to see. `signal`: nobody waits for it any more. */
+  async #pictureOf(ide, signal) {
+    const look = () => ide.picture().catch(() => null), first = await look();
+    if (first || signal.aborted || ide.state.running || ide.state.busy) return first;
+    let end = null, isOver = false;
+    const onEnd = e => { end = e.detail.state; }, until = Date.now() + LONGEST_RUN, wait = ms => new Promise(done => setTimeout(done, ms)), isLate = () => signal.aborted || Date.now() > until;
+    ide.addEventListener("codebude-end", onEnd);
+    try {
+      ide.run().catch(() => { }).then(() => { isOver = true; });
+      while (!isOver && !isLate()) await wait(50);
+      // mistakes are no picture
+      if (!isOver || !ide.state.running && !end) return null;
+      while (!end && !isLate() && !await look()) await wait(100);
+      // a game has begun by then, and a program has printed more than its first line
+      for (const more = Date.now() + 1000; !end && !signal.aborted && Date.now() < more;) await wait(50);
+      return signal.aborted || end === "error" ? null : await look();
+    } finally {
+      ide.removeEventListener("codebude-end", onEnd);
+      if (!end) ide.stop();
+    }
+  }
+  /** Sends a project to the gallery. Its pictures and sounds are on the server already if it is saved there. */
+  async #send(project, ide, about) {
+    await ide.save();
+    await this.#desk.store.flush();
+    const { files, assets } = withChanges(project, ide.changes), hidden = new Set(project.hidden ?? []), mine = o => Object.fromEntries(Object.entries(o).filter(([p]) => !hidden.has(p)));
+    const post = (assets, more) => this.#desk.call("POST", `projects/${project.id}/gallery`, { ...about, ...more, content: { ...encodeProject({ files: mine(files), assets: {}, libraries: project.libraries }), assets } });
+    const all = () => post(encodeProject({ files: {}, assets: mine(assets) }).assets);
+    if (project.dirty || !project.rev) return all();
+    const light = Object.fromEntries(Object.entries(mine(assets)).map(([p, a]) => [p, a instanceof Uint8Array ? { kept: true } : a]));
+    try {
+      return await post(encodeProject({ files: {}, assets: light }).assets, { rev: project.rev });
+    } catch (e) {
+      // another device has saved meanwhile
+      if (e.code !== "changed") throw e;
+      return all();
+    }
+  }
   /** From the menu of a project. */
   async askFor(project) {
     const { make, ide } = this.#desk.app, T = this.#desk.T;
-    await ide.save();
-    await this.#desk.store.flush();
-    const list = await this.#desk.attempt(() => this.#desk.call("GET", `projects/${project.id}/gallery`));
-    if (!list) return;
-    const last = list[0], isShown = list.some(e => e.state === "accepted"), shot = await ide.picture();
     // to which class it is shown first; the one of a task is known
-    const classes = this.#desk.isStudent && !project.task ? await this.#desk.attempt(() => this.#desk.call("GET", "classes")) ?? [] : [], group = this.#desk.input({ options: classes.map(c => ({ value: c.id, text: c.name })) });
+    const [list, classes = []] = await this.#desk.attempt(() => Promise.all([this.#desk.call("GET", `projects/${project.id}/gallery`), this.#desk.isStudent && !project.task ? this.#desk.call("GET", "classes") : []])) ?? [];
+    if (!list) return;
+    const last = list[0], isShown = list.some(e => e.state === "accepted"), group = this.#desk.input({ options: classes.map(c => ({ value: c.id, text: c.name })) });
     const name = this.#desk.input({ value: last?.name ?? project.name, maxLength: 60, required: true }), text = this.#desk.input({ type: "area", rows: 4, value: last?.text ?? "", maxLength: 2000, placeholder: T.aboutHint });
     const state = last && make("p", { className: "notice" }, last.state === "accepted" ? T.exhibitStates.accepted : last.state === "new" ? T.onlyClass() : T.exhibitStates[last.state] + (last.note ? ` ${last.note}` : ""), " ", make("a", { href: addressOf("gallery", last.id), textContent: T.look, onclick: () => document.querySelector("dialog").close("") }));
-    const isDone = await this.#desk.app.dialog({
-      title: T.askTitle, text: this.#desk.isStudent ? T.askText : T.putText, ok: last || isShown ? T.update : T.put,
-      content: make("div", { className: "fields" }, state ?? "", this.#desk.labelled({ label: T.name }, name), this.#desk.labelled({ label: T.about }, text), classes.length > 1 ? this.#desk.labelled({ label: T.toClass }, group) : "", shot ? make("img", { className: "shot", src: shot, alt: T.pictureOf }) : make("p", { className: "soft", textContent: T.noShot })),
+    const place = make("div", {}, make("p", { className: "soft", role: "status", textContent: T.takingShot })), problem = make("p", { className: "problem", role: "alert" }), closed = new AbortController();
+    const picture = this.#pictureOf(ide, closed.signal).catch(() => null).then(shot => {
+      place.replaceChildren(shot ? make("img", { className: "shot", src: shot, alt: T.pictureOf }) : make("p", { className: "soft", textContent: T.noShot }));
+      return shot;
     });
-    if (!isDone) return;
-    await this.#desk.attempt(async () => {
-      const { files, assets } = withChanges(project, ide.changes), hidden = new Set(project.hidden ?? []), mine = o => Object.fromEntries(Object.entries(o).filter(([p]) => !hidden.has(p)));
-      const { state } = await this.#desk.call("POST", `projects/${project.id}/gallery`, { name: name.value.trim() || project.name, text: text.value, picture: shot, ...group.value ? { class: group.value } : {}, content: encodeProject({ files: mine(files), assets: mine(assets), libraries: project.libraries }) });
-      this.#desk.app.toast(state === "new" ? T.asked : T.isAccepted);
+    let sent = null, refused = null;
+    await this.#desk.app.dialog({
+      title: T.askTitle, text: this.#desk.isStudent ? T.askText : T.putText, ok: last || isShown ? T.update : T.put, busy: T.sendingIt,
+      content: make("div", { className: "fields" }, state ?? "", this.#desk.labelled({ label: T.name }, name), this.#desk.labelled({ label: T.about }, text), classes.length > 1 ? this.#desk.labelled({ label: T.toClass }, group) : "", place, problem),
+      job: async () => {
+        problem.textContent = "";
+        try {
+          sent = await this.#send(project, ide, { name: name.value.trim() || project.name, text: text.value, picture: await picture, ...group.value ? { class: group.value } : {} });
+        } catch (e) {
+          // the login is a dialog of its own
+          if (e.code === "session") refused = e;
+          else {
+            if (!e.code) console.error(e);
+            problem.textContent = this.#desk.words(e.code);
+            return false;
+          }
+        }
+        return true;
+      },
     });
+    closed.abort();
+    if (refused) await this.#desk.attempt(() => { throw refused; });
+    else if (sent) this.#desk.app.toast(sent.state === "new" ? T.asked : T.isAccepted);
   }
 }

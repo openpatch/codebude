@@ -1,7 +1,7 @@
 // The gallery. What students show is first seen by their class, in its studio; a teacher decides whether everybody sees it, also without an account
 import { hashPassword, isPassword, newId } from "../data.js";
 import { STARTS } from "../../shared/project-types.js";
-import { base, folded, id, name, no, parse } from "./checks.js";
+import { base, folded, forStudent, id, name, no, parse } from "./checks.js";
 
 const PAGE = 24;
 
@@ -45,6 +45,19 @@ export function createGallery({ db, attempts, checkSpace, projectOf }) {
     const kept = before?.id ?? e.id;
     db.run("UPDATE exhibits SET state = 'accepted', note = NULL, teacher = ? WHERE id = ?", user.id, kept);
     return kept;
+  };
+  /** Pictures and sounds that lie in the project here already are not sent again: `{ kept: true }` stands for what the project has at the same path, in the version `rev`. */
+  const withKept = async (project, content, rev) => {
+    const isKept = a => a?.kept === true, assets = content?.assets;
+    if (!assets || typeof assets !== "object" || !Object.values(assets).some(isKept)) return content;
+    if (project.rev !== rev) no(409, "changed");
+    const task = project.task && db.get("SELECT base, roles FROM tasks WHERE id = ?", project.task), [first, changes] = await Promise.all([db.content(task ? task.base : project.base), db.content(project.changes)]);
+    const before = (task ? forStudent(first, parse(task.roles)) : first).assets ?? {}, own = (o, p) => o && Object.hasOwn(o, p) ? o[p] : undefined;
+    const find = p => {
+      const changed = own(changes?.assets, p), found = changed ? changed.from === undefined ? changed : own(before, changed.from) : changes?.removed?.includes(p) || own(changes?.files, p) !== undefined ? null : own(before, p);
+      return typeof found?.data === "string" ? { data: found.data } : no(409, "changed");
+    };
+    return { ...content, assets: Object.fromEntries(Object.entries(assets).map(([p, a]) => [p, isKept(a) ? find(p) : a])) };
   };
   // the first password was on paper: until there is a new one, nobody is known
   const known = user => user?.fresh && user.role !== "student" ? null : user;
@@ -107,7 +120,7 @@ export function createGallery({ db, attempts, checkSpace, projectOf }) {
     /** What is shown of a project, and what waits. */
     "GET projects/:id/gallery": ({ user, id: wanted }) => db.all("SELECT id, name, text, time, state, note FROM exhibits WHERE user = ? AND project = ? ORDER BY state = 'accepted'", user.id, id(wanted)),
     "POST projects/:id/gallery": async ({ user, id: wanted, body }) => {
-      const project = projectOf(user, wanted), classes = classesOf(user), group = !project.task ? null : db.get("SELECT class FROM tasks WHERE id = ?", project.task)?.class, n = name(body.name), words = about(body.text), shot = picture(body.picture), content = base(body.content), task = project.task && db.get("SELECT roles FROM tasks WHERE id = ?", project.task);
+      const project = projectOf(user, wanted), classes = classesOf(user), group = !project.task ? null : db.get("SELECT class FROM tasks WHERE id = ?", project.task)?.class, n = name(body.name), words = about(body.text), shot = picture(body.picture), content = base(await withKept(project, body.content, body.rev)), task = project.task && db.get("SELECT roles FROM tasks WHERE id = ?", project.task);
       if (task) {
         // others are not to see what belongs to the teacher
         const r = parse(task.roles);

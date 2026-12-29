@@ -745,8 +745,9 @@ function toast(text) {
   hiding = setTimeout(() => $("toast").classList.remove("shown"), 5000);
 }
 
-function dialog({ title, text = "", name = null, kinds = false, ok = T.ok, only = false, content = null }) {
-  const box = document.querySelector("dialog");
+/** `job`: done after OK while the dialog stays open and the button says `busy`; it closes when the answer is true. */
+function dialog({ title, text = "", name = null, kinds = false, ok = T.ok, only = false, content = null, job = null, busy = ok }) {
+  const box = document.querySelector("dialog"), form = box.querySelector("form");
   box.querySelector("h1").textContent = title;
   box.querySelector("p").textContent = text;
   $("content").replaceChildren(...content ? [content] : []);
@@ -785,7 +786,26 @@ function dialog({ title, text = "", name = null, kinds = false, ok = T.ok, only 
   $("ok").textContent = ok;
   box.returnValue = "";
   return new Promise(resolve => {
+    let isOpen = true, isBusy = false;
+    form.onsubmit = !job ? null : async e => {
+      e.preventDefault();
+      if (isBusy) return;
+      isBusy = $("ok").disabled = $("cancel").disabled = true;
+      $("ok").textContent = busy;
+      let isDone = false;
+      try { isDone = await job(); } finally {
+        isBusy = false;
+        // it may have been closed with Escape, and show something else by now
+        if (isOpen) {
+          $("ok").disabled = $("cancel").disabled = false;
+          $("ok").textContent = ok;
+          if (isDone) box.close("ok");
+        }
+      }
+    };
     box.onclose = () => {
+      isOpen = $("cancel").disabled = false;
+      form.onsubmit = null;
       $("content").replaceChildren();
       resolve(box.returnValue === "ok" ? { name: $("name").value.trim(), kind: $("kinds").querySelector(":checked")?.value } : null);
     };
