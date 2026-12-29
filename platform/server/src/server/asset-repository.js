@@ -3,24 +3,30 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { isAssetPath, isCollectionName } from "./assets.js";
+import { isAssetPath, isCollectionName, typeOfCollection } from "./assets.js";
 import { MANIFEST } from "./collections.js";
-import { BRANCH, MB, Repositories, git, newest } from "./repository.js";
+import { BRANCH, MB, Repositories, blobs, git, newest } from "./repository.js";
 
 /** The commit that is in the folder. If the server is stopped after a push, before the folder has it, the rest is done the next time. */
 const APPLIED = "refs/codebude/applied";
 const README = `# Assets
 
-Each folder is a collection, with these folders in it. In between, you can use folders as topics.
+Each folder is a collection, with any files and folders in it:
+
+    Icons/
+      home.svg
+      Animals/dog.svg
+      menu/menu.js
+
+Only a collection for projects with blocks has folders with a meaning. In between, you can use folders as topics.
 
     Sea animals/
-      pictures/Fish/cod.svg       svg, png, jpg, gif, bmp
+      costumes/Fish/cod.svg       pictures for sprites: svg, png, jpg, gif, bmp
+      backdrops/beach.png         pictures for the stage
       sounds/splash.wav           wav, mp3
       sprites/Crab/crab-1.svg     a folder for each sprite, with its pictures and sounds
       sprites/Crab/code.scratch   and its blocks, if it has some
-      files/tides.csv             everything else, also scripts and styles for websites
-      costumes/crab.svg           only for blocks: pictures for sprites
-      backdrops/beach.png         and for the stage
+      files/tides.csv             everything else
 
 What you push is in Codebude at once.
 `;
@@ -33,7 +39,15 @@ export async function readAssets(folder, commit) {
     const [, mode, name, size, at] = /^(\d+) \w+ ([0-9a-f]+) +(\d+|-)\t([^]*)$/.exec(line) ?? [];
     if (!at) continue;
     const cut = at.indexOf("/"), collection = at.slice(0, Math.max(0, cut)), inside = at.slice(cut + 1);
-    found.set(at, { name, size: Number(size) || 0, at, collection, inside, why: !/^100/.test(mode) ? "link" : cut < 0 ? "outside" : inside === MANIFEST ? "manifest" : !isAssetPath(inside) ? "unfit" : isCollectionName(collection) ? null : "folder" });
+    found.set(at, { name, size: Number(size) || 0, at, collection, inside, why: !/^100/.test(mode) ? "link" : cut < 0 ? "outside" : inside === MANIFEST ? "manifest" : null });
+  }
+  // what a collection is for says what fits into it
+  const manifests = [...found.values()].filter(f => f.why === "manifest" && f.size < 1e5), texts = await blobs(folder, manifests.map(f => f.name)), said = new Map(manifests.map(f => {
+    try { return [f.collection, JSON.parse(texts.get(f.name).toString())?.type]; } catch { return [f.collection, null]; }
+  }));
+  for (const [collection, files] of Map.groupBy([...found.values()].filter(f => !f.why), f => f.collection)) {
+    const type = typeOfCollection(said.get(collection), files.map(f => f.inside));
+    for (const f of files) f.why = !isAssetPath(f.inside, type) ? "unfit" : isCollectionName(collection) ? null : "folder";
   }
   return found;
 }

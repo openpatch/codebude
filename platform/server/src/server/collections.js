@@ -1,13 +1,13 @@
 // The collections of assets of the teachers: folders on the disk. Everything works without git; with it, the folder of a teacher is what a repository has, see asset-repository.js.
 //
 //   <teacher>/Sea animals/collection.json        { "id": …, "type": "general" or "blocks" }: tasks refer to the id, so that the folder can get another name
-//   <teacher>/Sea animals/costumes/Fish/cod.svg  the files, see assets.js
+//   <teacher>/Sea animals/Fish/cod.svg           the files, see assets.js
 //   everybody/…                                  collections for everybody whose teacher is gone
 //
 // The files and the names are what is on the disk. The table `collections` knows whose a collection is and whether it is for everybody: a file that can be pushed must not say this.
 import fs from "node:fs";
 import path from "node:path";
-import { isAssetPath, isCollectionName, typeOfCollection } from "./assets.js";
+import { isAssetPath, isCollectionName, pathForBlocks, typeOfCollection } from "./assets.js";
 
 export const MANIFEST = "collection.json";
 const NOBODY = "everybody", STAGING = ".staging", order = new Intl.Collator("en", { numeric: true }).compare;
@@ -45,10 +45,15 @@ export class Collections {
   }
 
   /** The assets in a collection: [{ path, size }] */
-  files(c) { return walk(this.#at(c)).filter(f => isAssetPath(f.path)).sort((a, b) => order(a.path, b.path)); }
+  files(c) { return this.content(c).files; }
+  /** The same with what it is for: { type, files } */
+  content(c) {
+    const all = walk(this.#at(c)), type = typeOfCollection(this.#manifest(this.#at(c))?.type, all.map(f => f.path));
+    return { type, files: all.filter(f => isAssetPath(f.path, type)).sort((a, b) => order(a.path, b.path)) };
+  }
   /** { bytes, tag }, or null. */
   read(c, p) {
-    if (!isAssetPath(p)) return null;
+    if (!isAssetPath(p, this.#manifest(this.#at(c))?.type ?? this.content(c).type)) return null;
     try {
       const file = fs.realpathSync(path.join(this.#at(c), p)), inside = fs.realpathSync(this.#at(c)) + path.sep, about = fs.statSync(file);
       return file.startsWith(inside) && about.isFile() ? { bytes: fs.readFileSync(file), tag: `${about.size.toString(36)}-${Math.round(about.mtimeMs * 1000).toString(36)}` } : null;
@@ -103,7 +108,10 @@ export class Collections {
       }
       for (const c of found) data.run("INSERT INTO collections (id, name, teacher, created) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET name = excluded.name", c.id, c.name, teacher, Date.now());
     });
-    for (const c of found) this.#keepManifest(c.at, c.id);
+    for (const c of found) {
+      const { type, files } = this.content({ teacher, name: c.name });
+      this.#keepManifest(c.at, c.id, files.length ? type : null);
+    }
   }
 
   /** False if there is something with this name on the disk. */
@@ -113,8 +121,22 @@ export class Collections {
     this.#data.run("INSERT INTO collections (id, name, teacher, created) VALUES (?, ?, ?, ?)", id, name, teacher, Date.now());
     return true;
   }
-  type(c, files = this.files(c)) { return typeOfCollection(this.#manifest(this.#at(c))?.type, files.map(f => f.path)); }
-  setType(c, type) { this.#keepManifest(this.#at(c), c.id, type); }
+  /** For blocks, the files get the folders that this needs. The other way round, any folders are fine. */
+  setType(c, type) {
+    const { type: old, files } = this.content(c);
+    if (type === "blocks" && old !== type) {
+      const taken = new Set(files.map(f => f.path.toLowerCase())), move = [];
+      for (const { path: from } of files) {
+        let to = pathForBlocks(from);
+        if (to === from) continue;
+        for (let n = 2, first = to; taken.has(to.toLowerCase()); n++) to = first.replace(/(\.\w+)?$/, ending => ` ${n}${ending}`);
+        taken.add(to.toLowerCase());
+        move.push([from, to]);
+      }
+      if (move.length) this.change(c, { move });
+    }
+    this.#keepManifest(this.#at(c), c.id, type);
+  }
   /** Another name, or another teacher. False if there is something with this name. */
   rename(c, name, teacher = c.teacher) {
     const from = this.#at(c), to = this.#at({ name, teacher });

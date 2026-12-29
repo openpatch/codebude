@@ -178,10 +178,10 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
       return [kind, { tags: value?.tags ?? [], library: value?.enabled === false ? [] : list }];
     }));
     return collections.reduceRight((rest, c) => {
-      const found = arrange(db.collections.files(c).map(a => a.path), f => ({ url: `assets/${c.id}/${encodeURIComponent(f)}`, file: f.slice(f.lastIndexOf("/") + 1) }));
+      const { type, files } = db.collections.content(c), found = arrange(files.map(a => a.path), f => ({ url: `assets/${c.id}/${encodeURIComponent(f)}`, file: f.slice(f.lastIndexOf("/") + 1) }), type);
       for (const kind of Object.values(found)) if (kind.library.length) {
         kind.tags = [{ key: c.name, label: c.name }, ...kind.tags.filter(t => t.key !== c.name)];
-        for (const e of kind.library) e.tags = [...new Set([c.name, ...e.tags ?? []])];
+        for (const e of kind.library) Object.assign(e, { tags: [...new Set([c.name, ...e.tags ?? []])], folder: [c.name, e.folder].filter(Boolean).join("/") });
       }
       return withMore(found, rest);
     }, own);
@@ -712,10 +712,10 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
     "GET collections": async ({ user }) => {
       await db.collections.write(user.id, () => db.collections.scan(user.id));
       return usable(user).map(c => {
-        const files = db.collections.files(c), found = arrange(files.map(f => f.path));
+        const { type, files } = db.collections.content(c), found = arrange(files.map(f => f.path), undefined, type);
         return {
-          id: c.id, name: c.name, type: db.collections.type(c, files), everybody: !!c.everybody, canFill: canFill(user, c), size: files.reduce((n, f) => n + f.size, 0), counts: Object.fromEntries(Object.entries(found).map(([kind, { library }]) => [kind, library.length])),
-          pictures: files.filter(f => /^(pictures|costumes|backdrops|sprites)\/.*\.(svg|png|jpe?g|gif|bmp)$/i.test(f.path)).slice(0, 5).map(f => f.path), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n,
+          id: c.id, name: c.name, type, everybody: !!c.everybody, canFill: canFill(user, c), size: files.reduce((n, f) => n + f.size, 0), counts: Object.fromEntries(Object.entries(found).map(([kind, { library }]) => [kind, library.length])),
+          pictures: files.filter(f => /\.(svg|png|jpe?g|gif|bmp)$/i.test(f.path)).slice(0, 5).map(f => f.path), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n,
         };
       });
     },
@@ -729,8 +729,8 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
         db.collections.scan(found.teacher);
         return collectionOf(user, id);
       }, collectionOf);
-      const files = db.collections.files(c);
-      return { id: c.id, name: c.name, type: db.collections.type(c, files), everybody: !!c.everybody, canFill: canFill(user, c), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n, files };
+      const { type, files } = db.collections.content(c);
+      return { id: c.id, name: c.name, type, everybody: !!c.everybody, canFill: canFill(user, c), tasks: db.get("SELECT count(*) AS n FROM offered WHERE collection = ?", c.id).n, files };
     },
     "PATCH collections/:id": ({ user, id, body }) => changing(user, id, async c => {
       if (body.everybody !== undefined && user.role !== "admin") no(404, "missing");
@@ -756,9 +756,10 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
     "POST collections/:id/files": ({ user, id, body }) => {
       const add = Object.entries(isMap(body.files, v => typeof v === "string") ? body.files : no(400, "invalid")).map(([p, data]) => [p.normalize("NFC"), Buffer.from(data, "base64")]);
       return changing(user, id, c => {
-        if (!add.every(([p]) => isAssetPath(p))) no(400, "assetPath");
+        const { type, files } = db.collections.content(c);
+        if (!add.every(([p]) => isAssetPath(p, type))) no(400, "assetPath");
         if (add.some(([, bytes]) => bytes.length > LARGEST_ASSET)) no(413, "assetSize");
-        const sizes = new Map(db.collections.files(c).map(f => [f.path, f.size])), paths = new Set([...sizes.keys(), ...add.map(([p]) => p)]);
+        const sizes = new Map(files.map(f => [f.path, f.size])), paths = new Set([...sizes.keys(), ...add.map(([p]) => p)]);
         checkSpace(user, { size: add.reduce((n, [p, bytes]) => n + bytes.length - (sizes.get(p) ?? 0), 0) });
         if (paths.size > MOST_FILES) no(413, "space");
         if (hasClash(paths)) no(409, "assetTaken");
@@ -770,7 +771,7 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
     "POST collections/:id/change": ({ user, id, body }) => changing(user, id, c => {
       const { remove = [], move = [] } = body, isList = (list, fits) => Array.isArray(list) && list.length <= 2000 && list.every(fits), isText = v => typeof v === "string" && v !== "";
       if (!isList(remove, isText) || !isList(move, m => isText(m?.from) && isText(m.to))) no(400, "invalid");
-      const all = new Set(db.collections.files(c).map(f => f.path)), take = p => {
+      const { type, files: there } = db.collections.content(c), all = new Set(there.map(f => f.path)), take = p => {
         const found = [...all].filter(a => p.endsWith("/") ? a.startsWith(p) : a === p);
         if (!found.length) no(404, "missing");
         for (const a of found) all.delete(a);
@@ -779,7 +780,7 @@ export function createApi(data, { setupCode = null, appFile = () => null, server
       const gone = remove.flatMap(take), moved = move.map(({ from, to }) => ({ from, to: to.normalize("NFC"), files: take(from) })), places = [];
       for (const { from, to, files } of moved) {
         const now = files.map(a => to + a.slice(from.length));
-        if (from.endsWith("/") !== to.endsWith("/") || !now.every(p => isPath(p) && isAssetPath(p))) no(400, "assetPath");
+        if (from.endsWith("/") !== to.endsWith("/") || !now.every(p => isPath(p) && isAssetPath(p, type))) no(400, "assetPath");
         if (now.some(p => all.has(p)) || to.endsWith("/") && [...all].some(p => p.startsWith(to))) no(409, "assetTaken");
         now.forEach((p, n) => {
           all.add(p);

@@ -2469,7 +2469,7 @@ export class CodebudeIde extends HTMLElement {
   #assetsOf(kind) {
     const found = this.#libraryFound, isPlain = !this.#type.hasSprites && kind === "pictures", from = isPlain ? ["pictures", "costumes", "backdrops", "sprites"] : ["costumes", "backdrops"].includes(kind) ? [kind, "pictures"] : [kind];
     if (!found) return { tags: [], items: [] };
-    const items = from.flatMap(k => isPlain && k === "sprites" ? found[k].items.flatMap(s => s.costumes.map(c => ({ ...c, tags: s.tags }))) : found[k].items);
+    const items = from.flatMap(k => isPlain && k === "sprites" ? found[k].items.flatMap(s => s.costumes.map(c => ({ ...c, tags: s.tags, folder: [...s.folder, s.name] }))) : found[k].items);
     return { tags: [...new Map(from.flatMap(k => found[k].tags).map(t => [t.key, t])).values()].filter(t => items.some(i => i.tags.includes(t.key))), items: from.length > 1 ? items.filter((i, n) => items.findIndex(x => x.url === i.url) === n) : items };
   }
   #hasAssets(kind) { return !!this.#assetsOf(kind).items.length && this.#may("create"); }
@@ -2492,7 +2492,7 @@ export class CodebudeIde extends HTMLElement {
   async #takeAsset(kinds, folder = "") {
     const { chooseAsset, editorStyle, fileOf, loadCode, loadAsset, nameIn } = await loadTools(), T = this.#text, lang = T.isGerman ? "de" : "en", L = T.assetLibrary;
     this.#addStyle("editor-style", editorStyle);
-    const chosen = await chooseAsset(this.#root, { title: kinds.length > 1 || this.#type.ui.assets ? L.title : L[kinds[0]], kinds: kinds.map(kind => ({ kind, title: L.kinds[kind], ...this.#assetsOf(kind) })), lang, T: L });
+    const chosen = await chooseAsset(this.#root, { title: this.#type.hasSprites ? L[kinds[0]] : L.title, kinds: kinds.map(kind => ({ kind, ...this.#assetsOf(kind) })), isBrowser: !this.#type.hasSprites, lang, T: L });
     if (!chosen) return null;
     const { kind, item } = chosen;
     const clean = entry => nameIn(entry.name, lang).normalize("NFC").replace(/[\u0000-\u001f\\/:*?"<>|#%]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 80) || "_";

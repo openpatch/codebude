@@ -48,6 +48,12 @@ try {
   const names2 = value => JSON.parse(JSON.stringify(value, (k, v) => k === "file" || k === "url" ? undefined : k === "code" ? true : v)), all = fs.readdirSync(assets, { recursive: true }).filter(f => fs.lstatSync(path.join(assets, f)).isFile() && !/(^|\/)\./.test(f));
   assert.deepEqual(names2(arrangeAssets(all, f => ({ url: f }))), names2(listAssets(assets)));
   assert.equal(listAssets(assets).sprites.library.find(s => s.name === "Hund").code, "sprites/Tiere/Hund/code.scratch");
+  // without the folders for blocks, any folders are fine
+  const free = ["Tiere/Hund.svg", "sounds/a/Wuff.mp3", "menu/js/menu.js", "sprites/icons.png", "x.csv", "collection.json"];
+  for (const f of free) write("free/" + f, "x");
+  const listed = listAssets(path.join(folder, "free"));
+  assert.deepEqual(["pictures", "sounds", "files"].map(k => listed[k].library.map(i => [i.name, i.tags?.[0]])), [[["icons", "sprites"], ["Hund", "Tiere"]], [["Wuff", "a"]], [["menu.js", "menu / js"], ["x.csv", undefined]]]);
+  assert.deepEqual(names2(arrangeAssets(free, f => ({ url: f }))), names2(listed));
   // before the small collection of the app, or without it
   write("app2/index.html", "<html><head></head></html>");
   write("app2/asset-library/costumes/cat.svg", "cat");

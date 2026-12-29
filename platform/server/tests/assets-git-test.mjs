@@ -93,12 +93,12 @@ try {
     const picture = randomBytes(5000);
     put(here, { "Sky/costumes/Birds/owl.png": picture, "Sky/sprites/Star/star.svg": "<svg/>", "Sky/sprites/Star/code.scratch": "{}", "Sky/notes.txt": "x", "Sea/files/tides.csv": "c,d", "docs/README.md": "mine", ".gitignore": "*.tmp", "a,b/files/x.txt": "x" });
     const text = await pushOk();
-    assert.match(text, /2 collections with 5 files/);
+    assert.match(text, /3 collections with 6 files/);
     assert.match(text, /2 files are only in git/);
-    assert.match(text, /Sky\/notes\.txt: not in pictures/);
+    assert.match(text, /Sky\/notes\.txt: in a collection for blocks/);
     assert.match(text, /a,b\/files\/x\.txt: this name/);
     const all = await collections();
-    assert.deepEqual(Object.keys(all).sort(), ["Sea", "Sky"]);
+    assert.deepEqual(Object.keys(all).sort(), ["Sea", "Sky", "docs"]);
     assert.equal(all.Sea.id, sea);
     assert.deepEqual(await pathsOf(all.Sky.id), ["costumes/Birds/owl.png", "sprites/Star/code.scratch", "sprites/Star/star.svg"]);
     assert.ok(fs.readFileSync(path.join(files, "Sky/costumes/Birds/owl.png")).equals(picture));

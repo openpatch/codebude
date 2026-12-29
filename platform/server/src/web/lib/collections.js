@@ -1,4 +1,4 @@
-// How files are put into a collection of assets: pictures/Animals/Dog.svg, sprites/Animals/Dog/dog.svg, files/weather.csv. The server has the same rules, see ../../server/assets.js.
+// How files are put into a collection of assets: into any folders, or for blocks costumes/Animals/Dog.svg, sprites/Animals/Dog/dog.svg, files/weather.csv. The server has the same rules, see ../../server/assets.js.
 const KINDS = { pictures: /^(pictures|bilder)$/i, costumes: /^(costumes|kostüme|kostueme)$/i, backdrops: /^(backdrops|bühnenbilder|buehnenbilder)$/i, sounds: /^(sounds|klänge|klaenge)$/i, sprites: /^(sprites|figuren)$/i, files: /^(files|dateien)$/i };
 export const PICTURE = /\.(svg|png|jpe?g|gif|bmp)$/i, SOUND = /\.(wav|mp3)$/i;
 /** For one folder or file. */
@@ -42,60 +42,82 @@ export async function openSources(chosen, { unzip, readScratch }) {
   }
   return { sources, broken };
 }
+/** The folder around everything, or "". */
+export const aroundOf = sources => {
+  const all = sources.filter(s => !isNoise(s.path)).map(s => s.path.normalize("NFC").split("/")), first = all[0]?.[0];
+  return all.length && !kindOf(first) && all.every(parts => parts.length > 1 && parts[0] === first) ? first : "";
+};
 /**
- * Where files go, in rows that can still be changed: one for each topic and kind. If the folders are named like the kinds (costumes, Klänge, …), they say it; a folder with
- * code.scratch is a sprite; everything else goes where it fits. The other folders are the topics, without one that is around everything.
- * `isSplit`: the outermost folders are collections of their own. `type`: what the collection is for; in one for blocks, pictures are costumes, in a general one it is the other way round.
- * → { rows: [{ key, collection, medium, kind, topic, files: [{ name, sprite, source }] }], skipped: [{ path, why }], folders: names, around: name }
-
- * @param {any[]} sources @param {boolean} isSplit @param {string | null} type
+ * Where files go, in rows that can still be changed. A general collection keeps the folders as they are: one row for each of the outermost. In one for blocks, there is a row for
+ * each topic and kind: if the folders are named like the kinds (costumes, Klänge, …), they say it; a folder with code.scratch is a sprite; everything else goes where it fits.
+ * `isSplit`: the outermost folders are collections of their own. `isInside`: into a collection that is there. `typeOf(name)`: what a collection is for, if this is known (""; the one without a name);
+ * otherwise the folders say it.
+ * → { rows: [{ key, collection, type, medium, kind, topic, files: [{ name, below, sprite, source }] }], skipped: [{ path, why }], folders: names }
+ * @param {any[]} sources
+ * @param {{ isSplit?: boolean, isInside?: boolean, typeOf?: (name: string) => string | null | undefined }} options
  */
-export function planImport(sources, isSplit = false, type = null) {
-  const PLAIN = type === "blocks" ? { pictures: "costumes" } : type === "general" ? { costumes: "pictures", backdrops: "pictures" } : {};
-  const all = sources.filter(s => !isNoise(s.path)).map(source => ({ source, parts: source.path.normalize("NFC").split("/") })), first = all[0]?.parts[0];
-  const around = all.length && !kindOf(first) && all.every(({ parts }) => parts.length > 1 && parts[0] === first) ? first : "";
-  if (around) for (const x of all) x.parts.shift();
-  const withBlocks = new Set(all.filter(x => x.parts.length > 1 && x.parts.at(-1) === "code.scratch").map(x => x.parts.slice(0, -1).join("/")));
-  const rows = new Map(), skipped = [], folders = new Set(), skip = (s, why) => skipped.push({ path: s.path, why });
-  for (const { source, parts } of all) {
-    const name = safe(parts.at(-1)), dirs = parts.slice(0, -1), where = dirs.join("/"), isOwn = dirs.length && !kindOf(dirs[0]);
-    if (source.size > LARGEST_FILE) { skip(source, "large"); continue; }
-    if (isOwn) folders.add(dirs[0]);
-    const collection = isSplit && isOwn && !withBlocks.has(dirs[0]) ? nameFor(dirs.shift()) : "", at = dirs.findIndex(kindOf), found = at >= 0 ? kindOf(dirs[at]) : withBlocks.has(where) ? "sprites" : "";
-    const topics = dirs.filter((_, n) => n !== at).map(safe).filter(Boolean), medium = found === "sprites" ? "sprite" : mediumOf(name);
-    const sprite = found === "sprites" ? topics.pop() : "", said = found || { picture: "pictures", sound: "sounds", other: "files" }[medium], kind = PLAIN[said] ?? said;
-    const fits = !!name && (kind === "files" || kind === "sounds" && SOUND.test(name) || ["pictures", "costumes", "backdrops"].includes(kind) && PICTURE.test(name) || kind === "sprites" && !!sprite && (mediumOf(name) !== "other" || name === "code.scratch"));
-    if (!fits) { skip(source, "unfit"); continue; }
-    const topic = topics.join("/"), key = JSON.stringify([collection, kind, medium, topic]);
-    if (!rows.has(key)) rows.set(key, { key, collection, medium, kind, topic, files: [] });
-    rows.get(key).files.push({ name, sprite, source });
+export function planImport(sources, { isSplit = false, isInside = false, typeOf = () => null } = {}) {
+  const around = aroundOf(sources), rows = new Map(), skipped = [], folders = new Set(), skip = (s, why) => skipped.push({ path: s.path, why });
+  const all = sources.filter(s => !isNoise(s.path)).map(source => {
+    const parts = source.path.normalize("NFC").split("/").slice(around ? 1 : 0), name = safe(parts.at(-1)), dirs = parts.slice(0, -1);
+    return { source, name, dirs, where: dirs.join("/") };
+  }).filter(x => x.source.size <= LARGEST_FILE || skip(x.source, "large"));
+  const withBlocks = new Set(all.filter(x => x.dirs.length && x.name === "code.scratch").map(x => x.where));
+  for (const x of all) {
+    const isOwn = x.dirs.length && !kindOf(x.dirs[0]);
+    if (isOwn) folders.add(x.dirs[0]);
+    x.collection = isSplit && isOwn && !withBlocks.has(x.dirs[0]) ? nameFor(x.dirs.shift()) : "";
+  }
+  for (const [collection, some] of Map.groupBy(all, x => x.collection)) {
+    const type = typeOf(collection) ?? (some.some(x => withBlocks.has(x.where) || ["costumes", "backdrops"].includes(kindOf(x.dirs[0])) || kindOf(x.dirs[0]) === "sprites" && x.dirs.length > 1) ? "blocks" : "general");
+    for (const { source, name, dirs, where } of some) {
+      if (!name) { skip(source, "unfit"); continue; }
+      let row, file;
+      if (type !== "blocks") {
+        const path = [...isInside && around ? [around] : [], ...dirs].map(safe).filter(Boolean);
+        row = { medium: mediumOf(name), kind: "general", topic: path[0] ?? "" };
+        file = { name, sprite: "", below: path.slice(1).join("/"), source };
+      } else {
+        const at = dirs.findIndex(kindOf), found = at >= 0 ? kindOf(dirs[at]) : withBlocks.has(where) ? "sprites" : "", topics = dirs.filter((_, n) => n !== at).map(safe).filter(Boolean);
+        const medium = found === "sprites" ? "sprite" : mediumOf(name), sprite = found === "sprites" ? topics.pop() : "", said = found || { picture: "costumes", sound: "sounds", other: "files" }[medium], kind = said === "pictures" ? "costumes" : said;
+        const fits = kind === "files" || kind === "sounds" && SOUND.test(name) || ["costumes", "backdrops"].includes(kind) && PICTURE.test(name) || kind === "sprites" && !!sprite && (mediumOf(name) !== "other" || name === "code.scratch");
+        if (!fits) { skip(source, "unfit"); continue; }
+        row = { medium, kind, topic: topics.join("/") };
+        file = { name, sprite, below: "", source };
+      }
+      const key = JSON.stringify([collection, row.kind, type === "blocks" ? row.medium : "", row.topic]);
+      if (!rows.has(key)) rows.set(key, { key, collection, type, ...row, files: [] });
+      const r = rows.get(key);
+      if (r.medium !== row.medium) r.medium = "other";
+      r.files.push(file);
+    }
   }
   const compare = new Intl.Collator(undefined, { numeric: true }).compare, order = Object.keys(KINDS);
-  return { rows: [...rows.values()].sort((a, b) => compare(a.collection, b.collection) || order.indexOf(a.kind) - order.indexOf(b.kind) || compare(a.topic, b.topic)), skipped, folders: [...folders], around };
+  return { rows: [...rows.values()].sort((a, b) => compare(a.collection, b.collection) || order.indexOf(a.kind) - order.indexOf(b.kind) || compare(a.topic, b.topic)), skipped, folders: [...folders] };
 }
-/** @param {"picture" | "sound" | "other" | "sprite"} medium @param {string | null} type
- * What the files of a row can be. "sprite": all of them are one sprite. */
-export const kindsFor = (medium, type = null) => ({ picture: [...type !== "blocks" ? ["pictures"] : [], ...type !== "general" ? ["costumes", "backdrops", "sprites", "sprite"] : [], "files"], sound: ["sounds", "files"], other: ["files"], sprite: ["sprites"] })[medium];
-/** → [{ collection, path, source }], each path once in its collection. `row.sprite`: the name for the kind "sprite". */
+/** What the files of a row can be in a collection for blocks. "sprite": all of them are one sprite.
+ * @param {"picture" | "sound" | "other" | "sprite"} medium */
+export const kindsFor = medium => ({ picture: ["costumes", "backdrops", "sprites", "sprite", "files"], sound: ["sounds", "files"], other: ["files"], sprite: ["sprites"] })[medium];
+/** → [{ collection, type, path, source }], each path once in its collection. `row.sprite`: the name for the kind "sprite". */
 export function placesOf(rows) {
   const taken = new Set();
   return rows.flatMap(row => {
     const topic = row.topic.split("/").map(safe), folder = join("sprites", ...topic);
-    return row.files.map(({ name, sprite, source }) => {
+    return row.files.map(({ name, below, sprite, source }) => {
       const dot = name.lastIndexOf("."), stem = dot > 0 ? name.slice(0, dot) : name, ending = dot > 0 ? name.slice(dot) : "";
-      const inside = row.kind === "sprite" ? join(folder, safe(row.sprite ?? "") || "Sprite") : row.kind !== "sprites" ? join(row.kind, ...topic) : join(folder, row.medium === "sprite" ? sprite : stem);
+      const inside = row.kind === "general" ? join(...topic, below) : row.kind === "sprite" ? join(folder, safe(row.sprite ?? "") || "Sprite") : row.kind !== "sprites" ? join(row.kind, ...topic) : join(folder, row.medium === "sprite" ? sprite : stem);
       let path = join(inside, name);
       for (let n = 2; taken.has(row.collection + "/" + path); n++) path = join(inside, `${stem} ${n}${ending}`);
       taken.add(row.collection + "/" + path);
-      return { collection: row.collection, path, source };
+      return { collection: row.collection, type: row.type, path, source };
     });
   });
 }
-/** What is in a collection, for its page: { kind: [{ path, name, topic, picture, size }] }; the path of a sprite ends with "/". */
-export function contentsOf(files) {
+/** What is in a collection, for its page: { kind: [{ path, name, topic, picture, size }] }; the path of a sprite ends with "/". In a general one, the topic is the folder. */
+export function contentsOf(files, type) {
   const found = Object.fromEntries(Object.keys(KINDS).map(k => [k, []])), sprites = new Map();
   for (const { path, size } of files) {
-    const [kind, ...parts] = path.split("/"), name = parts.pop();
+    const parts = path.split("/"), name = parts.pop(), kind = type === "blocks" ? parts.shift() : { picture: "pictures", sound: "sounds", other: "files" }[mediumOf(name)];
     if (kind !== "sprites") found[kind].push({ path, name, topic: parts.join("/"), picture: PICTURE.test(name) && kind !== "files" ? path : null, size });
     else {
       const at = join(kind, ...parts) + "/";

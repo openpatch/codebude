@@ -659,7 +659,7 @@ export class School {
       const isDone = await this.#try(async () => {
         const known = new Map((await this.#call("GET", "collections")).filter(c => c.canFill).map(c => [c.name, c.id]));
         for (const [name, some] of into) {
-          last = known.get(name) ?? (await this.#call("POST", "collections", { name })).id;
+          last = known.get(name) ?? (await this.#call("POST", "collections", { name, type: some[0].type })).id;
           known.set(name, last);
           await this.#import(last, some, isReplacing, n => progress(sent + n));
           sent += some.length;
@@ -683,6 +683,8 @@ export class School {
     });
     /** Says whether it has been done. */
     const both = async job => await this.#try(async () => await job() !== false && (await this.draw(true), true)) ?? false;
+    // in a general one, the folders are only folders
+    const isFree = c.type !== "blocks", kindOf = path => isFree ? "" : path.split("/")[0];
     this.#shownName = c.name;
     return [createElement(Collection, {
       T, collection: c, isAdmin: this.#user.role === "admin",
@@ -702,17 +704,17 @@ export class School {
         await this.draw(true);
         return !!isDone;
       },
-      change: (item, kind) => update(async () => {
-        const isSprite = kind === "sprites", dot = isSprite ? -1 : item.name.lastIndexOf("."), ending = dot > 0 ? item.name.slice(dot) : "";
-        const v = await this.#ask({ title: T.changeAsset, fields: [{ id: "name", label: T.name, value: dot > 0 ? item.name.slice(0, dot) : item.name, maxLength: 80 }, { id: "topic", label: T.assetTopic, value: item.topic, maxLength: 80 }], ok: T.save });
+      change: item => update(async () => {
+        const isSprite = item.path.endsWith("/"), dot = isSprite ? -1 : item.name.lastIndexOf("."), ending = dot > 0 ? item.name.slice(dot) : "";
+        const v = await this.#ask({ title: T.changeAsset, fields: [{ id: "name", label: T.name, value: dot > 0 ? item.name.slice(0, dot) : item.name, maxLength: 80 }, { id: "topic", label: isFree ? T.assetFolder : T.assetTopic, value: item.topic, maxLength: 80 }], ok: T.save });
         if (!v || !safe(v.name)) return false;
-        const to = join(kind, ...v.topic.split("/").map(safe), safe(v.name)) + (isSprite ? "/" : ending);
+        const to = join(kindOf(item.path), ...v.topic.split("/").map(safe), safe(v.name)) + (isSprite ? "/" : ending);
         return to !== item.path ? this.#call("POST", `${at}/change`, { move: [{ from: item.path, to }] }) : false;
       }),
       move: items => both(async () => {
-        const topics = new Set(items.map(i => i.topic)), v = await this.#ask({ title: T.moveAssets.replace(" …", ""), text: T.moveAssetsText(items.length), fields: [{ id: "topic", label: T.assetTopic, value: topics.size === 1 ? [...topics][0] : "", maxLength: 80 }], ok: T.save });
+        const topics = new Set(items.map(i => i.topic)), v = await this.#ask({ title: (isFree ? T.moveFiles : T.moveAssets).replace(" …", ""), text: isFree ? T.moveFilesText(items.length) : T.moveAssetsText(items.length), fields: [{ id: "topic", label: isFree ? T.assetFolder : T.assetTopic, value: topics.size === 1 ? [...topics][0] : "", maxLength: 80 }], ok: T.save });
         if (!v) return false;
-        const topic = v.topic.split("/").map(safe), move = items.map(({ path: from, name }) => ({ from, to: join(from.split("/")[0], ...topic, name) + (from.endsWith("/") ? "/" : "") })).filter(m => m.from !== m.to);
+        const topic = v.topic.split("/").map(safe), move = items.map(({ path: from, name }) => ({ from, to: join(kindOf(from), ...topic, name) + (from.endsWith("/") ? "/" : "") })).filter(m => m.from !== m.to);
         if (move.length) await this.#call("POST", `${at}/change`, { move });
       }),
       drop: items => both(async () => {
@@ -1151,13 +1153,17 @@ export class School {
         change(e.target.checked);
         touch();
       } }));
-      const own = all.filter(c => !c.everybody), sprites = !hasSprites(edit.project.libraries) ? [] : Object.keys(ide.files).filter(p => /^[^/]+\/code\.scratch$/i.test(p) && !/^Stage\//i.test(p)).map(p => p.split("/")[0]).sort();
+      const own = all.filter(c => !c.everybody && c.type === "blocks"), sprites = !hasSprites(edit.project.libraries) ? [] : Object.keys(ide.files).filter(p => /^[^/]+\/code\.scratch$/i.test(p) && !/^Stage\//i.test(p)).map(p => p.split("/")[0]).sort();
       offers.replaceChildren(make("p", { className: "soft", textContent: T.offerText }), tick(T.serverAssets, given().server, isOn => { task.offer.server = isOn; }), ...all.map(c => tick(c.everybody ? T.ofEverybody(c.name) : c.name, given().collections.includes(c.id), isOn => {
         task.offer.collections = [...task.offer.collections.filter(x => x !== c.id), ...isOn ? [c.id] : []];
-      })), make("p", { className: "actions" }, make("a", { href: addressOf("collections"), textContent: T.toAssets }), ...!own.length || !sprites.length ? [] : [this.#button(T.keepSprite, () => this.#try(async () => {
+      })), make("p", { className: "actions" }, make("a", { href: addressOf("collections"), textContent: T.toAssets }), ...!sprites.length ? [] : [this.#button(T.keepSprite, () => this.#try(async () => {
         // with its blocks
-        const v = await this.#ask({ title: T.keepSprite.replace(" …", ""), text: T.keepSpriteText, fields: [{ id: "sprite", label: T.sprite, options: sprites.map(value => ({ value, text: value })) }, { id: "collection", label: T.collection, options: own.map(c => ({ value: c.id, text: c.name })) }], ok: T.add });
-        if (v) await this.#sendAssets(v.collection, (await ide.readFiles()).filter(([p]) => p.startsWith(`${v.sprite}/`)).map(([p, bytes]) => [`sprites/${p}`, bytes]));
+        const v = await this.#ask({ title: T.keepSprite.replace(" …", ""), text: T.keepSpriteText, fields: [{ id: "sprite", label: T.sprite, options: sprites.map(value => ({ value, text: value })) }, { id: "collection", label: T.collection, options: own.length ? own.map(c => ({ value: c.id, text: c.name })) : [{ value: "", text: T.assetKinds.sprites }] }], ok: T.add });
+        if (!v) return;
+        // the first one is made for it
+        const into = v.collection || (await this.#call("POST", "collections", { name: T.assetKinds.sprites, type: "blocks" })).id;
+        await this.#sendAssets(into, (await ide.readFiles()).filter(([p]) => p.startsWith(`${v.sprite}/`)).map(([p, bytes]) => [`sprites/${p}`, bytes]));
+        if (!v.collection) await drawOffers();
       }))]));
     };
     const canChoose = hasEntry(this.#app.typeOf(edit.project), "assetLibrary") || hasSprites(edit.project.libraries);

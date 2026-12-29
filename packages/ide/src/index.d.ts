@@ -173,7 +173,9 @@ export class CodebudeIde extends HTMLElement {
 /** The type of a project that is not Java is kept in `libraries`. */
 /** A name, or one for each language. */
 export type LibraryName = string | { en?: string; de?: string };
-export interface LibraryFile { name: LibraryName; url: string; centerX?: number; centerY?: number; tags?: string[] }
+export interface LibraryFile { name: LibraryName; url: string; centerX?: number; centerY?: number; tags?: string[];
+  /** Where it is shown in projects without sprites, such as `Animals/Birds`; without it, in a folder for its first tag. */
+  folder?: string }
 export interface LibraryList<T> { enabled?: boolean; tags?: { key: string; label: LibraryName }[]; library: T[] }
 /** `costumes`, `backdrops` and `sprites` are for projects with sprites; for all others, their pictures are pictures like those in `pictures`. Addresses are relative to the JSON file, or to the page. */
 export interface AssetLibrary {
@@ -186,7 +188,7 @@ export interface AssetLibrary {
   files?: LibraryFile[] | LibraryList<LibraryFile>;
 }
 export interface LibrarySprite {
-  name: LibraryName; costumes: LibraryFile[]; sounds?: LibraryFile[]; tags?: string[];
+  name: LibraryName; costumes: LibraryFile[]; sounds?: LibraryFile[]; tags?: string[]; folder?: string;
   /** The address of its code.scratch, with blocks. It names the costumes and sounds as their files are called. */
   code?: string;
 }
