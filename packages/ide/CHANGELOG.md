@@ -1,5 +1,13 @@
 # @code-bude/ide
 
+## 0.4.1
+
+### Patch Changes
+
+- [`1494f77`](https://github.com/openpatch/codebude/commit/1494f77e95799e595273f5990e0ff46b8a61f188) Thanks [@mikebarkmin](https://github.com/mikebarkmin)! - In the editors for pictures and drawings, a shape that is pressed and dragged at once follows the pointer. It jumped a little when the line below the drawing got shorter.
+- Updated dependencies [[`e7a9c2e`](https://github.com/openpatch/codebude/commit/e7a9c2e487aec1a6ded24335d0e3974d3849cd5f)]:
+  - @code-bude/jaja@0.2.2
+
 ## 0.4.0
 
 ### Minor Changes

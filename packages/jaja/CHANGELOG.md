@@ -1,5 +1,11 @@
 # @code-bude/jaja
 
+## 0.2.2
+
+### Patch Changes
+
+- [`e7a9c2e`](https://github.com/openpatch/codebude/commit/e7a9c2e487aec1a6ded24335d0e3974d3849cd5f) Thanks [@mikebarkmin](https://github.com/mikebarkmin)! - Java programs can use `Character.digit`, for example to read hexadecimal digits.
+
 ## 0.2.1
 
 ### Patch Changes
