@@ -74,7 +74,7 @@ export class SpritePanel {
 
   /**
    * The sprite in this file is chosen. `options`: `isGerman`; `readOnly`; `open(path, stay)`: `stay`: the stage stays in sight; `menu(x, y, entries)`; `fileMenu(path, x, y)`: to rename, copy and remove a file, or a sprite: "Cat/";
-   * `newSprite(x, y)`; `newFile(path)`: a new picture or sound, resolves to its path; `upload(folder)`; `hasMedia(kind)` and `takeMedia(kind, folder)`: the collection.
+   * `newSprite(x, y)`; `newFile(path)`: a new picture or sound, resolves to its path; `upload(folder)`; `hasAssets(kind)` and `takeAsset(kind, folder)`: the collection.
    */
   show(path, options) {
     if (path !== this.#path) this.#say(null);
@@ -109,8 +109,8 @@ export class SpritePanel {
       // what is drawn is seen on the stage
       if (path && isCostume) engine.place(chosen.path, { costume: path.slice(folder.length) });
     };
-    const choose = kind => !this.#options.hasMedia?.(kind) ? [] : [{ text: T.collection, action: async () => {
-      const found = await this.#options.takeMedia(kind, folder);
+    const choose = kind => !this.#options.hasAssets?.(kind) ? [] : [{ text: T.collection, action: async () => {
+      const found = await this.#options.takeAsset(kind, folder);
       if (!found) return;
       if (kind !== "sounds") engine.addCostume(chosen.path, found.path, found.centre);
       else this.#say(T.added(nameOf(found.path)));

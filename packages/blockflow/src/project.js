@@ -9,8 +9,8 @@
 // A picture in the folder of a sprite is one of its costumes even if the file code.scratch does not name it, and the same with sounds.
 import { md5 } from "./md5.js";
 
-/** What is in media/sprites/ is a collection to choose from, and no part of the program. */
-export const isSprite = path => /[^/]\/code\.scratch$/i.test(path) && !/^media\/[^/]+\/.+\/code\.scratch$/i.test(path);
+/** What is in asset-library/sprites/ is a collection to choose from, and no part of the program. */
+export const isSprite = path => /[^/]\/code\.scratch$/i.test(path) && !/^asset-library\/[^/]+\/.+\/code\.scratch$/i.test(path);
 export const isPicture = path => /\.(png|svg|jpe?g|gif|bmp)$/i.test(path);
 export const isSound = path => /\.(wav|mp3)$/i.test(path);
 /** The folder with the costumes and sounds of a sprite. */

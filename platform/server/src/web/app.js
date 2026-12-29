@@ -182,7 +182,7 @@ async function openProject(project) {
   ide = document.createElement("codebude-ide");
   ide.setAttribute("layout", "page");
   ide.setAttribute("name", project.name);
-  ide.setAttribute("media", new URL("media/library.json", root).href);
+  ide.setAttribute("asset-library", new URL("asset-library/library.json", root).href);
   if (project.libraries) ide.setAttribute("libraries", project.libraries.join(" "));
   const files = settings.get("files");
   if (files !== undefined) ide.showFiles = files === "yes";

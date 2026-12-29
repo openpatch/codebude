@@ -93,8 +93,8 @@ export interface Project {
 export class CodebudeIde extends HTMLElement {
   /** Opens a project, with the changes that were kept. */
   open(project: Project): void;
-  /** The costumes, backdrops, sounds and sprites to choose from in projects with sprites and blocks: the address of a JSON file, or its content. Also the attribute `media`. If the project has files in media/costumes/, media/backdrops/, media/sounds/ or media/sprites/, these are the collection instead. */
-  media: string | Media | null;
+  /** The costumes, backdrops, sounds and sprites to choose from in projects with sprites and blocks: the address of a JSON file, or its content. Also the attribute `asset-library`. If the project has files in asset-library/costumes/, asset-library/backdrops/, asset-library/sounds/ or asset-library/sprites/, these are the collection instead. */
+  assetLibrary: string | AssetLibrary | null;
   /** Where changes are kept; with `storage-key`, this browser's localStorage. Set it before the element is on the page. */
   storage: Storage | null;
   /** What is different from the opened project, or null. */
@@ -172,18 +172,18 @@ export class CodebudeIde extends HTMLElement {
 
 /** The type of a project that is not Java is kept in `libraries`. */
 /** A name, or one for each language. */
-export type MediaName = string | { en?: string; de?: string };
-export interface MediaFile { name: MediaName; url: string; centerX?: number; centerY?: number; tags?: string[] }
-export interface MediaList<T> { enabled?: boolean; tags?: { key: string; label: MediaName }[]; library: T[] }
+export type LibraryName = string | { en?: string; de?: string };
+export interface LibraryFile { name: LibraryName; url: string; centerX?: number; centerY?: number; tags?: string[] }
+export interface LibraryList<T> { enabled?: boolean; tags?: { key: string; label: LibraryName }[]; library: T[] }
 /** The collection to choose from. Addresses are relative to the JSON file, or to the page. */
-export interface Media {
-  costumes?: MediaFile[] | MediaList<MediaFile>;
-  backdrops?: MediaFile[] | MediaList<MediaFile>;
-  sounds?: MediaFile[] | MediaList<MediaFile>;
-  sprites?: MediaSprite[] | MediaList<MediaSprite>;
+export interface AssetLibrary {
+  costumes?: LibraryFile[] | LibraryList<LibraryFile>;
+  backdrops?: LibraryFile[] | LibraryList<LibraryFile>;
+  sounds?: LibraryFile[] | LibraryList<LibraryFile>;
+  sprites?: LibrarySprite[] | LibraryList<LibrarySprite>;
 }
-export interface MediaSprite {
-  name: MediaName; costumes: MediaFile[]; sounds?: MediaFile[]; tags?: string[];
+export interface LibrarySprite {
+  name: LibraryName; costumes: LibraryFile[]; sounds?: LibraryFile[]; tags?: string[];
   /** The address of its code.scratch, with blocks. It names the costumes and sounds as their files are called. */
   code?: string;
 }

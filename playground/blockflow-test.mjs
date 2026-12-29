@@ -30,7 +30,7 @@ const top = (opcode, more) => block(opcode, { topLevel: true, x: 40, y: 40, ...m
   assert.throws(() => readSprite("{"));
   assert.throws(() => readSprite('{"blocks": []}'));
   // a sprite of a collection is no part of the program
-  assert.equal(toProject(new Map([...files, ["media/sprites/Sea/Crab/code.scratch", "{}"], ["media/sprites/Crab/code.scratch", "{}"]])).project.targets.length, toProject(files).project.targets.length);
+  assert.equal(toProject(new Map([...files, ["asset-library/sprites/Sea/Crab/code.scratch", "{}"], ["asset-library/sprites/Crab/code.scratch", "{}"]])).project.targets.length, toProject(files).project.targets.length);
   // what its blocks need from the stage comes along: a variable with the same name is the same, one with the same id and another name is not
   const taken = adopt(writeSprite({ isStage: true, variables: { own: ["mine", 1] }, blocks: {
     a: top("data_changevariableby", { inputs: { VALUE: [3, [12, "Points", "p"], [4, "1"]] }, fields: { VARIABLE: ["Score", "s"] } }), b: top("data_setvariableto", { fields: { VARIABLE: ["mine", "own"] } }),
@@ -422,7 +422,7 @@ await Promise.all([
   })),
 
   part("collection", "app/#example=blockflow-fish", async ide => {
-    const { p } = ide, dialog = p.locator("codebude-ide dialog.media"), assets = () => p.evaluate(() => Object.keys(document.querySelector("codebude-ide").assets));
+    const { p } = ide, dialog = p.locator("codebude-ide dialog.asset-library"), assets = () => p.evaluate(() => Object.keys(document.querySelector("codebude-ide").assets));
     const choose = async (key, name) => {
       await p.locator(`.sprite-panel [data-key="${key}"]`).click();
       await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
@@ -441,7 +441,7 @@ await Promise.all([
     await p.locator('.sprite-panel [data-key="add-sound"]').click();
     await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
     await dialog.locator("input").fill("munz");
-    assert.equal(await dialog.locator(".media-item").count(), 1);
+    assert.equal(await dialog.locator(".asset-item").count(), 1);
     await dialog.locator(".play").click();
     await dialog.getByText("Münze", { exact: true }).click();
     await ide.until("the sound", async () => (await assets()).includes("Fish/Münze.wav"));
@@ -463,7 +463,7 @@ await Promise.all([
     if (pictures) await p.screenshot({ path: path.join(pictures, "collection-run.png") });
     await ide.stop();
     // an own one, with the addresses of the page; without one there is nothing to choose
-    await p.evaluate(() => { document.querySelector("codebude-ide").media = { costumes: [{ name: "Mein Bild", url: "/app/media/costumes/ball.svg", centerX: 5, centerY: 6 }] }; });
+    await p.evaluate(() => { document.querySelector("codebude-ide").assetLibrary = { costumes: [{ name: "Mein Bild", url: "/app/asset-library/costumes/ball.svg", centerX: 5, centerY: 6 }] }; });
     await p.waitForTimeout(200);
     await p.locator('.sprite-panel [data-key="add-sound"]').click();
     assert.equal(await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).count(), 0);
@@ -472,25 +472,25 @@ await Promise.all([
     await ide.until("its centre", async () => (await ide.sprite("Katze 2/code.scratch")).costumes.some(c => c.file === "Mein Bild.svg" && c.rotationCenterX === 5 && c.rotationCenterY === 6));
   }),
 
-  part("media", "app/#example=blockflow-empty", async ide => {
-    const { p } = ide, dialog = p.locator("codebude-ide dialog.media"), text = bytes => new TextDecoder().decode(bytes);
-    // the folder media/ of a task: hidden, and the only collection
+  part("library", "app/#example=blockflow-empty", async ide => {
+    const { p } = ide, dialog = p.locator("codebude-ide dialog.asset-library"), text = bytes => new TextDecoder().decode(bytes);
+    // the folder asset-library/ of a task: hidden, and the only collection
     const crab = writeSprite({ costume: "crab-2.svg", size: 50, costumes: [{ file: "crab-1.svg", rotationCenterX: 1, rotationCenterY: 2 }, { file: "crab-2.svg" }], blocks: {
       a: top("event_whenflagclicked", { next: "b" }), b: block("data_changevariableby", { parent: "a", inputs: { VALUE: [1, [4, "7"]] }, fields: { VARIABLE: ["Punkte", "far"] } }),
     } });
     await p.evaluate(([crab, picture]) => {
       const ide = document.createElement("codebude-ide"), bytes = new TextEncoder().encode(picture);
-      for (const [k, v] of Object.entries({ libraries: "blockflow", layout: "page", lang: "de", media: "/app/media/library.json", style: "height: 100vh" })) ide.setAttribute(k, v);
+      for (const [k, v] of Object.entries({ libraries: "blockflow", layout: "page", lang: "de", "asset-library": "/app/asset-library/library.json", style: "height: 100vh" })) ide.setAttribute(k, v);
       document.querySelector("codebude-ide").replaceWith(ide);
-      const media = { "media/costumes/Meer/Seestern.svg": bytes, "media/sprites/Meer/Krabbe/crab-1.svg": bytes, "media/sprites/Meer/Krabbe/crab-2.svg": bytes };
-      ide.open({ files: { "Stage/code.scratch": JSON.stringify({ isStage: true, variables: { here: ["Punkte", 3] }, monitors: [{ id: "here", mode: "default", opcode: "data_variable", params: { VARIABLE: "Punkte" }, spriteName: null, value: 0, width: 0, height: 0, x: 5, y: 5, visible: true }] }), "Fisch/code.scratch": "", "media/sprites/Meer/Krabbe/code.scratch": crab }, assets: { "Fisch/fisch.svg": bytes, ...media }, hidden: [...Object.keys(media), "media/sprites/Meer/Krabbe/code.scratch"] });
+      const library = { "asset-library/costumes/Meer/Seestern.svg": bytes, "asset-library/sprites/Meer/Krabbe/crab-1.svg": bytes, "asset-library/sprites/Meer/Krabbe/crab-2.svg": bytes };
+      ide.open({ files: { "Stage/code.scratch": JSON.stringify({ isStage: true, variables: { here: ["Punkte", 3] }, monitors: [{ id: "here", mode: "default", opcode: "data_variable", params: { VARIABLE: "Punkte" }, spriteName: null, value: 0, width: 0, height: 0, x: 5, y: 5, visible: true }] }), "Fisch/code.scratch": "", "asset-library/sprites/Meer/Krabbe/code.scratch": crab }, assets: { "Fisch/fisch.svg": bytes, ...library }, hidden: [...Object.keys(library), "asset-library/sprites/Meer/Krabbe/code.scratch"] });
     }, [crab, text(svg(40, 30, "#f60"))]);
     await p.waitForFunction(() => document.querySelector("codebude-ide").state.ready);
     await ide.show("Fisch/code.scratch");
-    assert.ok(!(await p.locator("codebude-ide #tree").innerText()).includes("media"));
+    assert.ok(!(await p.locator("codebude-ide #tree").innerText()).includes("asset-library"));
     await p.locator('.sprite-panel [data-key="add-costume"]').click();
     await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
-    assert.deepEqual(await dialog.locator(".media-item").allInnerTexts(), ["Seestern"]);
+    assert.deepEqual(await dialog.locator(".asset-item").allInnerTexts(), ["Seestern"]);
     await dialog.getByText("Seestern", { exact: true }).click();
     await ide.until("the costume", async () => (await ide.sprite("Fisch/code.scratch")).costume === "Seestern.svg");
     // no sounds in it: then there are none to choose, not those of the page
@@ -499,7 +499,7 @@ await Promise.all([
     await p.keyboard.press("Escape");
     await p.locator('.sprite-panel [data-key="add-sprite"]').click();
     await p.locator("[role=menuitem]", { hasText: "Aus der Sammlung" }).click();
-    if (pictures) await p.screenshot({ path: path.join(pictures, "media-sprites.png") });
+    if (pictures) await p.screenshot({ path: path.join(pictures, "library-sprites.png") });
     await dialog.getByText("Krabbe", { exact: true }).click();
     await ide.until("the sprite", async () => !!(await ide.files())["Krabbe/code.scratch"]);
     const taken = await ide.sprite("Krabbe/code.scratch");
@@ -510,7 +510,7 @@ await Promise.all([
     await ide.stop();
     const { changes, kept } = await p.evaluate(async () => { const ide = document.querySelector("codebude-ide"); return { changes: ide.changes, kept: (await ide.readFiles()).map(f => f[0]) }; });
     assert.deepEqual(kept.sort(), ["Fisch/Seestern.svg", "Fisch/code.scratch", "Fisch/fisch.svg", "Krabbe/code.scratch", "Krabbe/crab-1.svg", "Krabbe/crab-2.svg", "Stage/code.scratch"]);
-    assert.ok(![...Object.keys(changes.files), ...Object.keys(changes.assets), ...changes.removed].some(f => f.startsWith("media/")));
+    assert.ok(![...Object.keys(changes.files), ...Object.keys(changes.assets), ...changes.removed].some(f => f.startsWith("asset-library/")));
   }),
 
   part("sound", "app/#example=blockflow-empty", async ide => {

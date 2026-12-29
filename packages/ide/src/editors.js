@@ -17,8 +17,8 @@ export async function drawMap(path, text, files, names = null) {
 
 /** What a new file holds. */
 export { askFields } from "./edit-parts.js";
-export { arrangeMedia, chooseMedia, fileOf, loadCode, loadMedia, nameIn, readMedia } from "./media.js";
-import { mediaStyle } from "./media.js";
+export { arrangeAssets, chooseAsset, fileOf, loadCode, loadAsset, nameIn, readLibrary } from "./asset-library.js";
+import { libraryStyle } from "./asset-library.js";
 export const emptyFile = (kind, path = "", isBackdrop = false) => /\.svg$/i.test(path) ? isBackdrop ? newDrawing(480, 360) : newDrawing() : kind === "map" ? newMap() : kind === "palette" ? newPalette() : kind === "shader" ? newShader() : kind === "image" ? newPicture() : writeWav(silence());
 
 /** Bytes of a file of another kind as a PNG or a WAV. `density`: pixels of the PNG for each of an SVG. */
@@ -106,7 +106,7 @@ const de = {
   object: "Objekt", type: "Typ", properties: "Eigenschaften", addProperty: "Eigenschaft hinzufügen", removeObject: "Objekt löschen",
 };
 
-export const editorStyle = `${mediaStyle}
+export const editorStyle = `${libraryStyle}
 #preview.editing { padding: 0; overflow: hidden; display: flex; }
 #preview .tool { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; font-size: 13px; }
 .tool-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); background: var(--panel); }

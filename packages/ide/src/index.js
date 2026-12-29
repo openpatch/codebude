@@ -410,7 +410,7 @@ export class CodebudeIde extends HTMLElement {
     this.#opened = [];
     this.#closeTools();
     this.#forgetUrls();
-    this.#mediaFrom = null;
+    this.#libraryFrom = null;
     this.#tree.reset();
     this.#showDiagram();
     this.#errors = [];
@@ -701,7 +701,7 @@ export class CodebudeIde extends HTMLElement {
   /** Editors of files that were closed, renamed or changed elsewhere are not needed any more. */
   /** The editor for sprites comes with the package blockflow: its blocks belong to the engine that also runs them. */
   async #spriteTool(path) {
-    this.#findMedia();
+    this.#findAssets();
     const [{ SpriteEditor }, { editorStyle, askFields }] = await Promise.all([loadBlockflow().then(b => b.editor()), loadTools()]), content = this.#content(path), isGerman = this.#text.isGerman, readOnly = this.hasAttribute("readonly") || this.#locked.has(path), old = this.#tools.get(path);
     if (old && old.content === content && old.isGerman === isGerman && old.readOnly === readOnly) {
       old.tool.refresh();
@@ -718,7 +718,7 @@ export class CodebudeIde extends HTMLElement {
     entry.tool = new SpriteEditor(content, {
       host: this, path, isGerman, readOnly, runner: () => this.#jaja?.engine ? this.#jaja : null, newFile: at => this.#newFile(at, "", false), upload: folder => this.#upload(folder), open: (at, stay) => this.showFile(at, undefined, undefined, stay),
       newSprite: (x, y) => this.#newMenu(x, y), fileMenu: (at, x, y) => this.#treeMenu(at, x, y, true), menu: (x, y, entries) => openMenu(this.#root, x, y, entries),
-      hasMedia: kind => this.#hasMedia(kind), takeMedia: (kind, folder) => this.#takeMedia(kind, folder),
+      hasAssets: kind => this.#hasAssets(kind), takeAsset: (kind, folder) => this.#takeAsset(kind, folder),
       ask: question => askFields(entry.tool.element, question),
     });
     this.#tools.set(path, entry);
@@ -2146,7 +2146,7 @@ export class CodebudeIde extends HTMLElement {
 
   #files() {
     this.#showTutorial();
-    if (this.#type.hasSprites) this.#findMedia();
+    if (this.#type.hasSprites) this.#findAssets();
     const wrong = new Set(this.#errors.map(e => e.file)), files = this.files, current = this.#current, remarked = this.#remarked();
     this.#tree.show(this.#visible().map(path => ({
       path, error: wrong.has(path), locked: this.#locked.has(path), written: this.#data.has(path) && !(path in files), remarked: remarked.has(path) && this.#text.comment,
@@ -2391,9 +2391,9 @@ export class CodebudeIde extends HTMLElement {
 
   /** A new file; where there are sprites, one of the collection or an empty one. */
   #newMenu(x, y) {
-    if (!this.#type.hasSprites || !this.#hasMedia("sprites")) return this.#newFile();
-    const T = this.#text.media;
-    openMenu(this.#root, x, y, [{ text: T.from, action: () => this.#takeMedia("sprites") }, { text: T.own, action: () => this.#newFile("", "") }]);
+    if (!this.#type.hasSprites || !this.#hasAssets("sprites")) return this.#newFile();
+    const T = this.#text.assetLibrary;
+    openMenu(this.#root, x, y, [{ text: T.from, action: () => this.#takeAsset("sprites") }, { text: T.own, action: () => this.#newFile("", "") }]);
   }
 
   /** Asks for a name, or only for a yes. Resolves to null if cancelled. `check` returns what is wrong with a name. */
@@ -2455,45 +2455,45 @@ export class CodebudeIde extends HTMLElement {
   }
 
   // ---- the collection of costumes, sounds and sprites
-  #media = null; #mediaFrom = null; #mediaFound = null;
-  /** The collection that students choose from in projects with sprites: the address of a JSON file, or its content, see README.md. Also the attribute `media`. */
-  get media() { return this.#media ?? this.getAttribute("media"); }
-  set media(source) {
-    this.#media = source;
-    if (this.#type?.hasSprites) this.#findMedia();
+  #assetLibrary = null; #libraryFrom = null; #libraryFound = null;
+  /** The collection that students choose from in projects with sprites: the address of a JSON file, or its content, see README.md. Also the attribute `asset-library`. */
+  get assetLibrary() { return this.#assetLibrary ?? this.getAttribute("asset-library"); }
+  set assetLibrary(source) {
+    this.#assetLibrary = source;
+    if (this.#type?.hasSprites) this.#findAssets();
   }
-  /** The files in the folder media/: of a task, they are hidden, and only what is chosen is copied into the project. */
+  /** The files in the folder asset-library/: of a task, they are hidden, and only what is chosen is copied into the project. */
   #collected() { return this.#type?.hasSprites ? [...Object.keys(this.files), ...Object.keys(this.#assets)].filter(isCollected).map(path => [path, this.files[path] ?? this.#assets[path]]) : []; }
   /** The collection of the project if it has one, otherwise that of the page. Without a collection, nothing about it is shown. */
-  async #findMedia() {
-    const own = this.#collected(), source = this.media, now = own.length ? own.flat() : [source], old = this.#mediaFrom;
+  async #findAssets() {
+    const own = this.#collected(), source = this.assetLibrary, now = own.length ? own.flat() : [source], old = this.#libraryFrom;
     if (old && now.length === old.length && now.every((x, i) => x === old[i])) return;
-    this.#mediaFrom = now;
-    this.#mediaFound = null;
+    this.#libraryFrom = now;
+    this.#libraryFound = null;
     try {
-      const { arrangeMedia, readMedia } = await loadTools(), urls = new Map(await Promise.all(own.map(async ([path]) => [path, await this.#url(path)])));
-      const from = arrangeMedia(own.map(([path]) => path), path => ({ url: urls.get(path), load: () => this.#bytes(path) })) ?? source, found = from ? await readMedia(from) : null;
-      if (this.#mediaFrom === now) this.#mediaFound = found;
+      const { arrangeAssets, readLibrary } = await loadTools(), urls = new Map(await Promise.all(own.map(async ([path]) => [path, await this.#url(path)])));
+      const from = arrangeAssets(own.map(([path]) => path), path => ({ url: urls.get(path), load: () => this.#bytes(path) })) ?? source, found = from ? await readLibrary(from) : null;
+      if (this.#libraryFrom === now) this.#libraryFound = found;
     } catch (e) {
       console.warn("Codebude: no collection", e);
-      if (this.#mediaFrom === now) this.#mediaFrom = null; // maybe there is a connection next time
+      if (this.#libraryFrom === now) this.#libraryFrom = null; // maybe there is a connection next time
     }
   }
-  #hasMedia(kind) { return !!this.#mediaFound?.[kind].items.length && this.#may("create"); }
+  #hasAssets(kind) { return !!this.#libraryFound?.[kind].items.length && this.#may("create"); }
   /** Asks for something from the collection and puts it into `folder`; a sprite gets a folder of its own. Resolves to { path, centre }, or null. */
-  async #takeMedia(kind, folder = "") {
-    const { chooseMedia, fileOf, loadCode, loadMedia, nameIn } = await loadTools(), T = this.#text, lang = T.isGerman ? "de" : "en", { items, tags } = this.#mediaFound[kind];
-    const item = await chooseMedia(this.#root, { title: T.media[kind], items, tags, isSound: kind === "sounds", lang, T: T.media });
+  async #takeAsset(kind, folder = "") {
+    const { chooseAsset, fileOf, loadCode, loadAsset, nameIn } = await loadTools(), T = this.#text, lang = T.isGerman ? "de" : "en", { items, tags } = this.#libraryFound[kind];
+    const item = await chooseAsset(this.#root, { title: T.assetLibrary[kind], items, tags, isSound: kind === "sounds", lang, T: T.assetLibrary });
     if (!item) return null;
     const clean = entry => nameIn(entry.name, lang).normalize("NFC").replace(/[\u0000-\u001f\\/:*?"<>|#%]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 80) || "_";
     try {
       if (kind !== "sprites") {
-        const { bytes, ending } = await loadMedia(item), path = this.#freeName(`${folder}${clean(item)}.${ending}`);
+        const { bytes, ending } = await loadAsset(item), path = this.#freeName(`${folder}${clean(item)}.${ending}`);
         this.#assets[path] = bytes;
         this.#changed();
         return { path, centre: item.centre };
       }
-      const all = await Promise.all([...item.costumes, ...item.sounds].map(async entry => ({ entry, ...await loadMedia(entry) }))), name = clean(item), costumes = [], code = item.code ? await loadCode(item.code) : null;
+      const all = await Promise.all([...item.costumes, ...item.sounds].map(async entry => ({ entry, ...await loadAsset(entry) }))), name = clean(item), costumes = [], code = item.code ? await loadCode(item.code) : null;
       let to = `${name}/`;
       for (let i = 2; this.#visible().some(p => p.toLowerCase().startsWith(to.toLowerCase())); i++) to = `${name} ${i}/`;
       for (const { entry, bytes, ending } of all) {
@@ -2515,7 +2515,7 @@ export class CodebudeIde extends HTMLElement {
       return { path, centre: null };
     } catch (e) {
       console.error(e);
-      await this.#ask({ question: T.media.failed, ok: "OK", only: true });
+      await this.#ask({ question: T.assetLibrary.failed, ok: "OK", only: true });
       return null;
     }
   }

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { mediaFile } from "../platform/server/src/server/media.js";
+import { assetFile } from "../platform/server/src/server/assets.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), jaja = path.dirname(here);
 const demos = path.resolve(jaja, "../scratch-for-java/examples/src/main/java");
@@ -79,8 +79,8 @@ export function serve(port, headers = {}) {
     try { address = decodeURIComponent(new URL(request.url, "http://x").pathname); } catch { return answer(400, types.txt).end(); }
     if (address === "/examples.json") return answer(200, types.json).end(JSON.stringify(examples()));
     // the collection as it is at the moment, without a build
-    const media = address.startsWith("/app/media/") && mediaFile(path.join(jaja, "platform/server/src/web/media"), address.slice(11));
-    if (media) return answer(200, media.type).end(media.bytes);
+    const asset = address.startsWith("/app/asset-library/") && assetFile(path.join(jaja, "platform/server/src/web/asset-library"), address.slice("/app/asset-library/".length));
+    if (asset) return answer(200, asset.type).end(asset.bytes);
     const file = find(address);
     if (!file) return answer(404, types.txt).end("not found");
     answer(200, types[path.extname(file).slice(1)] ?? "application/octet-stream");

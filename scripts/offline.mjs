@@ -10,7 +10,7 @@ export function writeWorker(app) {
   let size = 0;
   for (const f of fs.readdirSync(app, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => path.relative(app, path.join(f.parentPath, f.name)).replaceAll("\\", "/")).sort()) {
     // the collection is the one of the server, if it has one
-    if (f === "sw.js" || f.startsWith("media/") || /(^|\/)(LICENSE|THIRD-PARTY\.md)$|\.(d\.ts|licenses\.txt|license\.md)$/.test(f)) continue;
+    if (f === "sw.js" || f.startsWith("asset-library/") || /(^|\/)(LICENSE|THIRD-PARTY\.md)$|\.(d\.ts|licenses\.txt|license\.md)$/.test(f)) continue;
     // large, and not for everybody: kept when it is used for the first time
     const isRare = /^standalone\/(python|typst|openscad|p5|blockflow)\//.test(f);
     const bytes = fs.readFileSync(path.join(app, f));
@@ -29,7 +29,7 @@ addEventListener("fetch", e => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   const path = e.request.url.split(/[?#]/)[0].slice(registration.scope.length);
   // what the server has in its collection changes at any time: from there, and without a connection what was there before
-  if (path.startsWith("media/")) return e.respondWith(caches.open(CACHE).then(c => fetch(e.request).then(answer => {
+  if (path.startsWith("asset-library/")) return e.respondWith(caches.open(CACHE).then(c => fetch(e.request).then(answer => {
     if (answer.status === 200 && !e.request.headers.has("range")) e.waitUntil(c.put(e.request, answer.clone()).catch(() => { }));
     return answer;
   }, async problem => await c.match(e.request, { ignoreVary: true }) ?? Promise.reject(problem))));

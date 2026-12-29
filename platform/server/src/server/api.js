@@ -62,8 +62,8 @@ function taskBase(value) {
 /** The project of a task in the library. */
 const fromItem = ({ files, assets, libraries, solution }) => ({ files, assets, ...libraries ? { libraries } : {}, ...solution ? { solution } : {} });
 
-/** The folder media/ of a project with sprites: costumes, sounds and sprites to choose from. */
-const isCollected = (p, libraries) => !!libraries?.includes("blockflow") && /^media\/[^/]+\/./i.test(p);
+/** The folder asset-library/ of a project with sprites: costumes, sounds and sprites to choose from. */
+const isCollected = (p, libraries) => !!libraries?.includes("blockflow") && /^asset-library\/[^/]+\/./i.test(p);
 const isTutorial = p => /^tutorial(\.(de|en))?\.md$/i.test(p);
 /** The project a student gets: without the files that are only for teachers. */
 const forStudent = ({ files, assets, libraries }, r) => {

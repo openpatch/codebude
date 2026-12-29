@@ -6,7 +6,7 @@
 //   sprites/Animals/Dog/dog-1.svg     each folder with files is a sprite: its pictures and sounds,
 //   sprites/Animals/Dog/code.scratch  and its blocks, if it has some
 //
-// Or library.json, in the format of Blockflow, which then says everything. The same rules hold for the folder media/ of a project: packages/ide/src/media.js.
+// Or library.json, in the format of Blockflow, which then says everything. The same rules hold for the folder asset-library/ of a project: packages/ide/src/asset-library.js.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -16,7 +16,7 @@ export const TYPES = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg"
 const compare = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).compare;
 
 /** What library.json says for the files in a folder. */
-export function listMedia(folder) {
+export function listAssets(folder) {
   const all = fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => path.relative(folder, path.join(f.parentPath, f.name)).replaceAll("\\", "/"))
     .filter(f => !f.split("/").some(p => p.startsWith("."))).sort(compare);
   const found = Object.fromEntries(Object.keys(KINDS).map(k => [k, { tags: [], library: [] }])), sprites = new Map();
@@ -57,7 +57,7 @@ export function withMore(own, more) {
 }
 
 /** Answers for the files of the folder: name → { bytes, type }, or null. `more`: what the app's own library.json says, or null. It is read anew each time, so that what is added is there at once. */
-export function mediaFile(folder, name, more = null) {
+export function assetFile(folder, name, more = null) {
   const type = TYPES[path.extname(name).slice(1).toLowerCase()], file = path.resolve(folder, name);
   if (!type || !file.startsWith(path.resolve(folder) + path.sep) || name.split(/[\\/]/).some(p => p.startsWith("."))) return null;
   try {
@@ -65,5 +65,5 @@ export function mediaFile(folder, name, more = null) {
     const real = fs.realpathSync(file);
     if (real.startsWith(fs.realpathSync(folder) + path.sep)) return { bytes: fs.readFileSync(real), type };
   } catch { }
-  return name === "library.json" ? { bytes: Buffer.from(JSON.stringify(more ? withMore(listMedia(folder), more) : listMedia(folder))), type } : null;
+  return name === "library.json" ? { bytes: Buffer.from(JSON.stringify(more ? withMore(listAssets(folder), more) : listAssets(folder))), type } : null;
 }

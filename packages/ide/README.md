@@ -75,7 +75,7 @@ On devices with a touch screen, keys that a game asks for with `KeyCode` appear 
 | `editor.js`, `paths.js`, `comments.js` | CodeMirror, completion of file paths, comments on lines |
 | `diagram.js` | class and object diagram |
 | `files.js`, `tree.js`, `preview.js`, `tiled.js` | kinds of files, ZIP, stored changes, file tree, previews |
-| `editors.js`, `edit-picture.js`, `edit-svg.js`, `svg-path.js`, `media.js` (the collection of costumes and sounds), `edit-animation.js`, `edit-frames.js`, `edit-sound.js`, `edit-map.js`, `edit-palette.js`, `edit-shader.js` | the editors of the full page, loaded when they are needed (`edit-parts.js`: what they share; `pixels.js`, `layers.js`, `palettes.js`, `pixel-font.js`, `sound.js`, `tmx.js`: the work without a page) |
+| `editors.js`, `edit-picture.js`, `edit-svg.js`, `svg-path.js`, `asset-library.js` (the collection of costumes and sounds), `edit-animation.js`, `edit-frames.js`, `edit-sound.js`, `edit-map.js`, `edit-palette.js`, `edit-shader.js` | the editors of the full page, loaded when they are needed (`edit-parts.js`: what they share; `pixels.js`, `layers.js`, `palettes.js`, `pixel-font.js`, `sound.js`, `tmx.js`: the work without a page) |
 | `edit-blocks.js` | blocks and connections of a robot, with Blockly; loaded when needed |
 | `designer.js`, `stage-code.js` | the stage designer and the chooser for bundled pictures and sounds, loaded when needed; how the designer reads and changes Java |
 | `palette.js` | Scratch's blocks, from the library's `blocks` |

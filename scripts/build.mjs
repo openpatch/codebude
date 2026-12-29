@@ -257,7 +257,7 @@ await buildCalliope(start("calliope"));
     return { ...about, files, assets };
   });
   fs.writeFileSync(path.join(app, "templates.js"), `export const templates = ${JSON.stringify(templates)};\n`);
-  fs.cpSync(path.join(from, "media"), path.join(app, "media"), { recursive: true });
+  fs.cpSync(path.join(from, "asset-library"), path.join(app, "asset-library"), { recursive: true });
   writeVersion(app, root); // before writeWorker, so that the service worker keeps it too
   writeWorker(app);
 }

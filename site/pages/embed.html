@@ -187,7 +187,7 @@ ide.open({ files });
 document.body.append(ide);</code></pre>
 
 <h2 id="collection">Costumes and sounds to choose from</h2>
-<p>For projects with sprites and blocks, the attribute <code>media</code> is the address of a JSON file with costumes, backdrops, sounds and sprites to choose from; the property <code>media</code> also takes the object itself. It is the format of Blockflow: <code>tags</code> are the categories, addresses are relative to the file, and <code>centerX</code> and <code>centerY</code> say where a costume turns. A name can also be <code>{ "en": "Dog", "de": "Hund" }</code>.</p>
+<p>For projects with sprites and blocks, the attribute <code>asset-library</code> is the address of a JSON file with costumes, backdrops, sounds and sprites to choose from; the property <code>assetLibrary</code> also takes the object itself. It is the format of Blockflow: <code>tags</code> are the categories, addresses are relative to the file, and <code>centerX</code> and <code>centerY</code> say where a costume turns. A name can also be <code>{ "en": "Dog", "de": "Hund" }</code>.</p>
 <pre><code>{
   "costumes": {
     "tags": [{ "key": "animal", "label": "Animals" }],
@@ -198,8 +198,8 @@ document.body.append(ide);</code></pre>
   "sprites": [{ "name": "Dog", "costumes": [{ "name": "dog 1", "url": "dog.svg" }], "sounds": [] }]
 }</code></pre>
 <p>A sprite can have <code>"code": "dog/code.scratch"</code>, the address of its blocks. They name costumes and sounds as their files are called.</p>
-<p>Without JSON: files of the project in <code>media/costumes/</code>, <code>media/backdrops/</code>, <code>media/sounds/</code> and <code>media/sprites/Dog/</code> are the collection, and then the attribute does not count. A folder in between is a category. With <code>data-hidden</code>, readers see them only when they choose:</p>
-<pre><code>&lt;link data-file="media/costumes/Animals/Dog.svg" href="dog.svg" data-hidden&gt;</code></pre>
+<p>Without JSON: files of the project in <code>asset-library/costumes/</code>, <code>asset-library/backdrops/</code>, <code>asset-library/sounds/</code> and <code>asset-library/sprites/Dog/</code> are the collection, and then the attribute does not count. A folder in between is a category. With <code>data-hidden</code>, readers see them only when they choose:</p>
+<pre><code>&lt;link data-file="asset-library/costumes/Animals/Dog.svg" href="dog.svg" data-hidden&gt;</code></pre>
 <h2 id="look">Changing the look</h2>
 <p>Set CSS variables on the element or anywhere above it. The IDE follows at once.</p>
 <codebude-ide id="styled" lang="en" libraries="" style="height: 330px">

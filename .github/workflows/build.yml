@@ -79,7 +79,7 @@ jobs:
           node playground/zeichnen-test.mjs
           node playground/memory-test.mjs
           node platform/server/tests/school-api-test.mjs
-          node platform/server/tests/media-test.mjs
+          node platform/server/tests/assets-test.mjs
           node platform/server/tests/storage-test.mjs
           node platform/server/tests/school-test.mjs
           node platform/server/tests/front-test.mjs

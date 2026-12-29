@@ -1,24 +1,24 @@
 // A collection of costumes, backdrops, sounds and sprites to choose from. Whoever runs the website says what is in it; the format is Blockflow's.
 import { make } from "./edit-parts.js";
 
-export const MEDIA_KINDS = ["costumes", "backdrops", "sounds", "sprites"];
+export const ASSET_KINDS = ["costumes", "backdrops", "sounds", "sprites"];
 const FOLDERS = { costumes: /^(costumes|kostüme|kostueme)$/i, backdrops: /^(backdrops|bühnenbilder|buehnenbilder)$/i, sounds: /^(sounds|klänge|klaenge)$/i, sprites: /^(sprites|figuren)$/i };
 const PICTURE = /\.(svg|png|jpe?g|gif|bmp)$/i, SOUND = /\.(wav|mp3)$/i, CODE = /(^|\/)code\.scratch$/i;
 const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" }).compare;
 
 /**
- * The collection in the folder media/ of a project, or null. The same rules as on the server, see platform/server/src/server/media.js (a test compares them).
+ * The collection in the folder asset-library/ of a project, or null. The same rules as on the server, see platform/server/src/server/assets.js (a test compares them).
  * `entry(path)` → { url, load }: where the file is, and how to read it.
  */
-export function arrangeMedia(paths, entry) {
-  const found = Object.fromEntries(MEDIA_KINDS.map(k => [k, { tags: [], library: [] }])), sprites = new Map();
+export function arrangeAssets(paths, entry) {
+  const found = Object.fromEntries(ASSET_KINDS.map(k => [k, { tags: [], library: [] }])), sprites = new Map();
   const item = f => ({ name: f.slice(f.lastIndexOf("/") + 1).replace(/\.\w+$/, "").normalize("NFC"), file: f.slice(f.lastIndexOf("/") + 1), ...entry(f) });
   const tagged = (kind, it, tag) => {
     if (tag && !found[kind].tags.some(t => t.key === tag)) found[kind].tags.push({ key: tag, label: tag });
     found[kind].library.push({ ...it, ...tag ? { tags: [tag] } : {} });
   };
-  for (const f of paths.filter(p => /^media\//i.test(p)).sort(byName)) {
-    const [, folder, ...parts] = f.split("/"), kind = MEDIA_KINDS.find(k => FOLDERS[k].test(folder.normalize("NFC"))), between = parts.slice(0, -1).map(p => p.normalize("NFC"));
+  for (const f of paths.filter(p => /^asset-library\//i.test(p)).sort(byName)) {
+    const [, folder, ...parts] = f.split("/"), kind = ASSET_KINDS.find(k => FOLDERS[k].test(folder.normalize("NFC"))), between = parts.slice(0, -1).map(p => p.normalize("NFC"));
     if (!kind || !parts.length) continue;
     if (kind !== "sprites") {
       if ((kind === "sounds" ? SOUND : PICTURE).test(f)) tagged(kind, item(f), between.join(" / "));
@@ -31,23 +31,23 @@ export function arrangeMedia(paths, entry) {
     }
   }
   for (const [key, sprite] of sprites) if (sprite.costumes.length) tagged("sprites", sprite, key.split("/").slice(0, -1).join(" / "));
-  return MEDIA_KINDS.some(k => found[k].library.length) ? found : null;
+  return ASSET_KINDS.some(k => found[k].library.length) ? found : null;
 }
 
 const ENDINGS = { "image/svg+xml": "svg", "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/bmp": "bmp", "audio/wav": "wav", "audio/x-wav": "wav", "audio/mpeg": "mp3" };
 
 /** `source`: the address of a JSON file, or what is in it. → { costumes: { tags, items }, … }; addresses are whole ones. */
-export async function readMedia(source) {
-  let base = document.baseURI, media = source;
+export async function readLibrary(source) {
+  let base = document.baseURI, content = source;
   if (typeof source === "string" || source instanceof URL) {
     const answer = await fetch(base = new URL(source, base).href);
     if (!answer.ok) throw new Error(`${base}: ${answer.status}`);
-    media = await answer.json();
+    content = await answer.json();
   }
   const at = entry => ({ name: entry.name, file: entry.file, load: entry.load, url: new URL(entry.url, base).href, centre: Number.isFinite(entry.centerX) && Number.isFinite(entry.centerY) ? [entry.centerX, entry.centerY] : null, tags: entry.tags ?? [] });
   const files = list => (list ?? []).filter(e => e?.name && e.url).map(at);
-  return Object.fromEntries(MEDIA_KINDS.map(kind => {
-    const given = media?.[kind], { library = [], tags = [], enabled = true } = Array.isArray(given) ? { library: given } : given ?? {};
+  return Object.fromEntries(ASSET_KINDS.map(kind => {
+    const given = content?.[kind], { library = [], tags = [], enabled = true } = Array.isArray(given) ? { library: given } : given ?? {};
     const items = !enabled ? [] : kind !== "sprites" ? files(library) : library.filter(s => s?.name).map(s => ({ name: s.name, tags: s.tags ?? [], costumes: files(s.costumes), sounds: files(s.sounds), code: s.code ? at(typeof s.code === "string" ? { name: "code", url: s.code } : s.code) : null })).filter(s => s.costumes.length);
     return [kind, { tags: tags.filter(t => items.some(i => i.tags.includes(t.key))), items }];
   }));
@@ -55,7 +55,7 @@ export async function readMedia(source) {
 /** A name can be one for each language. */
 export const nameIn = (name, lang) => typeof name === "string" ? name : String(name?.[lang] ?? name?.en ?? Object.values(name ?? {})[0] ?? "");
 /** { bytes, ending } of an entry. */
-export async function loadMedia({ url, file, load }) {
+export async function loadAsset({ url, file, load }) {
   if (load) return { bytes: await load(), ending: file.slice(file.lastIndexOf(".") + 1).toLowerCase() };
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
@@ -75,14 +75,14 @@ export async function loadCode({ url, load }) {
 }
 
 /** Shows the collection. Resolves to the chosen item, or null. */
-export function chooseMedia(parent, { title, tags, items, isSound, lang, T }) {
+export function chooseAsset(parent, { title, tags, items, isSound, lang, T }) {
   let tag = null, player = null, chosen = null;
   const plain = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), quiet = () => {
     player?.pause();
     player = null;
     for (const b of dialog.querySelectorAll(".play.on")) b.classList.remove("on");
   };
-  const search = make("input", { type: "search", placeholder: T.search, ariaLabel: T.search, autocomplete: "off" }), list = make("div", { className: "media-items" }), none = make("p", { className: "none", role: "status" }, T.nothing);
+  const search = make("input", { type: "search", placeholder: T.search, ariaLabel: T.search, autocomplete: "off" }), list = make("div", { className: "asset-items" }), none = make("p", { className: "none", role: "status" }, T.nothing);
   const tiles = items.map(item => {
     const name = nameIn(item.name, lang), choose = () => {
       chosen = item;
@@ -90,7 +90,7 @@ export function chooseMedia(parent, { title, tags, items, isSound, lang, T }) {
     };
     if (!isSound) {
       const { url } = item.costumes?.[0] ?? item;
-      return { item, name, node: make("button", { type: "button", className: "media-item", title: name, onclick: choose }, make("img", { src: url, alt: "", loading: "lazy", draggable: false }), make("span", {}, name)) };
+      return { item, name, node: make("button", { type: "button", className: "asset-item", title: name, onclick: choose }, make("img", { src: url, alt: "", loading: "lazy", draggable: false }), make("span", {}, name)) };
     }
     const play = make("button", { type: "button", className: "play", title: T.listen(name), ariaLabel: T.listen(name), onclick: () => {
       const wasOn = play.classList.contains("on");
@@ -101,7 +101,7 @@ export function chooseMedia(parent, { title, tags, items, isSound, lang, T }) {
       play.classList.add("on");
       player.play().catch(quiet);
     } });
-    return { item, name, node: make("div", { className: "media-item sound" }, play, make("button", { type: "button", className: "take", title: name, onclick: choose }, name)) };
+    return { item, name, node: make("div", { className: "asset-item sound" }, play, make("button", { type: "button", className: "take", title: name, onclick: choose }, name)) };
   });
   const show = () => {
     const wanted = plain(search.value.trim()), seen = tiles.filter(t => (!tag || t.item.tags.includes(tag)) && plain(t.name).includes(wanted));
@@ -109,7 +109,7 @@ export function chooseMedia(parent, { title, tags, items, isSound, lang, T }) {
     none.hidden = seen.length > 0;
     for (const b of filters.children) b.ariaPressed = String((b.dataset.tag || null) === tag);
   };
-  const filters = make("div", { className: "media-tags", role: "group", hidden: tags.length < 2 }, ...[{ key: "", label: T.all }, ...tags].map(({ key, label }) => {
+  const filters = make("div", { className: "asset-tags", role: "group", hidden: tags.length < 2 }, ...[{ key: "", label: T.all }, ...tags].map(({ key, label }) => {
     const b = make("button", { type: "button", onclick: () => {
       tag = key || null;
       show();
@@ -117,7 +117,7 @@ export function chooseMedia(parent, { title, tags, items, isSound, lang, T }) {
     b.dataset.tag = key;
     return b;
   }));
-  const dialog = make("dialog", { className: "media" }, make("div", { className: "media-head" }, make("b", {}, title), search, make("button", { type: "button", className: "close", title: T.close, ariaLabel: T.close, onclick: () => dialog.close() }, "×")), filters, list, none);
+  const dialog = make("dialog", { className: "asset-library" }, make("div", { className: "asset-head" }, make("b", {}, title), search, make("button", { type: "button", className: "close", title: T.close, ariaLabel: T.close, onclick: () => dialog.close() }, "×")), filters, list, none);
   dialog.addEventListener("keydown", e => e.stopPropagation());
   dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
   search.oninput = show;
@@ -133,18 +133,18 @@ export function chooseMedia(parent, { title, tags, items, isSound, lang, T }) {
   });
 }
 
-export const mediaStyle = `
-dialog.media { width: min(760px, 94vw); height: min(560px, 86vh); padding: 0; overflow: hidden; }
-dialog.media[open] { display: flex; flex-direction: column; }
-.media-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); } .media-head b { font-size: 16px; white-space: nowrap; }
-.media-head input { flex: 1; min-width: 0; width: auto; margin: 0; } .media-head .close { flex: none; width: 36px; height: 36px; padding: 0; font-size: 20px; }
-.media-tags { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 0; } .media-tags button { border-radius: 999px; } .media-tags [aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.media-items { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); grid-auto-rows: max-content; gap: 10px; padding: 14px; }
-.media-items:empty { display: none; } .media .none { margin: 0; padding: 30px; text-align: center; color: var(--soft); }
-button.media-item { display: grid; gap: 6px; justify-items: center; width: auto; height: auto; padding: 10px 6px; border: 2px solid var(--line); border-radius: 12px; } button.media-item:is(:hover, :focus-visible) { border-color: var(--accent); }
-.media-item img { width: 100%; height: 76px; object-fit: contain; } .media-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.media-items:has(.sound) { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
-.media-item.sound { display: flex; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; } .media-item.sound button { height: 48px; border: 0; border-radius: 0; }
-.media-item .play { flex: none; width: 48px; padding: 0; color: var(--accent); font-size: 16px; } .media-item .play::before { content: "▶"; } .media-item .play.on::before { content: "■"; }
-.media-item .take { flex: 1; min-width: 0; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; border-inline-start: 1px solid var(--line); }
+export const libraryStyle = `
+dialog.asset-library { width: min(760px, 94vw); height: min(560px, 86vh); padding: 0; overflow: hidden; }
+dialog.asset-library[open] { display: flex; flex-direction: column; }
+.asset-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); } .asset-head b { font-size: 16px; white-space: nowrap; }
+.asset-head input { flex: 1; min-width: 0; width: auto; margin: 0; } .asset-head .close { flex: none; width: 36px; height: 36px; padding: 0; font-size: 20px; }
+.asset-tags { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 0; } .asset-tags button { border-radius: 999px; } .asset-tags [aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.asset-items { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); grid-auto-rows: max-content; gap: 10px; padding: 14px; }
+.asset-items:empty { display: none; } .asset-library .none { margin: 0; padding: 30px; text-align: center; color: var(--soft); }
+button.asset-item { display: grid; gap: 6px; justify-items: center; width: auto; height: auto; padding: 10px 6px; border: 2px solid var(--line); border-radius: 12px; } button.asset-item:is(:hover, :focus-visible) { border-color: var(--accent); }
+.asset-item img { width: 100%; height: 76px; object-fit: contain; } .asset-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asset-items:has(.sound) { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.asset-item.sound { display: flex; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; } .asset-item.sound button { height: 48px; border: 0; border-radius: 0; }
+.asset-item .play { flex: none; width: 48px; padding: 0; color: var(--accent); font-size: 16px; } .asset-item .play::before { content: "▶"; } .asset-item .play.on::before { content: "■"; }
+.asset-item .take { flex: 1; min-width: 0; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; border-inline-start: 1px solid var(--line); }
 `;
