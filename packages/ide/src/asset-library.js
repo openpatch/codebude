@@ -85,6 +85,11 @@ export async function readLibraries(sources) {
 /** A name can be one for each language. */
 export const nameIn = (name, lang) => typeof name === "string" ? name : String(name?.[lang] ?? name?.en ?? Object.values(name ?? {})[0] ?? "");
 /** { bytes, ending } of an entry. */
+export async function loadFile({ url }) {
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+  return new Uint8Array(await answer.arrayBuffer());
+}
 export async function loadAsset({ url }) {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
@@ -104,7 +109,7 @@ export async function loadCode({ url }) {
 
 /**
  * Shows the library. `kinds`: [{ kind, items, tags }]. With `isBrowser`, all of them in their folders, like files on a computer, and a file is shown large before it is taken; otherwise it is one kind, with a button for each category.
- * Resolves to { kind, item }, or null.
+ * Resolves to { kind, item }, for a whole folder to { folder: its name, files: [{ item, below: names of the folders in it }] }, or null.
  */
 export function chooseAsset(parent, { title, kinds, isBrowser = false, lang, T }) {
   let tag = null, path = [], player = null, chosen = null;
@@ -163,6 +168,11 @@ export function chooseAsset(parent, { title, kinds, isBrowser = false, lang, T }
   if (isBrowser) all.sort((a, b) => byName(a.name, b.name));
   const nav = make("div", { className: isBrowser ? "asset-path" : "asset-tags", role: "group", ariaLabel: isBrowser ? T.folder : "" });
   const below = at => all.filter(t => at.every((name, i) => t.folder[i] === name)), foldersIn = at => [...new Set(below(at).filter(t => t.folder.length > at.length).map(t => t.folder[at.length]))].sort(byName);
+  // files that belong together, such as a script and its style
+  const whole = make("button", { type: "button", className: "whole", hidden: true, onclick: () => {
+    chosen = { folder: path.at(-1), files: below(path).map(t => ({ item: t.item, below: t.folder.slice(path.length) })) };
+    dialog.close();
+  } });
   const enter = to => {
     leave();
     path = to;
@@ -179,6 +189,8 @@ export function chooseAsset(parent, { title, kinds, isBrowser = false, lang, T }
       list.replaceChildren(...folders.map(name => make("button", { type: "button", className: "asset-item folder", title: name, onclick: () => enter([...path, name]) }, make("i", { ariaHidden: "true" }), make("span", {}, name))), ...files.map(t => t.node));
       nav.replaceChildren(...[T.all, ...path].map((name, n) => make("button", { type: "button", ariaCurrent: n === path.length ? "true" : null, onclick: () => enter(path.slice(0, n)) }, name)));
       nav.hidden = !path.length && !foldersIn([]).length;
+      whole.hidden = !path.length || !!wanted;
+      whole.textContent = T.takeFolder(below(path).length);
     } else {
       list.replaceChildren(...all.filter(t => (!tag || t.item.tags.includes(tag)) && plain(t.name).includes(wanted)).map(t => t.node));
       for (const b of nav.children) b.ariaPressed = String((b.dataset.tag || null) === tag);
@@ -200,7 +212,7 @@ export function chooseAsset(parent, { title, kinds, isBrowser = false, lang, T }
       return b;
     }));
   }
-  const dialog = make("dialog", { className: "asset-library" }, make("div", { className: "asset-head" }, make("b", {}, title), search, make("button", { type: "button", className: "close", title: T.close, ariaLabel: T.close, onclick: () => dialog.close() }, "×")), nav, make("div", { className: "asset-body" }, make("div", { className: "asset-list" }, list, none), preview));
+  const dialog = make("dialog", { className: "asset-library" }, make("div", { className: "asset-head" }, make("b", {}, title), search, make("button", { type: "button", className: "close", title: T.close, ariaLabel: T.close, onclick: () => dialog.close() }, "×")), make("div", { className: "asset-bar" }, nav, whole), make("div", { className: "asset-body" }, make("div", { className: "asset-list" }, list, none), preview));
   dialog.classList.toggle("wide", isBrowser);
   dialog.addEventListener("keydown", e => e.stopPropagation());
   dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
@@ -233,7 +245,8 @@ dialog.asset-library.wide { width: min(960px, 94vw); height: min(620px, 88vh); }
 @media (max-width: 640px) { .asset-body { flex-direction: column; } .asset-preview { width: 100%; max-height: 55%; border-inline-start: 0; border-top: 1px solid var(--line); } .asset-preview .shown.pictures { flex-basis: 170px; } }
 .asset-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); } .asset-head b { font-size: 16px; white-space: nowrap; }
 .asset-head input { flex: 1; min-width: 0; width: auto; margin: 0; } .asset-head .close { flex: none; width: 36px; height: 36px; padding: 0; font-size: 20px; }
-.asset-path { flex: none; display: flex; flex-wrap: wrap; align-items: center; padding: 6px 8px 0; } .asset-path button { width: auto; height: 40px; padding: 0 8px; border: 0; background: none; color: var(--accent); } .asset-path button + button::before { content: "›"; margin-inline-end: 12px; color: var(--soft); } .asset-path [aria-current] { color: inherit; font-weight: 600; }
+.asset-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; } .asset-bar .whole { width: auto; height: 36px; margin: 6px 14px 0; margin-inline-start: auto; padding: 0 12px; } .asset-bar .whole[hidden] { display: none; }
+.asset-path { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; padding: 6px 8px 0; } .asset-path button { width: auto; height: 40px; padding: 0 8px; border: 0; background: none; color: var(--accent); } .asset-path button + button::before { content: "›"; margin-inline-end: 12px; color: var(--soft); } .asset-path [aria-current] { color: inherit; font-weight: 600; }
 :is(.asset-path, .asset-tags)[hidden] { display: none; }
 .asset-tags { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 0; } .asset-tags button { border-radius: 999px; } .asset-tags [aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .asset-items { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); grid-auto-rows: max-content; gap: 10px; padding: 14px; }

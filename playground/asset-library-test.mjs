@@ -16,7 +16,7 @@ wav.writeUInt32LE(36 + 16000, 4);
 wav.write("WAVEfmt ", 8);
 for (const [at, size, n] of [[16, 4, 16], [20, 2, 1], [22, 2, 1], [24, 4, 8000], [28, 4, 16000], [32, 2, 2], [34, 2, 16], [40, 4, 16000]]) wav.writeUIntLE(n, at, size);
 wav.write("data", 36);
-for (const [f, text] of Object.entries({ "one/costumes/Obst/Roter Apfel.svg": svg, "one/files/Städte.csv": "name,people\nKöln,1087353\n", "one/files/Wetter/data.bin": "\u0001\u0002", "one/pictures/Haus.svg": svg, "one/files/theme.css": "body { color: rgb(1, 2, 3); }", "one/files/hello.js": "document.title = 1;", "one/backdrops/Strand.svg": svg, "one/sprites/Hund/hund.svg": svg, "one/notes.txt": "no", "two/costumes/Birne.svg": svg, "two/sounds/Ping.wav": wav, "free/Icons/Home.svg": svg, "free/menu/menu.js": "1", "free/collection.json": "{}", "empty/.hidden": "" })) {
+for (const [f, text] of Object.entries({ "one/costumes/Obst/Roter Apfel.svg": svg, "one/files/Städte.csv": "name,people\nKöln,1087353\n", "one/files/Wetter/data.bin": "\u0001\u0002", "one/pictures/Haus.svg": svg, "one/files/theme.css": "body { color: rgb(1, 2, 3); }", "one/files/hello.js": "document.title = 1;", "one/backdrops/Strand.svg": svg, "one/sprites/Hund/hund.svg": svg, "one/notes.txt": "no", "two/costumes/Birne.svg": svg, "two/sounds/Ping.wav": wav, "free/Icons/Home.svg": svg, "free/menu/menu.js": "1", "free/menu/menu.css": "a{}", "free/menu/img/a b.svg": svg, "free/menu/LICENSE": "CC0", "free/collection.json": "{}", "empty/.hidden": "" })) {
   fs.mkdirSync(path.dirname(path.join(site, f)), { recursive: true });
   fs.writeFileSync(path.join(site, f), text);
 }
@@ -24,7 +24,7 @@ const list = folder => execFileSync("node", [tool, path.join(site, folder)], { e
 assert.match(list("one"), /1 pictures, 1 costumes, 1 backdrops, 1 sprites, 4 files/);
 assert.match(list("one"), /1 pictures, 1 costumes, 1 backdrops, 1 sprites, 4 files/); // its own library.json is not in it
 list("two");
-assert.match(list("free"), /: 1 pictures, 1 files\n/); // any folders
+assert.match(list("free"), /: 2 pictures, 3 files\n/); // any folders
 assert.throws(() => list("empty"), /there is nothing in it/);
 assert.throws(() => list("missing"));
 const server = http.createServer((q, a) => {
@@ -134,6 +134,38 @@ await all([
     assert.equal(await aside.isVisible(), false);
     await p.keyboard.press("Escape");
     assert.deepEqual(await names(p), before);
+  }],
+  ["a whole folder: with all names, or not at all", async p => {
+    const library = `${away}free/`;
+    await make(p, { libraries: "web", "asset-library": library, layout: "page" }, { "index.html": "<p>a</p>", "b.html": "" });
+    const before = await names(p), whole = dialog(p).locator(".whole"), status = () => p.evaluate(() => document.querySelector("codebude-ide").state.status), open = async () => {
+      await p.click("#library-open");
+      await seen(p);
+    };
+    await open();
+    assert.equal(await whole.isVisible(), false); // not everything there is
+    await enter(p, "menu");
+    assert.equal(await whole.textContent(), "Add folder (4 files)");
+    await shot(p, "library-whole");
+    await whole.click();
+    const files = to => ["LICENSE", "img/a b.svg", "menu.css", "menu.js"].map(f => `${to}/${f}`);
+    await p.waitForFunction(() => document.querySelector("codebude-ide").files["menu/menu.js"] === "1");
+    assert.deepEqual((await names(p)).filter(f => !before.includes(f)), files("menu"));
+    assert.match(await status(), /menu\/ with 4 files[^]*href="menu\/menu\.css"[^]*src="menu\/menu\.js"/);
+    // again: beside the first one
+    await p.evaluate(() => document.querySelector("codebude-ide").showFile("index.html"));
+    await open();
+    await enter(p, "menu");
+    await whole.click();
+    await p.waitForFunction(() => Object.keys(document.querySelector("codebude-ide").files).some(f => f.endsWith("menu 2/menu.js")));
+    // one file is missing: then nothing comes
+    const now = await names(p);
+    await p.route("**/free/menu/img/**", r => r.abort());
+    await open();
+    await enter(p, "menu");
+    await whole.click();
+    await p.locator("codebude-ide dialog:modal", { hasText: "could not be loaded" }).waitFor();
+    assert.deepEqual(await names(p), now);
   }],
   ["Java: the same pictures", async p => {
     await make(p, { libraries: "", "asset-library": `${away}one/`, layout: "page" }, { "Main.java": "class Main {}", "B.java": "class B {}" });

@@ -2485,22 +2485,46 @@ export class CodebudeIde extends HTMLElement {
     const taken = await this.#takeAsset(kinds, this.#chosenFolder());
     if (!taken) return;
     // a script or a style does nothing until the page names it
-    const line = !this.#type.isWeb || !this.#type.hasBrowser ? "" : /\.css$/i.test(taken.path) ? `<link rel="stylesheet" href="${taken.path}">` : /\.m?js$/i.test(taken.path) ? `<script src="${taken.path}"></script>` : "";
-    this.#status(line ? `${T.taken(taken.path)}. ${T.include(line)}` : T.taken(taken.path));
+    const lines = !this.#type.isWeb || !this.#type.hasBrowser ? [] : (taken.paths ?? [taken.path]).flatMap(p => /\.css$/i.test(p) ? [`<link rel="stylesheet" href="${p}">`] : /\.m?js$/i.test(p) ? [`<script src="${p}"></script>`] : []);
+    const text = taken.paths ? T.takenFolder(taken.path, taken.paths.length) : T.taken(taken.path);
+    // a folder with many of them is a library, and says itself how it is used
+    this.#status(lines.length && lines.length <= 3 ? `${text}. ${T.include(lines.join(" "))}` : text);
   }
-  /** Asks for something from the library and puts it into `folder`; a sprite gets a folder of its own. Resolves to { path, centre }, or null. */
+  /** Asks for something from the library and puts it into `folder`; a sprite gets a folder of its own. Resolves to { path, centre }, for a whole folder to { path, paths }, or null. */
   async #takeAsset(kinds, folder = "") {
-    const { chooseAsset, editorStyle, fileOf, loadCode, loadAsset, nameIn } = await loadTools(), T = this.#text, lang = T.isGerman ? "de" : "en", L = T.assetLibrary;
+    const { chooseAsset, editorStyle, fileOf, loadCode, loadAsset, loadFile, nameIn } = await loadTools(), T = this.#text, lang = T.isGerman ? "de" : "en", L = T.assetLibrary;
     this.#addStyle("editor-style", editorStyle);
     const chosen = await chooseAsset(this.#root, { title: this.#type.hasSprites ? L[kinds[0]] : L.title, kinds: kinds.map(kind => ({ kind, ...this.#assetsOf(kind) })), isBrowser: !this.#type.hasSprites, lang, T: L });
     if (!chosen) return null;
     const { kind, item } = chosen;
-    const clean = entry => nameIn(entry.name, lang).normalize("NFC").replace(/[\u0000-\u001f\\/:*?"<>|#%]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 80) || "_";
+    const cleanName = name => name.normalize("NFC").replace(/[\u0000-\u001f\\/:*?"<>|#%]+/g, "-").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 80) || "_", clean = entry => cleanName(nameIn(entry.name, lang)), keep = (path, bytes) => {
+      if (isText(path)) this.#editor.add(path, new TextDecoder().decode(bytes));
+      else this.#assets[path] = bytes;
+    };
     try {
+      if (chosen.folder) {
+        // all of them, or none; a few at a time. They keep their names, because they may name each other
+        const loaded = [], waiting = [...chosen.files];
+        await Promise.all(Array.from({ length: 6 }, async () => {
+          for (let next; (next = waiting.shift());) {
+            const { item, below } = next, isInline = /^data:/i.test(item.url), { bytes, ending } = isInline ? await loadAsset(item) : { bytes: await loadFile(item) };
+            loaded.push([[...below, isInline ? `${nameIn(item.name, lang).replace(new RegExp(`\\.${ending}$`, "i"), "")}.${ending}` : fileOf(item)].map(cleanName).join("/"), bytes]);
+          }
+        }));
+        const name = cleanName(chosen.folder), paths = [];
+        let to = `${folder}${name}/`;
+        for (let i = 2; this.#visible().some(p => p.toLowerCase().startsWith(to.toLowerCase())); i++) to = `${folder}${name} ${i}/`;
+        for (const [inside, bytes] of loaded.sort(([a], [b]) => a < b ? -1 : 1)) {
+          const path = this.#freeName(to + inside);
+          keep(path, bytes);
+          paths.push(path);
+        }
+        this.#changed();
+        return { path: to, paths };
+      }
       if (kind !== "sprites") {
         const { bytes, ending } = await loadAsset(item), name = clean(item), path = this.#freeName(folder + (name.toLowerCase().endsWith(`.${ending}`) ? name : `${name}.${ending}`));
-        if (isText(path)) this.#editor.add(path, new TextDecoder().decode(bytes));
-        else this.#assets[path] = bytes;
+        keep(path, bytes);
         this.#changed();
         return { path, centre: item.centre };
       }
