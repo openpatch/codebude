@@ -1,0 +1,45 @@
+// node scripts/test.mjs [names …]: runs the suites, some at a time, and fails if one of them does. Needs `pnpm build` and `node scripts/site.mjs`.
+// JOBS: how many at a time.
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+/** They need more than a build: uv, or npm's registry. */
+const BY_HAND = ["gameboy", "npm"];
+/** These take longest, so they begin. */
+const FIRST = ["school", "live", "python", "school-types", "types", "unit-test", "edit", "projects"];
+const LONGEST = 6 * 60000;
+
+const suites = ["platform/server/tests", "playground"].flatMap(folder => fs.readdirSync(path.join(root, folder)).filter(f => f.endsWith("-test.mjs")).map(f => ({ name: f.slice(0, -"-test.mjs".length), file: `${folder}/${f}` })));
+const wanted = process.argv.slice(2), unknown = wanted.filter(w => !suites.some(s => s.name === w));
+if (unknown.length) {
+  console.error(`There is no suite ${unknown.join(", ")}. There are: ${suites.map(s => s.name).sort().join(", ")}`);
+  process.exit(2);
+}
+const place = ({ name }) => FIRST.includes(name) ? FIRST.indexOf(name) : FIRST.length;
+const queue = suites.filter(s => wanted.length ? wanted.includes(s.name) : !BY_HAND.includes(s.name)).sort((a, b) => place(a) - place(b));
+const jobs = Math.max(1, Number(process.env.JOBS) || Math.min(3, Math.floor(os.availableParallelism() / 2)));
+
+const run = ({ file }) => new Promise(done => {
+  const child = spawn(process.execPath, [file], { cwd: root, stdio: ["ignore", "pipe", "pipe"], timeout: LONGEST }), out = [];
+  child.stdout.on("data", d => out.push(d));
+  child.stderr.on("data", d => out.push(d));
+  child.on("error", e => out.push(Buffer.from(String(e))));
+  child.on("close", (code, signal) => done({ isFine: code === 0, how: signal ? `stopped by ${signal}` : `exit code ${code}`, text: Buffer.concat(out).toString() }));
+});
+
+const failed = [], begun = Date.now(), seconds = since => ((Date.now() - since) / 1000).toFixed(0);
+await Promise.all(Array.from({ length: jobs }, async () => {
+  for (let suite; (suite = queue.shift());) {
+    const since = Date.now(), { isFine, how, text } = await run(suite);
+    console.log(`${isFine ? "ok     " : "FAILED "} ${suite.name} (${seconds(since)} s${isFine ? "" : `, ${how}`})`);
+    if (isFine) continue;
+    failed.push(suite.name);
+    console.log(text.trimEnd().replace(/^/gm, "    "));
+  }
+}));
+console.log(failed.length ? `\n${failed.length} failed: ${failed.join(", ")}` : `\nall fine (${seconds(begun)} s)`);
+process.exit(failed.length ? 1 : 0);

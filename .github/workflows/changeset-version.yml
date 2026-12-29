@@ -14,7 +14,8 @@ name: Create Pull Request or Release
 # The archives (dist-embedded.zip, codebude-server.tar.gz), the GitHub release
 # and the GHCR image are published only when changesets actually published
 # something, gated on steps.changesets.outputs.published. Deploy (deploy.yml)
-# still builds, tests and deploys every push to main on its own.
+# still builds, tests and deploys every push to main on its own. The job `test` runs
+# the same build and suites here, and the release waits for it.
 
 on:
   push:
@@ -37,8 +38,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # nothing is published that has not passed the suites
+  test:
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yml
+
   release:
     name: Release
+    needs: test
     if: github.event_name == 'push'
     outputs:
       cdn_release_tag: ${{ steps.archives.outputs.tag }}

@@ -1,5 +1,9 @@
 # The experiment this started from
 
+Its programs are no longer in the repository. The last commit with the folder `spike/` is `4ae34f5`:
+`git worktree add ../codebude-spike 4ae34f5` brings it back. The scenes that the compiler is still tested with
+are in `compiler/test/scenes/`.
+
 It needs `../scratch-for-java` (and `../online-ide` for playwright and option B) next to it.
 
     cd spike

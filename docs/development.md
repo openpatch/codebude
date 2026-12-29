@@ -26,6 +26,14 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 
 ## Checks
 
+    pnpm lint
+    pnpm typecheck
+    pnpm test                    # after `pnpm build` and `node scripts/site.mjs`: all suites below that need nothing else
+    pnpm test python school-api  # only these
+
+`pnpm test` runs up to three suites at a time (`JOBS=1` for one after the other) and fails if one of them does.
+CI runs the same command. The checks of the compiler, `gameboy-test`, `npm-test` and `deploy-test.sh` need more and are started by themselves.
+
 | Command | What it compares |
 |---|---|
 | `compiler/check.sh` | the compiler in Chromium and Firefox with the one on the JVM |
@@ -73,9 +81,8 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
 | `playground/test.mjs`, `firefox.mjs` | the page, used like a person does |
 | `playground/sweep.mjs [part] [parts]` | runs all examples briefly and lists those that stop (`ONLY=`, `FROM=`) |
 | `playground/try.mjs <example or file> [ms] [picture.png]` | one program |
-| `spike/host/features.mjs`, `interact.mjs`, `live.mjs` | drawing, simulated and real input (after `spike/build-features.sh`) |
 
-Jaja began as [an experiment](experiment.md); its programs are in `spike/`.
+Jaja began as [an experiment](experiment.md).
 
 ## Releasing
 

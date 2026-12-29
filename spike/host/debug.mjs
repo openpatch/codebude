@@ -1,6 +1,0 @@
-import "./node.mjs"; const { $D: D, spike_Harness: H, spike_SpikePlatform: P } = await import("../out/scratch.mjs"); P.install$();
-let t = performance.now(); D.fuel = 50e6; try { H.endless$(); } catch (e) { console.log("endless loop, plain: stopped by", e.constructor.name, "after 50 million rounds,", (performance.now() - t).toFixed(0), "ms"); }
-D.watch = true; D.mode = null; D.fuel = 2e6; t = performance.now(); const g = H.endless$$$g(); try { g.next(); } catch (e) { console.log("endless loop, pausable: stopped by", e.constructor.name, (performance.now() - t).toFixed(0), "ms"); } D.frames.length = 0;
-const run = g => { let r; do r = g.next(); while (!r.done); }; D.fuel = 1e12;
-t = performance.now(); H.setup$String$int$int$int("move", 1000, 960, 720); console.log("create 1000 sprites:", (performance.now() - t).toFixed(0), "ms");
-for (const [n, f] of [["plain", () => H.tick$()], ["pausable, no breakpoint", () => { D.watch = false; run(H.tick$$$g()); }], ["pausable, breakpoint set on a line not reached", () => { D.watch = true; D.breakpoints.add("Mover.java:23000"); run(H.tick$$$g()); }]]) { for (let i = 0; i < 300; i++) f(); t = performance.now(); for (let i = 0; i < 300; i++) f(); console.log("1000 sprites,", n + ":", ((performance.now() - t) / 300).toFixed(2), "ms per frame"); }

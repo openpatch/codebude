@@ -1,6 +1,7 @@
 name: Build and test
 
 on:
+  pull_request:
   workflow_call:
 
 permissions:
@@ -9,7 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -66,30 +67,11 @@ jobs:
       - name: Test deployment and rollback
         working-directory: codebude
         run: bash playground/deploy-test.sh
-      - name: Run a program in both variants
+      - name: Run all suites
         working-directory: codebude
         run: |
           npx playwright-core install --with-deps chromium
-          node playground/site-test.mjs
-          node playground/types-test.mjs
-          node playground/phone-test.mjs
-          node playground/panels-test.mjs
-          node playground/foreign-test.mjs
-          node playground/stage-test.mjs
-          node playground/zeichnen-test.mjs
-          node playground/memory-test.mjs
-          node platform/server/tests/school-api-test.mjs
-          node platform/server/tests/assets-test.mjs
-          node platform/server/tests/collections-test.mjs
-          node platform/server/tests/assets-git-test.mjs
-          node playground/asset-library-test.mjs -
-          node playground/cli-test.mjs
-          node platform/server/tests/storage-test.mjs
-          node platform/server/tests/school-test.mjs
-          node platform/server/tests/front-test.mjs
-          node platform/server/tests/library-api-test.mjs
-          node platform/server/tests/library-test.mjs
-          node platform/server/tests/live-test.mjs
+          pnpm test
       - name: The packages as npm delivers them, in a project with Vite
         working-directory: codebude
         run: |
