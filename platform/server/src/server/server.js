@@ -52,7 +52,7 @@ async function readBody(request) {
 }
 
 /** `isBehindProxy`: a web server in front does HTTPS and says who asks; `assets`: the folder with the asset library, if there is one; it is for everybody, also for IDEs on other websites; `isAssetsOnly`: without the small collection of the app.; `isLocalFine`: teachers may also copy asset libraries from addresses in the network of the server; `github`: another place for its repositories, for tests. */
-export function createServer({ data, app, assets = null, isAssetsOnly = false, isBehindProxy = false, setupCode = null, isLocalFine = false, github, log = console }) {
+export function createServer({ data, app, assets = null, isAssetsOnly = false, isBehindProxy = false, setupCode = null, isLocalFine = false, github = undefined, log = console }) {
   const files = readApp(app), api = createApi(data, { setupCode, isLocalFine, github, appFile: address => {
     try { return files.get("/" + decodeURIComponent(address))?.bytes; } catch { }
   }, serverAssets: () => {

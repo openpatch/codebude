@@ -22,7 +22,7 @@ const environment = (more = {}, config = {}) => {
   };
 };
 /** `input`: text, bytes, or parts one after the other, which are only made when git takes them. */
-export function git(folder, args, input = null, { signal } = {}) {
+export function git(folder, args, input = null, { signal = undefined } = {}) {
   return new Promise((done, failed) => {
     const child = spawn("git", [`--git-dir=${folder}`, ...args], { env: environment(), stdio: ["pipe", "pipe", "pipe"], windowsHide: true, signal }), out = [], problems = [];
     child.stdout.on("data", d => out.push(d));
@@ -72,7 +72,8 @@ export class Repositories {
     try { this.#version = execFileSync("git", ["--version"], { env: environment(), stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { this.#version = null; }
   }
   /** Something else is in somebody's repository now. */
-  changed() { }
+  /** @param {string} _user */
+  changed(_user) { }
   /** Whether the computer has git. */
   get isAvailable() { return this.#version !== null; }
   #folder(user) { return path.join(this.#root, `${user}.git`); }

@@ -10,7 +10,9 @@ import { AssetRepositories } from "./asset-repository.js";
 import { Collections } from "./collections.js";
 import { Libraries } from "./library.js";
 
-const pack = promisify(gzip), unpack = promisify(gunzip), derive = promisify(scrypt);
+const pack = promisify(gzip), unpack = promisify(gunzip);
+/** @type {(password: string, salt: Buffer, length: number, options: import("node:crypto").ScryptOptions) => Promise<Buffer>} */
+const derive = promisify(scrypt);
 export const hashOf = text => createHash("sha256").update(text).digest("base64url");
 export const newId = () => randomBytes(12).toString("base64url");
 /** Letters and digits that cannot be mixed up on paper. */
@@ -144,7 +146,7 @@ const DAILY = /^codebude-\d{4}-\d\d-\d\d\.sqlite$/, KEPT = 7;
 export function lastTime(hour, now = Date.now()) {
   const at = new Date(now);
   at.setHours(hour, 0, 0, 0);
-  if (at > now) at.setDate(at.getDate() - 1);
+  if (at.getTime() > now) at.setDate(at.getDate() - 1);
   return at.getTime();
 }
 
@@ -233,7 +235,7 @@ export class Data {
     const row = this.get("SELECT data FROM blobs WHERE hash = ?", hash);
     if (!row) return null;
     // all of it is read before anything is waited for: it may be tidied away meanwhile
-    const parts = this.all("SELECT hash, data FROM parts JOIN blobs ON blobs.hash = parts.part WHERE parts.content = ?", hash), found = JSON.parse(await unpack(row.data));
+    const parts = this.all("SELECT hash, data FROM parts JOIN blobs ON blobs.hash = parts.part WHERE parts.content = ?", hash), found = JSON.parse((await unpack(row.data)).toString());
     if (!parts.length) return found;
     const [content, places] = found, texts = new Map(await Promise.all(parts.map(async p => [p.hash, (await unpack(p.data)).toString("base64")])));
     for (const [at, part] of places) at.slice(0, -1).reduce((o, name) => o[name], content)[at.at(-1)] = texts.get(part);

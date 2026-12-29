@@ -27,7 +27,8 @@ Use HTTPS in production. Docker Compose includes Caddy. For a shared PM2 host wi
 |---|---|
 | `src/server/main.js` | starts it, daily tidying and backup |
 | `src/server/server.js` | HTTP: the app's files, cookies, protection against other websites |
-| `src/server/api.js` | who may do what; checks everything that comes in |
+| `src/server/api.js`, `src/server/api/` | who may do what, one file for each area; `checks.js` checks everything that comes in |
+| `src/server/collection-updates.js` | copies what is new from the address that a collection of assets comes from |
 | `src/server/remote.js` | loads asset libraries from other servers, and only from the internet |
 | `src/server/assets.js` | the collection of costumes and sounds: a folder becomes a list |
 | `src/server/pseudonyms.js` | names for students: the server never gets the real ones, see `#names` in `school.js` |

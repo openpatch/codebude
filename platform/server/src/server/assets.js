@@ -76,7 +76,7 @@ export function arrange(paths, more = f => ({ url: f.split("/").map(encodeURICom
       const key = between.join("/");
       if (!sprites.has(key)) sprites.set(key, { name: between.at(-1), costumes: [], sounds: [] });
       if (CODE.test(f)) {
-        const { url, file } = item(f);
+        const { url, file = null } = /** @type {{ url: string, file?: string }} */ (item(f));
         sprites.get(key).code = file ? { name: "code", url, file } : url;
       }
       else sprites.get(key)[PICTURE.test(f) ? "costumes" : "sounds"].push(item(f));

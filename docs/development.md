@@ -15,8 +15,8 @@ The server also has the app at `/app/` and, after `node scripts/site.mjs`, the w
   [teavm-javac](https://github.com/konsoletyper/teavm-javac) (Apache 2.0 file headers). Design: [compiler-plan.md](compiler-plan.md).
 - `packages/jaja/src/runtime.js`: the part of Java's library that programs may use, and the debugger hooks.
 - `packages/*/java`: the Java sources of the libraries; NRW and JUnit are written for Jaja.
-- `platform/server/src/server/` contains the Node server. The server and offline worker share page routes in `src/shared/`.
-- `platform/server/src/web/` contains the React and TypeScript browser app. Run `pnpm typecheck` to check the TypeScript sources.
+- `platform/server/src/server/` contains the Node server; its routes are in `api/`, one file for each area. The server and offline worker share page routes in `src/shared/`.
+- `platform/server/src/web/` contains the React and TypeScript browser app. Run `pnpm typecheck` to check the TypeScript sources and the JavaScript of the server.
 - `pnpm build` checks types, bundles the browser app with Vite and the embeddable IDE with esbuild, then assembles the standalone app in `packages/ide/dist/app` and the deployable server in `platform/server/dist`.
 - After building, run `pnpm dev -- --data ./data` to watch the server and app. Refresh the browser after the rebuild. The platform tests live in `platform/server/tests/`.
 - `site/` and `scripts/site.mjs`: the documentation. Its app links point to `https://codebude.openpatch.org/`; it does not contain a copy of the app. [Deploy](../.github/workflows/deploy.yml) publishes it on pushes to `main` and manual runs.

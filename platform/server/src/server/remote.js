@@ -20,16 +20,17 @@ export class Unreachable extends Error {
 
 // What is not in the internet: otherwise somebody could read through this server what is only meant for the computers beside it.
 const LOCAL = new net.BlockList();
-for (const [address, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]]) LOCAL.addSubnet(address, bits, "ipv4");
+for (const [address, bits] of /** @type {[string, number][]} */ ([["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]])) LOCAL.addSubnet(address, bits, "ipv4");
 export const isLocal = address => {
   const kind = net.isIP(address);
   // of IPv6 only what is given to the internet, without the ways that lead to an address of IPv4
   return kind === 4 ? LOCAL.check(address, "ipv4") : kind !== 6 || !/^[23]/.test(address) || !/^[0-9a-f]{4}:/i.test(address) || /^(2002|2001:0{0,4}):/i.test(address);
 };
 /** The address is checked when it is used: a name can lead somewhere else a moment later. */
+/** @type {import("node:net").LookupFunction} */
 const lookup = (name, options, done) => dns.lookup(name, { ...options, all: true }, (error, found) => {
   if (!error && (!found.length || found.some(f => isLocal(f.address)))) error = new Unreachable("remoteLocal", name);
-  if (error) done(error);
+  if (error) done(error, "");
   else if (options.all) done(null, found);
   else done(null, found[0].address, found[0].family);
 });

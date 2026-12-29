@@ -149,7 +149,7 @@ export class Libraries extends Repositories {
         const taken = p => entries.has(p) || [...entries.keys()].some(e => e.startsWith(p + "/")), parents = to.split("/").map((_, i, all) => all.slice(0, i + 1).join("/"));
         if (taken(to) || to.startsWith(from + "/") || parents.some(p => tasks.has(p) || entries.has(p))) throw new Error("taken");
       }
-      const wanted = new Map([["task.md", Buffer.from(writeAbout({ title, text, libraries, offer, more: old?.more }))], ...[...contents].map(([p, bytes]) => [`${FOLDERS[roles[p]] ?? FOLDERS.edit}/${p}`, bytes]), ...[...solution].map(([p, bytes]) => [`${FOLDERS.teacher}/${p}`, bytes])]);
+      const wanted = new Map(/** @type {[string, Buffer][]} */ ([["task.md", Buffer.from(writeAbout({ title, text, libraries, offer, more: old?.more }))], ...[...contents].map(([p, bytes]) => [`${FOLDERS[roles[p]] ?? FOLDERS.edit}/${p}`, bytes]), ...[...solution].map(([p, bytes]) => [`${FOLDERS.teacher}/${p}`, bytes])]));
       const lines = [];
       if (old && to !== from) lines.push(`R ${quote(from)} ${quote(to)}\n`);
       for (const f of old ? [...old.files, ...old.solutions] : []) if (!wanted.has(f.at.slice(from.length + 1))) lines.push(`D ${quote(to + f.at.slice(from.length))}\n`);
