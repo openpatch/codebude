@@ -10,16 +10,16 @@ import { Problem, decodeProject, decodeSolution, encodeProject, located, serverS
 import { schoolWords } from "./school-words.js";
 import { TYPES, hasEntry, hasSprites, isTutorial } from "./lib/types.js";
 import { testTasks } from "./lib/unit-test.js";
-import { addressOf, routeOf, root } from "./routes";
+import { addressOf, routeOf } from "./routes";
+import { SchoolCollections } from "./school-collections.js";
+import { SchoolGallery } from "./school-gallery.js";
 import { gitDialog } from "./components/git-dialog.js";
 import { Admin } from "./pages/admin";
 import { Classroom } from "./pages/classroom";
 import { Library } from "./pages/library";
-import { Collection, Collections } from "./pages/collections";
-import { join, nameFor, openSources, portions, safe } from "./lib/collections.js";
 import { Live } from "./pages/live";
 import { progressOf, stateOf } from "./lib/progress.js";
-import { Featured, Gallery } from "./pages/gallery";
+import { Featured } from "./pages/gallery";
 import { browserStore } from "./lib/store.js";
 
 const PATIENCE = 30000;
@@ -29,6 +29,8 @@ export class School {
   /** Nobody is logged in: projects stay in this browser, and of the gallery there is what everybody may see. */
   #isGuest = false;
   #sending = new Set(); #app; #api; #user = null; #server = { name: "" }; #store = null; #page = { name: "home" }; #entered = null; #login = "login"; #edit = null; #review = null; #class = null; #classes = null; #drawing = 0;
+  /** What the page is about, for the title of the window. */
+  #shownName = ""; #gallery = new SchoolGallery(this.#desk()); #collections = new SchoolCollections(this.#desk());
   /** `app`: what app.js lends, see there. */
   constructor(address, app) {
     this.#app = app;
@@ -204,6 +206,33 @@ export class School {
   }
 
   // ---- parts
+  /** What the gallery and the collections use, see school-desk.js. */
+  #desk() {
+    const school = this;
+    return {
+      get app() { return school.#app; },
+      get T() { return school.#T; },
+      get user() { return school.#user; },
+      get isGuest() { return school.#isGuest; },
+      get isStudent() { return school.isStudent; },
+      get store() { return school.#store; },
+      get shownName() { return school.#shownName; },
+      set shownName(name) { school.#shownName = name; },
+      call: (...what) => this.#call(...what),
+      attempt: job => this.#try(job),
+      draw: isQuiet => this.draw(isQuiet),
+      words: code => this.#words(code),
+      again: () => this.#again(),
+      ask: question => this.#ask(question),
+      input: field => this.#input(field),
+      labelled: (field, input) => this.#labelled(field, input),
+      button: (...what) => this.#button(...what),
+      nameOf: (id, pseudonym) => this.#nameOf(id, pseudonym),
+      galleryLabels: () => this.#galleryLabels(),
+      ready: ide => this.#ready(ide),
+      showGit: (keys, more) => this.#showGit(keys, more),
+    };
+  }
   /** `fields`: [{ id, label, type, value, options }] → { id: value }, or null. */
   async #ask({ title, text = "", fields = [], ok, only = false }) {
     const inputs = fields.map(f => [f, this.#input(f)]), box = this.#app.make("div", { className: "fields" }, ...inputs.map(([f, i]) => this.#labelled(f, i)));
@@ -251,7 +280,7 @@ export class School {
       // the navigation lists the classes; the start page asks for them itself
       if (!this.isStudent && !this.#isGuest && this.#page.name !== "home") this.#classes = await this.#call("GET", "classes");
       const { lost } = this.#app;
-      show(lost && make("p", { className: "notice", textContent: lost }), ...await { home: () => this.#drawHome(), class: () => this.#drawClass(), admin: () => this.#drawAdmin(), library: () => this.#drawLibrary(), collections: () => this.#drawCollections(), collection: () => this.#drawCollection(id), live: () => this.#drawLive(), gallery: () => this.#drawGallery(), studio: () => this.#drawGallery(id), exhibit: () => this.#drawExhibit(id) }[this.#page.name]());
+      show(lost && make("p", { className: "notice", textContent: lost }), ...await { home: () => this.#drawHome(), class: () => this.#drawClass(), admin: () => this.#drawAdmin(), library: () => this.#drawLibrary(), collections: () => this.#collections.draw(), collection: () => this.#collections.drawOne(id), live: () => this.#drawLive(), gallery: () => this.#gallery.draw(), studio: () => this.#gallery.draw(id), exhibit: () => this.#gallery.drawExhibit(id) }[this.#page.name]());
     } catch (e) {
       if (mine !== this.#drawing) return;
       if (e.code === "missing" && this.#page.name !== "home") {
@@ -408,138 +437,6 @@ export class School {
     if (v) await this.#try(async () => this.#app.go(addressOf("classes", (await this.#call("POST", "classes", v)).id)));
   }
 
-  // ---- the gallery: what teachers have made public; and the studio of each class, where its students show their projects first
-  #shownName = "";
-  /** `studio`: only what is in it. */
-  async #drawGallery(studio = "") {
-    const { make } = this.#app, T = this.#T, get = (search, from) => this.#call("GET", "gallery?" + new URLSearchParams({ ...studio ? { studio } : {}, search, from })), found = await get("", 0);
-    this.#shownName = found.studio?.name ?? "";
-    const s = found.studio;
-    if (s?.isClosed) {
-      const password = this.#input({ type: "password", required: true, autocomplete: "off", maxLength: 200 }), problem = make("p", { className: "problem", role: "alert" });
-      return [make("div", { className: "title" }, make("h1", { textContent: s.name }), make("a", { className: "back", href: addressOf("gallery"), textContent: T.toGallery })), make("form", { className: "login", onsubmit: async e => {
-        e.preventDefault();
-        problem.textContent = "";
-        try {
-          await this.#call("POST", `studios/${s.id}/open`, { password: password.value });
-          this.draw();
-        } catch (e) {
-          if (e.code === "session") return this.#again();
-          problem.textContent = this.#words(e.code);
-          password.select();
-        }
-      } }, make("p", { textContent: T.studioClosed }), this.#labelled({ label: T.password }, password), problem, make("button", { className: "main", textContent: T.enter }))];
-    }
-    return [createElement(Gallery, {
-      ...this.#galleryLabels(), initial: found, guest: this.#isGuest, student: this.isStudent,
-      search: (text, from) => this.#try(() => get(text, from)),
-      edit: () => this.#editStudio(s),
-      remove: async () => {
-        if (await this.#ask({ title: T.deleteStudio.replace(" …", ""), text: T.deleteStudioText(s.name), ok: T.remove })) await this.#try(async () => {
-          await this.#call("DELETE", `studios/${s.id}`);
-          await this.#app.go(addressOf("gallery"));
-        });
-      },
-    })];
-  }
-  /** Makes or changes a studio; returns its id. */
-  async #editStudio(studio = null) {
-    const T = this.#T, v = await this.#ask({ title: (studio ? T.editStudio : T.newStudio).replace(" …", ""), ok: T.save, fields: [{ id: "name", label: T.name, value: studio?.name ?? "", maxLength: 60 }, { id: "text", label: T.studioText, type: "area", rows: 3, value: studio?.text ?? "" }, { id: "password", label: studio?.isPrivate ? T.newStudioPassword : T.studioPassword, type: "text", autocomplete: "off", minLength: 4, maxLength: 200 }, ...studio?.isPrivate ? [{ id: "isOpen", label: T.noPassword, type: "checkbox" }] : []] });
-    if (v && studio) {
-      // an empty field changes nothing
-      if (v.isOpen) v.password = "";
-      else if (!v.password) delete v.password;
-    }
-    if (v) await this.#try(async () => {
-      const made = studio ? await this.#call("PATCH", `studios/${studio.id}`, v) : await this.#call("POST", "studios", v);
-      await this.#app.go(addressOf("studios", studio?.id ?? made.id));
-    });
-  }
-
-  /** One project: its name, what it is about, and Run. */
-  async #drawExhibit(id) {
-    await loadIde();
-    const { make } = this.#app, T = this.#T, e = await this.#call("GET", `gallery/${id}`), project = decodeProject(e.content), player = document.createElement("codebude-ide");
-    this.#shownName = e.name;
-    player.setAttribute("layout", "player");
-    player.setAttribute("name", e.name);
-    player.setAttribute("lang", this.#app.language);
-    player.setAttribute("theme", this.#app.theme);
-    if (project.libraries) player.setAttribute("libraries", project.libraries.join(" "));
-    player.open({ files: project.files, assets: Object.fromEntries(Object.entries(project.assets).map(([p, a]) => [p, typeof a === "string" ? new URL(a, root).href : a])) });
-    const poster = make("button", { type: "button", slot: "poster", className: "poster", title: T.run, onclick: () => player.run() }, e.picture ? make("img", { src: e.picture, alt: "" }) : "", make("span", { className: "play", ariaHidden: "true" }));
-    poster.disabled = true;
-    this.#ready(player).then(() => { poster.disabled = false; });
-    player.append(poster);
-    return [
-      make("div", { className: "title" }, make("h1", { textContent: e.name }), e.state !== "accepted" && e.class ? make("a", { className: "back", href: addressOf("studios", e.class.id), textContent: T.studioOf(e.class.name) }) : make("a", { className: "back", href: addressOf("gallery"), textContent: T.toGallery })),
-      e.state !== "accepted" && (e.isMine || e.mayDecide) && make("p", { className: "notice", textContent: e.mayDecide && e.isUpdate && e.state === "new" ? T.isUpdate : e.state === "new" ? T.onlyClass(e.class?.name) : T.exhibitStates[e.state] + (e.note ? ` ${e.note}` : "") }),
-      make("div", { className: "stage-place" }, player),
-      make("p", { className: "words", textContent: e.text }),
-      make("p", { className: "soft" }, `${e.author ? `${T.by(this.#nameOf(e.user, e.author))} · ` : ""}${new Intl.DateTimeFormat(this.#app.language, { dateStyle: "medium" }).format(e.time)}`, ...e.studios.flatMap(s => [" · ", make("a", { href: addressOf("studios", s.id), textContent: s.name })])),
-      e.mayDecide ? await this.#decision(e) : e.isMine && make("p", { className: "actions" }, this.#button(T.takeOut, () => this.#takeOut(e))),
-    ];
-  }
-  async #takeOut(e) {
-    const T = this.#T;
-    if (await this.#ask({ title: T.takeOut.replace(" …", ""), text: T.takeOutText(e.name), ok: T.remove })) await this.#try(async () => {
-      await this.#call("DELETE", `gallery/${e.id}`);
-      await this.#app.go(addressOf("gallery"));
-    });
-  }
-  /** For teachers, below the project: who sees it, and in which studios it is. */
-  async #decision(e) {
-    const { make } = this.#app, T = this.#T, { studios } = await this.#call("GET", "gallery"), chosen = new Set(e.studios.map(s => s.id)), mine = studios.filter(s => !s.isClosed), isShown = e.state === "accepted";
-    const box = make("div", { className: "choice-of-studios" }), tick = s => make("label", { className: "tick" }, make("input", { type: "checkbox", checked: chosen.has(s.id), onchange: x => { chosen[x.target.checked ? "add" : "delete"](s.id); } }), (s.isPrivate ? "🔒 " : "") + s.name);
-    box.append(...mine.map(tick));
-    const fresh = this.#input({ placeholder: T.newStudio.replace(" …", ""), ariaLabel: T.newStudio.replace(" …", ""), maxLength: 60 }), save = (state, more = {}) => this.#try(async () => {
-      if (fresh.value.trim()) {
-        const { id } = await this.#call("POST", "studios", { name: fresh.value });
-        chosen.add(id);
-        box.append(tick({ id, name: fresh.value.trim() }));
-        fresh.value = "";
-      }
-      const { id } = await this.#call("PATCH", `gallery/${e.id}`, { ...state ? { state } : {}, studios: [...chosen], ...more });
-      await this.#app.go(addressOf("gallery", id), true);
-      this.#app.toast(state === "accepted" ? T.isAccepted : T.changesSaved); // the next page says it
-    });
-    const now = isShown || e.state === "returned" ? e.state : e.isDecided ? "new" : "", answers = {
-      ...e.class ? { new: () => save("new") } : {}, accepted: () => save("accepted"),
-      ...e.isMine ? {} : { returned: async () => {
-        const v = await this.#ask({ title: T.giveBack.replace(" …", ""), text: T.giveBackText, ok: T.giveBack.replace(" …", ""), fields: [{ id: "note", label: T.why, type: "area", rows: 3 }] });
-        if (v) await save("returned", { note: v.note });
-      } },
-    };
-    return make("section", { className: "deciding" }, make("h2", { textContent: T.whoSeesIt }), e.task && make("p", { className: "notice", textContent: T.fromTask(e.task) }) || "",
-      make("div", { className: "decision", role: "group", ariaLabel: T.whoSeesIt }, ...Object.keys(answers).map(state => make("button", { type: "button", className: state, ariaPressed: String(state === now), onclick: answers[state] }, make("b", { textContent: T.shownTo[state][0] }), make("small", { textContent: T.shownTo[state][1] })))),
-      make("div", { className: "fields narrow" }, make("div", {}, make("span", { textContent: T.inStudios }), box, fresh, make("small", { className: "soft", textContent: T.whoSees }))),
-      make("p", { className: "actions" }, ...isShown ? [this.#button(T.save, () => save(), "main")] : [], this.#button(T.seeCode, () => this.#app.openProject({ id: "", name: e.name, ...decodeProject(e.content), changes: null, isLoose: true })), this.#button(T.takeOut, () => this.#takeOut(e))));
-  }
-
-  /** From the menu of a project. */
-  async askGallery(project) {
-    const { make, ide } = this.#app, T = this.#T;
-    await ide.save();
-    await this.#store.flush();
-    const list = await this.#try(() => this.#call("GET", `projects/${project.id}/gallery`));
-    if (!list) return;
-    const last = list[0], isShown = list.some(e => e.state === "accepted"), shot = await ide.picture();
-    // to which class it is shown first; the one of a task is known
-    const classes = this.isStudent && !project.task ? await this.#try(() => this.#call("GET", "classes")) ?? [] : [], group = this.#input({ options: classes.map(c => ({ value: c.id, text: c.name })) });
-    const name = this.#input({ value: last?.name ?? project.name, maxLength: 60, required: true }), text = this.#input({ type: "area", rows: 4, value: last?.text ?? "", maxLength: 2000, placeholder: T.aboutHint });
-    const state = last && make("p", { className: "notice" }, last.state === "accepted" ? T.exhibitStates.accepted : last.state === "new" ? T.onlyClass() : T.exhibitStates[last.state] + (last.note ? ` ${last.note}` : ""), " ", make("a", { href: addressOf("gallery", last.id), textContent: T.look, onclick: () => document.querySelector("dialog").close("") }));
-    const isDone = await this.#app.dialog({
-      title: T.askTitle, text: this.isStudent ? T.askText : T.putText, ok: last || isShown ? T.update : T.put,
-      content: make("div", { className: "fields" }, state ?? "", this.#labelled({ label: T.name }, name), this.#labelled({ label: T.about }, text), classes.length > 1 ? this.#labelled({ label: T.toClass }, group) : "", shot ? make("img", { className: "shot", src: shot, alt: T.pictureOf }) : make("p", { className: "soft", textContent: T.noShot })),
-    });
-    if (!isDone) return;
-    await this.#try(async () => {
-      const { files, assets } = withChanges(project, ide.changes), hidden = new Set(project.hidden ?? []), mine = o => Object.fromEntries(Object.entries(o).filter(([p]) => !hidden.has(p)));
-      const { state } = await this.#call("POST", `projects/${project.id}/gallery`, { name: name.value.trim() || project.name, text: text.value, picture: shot, ...group.value ? { class: group.value } : {}, content: encodeProject({ files: mine(files), assets: mine(assets), libraries: project.libraries }) });
-      this.#app.toast(state === "new" ? T.asked : T.isAccepted);
-    });
-  }
-
   // ---- a class
   #latest(task) { return this.#sorted().map(s => this.#class.submissions.find(x => x.task === task && x.user === s.id)).filter(Boolean); }
   #sorted() {
@@ -646,147 +543,11 @@ export class School {
     })];
   }
 
-  // ---- collections of pictures, sounds and other files, which are copied into projects
+  // ---- beside the IDE
   /** Where the IDE finds what there is to choose from in a project; null for the small library of the app. */
   assetsFor(project) { return !this.hasAccount ? null : `api/assets${project.task && this.isStudent ? `?task=${encodeURIComponent(project.task)}` : ""}`; }
-  async #drawCollections() {
-    return [createElement(Collections, { T: this.#T, collections: await this.#call("GET", "collections"), create: () => this.#newCollection(), remote: () => this.#newFromAddress(), git: () => this.#try(async () => {
-      await this.#showGit(await this.#call("GET", "keys"), { repository: "assets", words: this.#T.gitAssets });
-      this.draw(true);
-    }), open: files => this.#openSources(files), send: async (places, isReplacing, progress) => {
-      const into = [...Map.groupBy(places, p => p.collection)];
-      let sent = 0, last;
-      const isDone = await this.#try(async () => {
-        const known = new Map((await this.#call("GET", "collections")).filter(c => c.canFill).map(c => [c.name, c.id]));
-        for (const [name, some] of into) {
-          last = known.get(name) ?? (await this.#call("POST", "collections", { name, type: some[0].type })).id;
-          known.set(name, last);
-          await this.#import(last, some, isReplacing, n => progress(sent + n));
-          sent += some.length;
-          this.#app.toast(this.#T.added(sent));
-        }
-        return true;
-      });
-      if (isDone && into.length === 1) this.#app.go(addressOf("collections", last));
-      else this.draw(true); // some collections can be there even if not everything went well
-      return !!isDone;
-    } })];
-  }
-  #typeField(value) { return { id: "type", label: this.#T.collectionType, value, options: Object.entries(this.#T.collectionTypes).map(([value, text]) => ({ value, text })) }; }
-  /** Copies what is new from the address that a collection comes from; `name` is said while it lasts. Resolves to what has been done. */
-  async #refresh(id, name) {
-    const at = `collections/${id}/update`, T = this.#T;
-    let r = await this.#call("POST", at, { isStart: true, language: this.#app.language });
-    while (!r.isDone) {
-      this.#app.toast(T.copying(name, r.done, r.total));
-      r = await this.#call("POST", at, {});
-    }
-    return r;
-  }
-  /** Collections from another server. */
-  async #newFromAddress() {
-    const T = this.#T, title = T.fromAddress.replace(" …", ""), v = await this.#ask({ title, text: T.fromAddressText, fields: [{ id: "address", label: T.address, type: "url", placeholder: "https://…/library.json", maxLength: 1000 }], ok: T.goOn });
-    if (!v?.address.trim()) return;
-    await this.#try(async () => {
-      this.#app.toast(T.opening);
-      const { address, collections } = await this.#call("POST", "remote", { address: v.address, language: this.#app.language }), mine = await this.#call("GET", "collections"), taken = new Set(mine.map(c => c.name.toLowerCase()));
-      const isThere = c => mine.find(m => m.canFill && m.source === address && m.part === c.part), nameOf = c => {
-        const name = nameFor(c.name) || T.assets;
-        for (let n = 1; ; n++) if (!taken.has((n > 1 ? `${name.slice(0, 56)} ${n}` : name).toLowerCase())) return n > 1 ? `${name.slice(0, 56)} ${n}` : name;
-      };
-      const [only] = collections, isOne = collections.length === 1, said = await this.#ask({ title, text: T.foundThere(collections.length), ok: T.copyAssets, fields: isOne && !isThere(only) ? [{ id: "name", label: T.name, value: nameOf(only), maxLength: 60 }]
-        : collections.map((c, n) => ({ id: String(n), label: `${c.name} (${T.fileCount(c.count)}${isThere(c) ? ", " + T.isThereAlready : ""})`, type: "checkbox", value: !isThere(c) })) });
-      if (!said) return;
-      const chosen = collections.filter((_, n) => isOne && "name" in said || said[n]), sum = { added: 0, changed: 0, removed: 0, failed: [] };
-      let last;
-      try {
-        for (const c of chosen) {
-          const name = said.name ?? nameOf(c);
-          last = isThere(c)?.id ?? (await this.#call("POST", "collections", { name, type: c.type, source: address, part: c.part })).id;
-          taken.add(name.toLowerCase());
-          const r = await this.#refresh(last, c.name);
-          for (const k of ["added", "changed", "removed", "failed"]) sum[k] = sum[k] instanceof Array ? [...sum[k], ...r[k]] : sum[k] + r[k];
-        }
-        if (chosen.length) this.#app.toast(T.refreshed(sum));
-      } finally {
-        if (chosen.length === 1 && last) await this.#app.go(addressOf("collections", last));
-        else await this.draw(true);
-      }
-    });
-  }
-  async #newCollection() {
-    const T = this.#T, v = await this.#ask({ title: T.newCollection.replace(" …", ""), text: T.newCollectionText, fields: [{ id: "name", label: T.name, maxLength: 60 }, this.#typeField("general")], ok: T.create });
-    if (v) await this.#try(async () => this.#app.go(addressOf("collections", (await this.#call("POST", "collections", v)).id)));
-  }
-  async #drawCollection(id) {
-    const T = this.#T, c = await this.#call("GET", `collections/${id}`), at = `collections/${id}`, update = job => this.#try(async () => {
-      if (await job() !== false) this.draw(true);
-    });
-    /** Says whether it has been done. */
-    const both = async job => await this.#try(async () => await job() !== false && (await this.draw(true), true)) ?? false;
-    // in a general one, the folders are only folders
-    const isFree = c.type !== "blocks", kindOf = path => isFree ? "" : path.split("/")[0];
-    this.#shownName = c.name;
-    return [createElement(Collection, {
-      T, collection: c, isAdmin: this.#user.role === "admin",
-      rename: () => update(async () => {
-        const v = await this.#ask({ title: T.renameCollection.replace(" …", ""), fields: [{ id: "name", label: T.name, value: c.name, maxLength: 60 }, this.#typeField(c.type)], ok: T.save });
-        return v ? this.#call("PATCH", at, v) : false;
-      }),
-      refresh: () => update(async () => {
-        const r = await this.#refresh(id, c.name);
-        this.#app.toast(T.refreshed(r));
-      }),
-      share: everybody => update(() => this.#call("PATCH", at, { everybody })),
-      remove: () => this.#try(async () => {
-        if (!await this.#ask({ title: T.deleteCollection.replace(" …", ""), text: T.deleteCollectionText(c.name, c.tasks), ok: T.remove })) return;
-        await this.#call("DELETE", at);
-        await this.#app.go(addressOf("collections"));
-      }),
-      open: files => this.#openSources(files),
-      send: async (places, isReplacing, progress) => {
-        const isDone = await this.#try(async () => (await this.#import(id, places, isReplacing, progress), true));
-        await this.draw(true);
-        return !!isDone;
-      },
-      change: item => update(async () => {
-        const isSprite = item.path.endsWith("/"), dot = isSprite ? -1 : item.name.lastIndexOf("."), ending = dot > 0 ? item.name.slice(dot) : "";
-        const v = await this.#ask({ title: T.changeAsset, fields: [{ id: "name", label: T.name, value: dot > 0 ? item.name.slice(0, dot) : item.name, maxLength: 80 }, { id: "topic", label: isFree ? T.assetFolder : T.assetTopic, value: item.topic, maxLength: 80 }], ok: T.save });
-        if (!v || !safe(v.name)) return false;
-        const to = join(kindOf(item.path), ...v.topic.split("/").map(safe), safe(v.name)) + (isSprite ? "/" : ending);
-        return to !== item.path ? this.#call("POST", `${at}/change`, { move: [{ from: item.path, to }] }) : false;
-      }),
-      move: (items, from) => both(async () => {
-        const topics = isFree ? new Set([from]) : new Set(items.map(i => i.topic)), v = await this.#ask({ title: (isFree ? T.moveFiles : T.moveAssets).replace(" …", ""), text: isFree ? T.moveFilesText(items.length) : T.moveAssetsText(items.length), fields: [{ id: "topic", label: isFree ? T.assetFolder : T.assetTopic, value: topics.size === 1 ? [...topics][0] : "", maxLength: 80 }], ok: T.save });
-        if (!v) return false;
-        const topic = v.topic.split("/").map(safe), move = items.map(({ path: from, name, below = "" }) => ({ from, to: join(kindOf(from), ...topic, below, name) + (from.endsWith("/") ? "/" : "") })).filter(m => m.from !== m.to);
-        if (move.length) await this.#call("POST", `${at}/change`, { move });
-      }),
-      drop: items => both(async () => {
-        if (!await this.#ask({ title: T.removeAssets.replace(" …", ""), text: T.removeAssetsText(items.length, items[0].name), ok: T.remove })) return false;
-        await this.#call("POST", `${at}/change`, { remove: items.map(i => i.path) });
-      }),
-    })];
-  }
-  #openSources(files) { return openSources(files, { unzip: this.#app.unzip, readScratch: this.#app.readScratch }); }
-  /** `places`: [{ path, source }] of an import. Without `isReplacing`, what is there stays. */
-  async #import(id, places, isReplacing, progress) {
-    const there = new Set(isReplacing ? [] : (await this.#call("GET", `collections/${id}`)).files.map(f => f.path)), files = places.filter(p => !there.has(p.path));
-    await this.#sendAssets(id, files.map(({ path, source }) => [path, { length: source.size, read: source.read }]), n => progress(places.length - files.length + n));
-  }
-  /** `files`: [[path, bytes or { length, read() }]]; they are only read when it is their turn. */
-  async #sendAssets(id, files, progress = () => { }) {
-    let sent = 0;
-    for (const some of portions(files)) {
-      const assets = Object.fromEntries(await Promise.all(some.map(async ([p, x]) => [p, x.read ? await x.read() : x])));
-      await this.#call("POST", `collections/${id}/files`, { files: Object.fromEntries(Object.entries(encodeProject({ files: {}, assets }).assets).map(([p, a]) => [p, a.data])) });
-      sent += some.length;
-      progress(sent);
-    }
-    this.#app.toast(this.#T.added(files.length));
-  }
-
-  // ---- beside the IDE
+  /** From the menu of a project. */
+  askGallery(project) { return this.#gallery.askFor(project); }
   /** The panel for what is open, or null. */
   panel(project) {
     const { make } = this.#app;
@@ -1207,7 +968,7 @@ export class School {
         if (!v) return;
         // the first one is made for it
         const into = v.collection || (await this.#call("POST", "collections", { name: T.assetKinds.sprites, type: "blocks" })).id;
-        await this.#sendAssets(into, (await ide.readFiles()).filter(([p]) => p.startsWith(`${v.sprite}/`)).map(([p, bytes]) => [`sprites/${p}`, bytes]));
+        await this.#collections.send(into, (await ide.readFiles()).filter(([p]) => p.startsWith(`${v.sprite}/`)).map(([p, bytes]) => [`sprites/${p}`, bytes]));
         if (!v.collection) await drawOffers();
       }))]));
     };
