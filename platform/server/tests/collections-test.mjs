@@ -270,6 +270,11 @@ try {
     const split = ["All/Sea, deep/Fish/cod.svg", "All/Sky/costumes/Birds/owl.svg", "All/lost.svg"];
     assert.deepEqual(places(split, true), { "All/Sea, deep/Fish/cod.svg": "Sea deep: Fish/cod.svg", "All/Sky/costumes/Birds/owl.svg": "Sky: costumes/Birds/owl.svg", "All/lost.svg": "lost.svg" });
     assert.deepEqual([plan(split, true).folders, aroundOf(split.map(p => ({ path: p })))], [["Sea, deep", "Sky"], "All"]);
+    // a collection.json says what a folder is, whatever its name; neither it nor a list is an asset
+    const made = Object.entries({ "de/library.json": "[]", "de/Klänge/collection.json": '{"type":"general"}', "de/Klänge/Glas/ping.wav": "1", "de/Musik/collection.json": '{"type":"blocks"}', "de/Musik/sounds/Tanz/beat.mp3": "1", "de/Neu/collection.json": "{", "de/Neu/list/library.json": "[]" });
+    const { sources } = await openSources(made.map(([p, text]) => ({ path: p, file: new File([text], "x") })), {}), found = planImport(sources, { isSplit: true });
+    assert.deepEqual(placesOf(found.rows).map(p => [p.collection, p.type, p.path]), [["Klänge", "general", "Glas/ping.wav"], ["Musik", "blocks", "sounds/Tanz/beat.mp3"], ["Neu", "general", "list/library.json"]]);
+    assert.equal(planImport(sources.filter(s => s.path.includes("Musik")).map(s => ({ ...s, path: s.path.slice(3) }))).rows[0].type, "blocks");
     // without blocks, the folders stay as they are
     const web = ["Site/menu/js/menu.js", "Site/menu/menu.css", "Site/images/a.png", "Site/index.html"];
     assert.deepEqual(Object.values(places(web)), ["index.html", "images/a.png", "menu/js/menu.js", "menu/menu.css"]);

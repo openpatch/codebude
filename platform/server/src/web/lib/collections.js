@@ -40,6 +40,11 @@ export async function openSources(chosen, { unzip, readScratch }) {
       broken.push(path);
     }
   }
+  // a collection from elsewhere says itself what it is for
+  for (const s of sources) if (s.path.split("/").at(-1) === "collection.json") try {
+    const { type } = JSON.parse(new TextDecoder().decode(await s.read()));
+    if (["general", "blocks"].includes(type)) s.type = type;
+  } catch { }
   return { sources, broken };
 }
 /** The folder around everything, or "". */
@@ -51,7 +56,7 @@ export const aroundOf = sources => {
  * Where files go, in rows that can still be changed. A general collection keeps the folders as they are: one row for each of the outermost. In one for blocks, there is a row for
  * each topic and kind: if the folders are named like the kinds (costumes, Klänge, …), they say it; a folder with code.scratch is a sprite; everything else goes where it fits.
  * `isSplit`: the outermost folders are collections of their own. `isInside`: into a collection that is there. `typeOf(name)`: what a collection is for, if this is known (""; the one without a name);
- * otherwise the folders say it.
+ * otherwise its collection.json (`type` of the source) or the folders say it.
  * → { rows: [{ key, collection, type, medium, kind, topic, files: [{ name, below, sprite, source }] }], skipped: [{ path, why }], folders: names }
  * @param {any[]} sources
  * @param {{ isSplit?: boolean, isInside?: boolean, typeOf?: (name: string) => string | null | undefined }} options
@@ -63,13 +68,16 @@ export function planImport(sources, { isSplit = false, isInside = false, typeOf 
     return { source, name, dirs, where: dirs.join("/") };
   }).filter(x => x.source.size <= LARGEST_FILE || skip(x.source, "large"));
   const withBlocks = new Set(all.filter(x => x.dirs.length && x.name === "code.scratch").map(x => x.where));
+  const types = new Map(all.filter(x => x.name === "collection.json").map(x => [x.where, x.source.type])), typesOf = new Map();
   for (const x of all) {
-    const isOwn = x.dirs.length && !kindOf(x.dirs[0]);
+    // with a collection.json it is one, also if it is called like a kind
+    const isOwn = x.dirs.length && (types.has(x.dirs[0]) || !kindOf(x.dirs[0]));
     if (isOwn) folders.add(x.dirs[0]);
     x.collection = isSplit && isOwn && !withBlocks.has(x.dirs[0]) ? nameFor(x.dirs.shift()) : "";
+    if (!x.dirs.length && x.source.type) typesOf.set(x.collection, x.source.type);
   }
-  for (const [collection, some] of Map.groupBy(all, x => x.collection)) {
-    const type = typeOf(collection) ?? (some.some(x => withBlocks.has(x.where) || ["costumes", "backdrops"].includes(kindOf(x.dirs[0])) || kindOf(x.dirs[0]) === "sprites" && x.dirs.length > 1) ? "blocks" : "general");
+  for (const [collection, some] of Map.groupBy(all.filter(x => x.dirs.length || !["collection.json", "library.json"].includes(x.name)), x => x.collection)) {
+    const type = typeOf(collection) ?? typesOf.get(collection) ?? (some.some(x => withBlocks.has(x.where) || ["costumes", "backdrops"].includes(kindOf(x.dirs[0])) || kindOf(x.dirs[0]) === "sprites" && x.dirs.length > 1) ? "blocks" : "general");
     for (const { source, name, dirs, where } of some) {
       if (!name) { skip(source, "unfit"); continue; }
       let row, file;

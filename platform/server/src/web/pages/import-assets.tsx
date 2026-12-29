@@ -4,7 +4,7 @@ import { MOST_FILES, aroundOf, join, kindsFor, nameFor, placesOf, planImport } f
 
 type Words = typeof schoolWords.en;
 export type Chosen = { path: string; file: File };
-type Source = { path: string; size: number; read: () => Promise<Uint8Array>; blob: () => Blob };
+type Source = { path: string; size: number; type?: string; read: () => Promise<Uint8Array>; blob: () => Blob };
 type Opened = { sources: Source[]; broken: string[] };
 type Row = { key: string; collection: string; type: string; medium: "picture" | "sound" | "sprite" | "other"; kind: string; topic: string; files: { name: string; sprite: string; source: Source }[]; sprite?: string; isOff?: boolean };
 type Place = { collection: string; type: string; path: string; source: Source };
