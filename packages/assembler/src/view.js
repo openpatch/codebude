@@ -44,7 +44,7 @@ export class Screen {
 }
 
 const style = `
-.asm-view { flex: 1; min-height: 0; width: 100%; align-self: stretch; box-sizing: border-box; display: flex; flex-direction: column; container: asm / inline-size; background: var(--canvas, #ebebeb); color: var(--text, #222); font: 14px/1.4 var(--font, system-ui, sans-serif); text-align: left; outline: none; }
+.asm-view { flex: 1; min-height: 0; overflow: auto; width: 100%; align-self: stretch; box-sizing: border-box; display: flex; flex-direction: column; container: asm / inline-size; background: var(--canvas, #ebebeb); color: var(--text, #222); font: 14px/1.4 var(--font, system-ui, sans-serif); text-align: left; outline: none; }
 .asm-view .top { flex: none; display: flex; gap: 14px; padding: 12px; align-items: flex-start; }
 #stage#stage .asm-view canvas { flex: none; margin: 0; width: min(320px, 52cqw); max-width: none; height: auto; aspect-ratio: 1; image-rendering: pixelated; }
 .asm-view .registers { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }

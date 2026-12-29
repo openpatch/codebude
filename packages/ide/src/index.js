@@ -1165,7 +1165,8 @@ export class CodebudeIde extends HTMLElement {
         report.next();
       } else if (!this.#isDiagram) {
         // Keep diagrams open while a program runs so its objects can be watched.
-        const mobileStage = this.#isPage && this.#narrow && this.#usesStage();
+        // On a phone the program needs the place; the console opens with the first text.
+        const mobileStage = this.#isPage && this.#narrow && (this.#type.isShown || this.#usesStage());
         this.panel = this.#type.isQuiet || mobileStage ? null : "console";
       }
       if (tests ? !program.tests.length : !program.mains.length) {

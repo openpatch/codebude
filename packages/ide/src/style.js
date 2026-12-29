@@ -396,11 +396,12 @@ td input { width: 100%; background: var(--background); border: 1px solid var(--l
 #visual #stage .web { flex: 1; height: auto; min-height: 0; }
 #stage#stage:fullscreen .web, :host([data-full-stage]) #stage#stage .web { grid-area: 1 / 1; width: 100cqw; height: 100cqh; }
 :host([layout="player"]) .web { height: var(--codebude-stage-height, 65vh); }
+:host([layout="player"]) .blockflow-view { height: min(var(--codebude-stage-height, 65vh), 75cqw); }
 :host([layout="player"]) .typst { max-height: var(--codebude-stage-height, 65vh); }
-/* small: a page or a model takes the place there is, so that nothing of it is cut off */
-:host(:not([layout="page"], [layout="player"], [data-full-stage])) #stage:has(.web, .openscad):not(:fullscreen) { display: flex; flex-direction: column; flex: 1 1 440px; min-height: 285px; }
-:host(:not([layout="page"], [layout="player"], [data-full-stage])) #stage:not(:fullscreen) :is(.web, .openscad) { flex: 1; min-height: 0; height: auto; }
-:host(:not([layout="page"], [layout="player"])) #stage:has(.web, .openscad) ~ #console { flex: 0 0 auto; min-height: 60px; }
+/* small: a page, a model or a stage with sprites takes the place there is, so that nothing of it is cut off */
+:host(:not([layout="page"], [layout="player"], [data-full-stage])) #stage:has(.web, .openscad, .blockflow-view):not(:fullscreen) { display: flex; flex-direction: column; flex: 1 1 440px; min-height: 285px; }
+:host(:not([layout="page"], [layout="player"], [data-full-stage])) #stage:not(:fullscreen) :is(.web, .openscad, .blockflow-view) { flex: 1; min-height: 0; height: auto; }
+:host(:not([layout="page"], [layout="player"])) #stage:has(.web, .openscad, .blockflow-view) ~ #console { flex: 0 0 auto; min-height: 60px; }
 #console { margin: 0; flex: 1 0 auto; min-height: 90px; padding: 12px 16px; font: var(--code-size)/1.5 var(--code-font); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 #console .asked { width: min(100%, 24em); padding: 2px 8px; border: 1px solid var(--accent); border-radius: 5px; background: var(--background); font: inherit; }
 #console .err { color: var(--error); }
