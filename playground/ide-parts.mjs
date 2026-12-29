@@ -9,10 +9,10 @@ export async function open(name) {
   setTimeout(() => {
     console.log("FAILED  this took too long");
     process.exit(1);
-  }, 110000).unref();
+  }, process.env.CI ? 330000 : 110000).unref();
   const check = async (what, job) => {
     const p = await context.newPage(), problems = [], started = Date.now();
-    p.setDefaultTimeout(20000);
+    p.setDefaultTimeout(process.env.CI ? 60000 : 20000); // the computers of GitHub are slow
     // not those of the programs in the frame
     p.on("pageerror", e => problems.length < 2 && !/blob:null|about:srcdoc/.test(String(e.stack)) && problems.push(String(e.stack).slice(0, 600)));
     p.on("console", m => { if (process.env.LOUD || m.type() === "warning" && /Codebude/.test(m.text())) console.log("        ", m.text().slice(0, 600)); });

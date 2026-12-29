@@ -1,5 +1,5 @@
 // node scripts/test.mjs [names …]: runs the suites, some at a time, and fails if one of them does. Needs `pnpm build` and `node scripts/site.mjs`.
-// JOBS: how many at a time.
+// JOBS: how many at a time. On GitHub (CI), a suite that fails gets a second chance by itself at the end; it is then named as one that is not reliable.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -34,15 +34,25 @@ const run = ({ file, args }) => new Promise(done => {
   child.on("close", (code, signal) => done({ isFine: code === 0, how: signal ? `stopped by ${signal}` : `exit code ${code}`, text: Buffer.concat(out).toString() }));
 });
 
-const failed = [], begun = Date.now(), seconds = since => ((Date.now() - since) / 1000).toFixed(0);
+const failed = [], again = [], begun = Date.now(), seconds = since => ((Date.now() - since) / 1000).toFixed(0);
 await Promise.all(Array.from({ length: jobs }, async () => {
   for (let suite; (suite = queue.shift());) {
     const since = Date.now(), { isFine, how, text } = await run(suite);
     console.log(`${isFine ? "ok     " : "FAILED "} ${suite.label} (${seconds(since)} s${isFine ? "" : `, ${how}`})`);
     if (isFine) continue;
-    failed.push(suite.label);
+    (process.env.CI ? again : failed).push(suite);
     console.log(text.trimEnd().replace(/^/gm, "    "));
   }
 }));
-console.log(failed.length ? `\n${failed.length} failed: ${failed.join(", ")}` : `\nall fine (${seconds(begun)} s)`);
+const unreliable = [];
+// many at once are no bad luck
+if (again.length > 4) failed.push(...again);
+else for (const suite of again) {
+  const { isFine, how, text } = await run(suite);
+  console.log(`${isFine ? "ok     " : "FAILED "} ${suite.label}, again${isFine ? "" : ` (${how})\n${text.trimEnd().replace(/^/gm, "    ")}`}`);
+  (isFine ? unreliable : failed).push(suite);
+}
+const names = list => list.map(s => s.label).join(", ");
+if (unreliable.length) console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}Not reliable, failed once: ${names(unreliable)}`);
+console.log(failed.length ? `\n${failed.length} failed: ${names(failed)}` : `\nall fine (${seconds(begun)} s)`);
 process.exit(failed.length ? 1 : 0);

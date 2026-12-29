@@ -168,6 +168,7 @@ await all([
     await p.keyboard.press("Control+End");
     await complete("ST", "STORE");
     await shot(p, "assembler-completion");
+    await p.waitForTimeout(150); // CodeMirror ignores the key right after the list has opened
     await p.keyboard.press("Enter");
     await complete(" cou", "counter");
     await p.keyboard.press("Escape");
