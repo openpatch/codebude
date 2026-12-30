@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/assembler",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A mini PC for the IDE of Codebude: an assembler, and a simulated computer with one accumulator, 4096 cells and a screen",
   "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",
