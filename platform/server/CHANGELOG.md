@@ -1,5 +1,18 @@
 # @code-bude/server
 
+## 0.4.2
+
+### Patch Changes
+
+- [`f511218`](https://github.com/openpatch/codebude/commit/f511218813f0fcb80fcdf2b35fb8b2e2d070f083) Thanks [@mikebarkmin](https://github.com/mikebarkmin)! - The gallery loads faster, above all when it is visited again: its pictures are loaded one by one and kept by the browser, instead of being sent with each list.
+  On a server, browsers keep the files of the app that never change, and load what each page needs at once instead of one after the other.
+
+- [`72ce928`](https://github.com/openpatch/codebude/commit/72ce92809132cb41ec29d14b4d95f66d5843a795) Thanks [@mikebarkmin](https://github.com/mikebarkmin)! - Showing a project in the gallery is faster: pictures and sounds that are on the server already are not sent again, and the dialog opens at once and says when it is sending.
+  A program that has not run yet runs for a moment, so that its stage or its output becomes the picture, also in Java and Python.
+  Everybody who sees a project in the gallery can look at its code.
+  The picture of a console breaks long lines and shows short ones larger.
+  Teachers can give a project that is in the gallery already another picture, on its page.
+
 ## 0.4.1
 
 No changes in this release.

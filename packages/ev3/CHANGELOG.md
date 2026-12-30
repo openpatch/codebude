@@ -1,5 +1,11 @@
 # @code-bude/ev3
 
+## 0.2.2
+
+### Patch Changes
+
+- [`e405240`](https://github.com/openpatch/codebude/commit/e40524002df44b2d970194475d02e7662c0360dc) Thanks [@mikebarkmin](https://github.com/mikebarkmin)! - Dark mode in the compact layout: the mini PC of assembler can be read again, and the stages of EV3, Blockflow and Calliope mini are no longer on a light background.
+
 ## 0.2.1
 
 ### Patch Changes
