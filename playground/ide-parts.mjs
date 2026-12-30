@@ -44,6 +44,21 @@ export async function open(name) {
       await p.waitForFunction(() => document.querySelector("codebude-ide").state.ready);
       if (run) await tools.run(p);
     },
+    /** In the compact layout, as in a Hyperbook, what is behind this part of the stage is dark in a dark page and light in a light one. */
+    async themed(p, selector) {
+      for (const theme of ["dark", "light"]) {
+        const light = await p.evaluate(async ([selector, theme]) => {
+          const ide = document.querySelector("codebude-ide");
+          ide.setAttribute("theme", theme);
+          await new Promise(done => setTimeout(done, 300)); // colours may change slowly
+          const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), backs = [];
+          for (let b = ide.shadowRoot.querySelector(selector); b; b = b.parentElement ?? b.getRootNode().host) backs.unshift(getComputedStyle(b).backgroundColor);
+          for (const back of backs) { c.fillStyle = back; c.fillRect(0, 0, 1, 1); }
+          return Math.max(...c.getImageData(0, 0, 1, 1).data.slice(0, 3));
+        }, [selector, theme]);
+        assert.ok(theme === "dark" ? light < 80 : light > 200, `${selector} in ${theme}: ${light}`);
+      }
+    },
     run: p => p.evaluate(() => void document.querySelector("codebude-ide").run()),
     state: p => p.evaluate(() => document.querySelector("codebude-ide").state),
     async printed(p, text) {

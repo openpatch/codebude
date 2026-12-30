@@ -4,7 +4,7 @@ import { make, words } from "./texts.js";
 
 const WIDTH = 480, HEIGHT = 360, COLOURS = { motion: "#4c97ff", looks: "#9966ff", sound: "#cf63cf", sensing: "#5cb1d6", data_variable: "#ff8c1a", data_listcontents: "#ff661a", music: "#0fbd8c" };
 const style = `
-.blockflow-view { flex: 1; min-height: 0; width: 100%; height: 100%; align-self: stretch; box-sizing: border-box; display: grid; place-items: center; container-type: size; background: var(--canvas, #e9edec); outline: none; }
+.blockflow-view { flex: 1; min-height: 0; width: 100%; height: 100%; align-self: stretch; box-sizing: border-box; display: grid; place-items: center; container-type: size; background: var(--canvas, var(--panel, #e9edec)); outline: none; }
 .blockflow-view .screen { position: relative; width: min(100cqw, 100cqh * 4 / 3); aspect-ratio: 4 / 3; overflow: hidden; background: #fff; container-type: size; touch-action: none; -webkit-user-select: none; user-select: none; }
 .blockflow-view:focus-visible .screen { box-shadow: 0 0 0 2px var(--accent, #007864); }
 .blockflow-view .screen canvas { grid-area: auto; position: absolute; inset: 0; width: 100% !important; height: 100% !important; margin: 0 !important; max-width: none; display: block; outline: 0 !important; }

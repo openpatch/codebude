@@ -397,6 +397,7 @@ td input { width: 100%; background: var(--background); border: 1px solid var(--l
 .pages select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 @media (pointer: coarse) { .browser-bar button { width: 40px; height: 40px; } .address input { height: 38px; font-size: 16px; } .address { border-radius: 20px; } .pages { width: 42px; } }
 .web iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; color-scheme: light; }
+.web.clear :is(.view, iframe) { background: none; }
 .web iframe.coming { position: absolute; inset: 0; visibility: hidden; }
 #visual #stage .web { flex: 1; height: auto; min-height: 0; }
 #stage#stage:fullscreen .web, :host([data-full-stage]) #stage#stage .web { grid-area: 1 / 1; width: 100cqw; height: 100cqh; }

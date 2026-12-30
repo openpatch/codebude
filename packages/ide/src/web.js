@@ -273,7 +273,7 @@ class WebSession {
   constructor(options, stored) {
     this.#options = options;
     this.#stored = stored;
-    this.#box.className = "web";
+    this.#box.className = options.isClear ? "web clear" : "web"; // clear: not a page on white, but a drawing on the stage
     this.#box.focus = () => this.#frame?.focus({ preventScroll: true });
     this.#view.className = "view";
     this.#bar = new BrowserBar(texts[this.#language], {

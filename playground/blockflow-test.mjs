@@ -614,6 +614,19 @@ await Promise.all([
     await p.locator(".sprite-panel .tile.sprite").first().waitFor();
     assert.equal(await p.locator(".sprite-panel .pick img").count(), 0, "no broken picture for a sprite without a costume");
   }),
+  // in the compact layout, as in a Hyperbook, what surrounds the stage is dark in a dark page
+  part("dark", "app/#example=blockflow-fish", async ({ p }) => {
+    await p.evaluate(() => {
+      const ide = document.querySelector("codebude-ide");
+      ide.removeAttribute("layout");
+      ide.setAttribute("theme", "dark");
+    });
+    const back = await p.waitForFunction(() => {
+      const view = document.querySelector("codebude-ide").shadowRoot.querySelector(".blockflow-view");
+      return view && getComputedStyle(view).backgroundColor;
+    });
+    assert.ok(Math.max(...(await back.jsonValue()).match(/\d+/g).slice(0, 3)) < 80, `the background is ${await back.jsonValue()}`);
+  }),
 ]);
 await browser.close();
 server.close();

@@ -29,7 +29,7 @@ function simulate(text, seconds, each = () => { }) {
   robot.end();
   return { robot, isOver: machine.isOver, seconds: ms / 1000 };
 }
-const { base, start, state, shot, all, example: show, ended, run } = await open("ev3");
+const { base, start, state, shot, all, example: show, ended, run, themed } = await open("ev3");
 const ide = "document.querySelector('codebude-ide')", file = p => p.evaluate(() => JSON.parse(document.querySelector("codebude-ide").files["main.blocks"]));
 const blocks = p => p.waitForSelector(".codebude-blocks .blocklyBlockCanvas .blocklyDraggable");
 /** An EV3 in the page: answers like LEGO's firmware, over what `navigator.hid` or `navigator.serial` give. `types`: of the eight ports. */
@@ -345,6 +345,11 @@ await all([
     const got = await download;
     assert.match(got.suggestedFilename(), /^[\w-]+\.uf2$/);
     assert.equal(fs.readFileSync(await got.path()).length % 512, 0);
+  }],
+  ["dark and light in the compact layout", async p => {
+    await start(p, { "main.blocks": example("ev3-line") }, { layout: "compact" });
+    await p.waitForFunction(s => document.querySelector("codebude-ide").shadowRoot.querySelector(s), ".ev3-view");
+    await themed(p, ".ev3-view");
   }],
 ]);
 void base; void state; void ide;

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { open } from "./ide-parts.mjs";
 
-const { start, run, printed, ended, line, shot, state, example, all } = await open("assembler");
+const { start, run, printed, ended, line, shot, state, example, all, themed } = await open("assembler");
 const E = "document.querySelector('codebude-ide')", program = id => fs.readFileSync(new URL(`../platform/server/src/web/examples/assembler-${id}/main.asm`, import.meta.url), "utf8");
 /** The colour of the pixel at this column and row. */
 const pixel = (p, x, y) => p.locator("#stage canvas").evaluate((c, [x, y]) => [...c.getContext("2d").getImageData(x * 16 + 8, y * 16 + 8, 1, 1).data].slice(0, 3).join(), [x, y]);
@@ -229,5 +229,10 @@ await all([
       assert.equal((await state(p)).errors, 0);
     }
     assert.match((await state(p)).console, /^\d+\n$/);
+  }],
+  ["dark and light in the compact layout", async p => {
+    await start(p, { "main.asm": program("empty") }, { layout: "compact" });
+    await p.waitForFunction(s => document.querySelector("codebude-ide").shadowRoot.querySelector(s), ".asm-view .speed output");
+    await themed(p, ".asm-view .speed output");
   }],
 ]);

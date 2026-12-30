@@ -124,7 +124,7 @@ export default class Calliope {
     return { ok: mains.length > 0, files, mains, tests: [], classes: [], diagram: null, messages };
   }
   open(options) {
-    const session = this.#page.open({ ...options, isBare: true }), show = session.show.bind(session), refresh = session.refresh.bind(session);
+    const session = this.#page.open({ ...options, isBare: true, isClear: true }), show = session.show.bind(session), refresh = session.refresh.bind(session);
     let main = null;
     const filesFor = async files => {
       const { run } = await this.make(String(files.get(main) ?? ""));

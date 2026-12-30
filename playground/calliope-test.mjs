@@ -91,7 +91,7 @@ const fits = async (p, name) => {
     assert.deepEqual(outside, [], `at ${width}`);
   }
 };
-const { base, start, shot, all, example: show, ended, printed, run } = await open("calliope");
+const { base, start, shot, all, example: show, ended, printed, run, themed } = await open("calliope");
 const blocks = p => p.waitForSelector(".codebude-calliope .blocklyBlockCanvas .blocklyDraggable");
 const file = p => p.evaluate(() => document.querySelector("codebude-ide").files["main.calliope"]);
 /** The frame with the simulator, once the Calliope is drawn. */
@@ -403,5 +403,10 @@ await all([
     await start(p, { "main.calliope": text("calliope-dice") }, { layout: "compact" });
     await board(p);
     await shot(p, "calliope-small");
+  }],
+  ["dark and light in the compact layout", async p => {
+    await start(p, { "main.calliope": text("calliope-dice") }, { layout: "compact" });
+    await p.waitForFunction(s => document.querySelector("codebude-ide").shadowRoot.querySelector(s), ".web iframe:not(.coming)");
+    await themed(p, ".web iframe:not(.coming)");
   }],
 ]);

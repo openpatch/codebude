@@ -17,7 +17,7 @@ const TEXT = {
 const NUMBERS = { up: 1, center: 2, down: 3, right: 4, left: 5 };
 
 export const viewStyle = `
-.ev3-view { flex: 1; min-height: 0; width: 100%; height: 100%; align-self: stretch; box-sizing: border-box; display: flex; flex-direction: column; background: var(--canvas, #e9edec); color: var(--text, #222); font: 14px/1.45 var(--font, system-ui, sans-serif); outline: none; }
+.ev3-view { flex: 1; min-height: 0; width: 100%; height: 100%; align-self: stretch; box-sizing: border-box; display: flex; flex-direction: column; background: var(--canvas, var(--panel, #e9edec)); color: var(--text, #222); font: 14px/1.45 var(--font, system-ui, sans-serif); outline: none; }
 .ev3-view .top { flex: none; display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding: 6px 10px; background: var(--panel, #f5f5f5); border-bottom: 1px solid var(--line, #ddd); }
 .ev3-view .top button { all: unset; cursor: pointer; padding: 3px 11px; border: 1px solid var(--line, #ddd); border-radius: 6px; background: var(--background, #fff); }
 .ev3-view .top button:hover { background: var(--hover, #eee); }
