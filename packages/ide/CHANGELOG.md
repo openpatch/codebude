@@ -1,5 +1,22 @@
 # @code-bude/ide
 
+## 0.5.0
+
+### Minor Changes
+
+- [`f52b4bf`](https://github.com/openpatch/codebude/commit/f52b4bffc3d2f891caae56d5e9567ed4eb971b02) Thanks [@mikebarkmin](https://github.com/mikebarkmin)! - Java programs can build windows with buttons, labels, text fields, text areas and lists using the new `ui` library. Windows follow the IDE theme and rows wrap on small screens.
+  
+  The NRW classes `Client`, `Server` and `Connection` simulate a network in the browser, including in embedded projects. Teachers can enable networking for an assignment so students in the same class can connect across devices.
+  
+  `DatabaseConnector` and `QueryResult` let Java programs query SQLite databases in the browser and in offline exports. The Messenger and SQLite examples show how to get started.
+
+### Patch Changes
+
+- Updated dependencies [[`154c8e7`](https://github.com/openpatch/codebude/commit/154c8e7b384dc51c6819c64e86523fe7da8a613f), [`f52b4bf`](https://github.com/openpatch/codebude/commit/f52b4bffc3d2f891caae56d5e9567ed4eb971b02)]:
+  - @code-bude/jaja-ui@0.2.0
+  - @code-bude/jaja-nrw@0.3.0
+  - @code-bude/jaja@0.3.0
+
 ## 0.4.2
 
 ### Patch Changes

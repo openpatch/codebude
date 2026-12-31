@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/server",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "private": true,
   "description": "Codebude for schools: accounts, classes, tasks and submissions, on a computer of your own",
   "license": "MIT",

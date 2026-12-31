@@ -1,6 +1,6 @@
 {
   "name": "@code-bude/jaja-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Simple DOM-based UI components (window, button, text field, label, list) as a library for Jaja",
   "license": "MIT",
   "homepage": "https://openpatch.github.io/codebude/",
