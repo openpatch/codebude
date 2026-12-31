@@ -1,0 +1,26 @@
+{
+  "name": "@code-bude/jaja-ui",
+  "version": "0.1.0",
+  "description": "Simple DOM-based UI components (window, button, text field, label, list) as a library for Jaja",
+  "license": "MIT",
+  "homepage": "https://openpatch.github.io/codebude/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openpatch/codebude.git",
+    "directory": "packages/ui"
+  },
+  "bugs": "https://github.com/openpatch/codebude/issues",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

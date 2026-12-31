@@ -97,6 +97,8 @@ export class CodebudeIde extends HTMLElement {
   assetLibrary: string | AssetLibrary | (string | AssetLibrary)[] | null;
   /** Where changes are kept; with `storage-key`, this browser's localStorage. Set it before the element is on the page. */
   storage: Storage | null;
+  /** Available only when a school task provides its own relay. */
+  classroomNetwork?: import("@code-bude/jaja").RunOptions["classroomNetwork"];
   /** What is different from the opened project, or null. */
   readonly changes: Changes | null;
   readonly files: Files;

@@ -175,7 +175,10 @@ export class Jaja {
     if (!program.ok) throw new Error("This program has errors");
     const own = new Map();
     await each(Object.entries(assets), async ([path, from]) => own.set(path, await this.#asset(path, from)));
-    const used = program.used, parts = await Promise.all(used.map(async l => l.library.part ? (await read(l.library.part)).text() : null));
+    const used = program.used, parts = await Promise.all(used.map(async ({ library }) => {
+      if (!library.part || library.needsPart && !library.needsPart(program.js)) return null;
+      return (await read(library.part)).text();
+    }));
     return {
       js: program.js, jdk: program.jdk, sources: program.files, main, folder,
       services: Object.assign({}, ...used.map(l => l.manifest.services ?? {})),

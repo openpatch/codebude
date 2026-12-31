@@ -116,6 +116,8 @@ export interface Library {
   reference?: URL | string;
   /** JavaScript that exports `create` and imports nothing, for programs that are exported. */
   part?: URL | string;
+  /** Whether this compiled program needs the library's browser code in an export. */
+  needsPart?(js: string): boolean;
   /** The library's part in the browser, made for each program that uses it. */
   create?(session: Session): LibraryPart;
 }
@@ -166,6 +168,8 @@ export type Step = "over" | "into" | "out";
 export interface RunOptions {
   /** Initial values for System.getProperty. */
   properties?: Record<string, string>;
+  /** Exchange virtual socket events with an authenticated classroom task. */
+  classroomNetwork?: (body: object, options?: RequestInit) => Promise<{ run?: string; events?: object[] }>;
   /** Synchronous text clipboard, typically backed by paste events. */
   clipboard?: { read(): string | undefined; write(text: string): void };
   /** The class to start; without it, the first one with a main method. */

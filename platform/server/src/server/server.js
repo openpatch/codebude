@@ -38,13 +38,13 @@ function readApp(folder) {
   return files;
 }
 
-async function readBody(request) {
+async function readBody(request, limit) {
   if (request.method === "GET" || request.method === "HEAD") return null;
   const parts = [];
   let size = 0;
-  if (Number(request.headers["content-length"]) > LARGEST) throw new Refused(413, "large");
+  if (Number(request.headers["content-length"]) > limit) throw new Refused(413, "large");
   for await (const part of request) {
-    if ((size += part.length) > LARGEST) throw new Refused(413, "large");
+    if ((size += part.length) > limit) throw new Refused(413, "large");
     parts.push(part);
   }
   if (!size) return {};
@@ -98,7 +98,7 @@ export function createServer({ data, app, assets = null, isAssetsOnly = false, i
       }
       const token = new RegExp(`(?:^|;\\s*)${cookieName}=([\\w-]+)`).exec(request.headers.cookie ?? "")?.[1];
       const from = isBehindProxy && request.headers["x-forwarded-for"]?.split(",").at(-1).trim() || request.socket.remoteAddress;
-      const found = await api({ method: request.method, address: url.pathname.slice(5), query: url.searchParams, body: await readBody(request), token, from });
+      const found = await api({ method: request.method, address: url.pathname.slice(5), query: url.searchParams, body: await readBody(request, url.pathname.endsWith("/network") ? 512 * 1024 : LARGEST), token, from });
       if (found.file) {
         response.writeHead(200, { ...COMMON, "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${found.name}"`, "cache-control": "no-store" });
         const stream = fs.createReadStream(found.file);
@@ -142,5 +142,5 @@ export function createServer({ data, app, assets = null, isAssetsOnly = false, i
     const canPack = file.canPack && /\bgzip\b/.test(request.headers["accept-encoding"] ?? ""), bytes = canPack ? file.packed ??= gzipSync(file.bytes) : file.bytes;
     response.writeHead(200, { ...headers, "content-length": bytes.length, ...canPack ? { "content-encoding": "gzip" } : {} });
     response.end(request.method === "HEAD" ? undefined : bytes);
-  });
+  }).on("close", api.stopNetworks);
 }

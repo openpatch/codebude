@@ -40,6 +40,34 @@ The browser app lives in `src/web`. Vite builds the React entry point in `main.t
 The server never runs a student's program. Tests: `node platform/server/tests/school-api-test.mjs`, `node platform/server/tests/storage-test.mjs`, `node platform/server/tests/school-test.mjs`,
 `node platform/server/tests/gallery-test.mjs`, `node platform/server/tests/front-test.mjs`, `node platform/server/tests/library-api-test.mjs`, `node platform/server/tests/library-test.mjs`, `node platform/server/tests/live-test.mjs`. Projects in the gallery are kept as Java and compiled by whoever runs them: JavaScript from students never gets to others.
 
+## Classroom networking
+
+Networking is off by default. To try it with a class, create a Java task from
+**Messenger with interface**. Select **Students can see the task** and
+**Enable classroom networking** under Libraries, then save. The NRW library
+must be selected. In the German interface the setting is **Klassennetzwerk aktivieren**.
+
+1. Open the same task on two devices with different accounts. Each task panel
+   shows its own virtual IP. A change to the setting can take up to eight
+   seconds to appear in an open editor. Restart the Java program after enabling it.
+2. On one device, run the program, enter a nickname and choose **Host chat**.
+   Share the virtual IP shown in that task panel.
+3. On another device, run the program, enter a nickname and the host's virtual
+   IP, then choose **Join chat**. The teacher can also host from the task editor.
+
+Clear the checkbox and save to disconnect everyone. The relay is available
+only while the task is published, after its start and before its deadline.
+Each assignment has its own network. Copies, gallery programs, test runs and
+exports have no classroom access. Nicknames in the example are chosen by users.
+
+The [NRW network classes](../../packages/nrw/README.md#network-classes) exchange
+lines through authenticated HTTP requests to this server. Java still runs in
+the browser. The relay never opens outbound sockets or stores a chat history.
+It keeps pending messages in memory and expires inactive runs after 15 seconds.
+Use one server process for a classroom. Each account can have one networked
+run per task, with up to 64 sockets. A line can have up to 4096 UTF-16 code
+units. The relay limits traffic and disconnects overloaded queues.
+
 ## Backups
 
 Every night `backups/` gets one file with everything, `codebude-<date>.sqlite`, and the seven newest stay. With `--copies` they are copied to a

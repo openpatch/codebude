@@ -28,6 +28,7 @@
     "@code-bude/jaja-junit": "workspace:*",
     "@code-bude/jaja-nrw": "workspace:*",
     "@code-bude/jaja-scratch": "workspace:*",
+    "@code-bude/jaja-ui": "workspace:*",
     "@code-bude/jaja-zeichnen": "workspace:*",
     "@code-bude/openscad": "workspace:*",
     "@code-bude/p5": "workspace:*",

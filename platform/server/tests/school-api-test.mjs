@@ -97,6 +97,34 @@ await check("a class: joining with the code, accounts by the teacher", async () 
   await teacher.ok("PATCH", `classes/${room}`, { open: true, code: true });
   assert.notEqual((await teacher.ok("GET", `classes/${room}`)).code, code);
 });
+await check("classroom networks are private to a task, opt-in and time-limited", async () => {
+  const base = { files: { "Main.java": "class Main {}" }, title: "Network", published: true, libraries: ["nrw"] };
+  const path = "tasks/" + (await teacher.ok("POST", `classes/${room}/tasks`, base)).id, address = path + "/network";
+  const join = { join: true }, enabled = { ...base, network: true };
+  await mia.no("missing", "POST", address, join);
+  await mia.no("missing", "PUT", path, enabled);
+  await teacher.ok("PUT", path, enabled);
+  await stranger.no("session", "POST", address, join);
+  await other.no("missing", "POST", address, join);
+  const a = await mia.ok("POST", address, join), b = await tom.ok("POST", address, join);
+  const ip = (await mia.ok("GET", path)).networkIP;
+  await tom.no("missing", "POST", address, a);
+  const listen = { op: "listen", id: 1, port: 8080 }, connect = { ...listen, op: "connect", ip };
+  await mia.ok("POST", address, { ...a, commands: [listen] });
+  const second = "tasks/" + (await teacher.ok("POST", `classes/${room}/tasks`, enabled)).id;
+  const c = await tom.ok("POST", second + "/network", join);
+  assert.deepEqual((await tom.ok("POST", second + "/network", { ...c, commands: [connect] })).events, [{ op: "closed", id: 1 }]);
+  await teacher.ok("DELETE", second);
+  assert.deepEqual((await tom.ok("POST", address, { ...b, commands: [connect] })).events, [{ op: "ready", id: 1 }]);
+  await tom.no("invalid", "POST", address, { ...b, commands: [{ op: "send", id: 1, text: "x".repeat(4097) }] });
+  await teacher.ok("PUT", path, { ...enabled, due: Date.now() - 1 });
+  await tom.no("missing", "POST", address, b);
+  await teacher.ok("PUT", path, enabled);
+  await mia.no("missing", "POST", address, a);
+  await teacher.ok("PUT", path, { ...enabled, published: false });
+  await teacher.no("missing", "POST", address, join);
+  await teacher.ok("DELETE", path);
+});
 await check("a task: drafts are not visible, files for teachers never leave", async () => {
   const body = { ...project, title: "Bees", text: "# Do", due: Date.now() + 1e6, published: false, roles: { "MainTest.java": "hidden", "Solution.java": "teacher", "Main.java": "edit", "nothing": "hidden" } };
   task = (await teacher.ok("POST", `classes/${room}/tasks`, body)).id;

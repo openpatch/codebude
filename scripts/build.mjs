@@ -83,6 +83,7 @@ function library(name, sources, { resources = [], hidden = /\/internal\// } = {}
 library("nrw", java(at("packages/nrw/java")));
 library("junit", java(at("packages/junit/java")));
 library("zeichnen", java(at("packages/zeichnen/java")));
+library("ui", java(at("packages/ui/java")));
 {
   const modules = ["core", ...["tiled", "ui", "drawing", "actions", "gamepad", "save"].map(e => "extensions/" + e)];
   const sources = Object.assign({}, ...modules.map(m => java(path.join(scratch, m, "src/main/java"))), java(at("packages/scratch/java")));
@@ -110,6 +111,7 @@ library("zeichnen", java(at("packages/zeichnen/java")));
 const single = (from, to) => build({ entryPoints: [from], outfile: to, bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none" });
 await single(at("packages/scratch/dist/host.js"), at("packages/scratch/dist/part.js"));
 await single(at("packages/zeichnen/dist/host.js"), at("packages/zeichnen/dist/part.js"));
+await single(at("packages/ui/dist/host.js"), at("packages/ui/dist/part.js"));
 
 // ---- the other languages
 {
@@ -135,6 +137,13 @@ await single(at("packages/zeichnen/dist/host.js"), at("packages/zeichnen/dist/pa
   const dist = start("sql"), from = at("packages/sql/node_modules/sql.js/dist");
   fs.writeFileSync(path.join(dist, "sqlite.js"), (await build({ stdin: { contents: 'import start from "sql.js/dist/sql-wasm-browser.js"; export default start;', resolveDir: at("packages/sql") }, bundle: true, format: "esm", minify: true, target: "es2023", legalComments: "none", external: ["fs", "path", "crypto"], write: false })).outputFiles[0].text);
   fs.copyFileSync(path.join(from, "sql-wasm-browser.wasm"), path.join(dist, "sql-wasm-browser.wasm"));
+  // One self-contained module, loaded on first use and also usable in offline exports.
+  const worker = await build({ entryPoints: [at("packages/nrw/worker/sqlite.js")], bundle: true, minify: true, format: "iife", target: "es2023", loader: { ".wasm": "binary" }, write: false });
+  const nrw = at("packages/nrw/dist");
+  const contents = `import { createDatabase } from "./database.js";
+    export const source = ${JSON.stringify(worker.outputFiles[0].text)};
+    export const create = session => createDatabase(session, () => source);`;
+  await build({ stdin: { contents, resolveDir: nrw }, bundle: true, format: "esm", minify: true, target: "es2023", outfile: path.join(nrw, "part.js"), banner: { js: "/*! " + fs.readFileSync(path.join(from, "../LICENSE"), "utf8") + " */" } });
 }
 {
   const dist = start("typst"), { folder, files } = await typstFonts();
@@ -194,7 +203,7 @@ await buildCalliope(start("calliope"));
   fs.mkdirSync(media);
   for (const f of ["resize-handle.svg", "delete-icon.svg", "foldout-icon.svg", "handopen.cur", "handclosed.cur", "handdelete.cur"]) fs.copyFileSync(at("packages/ide/node_modules/blockly/media", f), path.join(media, f));
   await single(at("packages/ide/src/player.js"), path.join(dist, "player.js"));
-  const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/jaja-zeichnen": "zeichnen", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3", "@code-bude/calliope": "calliope", "@code-bude/blockflow": "blockflow", "@code-bude/assembler": "assembler" };
+  const names = { "@code-bude/jaja": "jaja", "@code-bude/jaja-scratch": "scratch", "@code-bude/jaja-nrw": "nrw", "@code-bude/jaja-junit": "junit", "@code-bude/jaja-zeichnen": "zeichnen", "@code-bude/jaja-ui": "ui", "@code-bude/python": "python", "@code-bude/sql": "sql", "@code-bude/typst": "typst", "@code-bude/p5": "p5", "@code-bude/openscad": "openscad", "@code-bude/ev3": "ev3", "@code-bude/calliope": "calliope", "@code-bude/blockflow": "blockflow", "@code-bude/assembler": "assembler" };
   // the editors for pictures, sounds and maps are a file of their own, loaded when they are needed
   // codebude-files is the small part of the IDE that whole pages need at once (files, ZIP, downloads); the IDE itself is loaded only when a project opens, see web/lib/ide-lib.js
   const { metafile } = await build({
@@ -266,7 +275,7 @@ await buildCalliope(start("calliope"));
 
 buildServer(at("packages/ide/dist/app"));
 
-for (const name of ["jaja", "scratch", "nrw", "junit", "zeichnen", "python", "sql", "typst", "p5", "openscad", "ev3", "calliope", "blockflow", "assembler", "ide", "cli"]) {
+for (const name of ["jaja", "scratch", "nrw", "junit", "zeichnen", "ui", "python", "sql", "typst", "p5", "openscad", "ev3", "calliope", "blockflow", "assembler", "ide", "cli"]) {
   const dist = at("packages", name, "dist"), size = list(dist).reduce((sum, f) => sum + fs.statSync(path.join(dist, f)).size, 0);
   console.log(`packages/${name}/dist  ${(size / 1e6).toFixed(1)} MB`);
 }

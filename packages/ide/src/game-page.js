@@ -17,6 +17,7 @@ body { display: grid; background: #10201c; color: #f5f5f5; font: 17px/1.45 syste
 [hidden] { display: none !important; }
 #stage, #console, #cover { grid-area: 1 / 1; min-width: 0; min-height: 0; }
 #stage { display: grid; place-items: center; }
+#stage .jaja-ui { max-height: 100dvh; overflow: auto; padding: 60px 16px 16px; }
 #stage canvas { width: min(100vw, 100vh * var(--ratio)) !important; width: min(100vw, 100dvh * var(--ratio)) !important; height: auto; display: block; outline: none; touch-action: none; }
 #console { margin: 0; padding: 20px; overflow: auto; white-space: pre-wrap; font: 15px/1.45 ui-monospace, Consolas, monospace; }
 .graphics #console { z-index: 1; background: rgb(0 0 0 / .8); }

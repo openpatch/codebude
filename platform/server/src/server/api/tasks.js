@@ -2,7 +2,7 @@
 import { hashOf, newId } from "../data.js";
 import { changes, counts, forStudent, id, no, parse, results, roles, taskBase, text, times } from "./checks.js";
 
-export function createTasks({ db, checkSpace, classOf, taskFor, ownTask, freeWorks, offer, offerOf, keepOffer, originOf, tasksOf }) {
+export function createTasks({ db, checkSpace, classOf, taskFor, ownTask, networkIP, resetNetwork, freeWorks, offer, offerOf, keepOffer, originOf, tasksOf }) {
   /** With what the student has done about each comment. */
   const feedbackOf = s => {
     const found = parse(s.feedback), marks = parse(s.marks) ?? {};
@@ -23,26 +23,28 @@ export function createTasks({ db, checkSpace, classOf, taskFor, ownTask, freeWor
     const row = old ? null : classOf(user, id), project = taskBase(body), packed = await db.pack(project), [start, due] = times(body), given = offer(user, body.offer);
     // made from the library: later versions of it are told
     const origin = !old && typeof body.origin?.path === "string" && /^[0-9a-f]{40,64}$/.test(body.origin.version) ? [body.origin.path.slice(0, 1000), body.origin.version] : [null, null];
-    const values = [text(body.title, 100, "name"), String(body.text ?? "").slice(0, 100000), start, due, +!!body.published, packed.hash, roles(body.roles, { ...project.files, ...project.assets })];
+    const network = body.network === true && (!project.libraries || project.libraries.includes("nrw"));
+    const values = [text(body.title, 100, "name"), String(body.text ?? "").slice(0, 100000), start, due, +!!body.published, +network, packed.hash, roles(body.roles, { ...project.files, ...project.assets })];
     return db.all_or_nothing(() => {
       checkSpace(user, packed);
       db.keep(packed);
       if (old) {
-        db.run("UPDATE tasks SET title = ?, text = ?, start = ?, due = ?, published = ?, base = ?, roles = ? WHERE id = ?", ...values, old.id);
+        db.run("UPDATE tasks SET title = ?, text = ?, start = ?, due = ?, published = ?, network = ?, base = ?, roles = ? WHERE id = ?", ...values, old.id);
+        if (!network || !body.published || start > Date.now() || due && due <= Date.now()) resetNetwork(old.id);
         keepOffer(old.id, given);
-        return { id: old.id };
+        return { id: old.id, networkIP: networkIP(ownTask(user, old.id), user) };
       }
       const task = newId();
-      db.run("INSERT INTO tasks (title, text, start, due, published, base, roles, id, class, created, origin, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ...values, task, row.id, Date.now(), ...origin);
+      db.run("INSERT INTO tasks (title, text, start, due, published, network, base, roles, id, class, created, origin, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", ...values, task, row.id, Date.now(), ...origin);
       keepOffer(task, given);
-      return { id: task };
+      return { id: task, networkIP: networkIP(ownTask(user, task), user) };
     });
   }
 
   const users = {
     "GET tasks/:id": async ({ user, id }) => {
       const task = taskFor(user, id), isMine = task.teacher === user.id, kept = await db.content(task.base), r = parse(task.roles), library = isMine ? originOf(task, await tasksOf(user)) : null;
-      return { id: task.id, class: task.class, className: task.className, title: task.title, text: task.text, start: task.start, due: task.due, published: !!task.published, base: hashOf(task.base + task.roles), ...isMine ? { ...kept, roles: r, library, offer: offerOf(task) } : forStudent(kept, r) };
+      return { id: task.id, class: task.class, className: task.className, title: task.title, text: task.text, start: task.start, due: task.due, published: !!task.published, network: !!task.network, networkIP: networkIP(task, user), base: hashOf(task.base + task.roles), ...isMine ? { ...kept, roles: r, library, offer: offerOf(task) } : forStudent(kept, r) };
     },
     "GET tasks/:id/submissions": ({ user, id }) => {
       const task = taskFor(user, id);
@@ -87,6 +89,7 @@ export function createTasks({ db, checkSpace, classOf, taskFor, ownTask, freeWor
       const free = await freeWorks([ownTask(user, id)]);
       db.all_or_nothing(() => {
         free();
+        resetNetwork(id);
         db.run("DELETE FROM tasks WHERE id = ?", id);
       });
       return {};

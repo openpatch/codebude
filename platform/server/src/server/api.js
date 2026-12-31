@@ -9,6 +9,7 @@ import { createClasses } from "./api/classes.js";
 import { createCollections } from "./api/collections.js";
 import { createGallery } from "./api/gallery.js";
 import { createLibrary } from "./api/library.js";
+import { createNetwork } from "./api/network.js";
 import { createProjects } from "./api/projects.js";
 import { createTasks } from "./api/tasks.js";
 import { hashOf } from "./data.js";
@@ -22,10 +23,10 @@ const ALLOWED = { anyone: [], users: ["student", "teacher", "admin"], teachers: 
  * In this order: an area can use what the ones before it return beside their routes.
  * @type {((shared: any) => any)[]}
  */
-const AREAS = [createAccounts, createProjects, createCollections, createLibrary, createTasks, createClasses, createGallery, createAdmin];
+const AREAS = [createAccounts, createProjects, createCollections, createLibrary, createNetwork, createTasks, createClasses, createGallery, createAdmin];
 
 export function createApi(db, { setupCode = null, appFile = () => null, serverAssets = () => null, isLocalFine = false, github = GITHUB } = {}) {
-  const shared = { db, attempts: new Attempts(), setupCode, appFile, serverAssets, isLocalFine, github, ...createAccess({ db }) };
+  const shared = { db, stopNetworks: () => {}, attempts: new Attempts(), setupCode, appFile, serverAssets, isLocalFine, github, ...createAccess({ db }) };
   const areas = AREAS.map(create => {
     const { routes, ...more } = create(shared);
     Object.assign(shared, more);
@@ -57,6 +58,7 @@ export function createApi(db, { setupCode = null, appFile = () => null, serverAs
   }, {
     /** Bytes that somebody can still add. */
     spaceLeft: shared.spaceLeft,
+    stopNetworks: shared.stopNetworks,
     /** Whose key for git this is. */
     userOfKey(key) {
       const row = /^cb-[\w-]{32}$/.test(key) && db.get("SELECT keys.id AS key, keys.used, users.* FROM keys JOIN users ON users.id = keys.user WHERE keys.hash = ? AND users.role <> 'student' AND users.fresh = 0", hashOf(key));

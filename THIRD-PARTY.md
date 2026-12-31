@@ -12,7 +12,7 @@
 | Python libraries: numpy, pandas, matplotlib, pillow, pygame-ce, sympy, mpmath, jedi, parso and what they need | `python/pyodide/*.whl`, unchanged; each file holds its license | BSD, MIT, PSF, LGPL 2.1 (pygame-ce) and similar |
 | [pyflakes](https://github.com/PyCQA/pyflakes) 4.1.0 | `python/pyodide/pyflakes.whl` | MIT |
 | The turtle module of CPython, with the canvas of [Hyperbook](https://github.com/openpatch/hyperbook) | `python/modules.json`, `python/turtle-canvas.js` | PSF License, MIT |
-| [sql.js](https://github.com/sql-js/sql.js) 1.17.0 with SQLite | `sql/` | MIT, public domain |
+| [sql.js](https://github.com/sql-js/sql.js) 1.17.0 with SQLite | `sql/`, `nrw/part.js` | MIT, public domain |
 | [typst.ts](https://github.com/Myriad-Dreamin/typst.ts) 0.7.0 with [Typst](https://github.com/typst/typst) | `typst/` | Apache License 2.0 |
 | [p5.js](https://p5js.org) 2.3.4 | `p5/p5.min.js`, unchanged; its names in `p5/names.json` | LGPL 2.1, text in `p5.license.txt` |
 | [OpenSCAD](https://openscad.org) 2026.10.08 | `openscad/openscad.js`, `openscad.wasm`, its own build, unchanged | GPLv2 or later; source: https://github.com/openscad/openscad |

@@ -55,6 +55,12 @@ jobs:
       - name: Test Zeichnen mit Java
         working-directory: codebude
         run: bash compiler/zeichnen.sh
+      - name: Test ui library
+        working-directory: codebude
+        run: bash compiler/ui.sh
+      - name: Test NRW network classes
+        working-directory: codebude
+        run: bash compiler/nrw-network.sh
       - name: Build the packages and the website
         working-directory: codebude
         run: |

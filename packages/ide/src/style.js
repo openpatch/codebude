@@ -295,6 +295,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 #stage:fullscreen, :host([data-full-stage]) #stage { display: grid !important; place-items: center; container-type: size; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0 !important; border: 0; overflow: hidden; background: #000 !important; }
 #stage:fullscreen canvas,
 :host([data-full-stage]) #stage canvas { grid-area: 1 / 1; width: min(100cqw, 100cqh * var(--ratio)) !important; max-width: none; margin: 0 !important; outline: 0 !important; }
+#stage:fullscreen .jaja-ui,
+:host([data-full-stage]) #stage .jaja-ui { grid-area: 1 / 1; height: 100cqh; width: 100cqw; padding: 60px 12px 12px; overflow: auto; background: var(--panel); align-content: safe center; }
 #stage:fullscreen .soft,
 :host([data-full-stage]) #stage .soft { display: none; }
 #stage:fullscreen .leave,

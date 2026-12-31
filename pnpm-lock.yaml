@@ -106,6 +106,9 @@ importers:
       '@code-bude/jaja-scratch':
         specifier: workspace:*
         version: link:../scratch
+      '@code-bude/jaja-ui':
+        specifier: workspace:*
+        version: link:../ui
       '@code-bude/jaja-zeichnen':
         specifier: workspace:*
         version: link:../zeichnen
@@ -235,6 +238,8 @@ importers:
       '@myriaddreamin/typst.ts':
         specifier: 0.7.0
         version: 0.7.0(@myriaddreamin/typst-ts-renderer@0.7.0)(@myriaddreamin/typst-ts-web-compiler@0.7.0)
+
+  packages/ui: {}
 
   packages/zeichnen: {}
 

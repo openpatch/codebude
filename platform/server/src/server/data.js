@@ -138,6 +138,8 @@ const SCHEMA = [`
 `, `
   -- what has been copied from another server into a collection, as it was then: so an update knows what somebody has changed here
   CREATE TABLE fetched (collection TEXT NOT NULL REFERENCES collections ON DELETE CASCADE, path TEXT NOT NULL, hash TEXT NOT NULL, tag TEXT, PRIMARY KEY (collection, path)) WITHOUT ROWID;
+`, `
+  ALTER TABLE tasks ADD COLUMN network INTEGER NOT NULL DEFAULT 0;
 `];
 /** The copy from before an update of the tables: scripts/deploy-server.sh puts it back if the new version does not start. */
 const BEFORE_UPDATE = "before-update.sqlite";

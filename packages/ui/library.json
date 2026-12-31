@@ -1,0 +1,5 @@
+{
+  "packages": ["ui"],
+  "entries": ["ui.internal.UiHost"],
+  "containers": true
+}

@@ -647,6 +647,34 @@ export class School {
     return box;
   }
 
+  // Only the assigned task and its teacher's editor can lend a run the relay.
+  #network(ide, task) {
+    const notice = this.#app.make("p", { className: "notice network" });
+    if (!task.id || !this.#app.current || this.#app.typeOf(this.#app.current) !== "java") return "";
+    const path = `tasks/${task.id}/network`;
+    const update = ip => {
+      ide.classroomNetwork = ip ? (body, options) => this.#api("POST", path, body, { signal: AbortSignal.timeout(8000), ...options }) : undefined;
+      notice.hidden = !ip;
+      notice.textContent = ip ? this.#T.networkIP(ip) : "";
+    };
+    update(task.networkIP);
+    // A teacher can enable the task while students already have the editor open.
+    const refresh = async () => {
+      if (!notice.isConnected) return;
+      if (!document.hidden) {
+        try {
+          const { networkIP } = await this.#api("GET", path);
+          if (notice.isConnected) update(networkIP);
+        } catch (e) {
+          if (notice.isConnected && e.status !== 0) update(null);
+        }
+      }
+      if (notice.isConnected) setTimeout(refresh, 8000);
+    };
+    setTimeout(refresh, 8000);
+    return notice;
+  }
+
   // ---- a task, for a student
   async #openTask(id) {
     const { projects } = this.#app, known = projects.find(p => p.task === id);
@@ -706,7 +734,7 @@ export class School {
     }, "main");
     const answer = list.find(s => s.feedback), marked = this.#markComments(ide, answer);
     box.replaceChildren(make("h2", { textContent: task.title }), make("p", { className: `soft${isOver ? " over" : ""}`, textContent: !task.due ? "" : isOver ? T.dueOver(this.#time(task.due)) : T.dueSoon(this.#time(task.due)) }),
-      ...task.text ? [this.#text(task.text)] : [], make("p", { className: "actions" }, submit), make("p", { className: "soft small", textContent: T.isSeen }),
+      this.#network(ide, task), ...task.text ? [this.#text(task.text)] : [], make("p", { className: "actions" }, submit), make("p", { className: "soft small", textContent: T.isSeen }),
       ...list.map((s, i) => make("section", { className: `answer ${s.state}` }, make("h3", { textContent: T.handedIn(this.#time(s.time)) }), make("p", { className: "soft", textContent: [T.states[s.state], s.late && T.late, s.results && T.tests(s.results)].filter(Boolean).join(" · ") }),
         ...s.feedback ? [...s.feedback.text ? [this.#text(s.feedback.text)] : [], ...s === answer ? [marked] : s.feedback.comments.map(c => this.#comment(c))] : i === 0 && s.state === "new" ? [make("p", { className: "soft", textContent: T.noFeedback })] : [])));
   }
@@ -926,8 +954,16 @@ export class School {
       watch();
     });
     watch();
+    const [networkBox, network] = field({ label: T.network, type: "checkbox", value: !!task.network, oninput: e => { task.network = e.target.checked; } });
+    const networkAddress = make("div", {}, this.#network(ide, task));
+    const showNetwork = () => {
+      network.disabled = edit.project.libraries != null && !edit.project.libraries.includes("nrw");
+      if (network.disabled) network.checked = task.network = false;
+    };
+    showNetwork();
     const libraries = make("div"), drawLibraries = () => libraries.replaceChildren(this.#app.libraryChoice(edit.project.libraries, chosen => {
       edit.project.libraries = chosen;
+      showNetwork();
       ide.setAttribute("libraries", chosen.join(" "));
       touch();
     }));
@@ -1021,9 +1057,11 @@ export class School {
       if (item) try { return void (await saveItem() && this.#app.toast(T.savedItem)); } finally { save.disabled = false; }
       try {
         const { library, problems, item: _, ...values } = task, body = { ...values, ...encoded() };
-        const { id } = task.id ? await this.#call("PUT", `tasks/${task.id}`, body) : await this.#call("POST", `classes/${task.class}/tasks`, body);
+        const { id, networkIP } = task.id ? await this.#call("PUT", `tasks/${task.id}`, body) : await this.#call("POST", `classes/${task.class}/tasks`, body);
         if (!task.id) history.replaceState(history.state, "", addressOf("tasks", id));
         task.id = id;
+        task.networkIP = networkIP;
+        networkAddress.replaceChildren(this.#network(ide, task));
         edit.isChanged = false;
         remove.hidden = false;
         drawFiles();
@@ -1067,7 +1105,7 @@ export class School {
       origin.replaceChildren(...library?.isNewer ? [make("p", { className: "notice" }, T.newerText + " ", update)] : [], make("p", { className: "soft" }, library && !library.isGone ? make("a", { href: addressOf("item", "", { path: library.path }), textContent: T.fromLibrary(library.path) }) : "", " ", keep));
     };
     if (!item) drawOrigin();
-    box.replaceChildren(make("h2", { textContent: T.editTask }), make("section", { className: "sides tests" }, sides, sideText, make("p", { className: "actions" }, check), outcome), ...(task.problems ?? []).map(x => make("p", { className: "notice", textContent: T.itemProblems[x.code](x.file, x.other) })), make("div", { className: "fields" }, titleBox, textBox, ...item ? [withText(this.#labelled({ label: T.folder }, place), T.folderText)] : [publishBox, withText(startBox, T.startText), withText(dueBox, T.dueText)]), origin, ...!isJava ? [] : [make("h3", { textContent: T.libraries }), libraries], ...canChoose ? [make("h3", { textContent: T.offer }), offers] : [], make("h3", { textContent: T.files }), files, make("p", { className: "actions" }, addTutorial, ...hasEntry(type, "newTest") ? [addTest] : [], ...canCompare ? [makeTemplate] : []), make("p", { className: "soft", textContent: T.rolesText }), make("p", { className: "actions" }, save, ...more, remove, item ? this.#button(T.back, () => this.#app.go(addressOf("library"))) : this.#back(task.class)));
+    box.replaceChildren(make("h2", { textContent: T.editTask }), make("section", { className: "sides tests" }, sides, sideText, make("p", { className: "actions" }, check), outcome), ...(task.problems ?? []).map(x => make("p", { className: "notice", textContent: T.itemProblems[x.code](x.file, x.other) })), make("div", { className: "fields" }, titleBox, textBox, ...item ? [withText(this.#labelled({ label: T.folder }, place), T.folderText)] : [publishBox, withText(startBox, T.startText), withText(dueBox, T.dueText)]), origin, ...!isJava ? [] : [make("h3", { textContent: T.libraries }), libraries, ...item ? [] : [withText(networkBox, T.networkHelp), networkAddress]], ...canChoose ? [make("h3", { textContent: T.offer }), offers] : [], make("h3", { textContent: T.files }), files, make("p", { className: "actions" }, addTutorial, ...hasEntry(type, "newTest") ? [addTest] : [], ...canCompare ? [makeTemplate] : []), make("p", { className: "soft", textContent: T.rolesText }), make("p", { className: "actions" }, save, ...more, remove, item ? this.#button(T.back, () => this.#app.go(addressOf("library"))) : this.#back(task.class)));
   }
   /** To the class. */
   #back(id) {

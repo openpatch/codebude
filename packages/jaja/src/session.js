@@ -60,6 +60,7 @@ export class Session {
     this.#libraries = libraries;
     this.host = {
       properties: options.properties,
+      classroomNetwork: options.tests ? undefined : options.classroomNetwork,
       clipboard: options.clipboard,
       resources: new Lookup(assets, options.folder, "bytes"),
       images: new Lookup(assets, options.folder, "image"),

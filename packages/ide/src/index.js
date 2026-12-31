@@ -40,6 +40,7 @@ const libraries = new Map([
   ["nrw", () => import("@code-bude/jaja-nrw")],
   ["junit", () => import("@code-bude/jaja-junit")],
   ["zeichnen", () => import("@code-bude/jaja-zeichnen")],
+  ["ui", () => import("@code-bude/jaja-ui")],
 ]);
 
 /** Makes another library available. `load` returns the library, or a module that exports it as default. */
@@ -427,7 +428,7 @@ export class CodebudeIde extends HTMLElement {
   #isHiddenTest(path, text) { return this.#hidden.has(path) && this.#findTests({ [path]: text }).length > 0; }
   #findTests(files) { return this.#type.findTests?.(files) ?? []; }
   /** Whether the program will show a window of its own. */
-  #usesStage() { return !!this.#type.draws && (!this.#isJava || this.#libraries.includes("scratch") || this.#libraries.includes("zeichnen")) && this.#type.draws(this.#sources()); }
+  #usesStage() { return !!this.#type.draws && (!this.#isJava || this.#libraries.includes("scratch") || this.#libraries.includes("zeichnen") || this.#libraries.includes("ui")) && this.#type.draws(this.#sources()); }
   /** Paths the tree shows. */
   #visible() { return [...new Set([...Object.keys(this.files), ...Object.keys(this.#assets), ...this.#data.keys()])].filter(p => !this.#hidden.has(p)); }
 
@@ -1163,6 +1164,7 @@ export class CodebudeIde extends HTMLElement {
       // the user's version of a text file comes before what an earlier run wrote
       for (const [path] of texts) for (const p of [path, path.startsWith(this.#folder) ? path.slice(this.#folder.length) : path]) if (this.#data.has(p)) this.#data.delete(p);
       const session = await this.#jaja.run(program, {
+        classroomNetwork: this.classroomNetwork,
         tests, folder: this.#folder, assets: { ...this.#assets, ...Object.fromEntries(texts.map(([path, text]) => [path, new TextEncoder().encode(text)])) }, files: this.#data,
         // with several main methods, the one on the screen
         main: this.#jaja.mainOf?.(files, current) ?? findMains(current in files ? { [current]: files[current] } : {})[0] ?? program.mains[0],
@@ -1358,11 +1360,12 @@ export class CodebudeIde extends HTMLElement {
     if (this.#isPage) this.view = "stage";
     // somebody watches the objects or the memory
     if (this.#layout.isSolo && kept) this.panel = kept;
-    if (!this.#type.isShown) canvas.setAttribute("aria-label", this.#text.stage);
+    const game = !this.#type.isShown && !canvas.classList.contains("jaja-ui");
+    if (game) canvas.setAttribute("aria-label", this.#text.stage);
     const hint = document.createElement("p");
     hint.className = "soft";
     hint.textContent = this.#text.stageHint;
-    const keys = isTouch() && !this.#type.isShown ? keysOf(this.#sources()) : [];
+    const keys = isTouch() && game ? keysOf(this.#sources()) : [];
     const leave = document.createElement("button");
     leave.className = "leave";
     leave.innerHTML = icon("leave-full");
@@ -1370,7 +1373,7 @@ export class CodebudeIde extends HTMLElement {
     leave.onclick = () => this.#stageFull(false);
     canvas.style.setProperty("--ratio", width / height);
     this.#$("stage-full").hidden = this.#$("stage-full").disabled = false;
-    this.#$("stage").replaceChildren(leave, canvas, ...keys.length ? [keyPad(keys, canvas)] : [], this.#type.isShown ? "" : hint);
+    this.#$("stage").replaceChildren(leave, canvas, ...keys.length ? [keyPad(keys, canvas)] : [], game ? hint : "");
     if (isTouch()) hint.textContent = "";
     // the game gets the keyboard, unless the user is somewhere else on the page
     if (!this.#isAuto && (document.activeElement === this || document.activeElement === document.body)) canvas.focus();
@@ -1380,7 +1383,7 @@ export class CodebudeIde extends HTMLElement {
 
   /** The stage alone fills the screen, or the window where the browser does not allow more (iPhone, frames). */
   async #stageFull(on = !this.#isStageFull()) {
-    const stage = this.#$("stage"), canvas = stage.querySelector(".asm-view, canvas, .web, .sql, .typst, .ev3-view, .openscad, .blockflow-view");
+    const stage = this.#$("stage"), canvas = stage.querySelector(".asm-view, canvas, .web, .sql, .typst, .ev3-view, .openscad, .blockflow-view, .jaja-ui");
     if (on === this.#isStageFull() || on && (!canvas || !this.#session || this.#session.paused)) return;
     if (!on) {
       delete this.dataset.fullStage;
