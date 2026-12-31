@@ -66,8 +66,12 @@ public final class Network {
     final long due;
 
     Line(String text) {
+      this(text, System.currentTimeMillis() + delayMs);
+    }
+
+    Line(String text, long due) {
       this.text = text;
-      due = System.currentTimeMillis() + delayMs;
+      this.due = due;
     }
   }
 
@@ -88,7 +92,7 @@ public final class Network {
       // println adds one terminator, so a trailing separator produces an empty line.
       for (String text : String.valueOf(message).split("\\r\\n|\\r|\\n", -1)) {
         if (link.socket == 0) enqueue(text);
-        else Classroom.send(link.socket, text);
+        else Classroom.send(link.socket, text, delayMs, lossProbability, reordering);
       }
     }
 
@@ -106,15 +110,20 @@ public final class Network {
       }
     }
 
+    /** Classroom lines have already been simulated by the sending browser. */
+    private void enqueueClassroom(String text) {
+      lines.add(new Line(text, 0));
+    }
+
     String read() {
       while (true) {
         synchronized (this) {
           if (toClient ? link.clientClosed : link.serverClosed) return null;
           boolean eof = toClient ? link.serverClosed : link.clientClosed;
           if (link.socket != 0) {
-            // Apply the same simulation to incoming classroom lines, once.
+            // The sending browser already applied loss, delay and reordering.
             String text;
-            while ((text = Classroom.read(link.socket)) != null) enqueue(text);
+            while ((text = Classroom.read(link.socket)) != null) enqueueClassroom(text);
             eof = Classroom.status(link.socket) < 0;
           }
           long now = System.currentTimeMillis();
@@ -151,7 +160,7 @@ final class Classroom {
   static native int accept(int listener);
   static native String ip(int socket);
   static native int port(int socket);
-  static native void send(int socket, String line);
+  static native void send(int socket, String line, int delayMs, double lossProbability, boolean reordering);
   static native String read(int socket);
   static native void close(int socket);
 

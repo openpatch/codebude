@@ -15,6 +15,8 @@ public abstract class Component implements UiTarget {
   private boolean visible = true;
   private int width;
   private int height;
+  private Window window;
+  private boolean removed;
 
   protected Component(int id, int width, int height) {
     this.id = id;
@@ -23,15 +25,24 @@ public abstract class Component implements UiTarget {
     UiHost.register(id, this);
   }
 
+  /** Sets the window that owns this component, detaching it from its previous window. */
+  void setWindow(Window window) {
+    if (this.window == window) return;
+    Window previous = this.window;
+    this.window = window;
+    if (previous != null) previous.remove(this);
+  }
+
   /** Shows or hides the component. */
   public void setVisible(boolean visible) {
+    if (removed) return;
     this.visible = visible;
     UiHost.setVisible(id, visible);
   }
 
   /** Returns whether the component is shown. */
   public boolean isVisible() {
-    return visible;
+    return !removed && visible;
   }
 
   /** Sets the width of the component in pixels. */
@@ -58,6 +69,12 @@ public abstract class Component implements UiTarget {
 
   /** Removes the component from its window and frees its resources. */
   public void remove() {
+    if (removed) return;
+    removed = true;
+    visible = false;
+    Window parent = window;
+    window = null;
+    if (parent != null) parent.remove(this);
     UiHost.unregister(id);
   }
 }

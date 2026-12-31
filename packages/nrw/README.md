@@ -37,8 +37,8 @@ public class Main {
 }
 ```
 
-Pass one SQL statement per call. Each call clears the preceding result and
-error. A query returns column names, types and a `String[][]` indexed by row
+Pass exactly one SQL statement per call; additional statements are rejected
+before any of them executes. Each call clears the preceding result and error. A query returns column names, types and a `String[][]` indexed by row
 and column. SQL `NULL` becomes Java `null`. As in the supplied Abitur
 implementation, an empty table has a row and column count of zero. You can
 still read its column names.
@@ -111,6 +111,8 @@ to offer classroom features. See the [teacher instructions](../../platform/serve
 
 Codebude adds `nrw.Network` for protocol experiments. Delivery is ordered and
 reliable by default. These settings affect all connections in the current run.
+For classroom connections, the sending run applies them before relaying a line;
+the receiving run does not apply them a second time.
 
 ```java
 Network.setDelay(250);           // milliseconds per direction

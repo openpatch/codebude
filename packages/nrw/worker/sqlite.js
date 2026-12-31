@@ -6,6 +6,33 @@ const engine = init({ wasmBinary });
 const connections = new Map(), databases = new Map();
 const decoder = new TextDecoder();
 
+/** Return SQL without leading whitespace and comments, for statement classification. */
+function sqlStart(sql) {
+  let rest = sql.trimStart();
+  for (;;) {
+    if (rest.startsWith("--")) {
+      const end = rest.search(/[\r\n]/);
+      if (end < 0) return "";
+      rest = rest.slice(end + 1).trimStart();
+    } else if (rest.startsWith("/*")) {
+      const end = rest.indexOf("*/", 2);
+      if (end < 0) return rest;
+      rest = rest.slice(end + 2).trimStart();
+    } else return rest;
+  }
+}
+
+/** Prepare without executing, and reject a second statement before any changes occur. */
+function validateSingleStatement(db, sql) {
+  const iterator = db.iterateStatements(sql);
+  try {
+    if (iterator.next().done) throw new Error("Empty SQL statement");
+    if (!iterator.next().done) throw new Error("Expected one SQL statement");
+  } finally {
+    iterator.return();
+  }
+}
+
 // sql.js gives us column labels, but not sqlite3_column_decltype. SQLite
 // preserves declared types through a view, even for an empty SELECT or aliases.
 function declaredTypes(db, sql) {
@@ -39,6 +66,7 @@ function string(value) {
 
 function execute(db, sql) {
   if (typeof sql !== "string" || !sql.trim()) throw new Error("Empty SQL statement");
+  validateSingleStatement(db, sql);
   const statement = db.prepare(sql);
   try {
     const names = statement.getColumnNames(), rows = [];
@@ -46,7 +74,7 @@ function execute(db, sql) {
       statement.step();
       return {};
     }
-    const types = /^(select|with|values)\b/i.test(sql.trimStart()) ? declaredTypes(db, statement.getSQL()) : [];
+    const types = /^(select|with|values)\b/i.test(sqlStart(sql)) ? declaredTypes(db, sqlStart(statement.getSQL())) : [];
     let cells = 0;
     while (statement.step()) {
       if ((cells += names.length) > 1000000) throw new Error("Result too large. Use LIMIT to select fewer rows.");
@@ -100,7 +128,7 @@ async function handle({ id, op, connection, path, bytes, sql }) {
     return;
   }
   const result = execute(store.db, sql);
-  if (!store.path || /^\s*(select|values|explain)\b/i.test(sql)) return { result };
+  if (!store.path || /^(select|values|explain)\b/i.test(sqlStart(sql))) return { result };
   return { result, path: store.path, bytes: snapshot(store.db) };
 }
 

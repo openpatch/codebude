@@ -1,5 +1,6 @@
 package ui;
 
+import java.util.ArrayList;
 import ui.internal.UiHost;
 
 /**
@@ -14,6 +15,7 @@ import ui.internal.UiHost;
  * </pre>
  */
 public class TextArea extends Component {
+  private final ArrayList<ChangeListener> listeners = new ArrayList<>();
 
   /** Creates a text area with the given number of rows and columns. */
   public TextArea(int rows, int columns) {
@@ -43,5 +45,22 @@ public class TextArea extends Component {
   /** Sets whether the user can edit the text. */
   public void setEditable(boolean editable) {
     UiHost.setEditable(id, editable);
+  }
+
+  /**
+   * Called when the user changes the text.
+   * Override this method to react to the change.
+   */
+  public void onTextChanged() {}
+
+  /** Registers a listener that is called when the text changes. */
+  public void setChangeListener(ChangeListener listener) {
+    if (listener != null) this.listeners.add(listener);
+  }
+
+  @Override
+  public void textFromHost() {
+    onTextChanged();
+    for (ChangeListener l : new ArrayList<>(listeners)) l.onChange();
   }
 }

@@ -72,7 +72,7 @@ button.setClickListener(new ClickListener() {
 ```
 
 Event methods: `Button.onClick()`, `TextField.onTextChanged()`,
-`ListView.onSelectionChanged()`.
+`TextArea.onTextChanged()`, `ListView.onSelectionChanged()`.
 Listener interfaces: `ClickListener`, `ChangeListener`, `SelectionListener`.
 
 [Codebude](https://github.com/openpatch/codebude) · [MIT](https://github.com/openpatch/codebude/blob/main/LICENSE)

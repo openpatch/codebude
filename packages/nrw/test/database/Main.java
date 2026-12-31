@@ -30,6 +30,14 @@ public class Main {
     QueryResult empty = sql("SELECT name AS city FROM t WHERE 0");
     check(empty.getRowCount() == 0 && empty.getColumnCount() == 0 && empty.getColumnNames()[0].equals("city"), "empty result");
     check(empty.getColumnTypes()[0].equals("TEXT"), "empty column type");
+    QueryResult lineComment = sql("-- comment\nSELECT id, score FROM t WHERE 0");
+    check(lineComment.getColumnTypes()[0].equals("INTEGER") && lineComment.getColumnTypes()[1].equals("REAL"), "line comment types");
+    QueryResult blockComment = sql("/* comment */ SELECT name FROM t WHERE 0");
+    check(blockComment.getColumnTypes()[0].equals("TEXT"), "block comment types");
+    db.executeStatement("INSERT INTO t VALUES (3, 'not written', 0); INSERT INTO t VALUES (4, 'not written', 0)");
+    check(db.getErrorMessage() != null && db.getCurrentQueryResult() == null, "multiple statements");
+    check(sql("SELECT COUNT(*) FROM t").getData()[0][0].equals("2"), "multiple statements do not execute");
+    check(sql("SELECT 1;").getData()[0][0].equals("1"), "trailing semicolon");
     db.executeStatement("SELECT nope FROM t");
     check(db.getErrorMessage() != null && db.getCurrentQueryResult() == null, "sql error");
     check(sql("SELECT 9007199254740993").getData()[0][0].equals("9007199254740993"), "integer precision");

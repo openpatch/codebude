@@ -61,6 +61,10 @@ n[prefix + "setItems"](list, ["a", "b", "c"]);
 assert.deepEqual(part.inspect(list).items, ["a", "b", "c"]);
 n[prefix + "setSelectedIndex"](list, 1);
 assert.equal(part.inspect(list).selected, 1);
+n[prefix + "setItems"](list, []);
+assert.equal(part.inspect(list).selected, -1, "empty items clear the host selection");
+n[prefix + "setItems"](list, ["x", "y"]);
+assert.equal(part.inspect(list).selected, -1, "new items do not resurrect a cleared selection");
 
 // ---- add to window ----
 n[prefix + "addToWindow"](win, label);
@@ -74,8 +78,10 @@ n[prefix + "setVisible"](label, false);
 // ---- destroy ----
 n[prefix + "destroy"](button);
 assert.equal(part.inspect(button), null);
+assert.equal(part.inspect(win).components.length, 1, "destroy removes window bookkeeping");
 n[prefix + "destroy"](win);
 assert.equal(part.inspect(win), null);
+assert.equal(part.inspect(label), null, "destroying a window destroys its components");
 
 part.dispose();
 console.log("ui host: ok");

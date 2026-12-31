@@ -10,7 +10,8 @@ export function create(session) {
   let next = 1, run, timer, busy = false, ended = false, failed = false;
 
   function socket(id, state) {
-    const s = { id, state, lines: [], incoming: [] };
+    const s = { id, state, lines: [], incoming: [], outgoing: [], held: null,
+      reordering: false, sendTimer: null, closed: false };
     sockets.set(id, s);
     return s;
   }
@@ -28,7 +29,15 @@ export function create(session) {
       if (event.op === "line") {
         if (s.lines.length >= 256) return close(event.id);
         s.lines.push(event.text);
-      } else s.state = event.op === "ready" ? 1 : -1;
+      } else {
+        s.state = event.op === "ready" ? 1 : -1;
+        if (s.state < 0) {
+          clearTimeout(s.sendTimer);
+          s.sendTimer = null;
+          s.outgoing.length = 0;
+          s.held = null;
+        }
+      }
     }
   }
 
@@ -82,12 +91,51 @@ export function create(session) {
     return id;
   }
 
+  /** Schedule the next outgoing line or held-line release for one socket. */
+  function schedule(s) {
+    if (s.closed) return;
+    clearTimeout(s.sendTimer);
+    s.sendTimer = null;
+    let due = Infinity;
+    if (s.outgoing.length) due = s.outgoing[0].due;
+    if (s.held) due = Math.min(due, s.held.due + (s.reordering ? 50 : 0));
+    if (!Number.isFinite(due)) return;
+    const wait = Math.max(0, due - Date.now());
+    // Preserve the old immediate path when no simulation is requested.
+    if (!wait && !s.held) return flush(s);
+    s.sendTimer = setTimeout(() => { s.sendTimer = null; flush(s); }, wait);
+  }
+
+  /** Move due lines to the relay queue, retaining per-socket order. */
+  function flush(s, force = false) {
+    if (s.closed && !force) return;
+    const now = Date.now();
+    if (s.held && (force || !s.reordering || s.state < 0 || now >= s.held.due + 50)) {
+      s.outgoing.push(s.held);
+      s.held = null;
+    }
+    while (s.outgoing.length && (force || s.outgoing[0].due <= now)) {
+      const line = s.outgoing[0];
+      queue({ op: "send", id: s.id, text: line.text });
+      s.outgoing.shift();
+    }
+    if (!force) schedule(s);
+  }
+
   function close(id) {
     const s = sockets.get(id);
     if (!s) return;
+    s.closed = true;
+    clearTimeout(s.sendTimer);
+    s.sendTimer = null;
+    // A close follows all accepted lines, even when their delay has not elapsed.
+    if (s.state >= 0) flush(s, true);
+    s.outgoing.length = 0;
+    s.held = null;
     sockets.delete(id);
     for (const child of s.incoming) close(child);
     if (s.state >= 0) queue({ op: "close", id });
+    s.state = -1;
   }
 
   function end() {
@@ -95,6 +143,13 @@ export function create(session) {
     ended = true;
     globalThis.removeEventListener?.("pagehide", end);
     clearTimeout(timer);
+    for (const s of sockets.values()) {
+      clearTimeout(s.sendTimer);
+      s.sendTimer = null;
+      s.closed = true;
+      s.outgoing.length = 0;
+      s.held = null;
+    }
     if (run || pending.length) void exchange();
   }
 
@@ -107,9 +162,23 @@ export function create(session) {
       [prefix + "accept"]: id => sockets.get(id)?.incoming.shift() ?? 0,
       [prefix + "ip"]: id => sockets.get(id).ip,
       [prefix + "port"]: id => sockets.get(id).port,
-      [prefix + "send"](id, text) {
+      [prefix + "send"](id, text, delayMs = 0, lossProbability = 0, reordering = false) {
         if (text.length > 4096) throw new Error("Classroom network line exceeds 4096 characters");
-        if (sockets.get(id)?.state === 1) queue({ op: "send", id, text });
+        const s = sockets.get(id);
+        if (s?.state !== 1 || s.closed) return;
+        if (lossProbability > 0 && Math.random() < lossProbability) return;
+        if (s.outgoing.length + (s.held ? 1 : 0) >= 256) throw new Error("Classroom network send queue full");
+        const line = { text, due: Date.now() + Math.max(0, delayMs) };
+        s.reordering = reordering;
+        if (!s.held && reordering && Math.random() < 0.5) s.held = line;
+        else {
+          s.outgoing.push(line);
+          if (s.held) {
+            s.outgoing.push(s.held);
+            s.held = null;
+          }
+        }
+        schedule(s);
       },
       [prefix + "read"]: id => sockets.get(id)?.lines.shift() ?? null,
       [prefix + "close"]: close,

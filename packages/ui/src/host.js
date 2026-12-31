@@ -80,6 +80,11 @@ export function create(session) {
     [HOST + "destroy"](id) {
       const win = windows.get(id);
       if (win) {
+        for (const c of win.components) {
+          c.element?.remove();
+          components.delete(c.id);
+        }
+        win.components.length = 0;
         win.element?.remove();
         windows.delete(id);
         updateRoot();
@@ -89,6 +94,7 @@ export function create(session) {
       if (c) {
         c.element?.remove();
         components.delete(id);
+        for (const other of windows.values()) other.components = other.components.filter(x => x !== c);
       }
     },
 
@@ -177,6 +183,7 @@ export function create(session) {
       const c = components.get(id);
       if (!c) return;
       c.items = Array.from(items);
+      if (c.selected >= c.items.length) c.selected = c.items.length ? c.items.length - 1 : -1;
       if (!c.element) return;
       c.element.innerHTML = "";
       c.items.forEach((item, index) => {
@@ -185,14 +192,14 @@ export function create(session) {
         option.textContent = item;
         c.element.append(option);
       });
-      if (c.selected >= 0 && c.selected < c.items.length) c.element.value = String(c.selected);
+      c.element.selectedIndex = c.selected;
     },
 
     [HOST + "setSelectedIndex"](id, index) {
       const c = components.get(id);
       if (!c) return;
       c.selected = index;
-      if (c.element) c.element.value = String(index);
+      if (c.element) c.element.selectedIndex = index;
     },
   };
 
@@ -210,6 +217,8 @@ export function create(session) {
     for (const id of ids) {
       const c = components.get(id);
       if (!c) continue;
+      // A component has one owner; moving it also removes stale window bookkeeping.
+      for (const other of windows.values()) other.components = other.components.filter(x => x !== c);
       win.components.push(c);
       if (parent && c.element) parent.append(c.element);
     }
@@ -297,6 +306,8 @@ export function create(session) {
   }
 
   function queueSelect(id, index) {
+    const c = components.get(id);
+    if (c) c.selected = index;
     addTask({ name: "ui: select", gen: invoke("select$int$int", id, index), frames: [], wake: 0 });
   }
 

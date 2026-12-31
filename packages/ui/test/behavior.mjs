@@ -55,14 +55,20 @@ assert.ok(output.includes("button: Click"), "button label");
 assert.ok(output.includes("window visible: true"), "window visible");
 assert.ok(output.includes("window title: Test"), "window title");
 assert.ok(output.includes("window title new: New"), "window title changed");
+assert.ok(output.includes("cleared selection: -1:null"), "clear resets Java and host selection");
+assert.equal(part.inspect(7)?.selected, -1, "clear resets the host selection cache");
+assert.ok(output.includes("closed window visible: false"), "close is final and updates visibility");
+assert.equal(part.inspect(8), null, "closed window is destroyed");
+assert.equal(part.inspect(9), null, "closing a window destroys its components");
 
 // ---- simulate user events by calling the Java host callbacks directly ----
 const UiHost = J.ui_internal_UiHost;
 
 // Simulate a button click: both the overridable method and the listener fire.
 await runCallback(UiHost.click$int$$g ? UiHost.click$int$$g(6) : (function* () { UiHost.click$int(6); })());
-// Simulate a text change.
+// Simulate text changes in the field and the editable text area.
 await runCallback(UiHost.text$int$$g ? UiHost.text$int$$g(3) : (function* () { UiHost.text$int(3); })());
+await runCallback(UiHost.text$int$$g ? UiHost.text$int$$g(4) : (function* () { UiHost.text$int(4); })());
 // Simulate a list selection change.
 await runCallback(UiHost.select$int$int$$g ? UiHost.select$int$int$$g(5, 2) : (function* () { UiHost.select$int$int(5, 2); })());
 
@@ -71,6 +77,9 @@ for (let i = 0; i < 10; i++) part.frame(performance.now());
 
 const result = J.Main.getResult$();
 assert.ok(result.includes("clicks=11"), `button click: overridable (+1) and listener (+10), got: ${result}`);
+assert.ok(result.includes("lastText=def"), `text field callback, got: ${result}`);
+assert.ok(result.includes("lastAreaText=Area edited"), `text area override callback, got: ${result}`);
+assert.ok(result.includes("areaChanges=11"), `text area override and listener callbacks, got: ${result}`);
 assert.ok(result.includes("lastSelection=2"), `list selection callback, got: ${result}`);
 
 part.dispose();

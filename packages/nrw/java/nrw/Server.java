@@ -148,7 +148,8 @@ public abstract class Server {
   private void disconnect(Network.Link link) {
     synchronized (servers) {
       link.serverClosed = true;
-      clients.remove(link.ip + ":" + link.port);
+      // A late cleanup for an old connection must not remove its replacement.
+      clients.remove(link.ip + ":" + link.port, link);
       if (link.socket != 0) Classroom.close(link.socket);
     }
   }

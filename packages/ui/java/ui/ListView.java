@@ -33,11 +33,12 @@ public class ListView extends Component {
     UiHost.setItems(id, items.toArray(new String[0]));
   }
 
-  /** Removes the entry at the given index. */
+  /** Removes the entry at the given index, keeping the selected item when possible. */
   public void remove(int index) {
     if (index < 0 || index >= items.size()) return;
     items.remove(index);
-    if (selected >= items.size()) selected = items.size() - 1;
+    if (selected > index) selected--;
+    else if (selected == index && selected >= items.size()) selected = items.size() - 1;
     UiHost.setItems(id, items.toArray(new String[0]));
     UiHost.setSelectedIndex(id, selected);
   }
@@ -47,6 +48,7 @@ public class ListView extends Component {
     items.clear();
     selected = -1;
     UiHost.setItems(id, new String[0]);
+    UiHost.setSelectedIndex(id, -1);
   }
 
   /** Returns the number of entries. */

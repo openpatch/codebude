@@ -3,6 +3,8 @@ import ui.*;
 public class Main {
   private static int clicks = 0;
   private static String lastText = "";
+  private static String lastAreaText = "";
+  private static int areaChanges = 0;
   private static int lastSelection = -1;
 
   public static void main(String[] args) {
@@ -23,11 +25,22 @@ public class Main {
     field.setText("def");
     System.out.println("field after setText: " + field.getText());
 
-    TextArea area = new TextArea(5, 30, false);
+    TextArea area = new TextArea(5, 30, true) {
+      public void onTextChanged() {
+        lastAreaText = getText();
+        areaChanges++;
+      }
+    };
+    area.setChangeListener(new ChangeListener() {
+      public void onChange() {
+        areaChanges += 10;
+      }
+    });
     window.add(area);
     area.appendLine("Line 1");
     area.appendLine("Line 2");
     System.out.println("area: " + area.getText().replace("\n", "|"));
+    area.setText("Area edited");
 
     ListView list = new ListView() {
       public void onSelectionChanged() {
@@ -55,6 +68,23 @@ public class Main {
     });
     System.out.println("button: " + button.getText());
 
+    ListView cleared = new ListView();
+    cleared.add("a");
+    cleared.add("b");
+    cleared.setSelectedIndex(1);
+    cleared.clear();
+    cleared.add("x");
+    cleared.add("y");
+    window.add(cleared);
+    System.out.println("cleared selection: " + cleared.getSelectedIndex() + ":" + cleared.getSelectedItem());
+
+    Window closed = new Window("Closed", 200, 100);
+    closed.add(new Label("closed label"));
+    closed.show();
+    closed.close();
+    closed.show();
+    System.out.println("closed window visible: " + closed.isVisible());
+
     window.show();
     System.out.println("window visible: " + window.isVisible());
     System.out.println("window title: " + window.getTitle());
@@ -65,6 +95,7 @@ public class Main {
   }
 
   public static String getResult() {
-    return "clicks=" + clicks + " lastText=" + lastText + " lastSelection=" + lastSelection;
+    return "clicks=" + clicks + " lastText=" + lastText + " lastAreaText=" + lastAreaText
+        + " areaChanges=" + areaChanges + " lastSelection=" + lastSelection;
   }
 }

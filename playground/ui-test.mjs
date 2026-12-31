@@ -137,6 +137,54 @@ await stage.locator("select").selectOption("1");
 await says("selected: Green");
 console.log("ok      list selection calls onSelectionChanged()");
 
+// ---- list selection stays synchronized across mutations ----
+await run(`import ui.*;
+public class Main {
+  public static void main(String[] args) {
+    Window window = new Window("List mutations", 300, 250);
+    ListView list = new ListView() {
+      public void onSelectionChanged() {
+        System.out.println("list-event=" + getSelectedIndex() + ":" + getSelectedItem());
+      }
+    };
+    list.add("a"); list.add("b"); list.add("c");
+    window.add(list);
+    window.add(new Button("Add") { public void onClick() {
+      list.add("d");
+      System.out.println("add=" + list.getSelectedIndex() + ":" + list.getSelectedItem());
+    }});
+    window.add(new Button("Remove") { public void onClick() {
+      list.remove(0);
+      System.out.println("remove=" + list.getSelectedIndex() + ":" + list.getSelectedItem());
+    }});
+    window.add(new Button("Select") { public void onClick() {
+      list.setSelectedIndex(1);
+      System.out.println("select=" + list.getSelectedIndex() + ":" + list.getSelectedItem());
+    }});
+    window.add(new Button("Clear") { public void onClick() {
+      list.clear(); list.add("x"); list.add("y");
+      System.out.println("clear=" + list.getSelectedIndex() + ":" + list.getSelectedItem());
+    }});
+    window.show();
+    System.out.println("ready");
+  }
+}`);
+await says("ready");
+await stage.locator("select").selectOption("1");
+await says("list-event=1:b");
+await stage.getByRole("button", { name: "Add", exact: true }).click();
+await says("add=1:b");
+assert.equal(await stage.locator("select").inputValue(), "1", "adding preserves a user selection");
+await stage.getByRole("button", { name: "Remove", exact: true }).click();
+await says("remove=0:b");
+assert.equal(await stage.locator("select").inputValue(), "0", "removing an earlier row preserves the selected item");
+await stage.getByRole("button", { name: "Select", exact: true }).click();
+await says("select=1:c");
+await stage.getByRole("button", { name: "Clear", exact: true }).click();
+await says("clear=-1:null");
+assert.equal(await stage.locator("select").evaluate(el => el.selectedIndex), -1, "clear resets the DOM selection");
+console.log("ok      list selection stays synchronized across add, remove and clear");
+
 // ---- text field input ----
 await run(`import ui.*;
 public class Main {
@@ -157,6 +205,32 @@ await stage.locator("input").waitFor();
 await stage.locator("input").fill("Hello");
 await stage.locator("text=Text: Hello").waitFor();
 console.log("ok      text field input calls onTextChanged()");
+
+// ---- editable text area input ----
+await run(`import ui.*;
+public class Main {
+  public static void main(String[] args) {
+    Window window = new Window("Text area events", 300, 200);
+    TextArea area = new TextArea(4, 20, true) {
+      public void onTextChanged() {
+        System.out.println("area-override=" + getText());
+      }
+    };
+    area.setChangeListener(new ChangeListener() {
+      public void onChange() {
+        System.out.println("area-listener=" + area.getText());
+      }
+    });
+    window.add(area);
+    window.show();
+    System.out.println("ready");
+  }
+}`);
+await says("ready");
+await stage.locator("textarea").fill("Hello");
+await says("area-override=Hello");
+await says("area-listener=Hello");
+console.log("ok      editable text area calls override and ChangeListener");
 
 // A row shares one line when there is room, honors setWidth, and wraps
 // without hiding long controls when the available space gets smaller.

@@ -1,5 +1,6 @@
 package ui;
 
+import java.util.ArrayList;
 import ui.internal.UiHost;
 
 /**
@@ -18,8 +19,10 @@ import ui.internal.UiHost;
  */
 public class Window {
   private final int id;
+  private final ArrayList<Component> components = new ArrayList<>();
   private String title;
   private boolean visible = false;
+  private boolean closed;
 
   /**
    * Creates a window with a title and a size in pixels.
@@ -39,7 +42,15 @@ public class Window {
    */
   public void add(Component component) {
     if (component == null) throw new NullPointerException("The component is null.");
+    if (closed) return;
+    component.setWindow(this);
+    components.add(component);
     UiHost.addToWindow(id, component.id);
+  }
+
+  /** Removes a component from this window's ownership list. */
+  void remove(Component component) {
+    components.remove(component);
   }
 
   /**
@@ -49,16 +60,20 @@ public class Window {
    * <pre>window.addRow(input, send);</pre>
    */
   public void addRow(Component... components) {
+    if (closed) return;
     int[] ids = new int[components.length];
     for (int i = 0; i < components.length; i++) {
       if (components[i] == null) throw new NullPointerException("The component is null.");
       ids[i] = components[i].id;
+      components[i].setWindow(this);
+      this.components.add(components[i]);
     }
     UiHost.addRow(id, ids);
   }
 
   /** Shows the window. */
   public void show() {
+    if (closed) return;
     visible = true;
     UiHost.showWindow(id);
   }
@@ -87,6 +102,11 @@ public class Window {
 
   /** Closes the window and frees its resources. */
   public void close() {
+    if (closed) return;
+    closed = true;
+    visible = false;
+    for (Component component : new ArrayList<>(components)) component.remove();
+    components.clear();
     UiHost.destroy(id);
   }
 }
