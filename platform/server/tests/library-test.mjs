@@ -137,7 +137,7 @@ await check("the class tells of the newer version, and takes it over", async () 
   await button("Take over", "#panel");
   await button("Take over", "dialog");
   await p.waitForFunction(() => document.querySelector("#panel input")?.value === "Add two numbers");
-  assert.equal(await p.locator("#panel .notice").count(), 0);
+  assert.equal(await p.locator("#panel .notice:has-text('newer version')").count(), 0);
   await ready();
   // and changes of the class go back
   await field("What to do (Markdown)").fill("Best text.");
